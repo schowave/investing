@@ -18,6 +18,7 @@ import { currentProposals, LEVELS_VERSION } from "../../../judgement/factors.ts"
 import { RESEARCH_MAX_AGE_DAYS, reusableResearchDate } from "../../../judgement/judge.ts";
 import { researchAvailable, researchKeyName } from "../../../judgement/research.ts";
 import { situationSignals } from "../../../judgement/situation.ts";
+import { loadPortfolio } from "../../../valuation/portfolioRun.ts";
 import { rankingHurdle } from "../../../valuation/ranking.ts";
 import { needsReview, REVIEW_MONTHS } from "../../../valuation/review.ts";
 import { computeValuation } from "../../../valuation/run.ts";
@@ -37,12 +38,24 @@ import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
 import { PendingButton } from "../../pendingButton.tsx";
 import { database, today, watchlistRanking } from "../../server.ts";
+import { stockpileNeighbours } from "../../vorrat/filter.ts";
+import { periodOf, priceForReturn } from "../analysis.ts";
 import { guideFor } from "./guide.ts";
 import { LivePreview } from "./livePreview.tsx";
+import { type Curve, marketData, NumbersSection, PriceSection } from "./sections.tsx";
 
 export const dynamic = "force-dynamic";
 
 const PRICE_STEPS = [-0.3, -0.2, -0.1, 0, 0.1, 0.2];
+
+/** Reiter der Aktienseite; der Überblick ist der Normalfall und bleibt ohne Parameter. */
+const TABS = [
+  { key: "ueberblick", label: "Überblick" },
+  { key: "bewertung", label: "Bewertung" },
+  { key: "zahlen", label: "Zahlen" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+const tabOf = (raw: string | undefined): Tab => TABS.find((t) => t.key === raw)?.key ?? "ueberblick";
 
 /** Was ein Faktor verlangt; 0 % heißt erfüllt. */
 const REQUIREMENT: Record<RiskFactorId, string> = {
@@ -94,7 +107,15 @@ const allowed = (id: RiskFactorId) => {
 
 export default async function StockPage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ fehler?: string; gespeichert?: string; lauf?: string; von?: string }>;
+  searchParams: Promise<{
+    fehler?: string;
+    gespeichert?: string;
+    lauf?: string;
+    von?: string;
+    ansicht?: string;
+    zeitraum?: string;
+    kurve?: string;
+  }>;
 }) {
   const id = decodeURIComponent((await props.params).id);
   const query = await props.searchParams;
@@ -115,12 +136,27 @@ export default async function StockPage(props: {
   const von = safeOrigin(query.von);
   const self = stockPath(stock.id, von);
   const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
-  // Wer von der Rangliste kommt, kann sie Titel für Titel durchgehen, ohne jedes Mal zurückzuspringen.
-  const ranked = von === "/" ? watchlistRanking().rows : [];
-  const position = ranked.findIndex((entry) => entry.stock.id === stock.id);
-  const previous = position > 0 ? ranked[position - 1] : undefined;
-  const following = position >= 0 ? ranked[position + 1] : undefined;
+  // Wer aus einer sortierten Liste kommt (Rangliste, Datenvorrat), kann sie Titel für Titel durchgehen, ohne zurückzuspringen.
+  const ranked = von === "/" ? watchlistRanking().rows.map((row) => row.stock) : [];
+  const position = ranked.findIndex((entry) => entry.id === stock.id);
+  const { previous, following } =
+    von === "/"
+      ? { previous: position > 0 ? ranked[position - 1] : undefined, following: position >= 0 ? ranked[position + 1] : undefined }
+      : stockpileNeighbours(db, von, stock.id);
+  const listName = von === "/" ? "in der Rangliste" : "im Datenvorrat";
   const origin = <input type="hidden" name="von" value={von} />;
+  const tab = tabOf(query.ansicht);
+  const period = periodOf(query.zeitraum);
+  const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
+  /** Diese Seite mit Reiter, Zeitraum und Kurve; Standardwerte bleiben aus der Adresse. */
+  const link = (extra: Record<string, string>) => {
+    const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
+    const params: Record<string, string> = {};
+    if (state.ansicht !== "ueberblick") params.ansicht = state.ansicht!;
+    if (state.zeitraum !== periodOf(undefined).key) params.zeitraum = state.zeitraum!;
+    if (state.kurve !== "kurs") params.kurve = state.kurve!;
+    return stockPath(stock.id, von, params);
+  };
   const judgement = db.judgement(stock.id);
   // Woher jeder Wert von Hand stammt (Opus, Haiku, Jev, Mensch), an der Notiz erkannt; nur Eingaben, die die Rechnung kennt.
   const manualSources = new Map(
@@ -195,6 +231,23 @@ export default async function StockPage(props: {
     saved: summary(v),
     initial: summary(withJev ?? v),
   };
+
+  const market = marketData(db, stock, today());
+  // Kurs, bei dem die innere Rendite die Hürde erreicht; in der Rechnung in Berichtswährung, im Diagramm in der der Notiz.
+  const hurdlePrice =
+    v.price === null || excluded
+      ? null
+      : priceForReturn((p) => priceSensitivity(v, [p / v.price! - 1])[0]?.innerReturn ?? null, v.price, hurdle);
+  const reference = hurdlePrice === null || v.price === null || market.price === null ? null : hurdlePrice * (market.price / v.price);
+  // In welchen Portfolios der Titel liegt oder liegen soll; die Bewertungen der Watchlist sind schon gerechnet.
+  const valued = new Map(watchlistRanking().rows.map((row) => [row.stock.id, row]));
+  const held = db
+    .portfolios()
+    .map((portfolio) => ({ portfolio, row: loadPortfolio(db, portfolio, today(), valued).view.rows.find((r) => r.id === stock.id) }))
+    .filter(
+      (h): h is { portfolio: (typeof h)["portfolio"]; row: NonNullable<(typeof h)["row"]> } =>
+        h.row !== undefined && (h.row.shares > 0 || h.row.targetWeight > 0),
+    );
 
   let finding: ReactNode;
   if (excluded)
@@ -373,13 +426,21 @@ export default async function StockPage(props: {
         {(previous || following) && (
           <span className="steps">
             {previous && (
-              <Link className="crumb" href={stockPath(previous.stock.id)} title={previous.stock.name}>
-                ← Vorheriger in der Rangliste
+              <Link
+                className="crumb"
+                href={stockPath(previous.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
+                title={previous.name}
+              >
+                ← Vorheriger {listName}
               </Link>
             )}
             {following && (
-              <Link className="crumb" href={stockPath(following.stock.id)} title={following.stock.name}>
-                Nächster in der Rangliste →
+              <Link
+                className="crumb"
+                href={stockPath(following.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
+                title={following.name}
+              >
+                Nächster {listName} →
               </Link>
             )}
           </span>
@@ -500,233 +561,412 @@ export default async function StockPage(props: {
         </div>
       </dl>
 
-      <div className="columns">
-        <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
-          {origin}
-          <div className="card-head">
-            <h2>Bewertung</h2>
-            <span className="meta">
-              {v.missing.length === 0 ? "alle Eingaben gesetzt" : `${v.missing.length} offen`}
-              {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ""}
+      {held.length > 0 && (
+        <p className="held">
+          {held.map((h) => (
+            <span key={h.portfolio.id}>
+              <Link href={`/portfolio/${h.portfolio.id}`}>{h.portfolio.name}</Link>:{" "}
+              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St., ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
+              {` · Ziel ${percent(h.row.targetWeight, 1)}`}
+              {h.row.action ? ` · ${h.row.action}` : ""}
             </span>
+          ))}
+        </p>
+      )}
+
+      <nav className="tabs" aria-label="Ansicht">
+        {TABS.map((t) => (
+          <Link key={t.key} href={link({ ansicht: t.key })} aria-current={t.key === tab ? "page" : undefined}>
+            {t.label}
+            {t.key === "bewertung" && v.missing.length > 0 ? ` (${v.missing.length} offen)` : ""}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "ueberblick" && (
+        <>
+          <PriceSection stock={stock} market={market} period={period} curve={curve} link={link} reference={reference} hurdle={hurdle} />
+          <div className="halves">
+            {v.price !== null && payoutLevel !== undefined && growth !== undefined && (
+              <section className="card">
+                <div className="card-head">
+                  <h2>Rendite bei anderen Kursen</h2>
+                </div>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th className="num">Kurs in {currency}</th>
+                        <th className="num">Abstand</th>
+                        <th className="num">Innere Rendite</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {priceSensitivity(v, PRICE_STEPS).map(({ step, price, innerReturn: value }) => (
+                        <tr key={step}>
+                          <td className="num">{amount(price)}</td>
+                          <td className="num">{step === 0 ? "heute" : `${step > 0 ? "+" : ""}${percent(step, 0)}`}</td>
+                          <td className="num">
+                            <strong>{percent(value)}</strong>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {proposals.notes.length > 0 && (
+              <section className="card">
+                <div className="card-head">
+                  <h2>Hinweise</h2>
+                </div>
+                <div className="card-body">
+                  <ul className="notes">
+                    {proposals.notes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )}
+
+            <section className="card">
+              <div className="card-head">
+                <h2>Bewertung</h2>
+                <Link className="crumb" href={link({ ansicht: "bewertung" })}>
+                  Eingaben und Herleitung →
+                </Link>
+              </div>
+              <div className="card-body">
+                <p className="meta">
+                  {v.missing.length === 0 ? "Alle Eingaben gesetzt" : `${v.missing.length} Eingaben offen`}
+                  {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ", noch nicht gespeichert"}. Rückfluss{" "}
+                  {amount(payoutLevel)} je Aktie, Wachstum zu Beginn {percent(growth ?? null)}, Risikowert {percent(v.riskScore, 0)}.
+                </p>
+              </div>
+            </section>
           </div>
+        </>
+      )}
 
-          <p className="section-label">Dein Urteil</p>
-          <span className="hint">
-            Diese Faktoren lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt. Je schlechter, desto höher der Abzug; ein
-            Bonus ist negativ.
-            {openWithJev > 0 &&
-              " Felder mit Jev-Vorschlag sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann Jev nicht beurteilen."}
-          </span>
-          {signals.length > 0 && (
-            <div className="notice" style={{ marginTop: 12 }}>
-              <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor du
-              die aktuelle Situation einschätzt{judgement ? "; Jev sieht Nachrichten nur, soweit sie in den Unterlagen stehen" : ""}.
-            </div>
-          )}
-          <div className="scroll">
-            <table>
-              {head}
-              <tbody>{judged.map(riskRow)}</tbody>
-            </table>
-          </div>
+      {tab === "bewertung" && (
+        <>
+          <div className="columns">
+            <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
+              {origin}
+              <div className="card-head">
+                <h2>Bewertung</h2>
+                <span className="meta">
+                  {v.missing.length === 0 ? "alle Eingaben gesetzt" : `${v.missing.length} offen`}
+                  {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ""}
+                </span>
+              </div>
 
-          <p className="section-label">Rückfluss und Wachstum</p>
-          <span className="hint">
-            Ein leeres Feld übernimmt den Vorschlag aus den Zahlen der letzten {d.fiscalYears.length || 10} Jahre.
-          </span>
-          <div className="scroll">
-            <table>
-              {head}
-              <tbody>
-                {numberRow(
-                  "payoutLevel",
-                  "Rückflussniveau je Aktie",
-                  "Dividende plus Netto-Rückkäufe, wie du sie fürs kommende Jahr erwartest, höchstens der Rückflussdeckel",
-                  {
-                    min: 0,
-                    max: 1e9,
-                    step: 0.01,
-                    unit: "",
-                    asPercent: false,
-                    range: currency,
-                  },
-                )}
-                {numberRow(
-                  "growth",
-                  "Wachstum zu Beginn",
-                  `schmilzt über 15 Jahre auf höchstens ${percent(terminalGrowthLimit, v.inflationGap === 0 ? 0 : 1)} ab`,
-                  {
-                    min: growthLimits.min,
-                    max: growthLimits.max,
-                    step: 0.1,
-                    unit: "%",
-                    asPercent: true,
-                    range: growthRangeText(v.inflationGap),
-                  },
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <details className="more" open={computedNeedsAttention}>
-            <summary>
-              Risikofaktoren aus Zahlen: zusammen {percent(computedSum, 0)}
-              {computed.some((factorId) => v.inputs[`risk.${factorId}`] === undefined) ? ", einer ohne Vorschlag" : ""}
-            </summary>
-            <div className="scroll">
-              <table>
-                {head}
-                <tbody>{computed.map(riskRow)}</tbody>
-              </table>
-            </div>
-          </details>
-
-          <div className="savebar">
-            <button type="submit">Bewertung speichern</button>
-            <span className="meta">
-              {openWithJev > 0
-                ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`
-                : openJudgements > 0
-                  ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
-                  : "Leere Felder übernehmen den Vorschlag."}
-              <LivePreview {...preview} variant="savebar" />
-            </span>
-          </div>
-        </form>
-
-        <div className="stack">
-          <section className="card">
-            <div className="card-head">
-              <h2>Wer bewertet hat</h2>
-              {review.assessedOn && <span className="meta">{isoDate(review.assessedOn)}</span>}
-            </div>
-            <div className="card-body">
-              {sourceSummary.length === 0 ? (
-                <p className="meta">Noch keine Werte von Hand; es gelten die Vorschläge aus den Zahlen.</p>
-              ) : (
-                <ul className="notes">
-                  {sourceSummary.map((entry) => (
-                    <li key={entry.source}>
-                      <span className={`tag ${entry.source === "opus" ? "ok" : ""}`}>{SOURCE_LABEL[entry.source]}</span>{" "}
-                      {entry.count === 1 ? "1 Wert" : `${entry.count} Werte`}
-                      {entry.date ? `, zuletzt am ${isoDate(entry.date)}` : ""}
-                      {entry.source === "haiku" && <span className="meta"> · Vorfilter, Opus hat noch nicht bewertet</span>}
-                    </li>
-                  ))}
-                </ul>
+              <p className="section-label">Dein Urteil</p>
+              <span className="hint">
+                Diese Faktoren lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt. Je schlechter, desto höher der Abzug; ein
+                Bonus ist negativ.
+                {openWithJev > 0 &&
+                  " Felder mit Jev-Vorschlag sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann Jev nicht beurteilen."}
+              </span>
+              {signals.length > 0 && (
+                <div className="notice" style={{ marginTop: 12 }}>
+                  <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor
+                  du die aktuelle Situation einschätzt{judgement ? "; Jev sieht Nachrichten nur, soweit sie in den Unterlagen stehen" : ""}.
+                </div>
               )}
-              <p className="meta" style={{ marginTop: 8 }}>
-                Woher jeder einzelne Wert kommt, steht in der Spalte „Es gilt“ unter dem Wert.
-              </p>
-            </div>
-          </section>
+              <div className="scroll">
+                <table>
+                  {head}
+                  <tbody>{judged.map(riskRow)}</tbody>
+                </table>
+              </div>
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Vorschläge von Jev</h2>
-              {judgement && <span className="meta">{isoDate(judgement.createdAt.slice(0, 10))}</span>}
-            </div>
-            <div className="card-body">
-              <p className="meta">
-                {judgement
-                  ? judgement.research
-                    ? `Eingestuft von ${judgement.jevModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
-                    : `Eingestuft von ${judgement.jevModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
-                  : "Jev stuft die sechs Urteilsfaktoren ein. Vorher sucht Claude im Netz nach Belegen zu Management, Prognosen und aktueller Lage."}
-                {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
-                {!canResearch && ` Für die Recherche fehlt ${researchKeyName()} in .env.local.`}
-                {canResearch &&
-                  reusableResearch &&
-                  ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
-              </p>
-              <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
-                {origin}
-                {canResearch ? <input type="hidden" name="research" value="on" /> : <input type="hidden" name="research" value="off" />}
-                {canResearch && reusableResearch && (
-                  <label className="meta">
-                    <input type="checkbox" name="fresh" value="1" /> neu recherchieren
-                  </label>
-                )}
-                <PendingButton
-                  className={judgement && !outdated ? "quiet" : ""}
-                  label={judgement ? "Neu einstufen" : "Vorschläge holen"}
-                  pendingLabel={canResearch ? "Recherchiere, bis zu drei Minuten …" : "Stufe ein …"}
-                />
-              </form>
-              {judgement?.research && (
-                <details className="research-details">
-                  <summary>Recherche lesen</summary>
-                  <p className="research">{judgement.research}</p>
-                  {webSources.length > 0 && (
+              <p className="section-label">Rückfluss und Wachstum</p>
+              <span className="hint">
+                Ein leeres Feld übernimmt den Vorschlag aus den Zahlen der letzten {d.fiscalYears.length || 10} Jahre.
+              </span>
+              <div className="scroll">
+                <table>
+                  {head}
+                  <tbody>
+                    {numberRow(
+                      "payoutLevel",
+                      "Rückflussniveau je Aktie",
+                      "Dividende plus Netto-Rückkäufe, wie du sie fürs kommende Jahr erwartest, höchstens der Rückflussdeckel",
+                      {
+                        min: 0,
+                        max: 1e9,
+                        step: 0.01,
+                        unit: "",
+                        asPercent: false,
+                        range: currency,
+                      },
+                    )}
+                    {numberRow(
+                      "growth",
+                      "Wachstum zu Beginn",
+                      `schmilzt über 15 Jahre auf höchstens ${percent(terminalGrowthLimit, v.inflationGap === 0 ? 0 : 1)} ab`,
+                      {
+                        min: growthLimits.min,
+                        max: growthLimits.max,
+                        step: 0.1,
+                        unit: "%",
+                        asPercent: true,
+                        range: growthRangeText(v.inflationGap),
+                      },
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <details className="more" open={computedNeedsAttention}>
+                <summary>
+                  Risikofaktoren aus Zahlen: zusammen {percent(computedSum, 0)}
+                  {computed.some((factorId) => v.inputs[`risk.${factorId}`] === undefined) ? ", einer ohne Vorschlag" : ""}
+                </summary>
+                <div className="scroll">
+                  <table>
+                    {head}
+                    <tbody>{computed.map(riskRow)}</tbody>
+                  </table>
+                </div>
+              </details>
+
+              <div className="savebar">
+                <button type="submit">Bewertung speichern</button>
+                <span className="meta">
+                  {openWithJev > 0
+                    ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`
+                    : openJudgements > 0
+                      ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
+                      : "Leere Felder übernehmen den Vorschlag."}
+                  <LivePreview {...preview} variant="savebar" />
+                </span>
+              </div>
+            </form>
+
+            <div className="stack">
+              <section className="card">
+                <div className="card-head">
+                  <h2>Wer bewertet hat</h2>
+                  {review.assessedOn && <span className="meta">{isoDate(review.assessedOn)}</span>}
+                </div>
+                <div className="card-body">
+                  {sourceSummary.length === 0 ? (
+                    <p className="meta">Noch keine Werte von Hand; es gelten die Vorschläge aus den Zahlen.</p>
+                  ) : (
                     <ul className="notes">
-                      {webSources.map((source) => (
-                        <li key={source.url}>
-                          <a href={source.url} target="_blank" rel="noreferrer">
-                            {source.title || source.url}
-                          </a>
-                          {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
+                      {sourceSummary.map((entry) => (
+                        <li key={entry.source}>
+                          <span className={`tag ${entry.source === "opus" ? "ok" : ""}`}>{SOURCE_LABEL[entry.source]}</span>{" "}
+                          {entry.count === 1 ? "1 Wert" : `${entry.count} Werte`}
+                          {entry.date ? `, zuletzt am ${isoDate(entry.date)}` : ""}
+                          {entry.source === "haiku" && <span className="meta"> · Vorfilter, Opus hat noch nicht bewertet</span>}
                         </li>
                       ))}
                     </ul>
                   )}
-                </details>
-              )}
-              {secFilings.length > 0 && (
-                <details className="research-details">
-                  <summary>Mitteilungen an die SEC lesen</summary>
-                  <ul className="notes">
-                    {secFilings.map((filing) => (
-                      <li key={filing.url}>
-                        {filing.pageAge && <span className="meta">{isoDate(filing.pageAge)} · </span>}
-                        <a href={filing.url} target="_blank" rel="noreferrer">
-                          {filing.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+                  <p className="meta" style={{ marginTop: 8 }}>
+                    Woher jeder einzelne Wert kommt, steht in der Spalte „Es gilt“ unter dem Wert.
+                  </p>
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="card-head">
+                  <h2>Vorschläge von Jev</h2>
+                  {judgement && <span className="meta">{isoDate(judgement.createdAt.slice(0, 10))}</span>}
+                </div>
+                <div className="card-body">
+                  <p className="meta">
+                    {judgement
+                      ? judgement.research
+                        ? `Eingestuft von ${judgement.jevModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
+                        : `Eingestuft von ${judgement.jevModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
+                      : "Jev stuft die sechs Urteilsfaktoren ein. Vorher sucht Claude im Netz nach Belegen zu Management, Prognosen und aktueller Lage."}
+                    {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
+                    {!canResearch && ` Für die Recherche fehlt ${researchKeyName()} in .env.local.`}
+                    {canResearch &&
+                      reusableResearch &&
+                      ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
+                  </p>
+                  <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
+                    {origin}
+                    {canResearch ? <input type="hidden" name="research" value="on" /> : <input type="hidden" name="research" value="off" />}
+                    {canResearch && reusableResearch && (
+                      <label className="meta">
+                        <input type="checkbox" name="fresh" value="1" /> neu recherchieren
+                      </label>
+                    )}
+                    <PendingButton
+                      className={judgement && !outdated ? "quiet" : ""}
+                      label={judgement ? "Neu einstufen" : "Vorschläge holen"}
+                      pendingLabel={canResearch ? "Recherchiere, bis zu drei Minuten …" : "Stufe ein …"}
+                    />
+                  </form>
+                  {judgement?.research && (
+                    <details className="research-details">
+                      <summary>Recherche lesen</summary>
+                      <p className="research">{judgement.research}</p>
+                      {webSources.length > 0 && (
+                        <ul className="notes">
+                          {webSources.map((source) => (
+                            <li key={source.url}>
+                              <a href={source.url} target="_blank" rel="noreferrer">
+                                {source.title || source.url}
+                              </a>
+                              {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </details>
+                  )}
+                  {secFilings.length > 0 && (
+                    <details className="research-details">
+                      <summary>Mitteilungen an die SEC lesen</summary>
+                      <ul className="notes">
+                        {secFilings.map((filing) => (
+                          <li key={filing.url}>
+                            {filing.pageAge && <span className="meta">{isoDate(filing.pageAge)} · </span>}
+                            <a href={filing.url} target="_blank" rel="noreferrer">
+                              {filing.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="card-head">
+                  <h2>Herleitung der Vorschläge</h2>
+                </div>
+                <div className="scroll">
+                  <table className="plain">
+                    <tbody>
+                      <tr>
+                        <td>Gewinnniveau je Aktie</td>
+                        <td className="num">{amount(d.earningsLevel)}</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          Dividendenniveau, {d.dividendsFromHistory ? "aus der Dividendenhistorie" : "aus gezahlter Summe und Aktienzahl"}
+                        </td>
+                        <td className="num">{amount(d.dividendLevel)}</td>
+                      </tr>
+                      <tr>
+                        <td>Netto-Rückkäufe je Aktie, fünf Jahre</td>
+                        <td className="num">{amount(d.netBuybacksPerShare)}</td>
+                      </tr>
+                      <tr>
+                        <td>Ausschüttungsniveau je Aktie (Summe der beiden)</td>
+                        <td className="num">
+                          {d.dividendLevel === null || d.netBuybacksPerShare === null
+                            ? amount(null)
+                            : amount(d.dividendLevel + d.netBuybacksPerShare)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Tilgung überhöhter Schulden je Aktie</td>
+                        <td className="num">{amount(d.debtRepaymentPerShare)}</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          Rückflussdeckel je Aktie
+                          {d.sustainableFrom === "operatingCashFlow" && ", aus dem operativen Cashflow"}
+                          {d.sustainableFrom === "earnings" && ", aus dem Gewinnniveau"}
+                        </td>
+                        <td className="num">{amount(d.sustainablePayout)}</td>
+                      </tr>
+                      {d.cashFlowWindow && (
+                        <tr>
+                          <td>
+                            {d.sustainableFrom === "operatingCashFlow" ? "Operativer" : "Freier"} Cashflow je Aktie, vor Abzug von Vergütung
+                            und Tilgung:{" "}
+                            {d.cashFlowWindow.usedLong
+                              ? `Median der letzten ${d.cashFlowWindow.years} Jahre statt des Mittels der letzten fünf (${amount(d.cashFlowWindow.fiveYearAverage)}), weil der Gewinn Verluste oder Einbrüche zeigt`
+                              : "Mittel der letzten fünf Jahre"}
+                          </td>
+                          <td className="num">
+                            {amount(d.cashFlowWindow.usedLong ? d.cashFlowWindow.longMedian : d.cashFlowWindow.fiveYearAverage)}
+                          </td>
+                        </tr>
+                      )}
+                      {d.compensationPerShare ? (
+                        <tr>
+                          <td>Aktienvergütung je Aktie, vom Cashflow abgezogen</td>
+                          <td className="num">{amount(d.compensationPerShare)}</td>
+                        </tr>
+                      ) : null}
+                      <tr>
+                        <td>Wachstum Gewinn je Aktie</td>
+                        <td className="num">{percent(d.earningsGrowthPerShare)}</td>
+                      </tr>
+                      <tr>
+                        <td>Wachstum Gewinn des Unternehmens</td>
+                        <td className="num">{percent(d.earningsGrowthTotal)}</td>
+                      </tr>
+                      <tr>
+                        <td>Wachstum Umsatz, das niedrigere aus beiden</td>
+                        <td className="num">{percent(d.revenueGrowth)}</td>
+                      </tr>
+                      <tr>
+                        <td>Wachstumsgrenze aus Einbehaltung</td>
+                        <td className="num">{percent(d.retentionCap)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="card-head">
+                  <h2>Kurs von Hand</h2>
+                </div>
+                <form className="card-body row" action={saveManualPrice.bind(null, stock.id)}>
+                  {origin}
+                  <label htmlFor="price" className="meta">
+                    Schlusskurs in {stock.priceCurrency}
+                  </label>
+                  <input id="price" name="price" className="amount" type="text" inputMode="decimal" autoComplete="off" />
+                  <button className="quiet" type="submit">
+                    Eintragen
+                  </button>
+                </form>
+              </section>
             </div>
-          </section>
-
-          {proposals.notes.length > 0 && (
+          </div>
+          {history.length > 1 && (
             <section className="card">
               <div className="card-head">
-                <h2>Hinweise</h2>
-              </div>
-              <div className="card-body">
-                <ul className="notes">
-                  {proposals.notes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
-
-          {v.price !== null && payoutLevel !== undefined && growth !== undefined && (
-            <section className="card">
-              <div className="card-head">
-                <h2>Rendite bei anderen Kursen</h2>
+                <h2>Verlauf der Bewertung</h2>
+                <span className="meta">die letzten {history.length} Tagesstände</span>
               </div>
               <div className="scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th className="num">Kurs in {currency}</th>
-                      <th className="num">Abstand</th>
+                      <th>Tag</th>
+                      <th className="num">Kurs</th>
+                      <th className="num">Risikowert</th>
                       <th className="num">Innere Rendite</th>
+                      <th>Stand</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {priceSensitivity(v, PRICE_STEPS).map(({ step, price, innerReturn: value }) => (
-                      <tr key={step}>
-                        <td className="num">{amount(price)}</td>
-                        <td className="num">{step === 0 ? "heute" : `${step > 0 ? "+" : ""}${percent(step, 0)}`}</td>
-                        <td className="num">
-                          <strong>{percent(value)}</strong>
-                        </td>
+                    {history.map((h) => (
+                      <tr key={h.date}>
+                        <td>{isoDate(h.date)}</td>
+                        <td className="num">{amount(h.price)}</td>
+                        <td className="num">{percent(h.riskScore, 0)}</td>
+                        <td className="num">{percent(h.innerReturn)}</td>
+                        <td>{h.complete ? "vollständig" : "vorläufig"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -734,178 +974,54 @@ export default async function StockPage(props: {
               </div>
             </section>
           )}
+        </>
+      )}
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Herleitung der Vorschläge</h2>
-            </div>
-            <div className="scroll">
-              <table className="plain">
-                <tbody>
-                  <tr>
-                    <td>Gewinnniveau je Aktie</td>
-                    <td className="num">{amount(d.earningsLevel)}</td>
-                  </tr>
-                  <tr>
-                    <td>
-                      Dividendenniveau, {d.dividendsFromHistory ? "aus der Dividendenhistorie" : "aus gezahlter Summe und Aktienzahl"}
-                    </td>
-                    <td className="num">{amount(d.dividendLevel)}</td>
-                  </tr>
-                  <tr>
-                    <td>Netto-Rückkäufe je Aktie, fünf Jahre</td>
-                    <td className="num">{amount(d.netBuybacksPerShare)}</td>
-                  </tr>
-                  <tr>
-                    <td>Ausschüttungsniveau je Aktie (Summe der beiden)</td>
-                    <td className="num">
-                      {d.dividendLevel === null || d.netBuybacksPerShare === null
-                        ? amount(null)
-                        : amount(d.dividendLevel + d.netBuybacksPerShare)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Tilgung überhöhter Schulden je Aktie</td>
-                    <td className="num">{amount(d.debtRepaymentPerShare)}</td>
-                  </tr>
-                  <tr>
-                    <td>
-                      Rückflussdeckel je Aktie
-                      {d.sustainableFrom === "operatingCashFlow" && ", aus dem operativen Cashflow"}
-                      {d.sustainableFrom === "earnings" && ", aus dem Gewinnniveau"}
-                    </td>
-                    <td className="num">{amount(d.sustainablePayout)}</td>
-                  </tr>
-                  {d.cashFlowWindow && (
-                    <tr>
-                      <td>
-                        {d.sustainableFrom === "operatingCashFlow" ? "Operativer" : "Freier"} Cashflow je Aktie, vor Abzug von Vergütung und
-                        Tilgung:{" "}
-                        {d.cashFlowWindow.usedLong
-                          ? `Median der letzten ${d.cashFlowWindow.years} Jahre statt des Mittels der letzten fünf (${amount(d.cashFlowWindow.fiveYearAverage)}), weil der Gewinn Verluste oder Einbrüche zeigt`
-                          : "Mittel der letzten fünf Jahre"}
-                      </td>
-                      <td className="num">
-                        {amount(d.cashFlowWindow.usedLong ? d.cashFlowWindow.longMedian : d.cashFlowWindow.fiveYearAverage)}
-                      </td>
-                    </tr>
-                  )}
-                  {d.compensationPerShare ? (
-                    <tr>
-                      <td>Aktienvergütung je Aktie, vom Cashflow abgezogen</td>
-                      <td className="num">{amount(d.compensationPerShare)}</td>
-                    </tr>
-                  ) : null}
-                  <tr>
-                    <td>Wachstum Gewinn je Aktie</td>
-                    <td className="num">{percent(d.earningsGrowthPerShare)}</td>
-                  </tr>
-                  <tr>
-                    <td>Wachstum Gewinn des Unternehmens</td>
-                    <td className="num">{percent(d.earningsGrowthTotal)}</td>
-                  </tr>
-                  <tr>
-                    <td>Wachstum Umsatz, das niedrigere aus beiden</td>
-                    <td className="num">{percent(d.revenueGrowth)}</td>
-                  </tr>
-                  <tr>
-                    <td>Wachstumsgrenze aus Einbehaltung</td>
-                    <td className="num">{percent(d.retentionCap)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>Kurs von Hand</h2>
-            </div>
-            <form className="card-body row" action={saveManualPrice.bind(null, stock.id)}>
-              {origin}
-              <label htmlFor="price" className="meta">
-                Schlusskurs in {stock.priceCurrency}
-              </label>
-              <input id="price" name="price" className="amount" type="text" inputMode="decimal" autoComplete="off" />
-              <button className="quiet" type="submit">
-                Eintragen
-              </button>
-            </form>
-          </section>
-        </div>
-      </div>
-
-      <section className="card" style={{ marginTop: 12 }}>
-        <div className="card-head">
-          <h2>Zehn Geschäftsjahre</h2>
-          <span className="meta">Beträge in {currency}</span>
-        </div>
-        {years.length === 0 ? (
-          <p className="empty">Keine Abschlüsse gespeichert.</p>
-        ) : (
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kennzahl</th>
-                  {years.map((y) => (
-                    <th className="num" key={y.fiscalYear}>
-                      {y.fiscalYear}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SERIES.map((series) => (
-                  <tr key={series.label}>
-                    <td>{series.label}</td>
-                    {years.map((y) => {
-                      const value = series.value(y);
-                      return (
-                        <td key={y.fiscalYear} className={`num${value !== null && value < 0 ? " negative" : ""}`}>
-                          {series.asPercent ? percent(value) : amount(value)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {history.length > 1 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>Verlauf der Bewertung</h2>
-            <span className="meta">die letzten {history.length} Tagesstände</span>
-          </div>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tag</th>
-                  <th className="num">Kurs</th>
-                  <th className="num">Risikowert</th>
-                  <th className="num">Innere Rendite</th>
-                  <th>Stand</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((h) => (
-                  <tr key={h.date}>
-                    <td>{isoDate(h.date)}</td>
-                    <td className="num">{amount(h.price)}</td>
-                    <td className="num">{percent(h.riskScore, 0)}</td>
-                    <td className="num">{percent(h.innerReturn)}</td>
-                    <td>{h.complete ? "vollständig" : "vorläufig"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+      {tab === "zahlen" && (
+        <NumbersSection
+          stock={stock}
+          market={market}
+          table={
+            <details className="card more-table">
+              <summary>
+                Zehn Geschäftsjahre als Tabelle <span className="meta">Beträge in {currency}</span>
+              </summary>
+              {years.length === 0 ? (
+                <p className="empty">Keine Abschlüsse gespeichert.</p>
+              ) : (
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Kennzahl</th>
+                        {years.map((y) => (
+                          <th className="num" key={y.fiscalYear}>
+                            {y.fiscalYear}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {SERIES.map((series) => (
+                        <tr key={series.label}>
+                          <td>{series.label}</td>
+                          {years.map((y) => {
+                            const value = series.value(y);
+                            return (
+                              <td key={y.fiscalYear} className={`num${value !== null && value < 0 ? " negative" : ""}`}>
+                                {series.asPercent ? percent(value) : amount(value)}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </details>
+          }
+        />
       )}
     </>
   );

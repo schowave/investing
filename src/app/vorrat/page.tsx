@@ -8,10 +8,9 @@ import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { database } from "../server.ts";
+import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 
 export const dynamic = "force-dynamic";
-
-const LIMIT = 100;
 
 const GAP_LABELS: Record<RatingGap, { title: string; hint: string }> = {
   "kurs-nicht-abrufbar": {
@@ -27,25 +26,6 @@ const GAP_LABELS: Record<RatingGap, { title: string; hint: string }> = {
 const GAP_ORDER = Object.keys(GAP_LABELS) as RatingGap[];
 const number = (value: number) => value.toLocaleString("de-DE");
 const isGap = (value: string | undefined): value is RatingGap => value !== undefined && value in GAP_LABELS;
-const RISK_OPTIONS = [
-  { value: "", label: "jedes Risiko" },
-  { value: "0.2", label: "Risiko bisher bis 20 %" },
-  { value: "0.5", label: "Risiko bisher bis 50 %" },
-];
-const RETURN_OPTIONS = [
-  { value: "", label: "jede Rendite" },
-  { value: "0.2", label: "Rendite bis 20 %" },
-  { value: "0.15", label: "Rendite bis 15 %" },
-];
-
-const ASSESSED_OPTIONS = [
-  { value: "", label: "bewertet oder nicht" },
-  { value: "bewertet", label: "nur bewertete" },
-  { value: "opus", label: "nur mit Opus bewertete" },
-  { value: "haiku", label: "nur von Haiku vorgefilterte" },
-  { value: "offen", label: "nur unbewertete" },
-] as const;
-
 /** Woher die Werte von Hand stammen; ohne Bewertung ein Strich. */
 function AssessmentTag({ value }: { value: { source: keyof typeof SOURCE_LABEL; date: string | null } | undefined }) {
   if (!value) return <span className="meta">–</span>;
@@ -82,20 +62,8 @@ export default async function Stockpile(props: {
   }>;
 }) {
   const params = await props.searchParams;
-  const query = (params.q ?? "").trim();
-  const region = params.region ?? "";
-  const maxRisk = RISK_OPTIONS.some((o) => o.value === params.risiko) && params.risiko ? Number(params.risiko) : undefined;
-  const maxReturn = RETURN_OPTIONS.some((o) => o.value === params.rendite) && params.rendite ? Number(params.rendite) : undefined;
+  const { query, region, filter, assessed } = stockpileFilter(params);
   const db = database();
-
-  const includeImplausible = params.alle === "1";
-  const assessed = ASSESSED_OPTIONS.find((o) => o.value === params.bewertung && o.value !== "")?.value as
-    | "bewertet"
-    | "opus"
-    | "haiku"
-    | "offen"
-    | undefined;
-  const filter = { query: query || undefined, region: region || undefined, maxRisk, maxReturn, includeImplausible, assessed };
   const gap = isGap(params.luecke) ? params.luecke : undefined;
   const total = gap ? 0 : db.countScreening(filter);
   const pages = Math.max(1, Math.ceil(total / LIMIT));
@@ -204,7 +172,7 @@ export default async function Stockpile(props: {
           ))}
         </select>
         <label className="meta">
-          <input type="checkbox" name="alle" value="1" defaultChecked={includeImplausible} /> auch Titel mit unplausiblen Zahlen
+          <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen Zahlen
         </label>
         <button type="submit">Anzeigen</button>
       </form>

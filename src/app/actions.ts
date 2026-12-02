@@ -28,13 +28,13 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
       continue;
     }
     const parsed = parseManualInput(key, text, gap);
-    if ("error" in parsed) redirect(stockPath(stockId, von, { fehler: parsed.error }));
+    if ("error" in parsed) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: parsed.error }));
     updates.push({ key, value: parsed.value });
   }
   assess(db, stock, updates, today());
   revalidatePath("/");
   revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
-  redirect(stockPath(stockId, von, { gespeichert: "1" }));
+  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
 /** Holt Vorschläge für die Urteilsfaktoren von Jev, auf Wunsch mit Recherche im Netz. */
@@ -50,9 +50,9 @@ export async function requestJudgement(stockId: string, form: FormData): Promise
     failure = error instanceof Error ? error.message : String(error);
   }
   // redirect() wirft absichtlich und darf deshalb nicht im try-Block stehen.
-  if (failure !== null) redirect(stockPath(stockId, von, { fehler: failure }));
+  if (failure !== null) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: failure }));
   revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
-  redirect(stockPath(stockId, von, {}, "#urteil"));
+  redirect(stockPath(stockId, von, { ansicht: "bewertung" }, "#urteil"));
 }
 
 /** Formularfelder: Text, deutsches Dezimalkomma erlaubt. Ein leeres Feld ist `null`. */
@@ -96,10 +96,10 @@ export async function unwatchStocks(form: FormData): Promise<void> {
 export async function saveManualPrice(stockId: string, form: FormData): Promise<void> {
   const von = safeOrigin(form.get("von"));
   const price = Price.safeParse(field(form.get("price")));
-  if (!price.success) redirect(stockPath(stockId, von, { fehler: "Der Kurs muss eine Zahl über 0 sein." }));
+  if (!price.success) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: "Der Kurs muss eine Zahl über 0 sein." }));
   database().saveManualPrice(stockId, today(), price.data);
   revalidatePath("/");
-  redirect(stockPath(stockId, von, { gespeichert: "1" }));
+  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
 export async function createPortfolio(form: FormData): Promise<void> {

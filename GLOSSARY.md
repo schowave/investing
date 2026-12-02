@@ -2,6 +2,22 @@
 
 Bewertung von Dividendenaktien und Abgleich der eigenen Bestände mit dem Zielportfolio, das die Strategie ableitet.
 
+## Aktien
+
+**Watchlist**:
+Die Titel, die der Nutzer beobachtet und aus denen das Zielportfolio gewählt wird.
+
+**Rangliste**:
+Die Watchlist, sortiert nach innerer Rendite; der tägliche Einstieg.
+
+**Datenvorrat**:
+Alle Titel mit gespeicherten Daten, auf der Watchlist oder nicht; der Ort zum Stöbern und Aufnehmen.
+_Avoid_: Universum, Screener
+
+**Aktienseite**:
+Die eine Seite eines Titels mit Bewertung, innerer Rendite und den Diagrammen seiner Kurse, Dividenden und Abschlüsse.
+_Avoid_: Analyse-Seite, Detailseite
+
 ## Bestände
 
 **Portfolio**:

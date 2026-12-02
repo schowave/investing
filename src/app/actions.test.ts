@@ -52,7 +52,9 @@ beforeEach(() => {
 
 describe("Server Actions", () => {
   it("speichert einen Handkurs mit Dezimalkomma in der Einheit der Notiz", async () => {
-    await expect(saveManualPrice("IMB.LSE", form({ price: "28,5" }))).rejects.toThrow("redirect:/aktie/IMB.LSE?gespeichert=1");
+    await expect(saveManualPrice("IMB.LSE", form({ price: "28,5" }))).rejects.toThrow(
+      "redirect:/aktie/IMB.LSE?ansicht=bewertung&gespeichert=1",
+    );
     expect(db.latestPrice("IMB.LSE")).toEqual({ date: "2026-11-19", close: 28.5 });
   });
 
@@ -130,7 +132,9 @@ describe("Server Actions", () => {
   it("holt Jev-Vorschläge und meldet Fehler auf der Aktienseite", async () => {
     await expect(requestJudgement("UNBEKANNT", form({}))).rejects.toThrow(/^redirect:\/$/);
     judgeStock.mockResolvedValueOnce({});
-    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow("redirect:/aktie/IMB.LSE#urteil");
+    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow(
+      "redirect:/aktie/IMB.LSE?ansicht=bewertung#urteil",
+    );
     expect(judgeStock.mock.calls.at(-1)?.[3]).toEqual({ research: false, freshResearch: false });
     judgeStock.mockResolvedValueOnce({});
     await expect(requestJudgement("IMB.LSE", form({ research: "on", fresh: "1" }))).rejects.toThrow(/#urteil/);
@@ -142,20 +146,22 @@ describe("Server Actions", () => {
   it("behält den Ursprung der Aktienseite durch Speichern, Fehler, Jev und Aktualisieren", async () => {
     const von = "/portfolio/2";
     await expect(saveInputs("IMB.LSE", form({ growth: "2", von }))).rejects.toThrow(
-      "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2&gespeichert=1",
+      "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2&ansicht=bewertung&gespeichert=1",
     );
-    await expect(saveInputs("IMB.LSE", form({ growth: "viel", von }))).rejects.toThrow(/von=%2Fportfolio%2F2&fehler=/);
+    await expect(saveInputs("IMB.LSE", form({ growth: "viel", von }))).rejects.toThrow(/von=%2Fportfolio%2F2&ansicht=bewertung&fehler=/);
     judgeStock.mockResolvedValueOnce({});
     await expect(requestJudgement("IMB.LSE", form({ research: "off", von }))).rejects.toThrow(
-      "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2#urteil",
+      "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2&ansicht=bewertung#urteil",
     );
-    await expect(saveManualPrice("IMB.LSE", form({ price: "12,5", von }))).rejects.toThrow(/von=%2Fportfolio%2F2&gespeichert=1/);
+    await expect(saveManualPrice("IMB.LSE", form({ price: "12,5", von }))).rejects.toThrow(
+      /von=%2Fportfolio%2F2&ansicht=bewertung&gespeichert=1/,
+    );
     await expect(refreshStockData("IMB.LSE", form({ von: "/vorrat?q=imb" }))).rejects.toThrow(/von=%2Fvorrat%3Fq%3Dimb&lauf=/);
   });
 
   it("ignoriert einen fremden Ursprung", async () => {
     await expect(saveInputs("IMB.LSE", form({ growth: "2", von: "https://example.com" }))).rejects.toThrow(
-      "redirect:/aktie/IMB.LSE?gespeichert=1",
+      "redirect:/aktie/IMB.LSE?ansicht=bewertung&gespeichert=1",
     );
   });
 

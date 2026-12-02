@@ -1,4 +1,4 @@
-// Rechnungen für die Analyse-Ansicht: Kursreihen, Zeiträume, Wachstumsraten, Dividenden je Jahr, Kennzahlen je Geschäftsjahr
+// Rechnungen für die Diagramme der Aktienseite: Kursreihen, Zeiträume, Wachstumsraten, Dividenden je Jahr, Kennzahlen je Geschäftsjahr
 // und Achsen der Diagramme. Reine Funktionen, damit die Seite nur noch zeichnet.
 
 import type { FundamentalsYear } from "../../data/db.ts";
@@ -31,6 +31,38 @@ export function priceSeries(
       const factor = valid.filter((s) => s.date.slice(0, 7) > month).reduce((f, s) => f * s.ratio, 1);
       return { date: m.date, price: m.close / factor / divisor, total: m.adjustedClose / divisor };
     });
+}
+
+/**
+ * Hängt den jüngsten Tageskurs an die Monatsreihe: Im selben Monat ersetzt er den Monatsschluss, sonst kommt er dazu. Die
+ * Gesamtrendite folgt dem Kurs, damit Kennzahlen und Diagramm zum Kurs von heute passen.
+ */
+export function withLatest(points: readonly PricePoint[], latest: { date: string; close: number } | null): PricePoint[] {
+  const last = points.at(-1);
+  if (!latest || !last || latest.date <= last.date || latest.close <= 0) return [...points];
+  const scaled = { date: latest.date, price: latest.close, total: last.total * (latest.close / last.price) };
+  return latest.date.slice(0, 7) === last.date.slice(0, 7) ? [...points.slice(0, -1), scaled] : [...points, scaled];
+}
+
+/**
+ * Kurs, bei dem eine mit dem Kurs fallende Rendite genau `target` erreicht, per Halbierung zwischen einem Zehntel und dem
+ * Zehnfachen des heutigen Kurses. `null`, wenn die Rendite dort nicht berechenbar ist oder das Ziel außerhalb liegt.
+ */
+export function priceForReturn(returnAt: (price: number) => number | null, price: number, target: number): number | null {
+  let lo = price / 10;
+  let hi = price * 10;
+  const atLo = returnAt(lo);
+  const atHi = returnAt(hi);
+  if (atLo === null || atHi === null || atLo < target || atHi > target) return null;
+  for (let i = 0; i < 60; i++) {
+    const mid = Math.sqrt(lo * hi);
+    const value = returnAt(mid);
+    if (value === null) return null;
+    if (value > target) lo = mid;
+    else hi = mid;
+    if (hi / lo < 1 + 1e-6) break;
+  }
+  return Math.sqrt(lo * hi);
 }
 
 export const PERIODS = [

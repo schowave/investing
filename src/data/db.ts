@@ -142,7 +142,7 @@ export interface ScreeningFilter {
   /** Risikowert höchstens. */
   maxRisk?: number;
   maxReturn?: number;
-  /** Suche in Name und Symbol. */
+  /** Suche in Name, Symbol und ISIN. */
   query?: string;
   includeImplausible?: boolean;
   /**
@@ -284,7 +284,7 @@ const excluded = (column: { name: string }) => sql.raw(`excluded."${column.name}
 
 /** Muster für LIKE: Teilwort, Platzhalterzeichen der Eingabe gelten wörtlich (mit ESCAPE '\'). */
 const containing = (query: string) => `%${query.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-const likeEscaped = (column: SQL.Aliased | typeof t.stocks.name | typeof t.stocks.id, pattern: string) =>
+const likeEscaped = (column: SQL.Aliased | typeof t.stocks.name | typeof t.stocks.id | typeof t.stocks.isin, pattern: string) =>
   sql`${column} LIKE ${pattern} ESCAPE '\\'`;
 
 type StockRow = typeof t.stocks.$inferSelect;
@@ -406,7 +406,12 @@ export class Database {
     return this.#db
       .select({ stock: t.stocks, fiscalYears: sql<number>`(${fiscalYears})` })
       .from(t.stocks)
-      .where(and(isNull(t.stocks.delistedOn), or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern))))
+      .where(
+        and(
+          isNull(t.stocks.delistedOn),
+          or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)),
+        ),
+      )
       .orderBy(desc(t.stocks.watched), t.stocks.name)
       .limit(limit)
       .all()
@@ -977,7 +982,7 @@ export class Database {
       isNull(t.stocks.delistedOn),
       or(isNull(t.stocks.securityType), eq(t.stocks.securityType, "Common Stock")),
       filter.region ? eq(t.stocks.region, filter.region) : undefined,
-      pattern ? or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern)) : undefined,
+      pattern ? or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)) : undefined,
       this.#assessedWhere(filter.assessed),
       ...extra,
     );

@@ -1,6 +1,6 @@
 "use client";
 
-// Diagramme der Analyse-Ansicht als SVG: Linien für Kursverläufe, Balken für Werte je Jahr. Beide zeigen beim Überfahren
+// Diagramme der Aktienseite als SVG: Linien für Kursverläufe, Balken für Werte je Jahr. Beide zeigen beim Überfahren
 // den Wert unter dem Zeiger; die Breite folgt dem Behälter, damit Schrift nicht verzerrt.
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
@@ -60,16 +60,28 @@ export function LineChart(props: {
   height?: number;
   /** Waagrechte Bezugslinie, etwa 100 beim Index. */
   baseline?: number;
+  /** Beschriftete waagrechte Linie, etwa der Kurs, bei dem die Rendite die Hürde erreicht. */
+  reference?: { value: number; label: string };
   label: string;
 }) {
-  const { dates, series, unit, log = false, height = 300, baseline, label } = props;
+  const { dates, series, unit, log = false, height = 300, baseline, reference, label } = props;
   const { ref, width } = useWidth(800);
   const [hover, setHover] = useState<number | null>(null);
   const all = series.flatMap((s) => s.values).filter((v) => Number.isFinite(v) && (!log || v > 0));
   if (dates.length < 2 || all.length === 0) return <p className="meta">Zu wenige Kurse für ein Diagramm.</p>;
 
-  const lo = Math.min(...all, baseline ?? Number.POSITIVE_INFINITY);
-  const hi = Math.max(...all, baseline ?? Number.NEGATIVE_INFINITY);
+  // Die Bezugslinie zieht die Achse nur mit, wenn sie nahe am Verlauf liegt; sonst stünde der Kurs gestaucht am Rand.
+  const near =
+    reference !== undefined &&
+    Number.isFinite(reference.value) &&
+    reference.value > 0 &&
+    reference.value >= Math.min(...all) / 2 &&
+    reference.value <= Math.max(...all) * 1.5;
+  const extra = [baseline, near ? reference.value : undefined].filter(
+    (v): v is number => v !== undefined && Number.isFinite(v) && (!log || v > 0),
+  );
+  const lo = Math.min(...all, ...extra);
+  const hi = Math.max(...all, ...extra);
   const ticks = log ? logTicks(lo, hi) : niceTicks(unit === "index" || lo > 0 ? Math.max(0, lo - (hi - lo) * 0.05) : lo, hi, 5);
   const yMin = log ? lo : Math.min(lo, ticks[0] ?? lo);
   const yMax = log ? hi : Math.max(hi, ticks.at(-1) ?? hi);
@@ -108,6 +120,11 @@ export function LineChart(props: {
             {s.label} <strong>{Number.isFinite(s.values[shown]) ? fmt(s.values[shown]!) : "–"}</strong>
           </span>
         ))}
+        {reference && !near && Number.isFinite(reference.value) && (
+          <span className="reference-note">
+            {reference.label} {fmt(reference.value)}, außerhalb des Bildes
+          </span>
+        )}
       </div>
       <svg width={width} height={height} role="img" aria-label={label}>
         {ticks.map((t) => (
@@ -119,6 +136,14 @@ export function LineChart(props: {
           </g>
         ))}
         {baseline !== undefined && <line className="baseline" x1={PAD.left} x2={width - PAD.right} y1={y(baseline)} y2={y(baseline)} />}
+        {reference && near && (
+          <g className="reference">
+            <line x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} />
+            <text x={width - PAD.right - 4} y={y(reference.value) - 5} textAnchor="end">
+              {reference.label} {fmt(reference.value)}
+            </text>
+          </g>
+        )}
         {xTicks.map((i) => (
           <text key={i} className="tick" x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === dates.length - 1 ? "end" : "middle"}>
             {dates[i]!.slice(0, 4)}

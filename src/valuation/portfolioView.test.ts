@@ -122,6 +122,8 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
     expect(db.searchStocks("tobacco", 10).map((h) => h.stock.id)).toEqual(["BATS.LSE"]);
     expect(db.searchStocks("lse", 10).map((h) => h.stock.id)).toEqual(["IMB.LSE", "BATS.LSE"]);
     expect(db.searchStocks("100%", 10)).toEqual([]);
+    db.setIsin("BATS.LSE", "GB0002875804");
+    expect(db.searchStocks("gb00028", 10).map((h) => h.stock.id)).toEqual(["BATS.LSE"]);
     db.setWatched("BATS.LSE", true);
     expect(db.stocks()).toHaveLength(2);
 

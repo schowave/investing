@@ -7,6 +7,7 @@ import { isoDate } from "./format.ts";
 import "./globals.css";
 import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
+import { StockSearch } from "./search.tsx";
 import { database, watchlistRanking } from "./server.ts";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["400", "500", "600", "700"] });
@@ -22,9 +23,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     { href: "/", label: "Rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
     { href: "/portfolio", label: "Portfolios" },
     { href: "/vorrat", label: "Datenvorrat" },
-    { href: "/analyse", label: "Analyse" },
-    { href: "/abgleich", label: "Abgleich", count: db.activeJobs().length, countLabel: "laufende oder wartende Läufe" },
     { href: "/strategie", label: "Strategie" },
+  ];
+  // Der Abgleich ist Betrieb, keine Arbeit an Aktien: unten in der Seitenleiste, mit Stand und laufenden Läufen.
+  const status: NavItem[] = [
+    {
+      href: "/abgleich",
+      label: "Abgleich",
+      sub: lastSync ? `zuletzt ${isoDate(lastSync.finishedAt.slice(0, 10))}${lastSync.ok ? "" : ", unvollständig"}` : "noch keiner",
+      count: db.activeJobs().length,
+      countLabel: "laufende oder wartende Läufe",
+    },
   ];
   const scope = `Watchlist mit ${watchlist.length} ${watchlist.length === 1 ? "Titel" : "Titeln"}`;
 
@@ -35,7 +44,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <summary>
             {STRATEGY_NAME} <span>Menü</span>
           </summary>
+          <StockSearch />
           <Nav items={items} />
+          <Nav items={status} label="Betrieb" className="nav status" />
         </details>
         <div className="shell">
           <aside className="sidebar">
@@ -43,11 +54,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               {STRATEGY_NAME}
             </Link>
             <span className="scope">{scope}</span>
+            <StockSearch />
             <Nav items={items} />
-            <p className="sidebar-foot">
-              <strong>Letzter Abgleich</strong>
-              {lastSync ? `${isoDate(lastSync.finishedAt.slice(0, 10))}${lastSync.ok ? "" : ", unvollständig"}` : "noch keiner"}
-            </p>
+            <Nav items={status} label="Betrieb" className="nav status" />
           </aside>
           <main className="canvas">
             {children}

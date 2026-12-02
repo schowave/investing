@@ -13,11 +13,13 @@ import {
   periodOf,
   periodStats,
   preferLog,
+  priceForReturn,
   priceSeries,
   recentYears,
   sinceYears,
   trailingDividends,
   trendText,
+  withLatest,
   yearEndPrice,
   yearMultiples,
   yearsWithoutCut,
@@ -59,6 +61,24 @@ describe("Kursreihe", () => {
       1,
     );
     expect(points.map((p) => p.price)).toEqual([40, 37.4]);
+  });
+
+  it("hängt den jüngsten Tageskurs an oder ersetzt den Monatsschluss", () => {
+    const points = [{ date: "2026-10-01", price: 10, total: 20 }];
+    expect(withLatest(points, { date: "2026-10-20", close: 11 })).toEqual([{ date: "2026-10-20", price: 11, total: 22 }]);
+    expect(withLatest(points, { date: "2026-11-20", close: 12 })).toHaveLength(2);
+    expect(withLatest(points, { date: "2026-09-20", close: 12 })).toEqual(points);
+    expect(withLatest(points, null)).toEqual(points);
+    expect(withLatest([], { date: "2026-11-20", close: 12 })).toEqual([]);
+  });
+
+  it("findet den Kurs, bei dem die Rendite ein Ziel erreicht", () => {
+    // Rendite = 5 / Kurs: 10 % bei 50.
+    const at = (price: number) => 5 / price;
+    expect(priceForReturn(at, 40, 0.1)).toBeCloseTo(50, 3);
+    expect(priceForReturn(at, 40, 100)).toBeNull();
+    expect(priceForReturn(() => null, 40, 0.1)).toBeNull();
+    expect(priceForReturn((p) => (p > 100 ? null : 5 / p), 40, 0.1)).toBeNull();
   });
 
   it("schneidet auf Zeiträume ab dem letzten Punkt zurück", () => {
