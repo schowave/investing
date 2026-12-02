@@ -114,6 +114,35 @@ export default async function PortfolioPage(props: {
   if (!empty && unrated > 0)
     finding += ` ${unrated === 1 ? "Eine gehaltene Position ist" : `${unrated} gehaltene Positionen sind`} noch nicht vollständig bewertet.`;
 
+  // Im Formular oben, was gehalten wird oder gekauft werden soll; die übrige Watchlist aufklappbar (sonst 180 leere Felder).
+  const wanted = new Set(view.rows.filter((r) => r.targetWeight > 0).map((r) => r.id));
+  const shown = stocks.filter((stock) => (holdings.get(stock.id) ?? 0) > 0 || wanted.has(stock.id));
+  const rest = stocks.filter((stock) => !shown.includes(stock));
+  const shareRow = (stock: (typeof stocks)[number]) => (
+    <tr key={stock.id}>
+      <td>
+        <label htmlFor={`shares:${stock.id}`} className="factor">
+          {stock.name}
+        </label>
+      </td>
+      <td className="num">
+        <span className="field">
+          <input
+            id={`shares:${stock.id}`}
+            name={`shares:${stock.id}`}
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            autoComplete="off"
+            defaultValue={fieldNumber(holdings.get(stock.id))}
+          />
+          <span className="unit">St.</span>
+        </span>
+      </td>
+    </tr>
+  );
+
   return (
     <>
       <Link className="crumb" href="/portfolio">
@@ -395,33 +424,20 @@ export default async function PortfolioPage(props: {
                       </span>
                     </td>
                   </tr>
-                  {stocks.map((stock) => (
-                    <tr key={stock.id}>
-                      <td>
-                        <label htmlFor={`shares:${stock.id}`} className="factor">
-                          {stock.name}
-                        </label>
-                      </td>
-                      <td className="num">
-                        <span className="field">
-                          <input
-                            id={`shares:${stock.id}`}
-                            name={`shares:${stock.id}`}
-                            type="number"
-                            min={0}
-                            step="any"
-                            inputMode="decimal"
-                            autoComplete="off"
-                            defaultValue={fieldNumber(holdings.get(stock.id))}
-                          />
-                          <span className="unit">St.</span>
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {shown.map(shareRow)}
                 </tbody>
               </table>
             </div>
+            {rest.length > 0 && (
+              <details className="more" open={shown.length === 0}>
+                <summary>Weitere Titel der Watchlist ({rest.length}), ohne Bestand und ohne Kaufvorschlag</summary>
+                <div className="scroll">
+                  <table>
+                    <tbody>{rest.map(shareRow)}</tbody>
+                  </table>
+                </div>
+              </details>
+            )}
             <div className="savebar">
               <button type="submit">Bestand speichern</button>
               <span className="meta">Titel, die hier fehlen, nimmst du im Datenvorrat auf die Watchlist.</span>
