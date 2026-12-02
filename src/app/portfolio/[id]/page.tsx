@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { wikifolioCredentials } from "../../../data/wikifolio.ts";
+import { syncsFromWikifolio, wikifolioCredentials } from "../../../data/wikifolio.ts";
 import { loadPortfolio } from "../../../valuation/portfolioRun.ts";
 import type { Share } from "../../../valuation/portfolioView.ts";
 import { deletePortfolio, saveHoldings, setPortfolioSelection, setPortfolioSource, startWikifolioSync } from "../../actions.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { stockPath } from "../../origin.ts";
 import { database, today } from "../../server.ts";
+import { SourceFields } from "../sourceFields.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -86,16 +87,32 @@ export default async function PortfolioPage(props: {
   const sells = view.rows.filter((r) => r.action === "verkaufen");
   const empty = holdings.size === 0 && portfolio.cashEur === 0 && portfolio.otherEur === 0;
   const unrated = view.rows.filter((r) => r.action === "bewerten").length;
-  const fromWikifolio = portfolio.wikifolio !== null;
-  const unmatched = fromWikifolio ? db.unmatchedPositions(portfolio.id) : [];
-  const tradable = fromWikifolio ? db.tradable(portfolio.id) : null;
-  const keysMissing = fromWikifolio && wikifolioCredentials(process.env) === null;
+  // Art des Portfolios: comdirect übernimmt auf Knopfdruck, wikifolio gleicht ab, sobald Symbol und Schlüssel da sind.
+  const fromWikifolio = syncsFromWikifolio(portfolio, process.env);
+  const isComdirect = portfolio.source === "comdirect";
+  const isWikifolio = portfolio.source === "wikifolio";
+  const unmatched = db.unmatchedPositions(portfolio.id);
+  const tradable = portfolio.wikifolio === null ? null : db.tradable(portfolio.id);
+  const keysMissing = isWikifolio && wikifolioCredentials(process.env) === null;
+  const knownDepots = db.comdirectDepots();
+  const depotName = knownDepots.find((d) => d.id === portfolio.comdirectDepotId)?.displayId;
+  const sourceText = isComdirect
+    ? `Depot bei der comdirect${depotName ? ` ${depotName}` : portfolio.comdirectDepotId ? "" : ", Depot wird beim ersten Abruf gewählt"}`
+    : isWikifolio
+      ? fromWikifolio
+        ? `Bestand aus wikifolio ${portfolio.wikifolio}, ${portfolio.syncedAt ? `abgeglichen am ${isoDate(portfolio.syncedAt.slice(0, 10))} um ${portfolio.syncedAt.slice(11, 16)} UTC` : "noch nicht abgeglichen"}${tradable ? `; Anlageuniversum vom ${isoDate(tradable.loadedAt.slice(0, 10))}` : ""}`
+        : `Wikifolio${portfolio.wikifolio ? ` ${portfolio.wikifolio}` : ""}, Bestand von Hand bis zum ersten Abgleich`
+      : "Bestand von Hand";
+  const heldRows = view.rows.filter((r) => r.shares > 0);
+  const newRows = view.rows.filter((r) => r.shares === 0);
 
   let finding: string;
   if (empty)
     finding = fromWikifolio
       ? "Noch kein Bestand aus wikifolio übernommen. Nach dem ersten Abgleich erscheinen hier die Vorschläge."
-      : "Noch kein Bestand eingetragen. Trag unten Stückzahlen und Barbestand ein oder übernimm sie aus der comdirect, dann erscheinen hier die Vorschläge.";
+      : isComdirect
+        ? "Noch kein Bestand übernommen. Übernimm ihn aus der comdirect oder trag ihn unten ein, dann erscheinen hier die Vorschläge."
+        : "Noch kein Bestand eingetragen. Trag unten Stückzahlen und Barbestand ein, dann erscheinen hier die Vorschläge.";
   else if (sells.length + buys.length === 0)
     finding =
       targetCount === 0
@@ -143,6 +160,44 @@ export default async function PortfolioPage(props: {
     </tr>
   );
 
+  const stockRow = (row: (typeof view.rows)[number]) => (
+    <tr key={row.id}>
+      <td>
+        <Link className="name" href={stockPath(row.id, here)}>
+          {names.get(row.id)}
+        </Link>
+        <small>{row.id}</small>
+      </td>
+      <td className="num">{row.shares > 0 ? euro(row.valueEur) : <span className="meta">–</span>}</td>
+      <td className="num">{percent(row.heldWeight)}</td>
+      <td className="num">{percent(row.targetWeight)}</td>
+      <td>
+        {row.action === "kaufen" && (
+          <span className="buy">
+            kaufen +{percent(row.change)}
+            {view.totalEur > 0 && <small>{euro(row.changeEur)}</small>}
+          </span>
+        )}
+        {row.action === "verkaufen" && (
+          <span className="sell">
+            verkaufen {percent(row.change)}
+            <small>{euro(-row.changeEur)}</small>
+          </span>
+        )}
+        {row.action === "halten" && <span className="meta">halten</span>}
+        {row.action === "bewerten" && (
+          <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
+            erst bewerten
+          </Link>
+        )}
+      </td>
+      <td>
+        {row.reason ?? ""}
+        {doubtful.has(row.id) && <small className="unsure">Zahlen prüfen: {doubtful.get(row.id)}</small>}
+      </td>
+    </tr>
+  );
+
   return (
     <>
       <Link className="crumb" href="/portfolio">
@@ -153,12 +208,9 @@ export default async function PortfolioPage(props: {
           <h1>{portfolio.name}</h1>
           <p className="finding">{finding}</p>
           <p className="meta">
-            {fromWikifolio
-              ? `Bestand aus wikifolio ${portfolio.wikifolio}, ${portfolio.syncedAt ? `abgeglichen am ${isoDate(portfolio.syncedAt.slice(0, 10))} um ${portfolio.syncedAt.slice(11, 16)} UTC` : "noch nicht abgeglichen"}${tradable ? `; Anlageuniversum vom ${isoDate(tradable.loadedAt.slice(0, 10))}` : ""} · `
-              : ""}
-            Profil {portfolio.profile} · Basislimit {percent(profile.baseLimit)} · Mindestposition {percent(profile.minPosition, 0)} · Hürde{" "}
-            {percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle {profile.swapThreshold * 100} Punkte · Auswahl{" "}
-            {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
+            {sourceText} · Profil {portfolio.profile} · Basislimit {percent(profile.baseLimit)} · Mindestposition{" "}
+            {percent(profile.minPosition, 0)} · Hürde {percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle{" "}
+            {profile.swapThreshold * 100} Punkte · Auswahl {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
           </p>
         </div>
         <div className="title-actions">
@@ -170,9 +222,11 @@ export default async function PortfolioPage(props: {
             </form>
           ) : (
             <>
-              <Link className="button quiet" href={`${here}/comdirect`}>
-                Aus comdirect übernehmen
-              </Link>
+              {isComdirect && (
+                <Link className="button quiet" href={`${here}/comdirect`}>
+                  Aus comdirect übernehmen
+                </Link>
+              )}
               <a className="button quiet" href="#bestand">
                 Bestand pflegen
               </a>
@@ -203,16 +257,12 @@ export default async function PortfolioPage(props: {
       )}
       {keysMissing && (
         <div className="notice">
-          Die Schlüssel für die wikifolio-API fehlen (WIKIFOLIO_CLIENT_API_KEY, WIKIFOLIO_USER_API_KEY). Bis sie eingetragen sind, bleibt
-          der letzte Stand stehen.
+          Die Schlüssel für die wikifolio-API fehlen (WIKIFOLIO_CLIENT_API_KEY, WIKIFOLIO_USER_API_KEY). Bis sie eingetragen sind, pflegst
+          du den Bestand unten von Hand.
         </div>
       )}
-      {unmatched.length > 0 && (
-        <div className="notice">
-          Im Wikifolio, aber keiner Aktie zugeordnet und deshalb zum Einstandswert unter sonstige Anlagen:{" "}
-          {unmatched.map((u) => `${u.isin} (${amount(u.quantity, 0)} St.)`).join(", ")}. Aktien nimmst du über ihre ISIN im{" "}
-          <Link href="/vorrat">Datenvorrat</Link> auf.
-        </div>
+      {isWikifolio && portfolio.wikifolio === null && (
+        <div className="notice">Noch kein Symbol des Wikifolios eingetragen; das geht unten unter „Art des Portfolios“.</div>
       )}
       {view.untradable.length > 0 && (
         <div className="notice">
@@ -279,43 +329,47 @@ export default async function PortfolioPage(props: {
                 </tr>
               </thead>
               <tbody>
-                {view.rows.map((row) => (
-                  <tr key={row.id}>
+                {heldRows.length + unmatched.length > 0 && (
+                  <tr className="group">
+                    <th colSpan={6}>Im Depot ({heldRows.length + unmatched.length})</th>
+                  </tr>
+                )}
+                {heldRows.map(stockRow)}
+                {unmatched.map((u) => (
+                  <tr key={u.isin}>
                     <td>
-                      <Link className="name" href={stockPath(row.id, here)}>
-                        {names.get(row.id)}
-                      </Link>
-                      <small>{row.id}</small>
+                      <span className="name">{u.name ?? u.isin}</span>
+                      <small>
+                        {u.name ? `${u.isin} · ` : ""}
+                        {amount(u.quantity, 0)} St.
+                      </small>
                     </td>
-                    <td className="num">{row.shares > 0 ? euro(row.valueEur) : <span className="meta">–</span>}</td>
-                    <td className="num">{percent(row.heldWeight)}</td>
-                    <td className="num">{percent(row.targetWeight)}</td>
-                    <td>
-                      {row.action === "kaufen" && (
-                        <span className="buy">
-                          kaufen +{percent(row.change)}
-                          {view.totalEur > 0 && <small>{euro(row.changeEur)}</small>}
-                        </span>
-                      )}
-                      {row.action === "verkaufen" && (
-                        <span className="sell">
-                          verkaufen {percent(row.change)}
-                          <small>{euro(-row.changeEur)}</small>
-                        </span>
-                      )}
-                      {row.action === "halten" && <span className="meta">halten</span>}
-                      {row.action === "bewerten" && (
-                        <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
-                          erst bewerten
-                        </Link>
-                      )}
+                    <td className="num">{u.valueEur === null ? <span className="meta">–</span> : euro(u.valueEur)}</td>
+                    <td className="num">{view.totalEur > 0 && u.valueEur !== null ? percent(u.valueEur / view.totalEur) : "–"}</td>
+                    <td className="num">
+                      <span className="meta">–</span>
                     </td>
                     <td>
-                      {row.reason ?? ""}
-                      {doubtful.has(row.id) && <small className="unsure">Zahlen prüfen: {doubtful.get(row.id)}</small>}
+                      <span className="meta">außerhalb</span>
+                    </td>
+                    <td>
+                      keiner Aktie zugeordnet (Fonds, ETF, Anleihe oder unbekannte ISIN); zählt als sonstige Anlage
+                      {u.isin.startsWith("WKN ") ? (
+                        ""
+                      ) : (
+                        <small>
+                          Eine Aktie nimmst du über ihre ISIN im <Link href="/vorrat">Datenvorrat</Link> auf.
+                        </small>
+                      )}
                     </td>
                   </tr>
                 ))}
+                {newRows.length > 0 && (
+                  <tr className="group">
+                    <th colSpan={6}>Neu ins Depot ({newRows.length})</th>
+                  </tr>
+                )}
+                {newRows.map(stockRow)}
               </tbody>
             </table>
           </div>
@@ -473,24 +527,23 @@ export default async function PortfolioPage(props: {
           )}
           <section className="card">
             <div className="card-head">
-              <h2>Bestandsquelle</h2>
+              <h2>Art des Portfolios</h2>
             </div>
             <form className="card-body" action={setPortfolioSource.bind(null, portfolio.id)}>
               <p className="meta" style={{ marginBottom: 12 }}>
-                Mit dem Symbol eines eigenen Wikifolios kommen Bargeld und Stückzahlen aus wikifolio (nachts und auf Knopfdruck), und
-                Kandidaten sind nur Titel aus seinem Anlageuniversum. Leer heißt: Bestand von Hand.
+                Ein Depot bei der comdirect übernimmt den Bestand auf Knopfdruck aus der Bank. Ein Wikifolio gleicht nachts ab, sobald
+                Symbol und Schlüssel da sind; Kandidaten sind dann nur Titel aus seinem Anlageuniversum. Bis dahin pflegst du beide auch von
+                Hand.
               </p>
-              <div className="row">
-                <input
-                  type="text"
-                  name="wikifolio"
-                  placeholder="z. B. WF0SHYSEL"
-                  aria-label="Symbol des Wikifolios"
-                  autoComplete="off"
-                  defaultValue={portfolio.wikifolio ?? ""}
-                />
-                <button type="submit">Speichern</button>
-              </div>
+              <SourceFields
+                source={portfolio.source}
+                depots={knownDepots}
+                depotId={portfolio.comdirectDepotId}
+                wikifolio={portfolio.wikifolio}
+              />
+              <button type="submit" style={{ marginTop: 12 }}>
+                Speichern
+              </button>
             </form>
           </section>
           <section className="card">

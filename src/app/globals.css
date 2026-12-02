@@ -923,6 +923,32 @@ details.more[open] > summary {
   font-weight: 600;
 }
 
+/* ---------- Portfolio: Art und Gruppen ---------- */
+.source-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.source-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.source-fields select,
+.source-fields input {
+  max-width: 100%;
+}
+tr.group th {
+  padding-top: 18px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  background: transparent;
+}
+
 /* ---------- Aktienseite: Reiter und Bestand ---------- */
 .tabs {
   display: flex;

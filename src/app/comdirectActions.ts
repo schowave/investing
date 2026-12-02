@@ -69,10 +69,10 @@ function vorgangOf(portfolioId: number, vorgangId: string): Vorgang {
 export async function startComdirect(portfolioId: number, form: FormData): Promise<void> {
   const portfolio = database().portfolio(portfolioId);
   if (!portfolio) redirect("/portfolio");
-  if (portfolio.wikifolio) {
+  if (portfolio.source !== "comdirect") {
     redirect(
       withQuery(`/portfolio/${portfolioId}`, {
-        fehler: "Der Bestand kommt aus wikifolio und lässt sich nicht aus der comdirect übernehmen.",
+        fehler: "Dieses Portfolio ist kein Depot bei der comdirect. Die Art stellst du unten unter „Art des Portfolios“ um.",
       }),
     );
   }

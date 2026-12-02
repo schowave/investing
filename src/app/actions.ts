@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { WikifolioSymbol } from "../data/wikifolio.ts";
+import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { judgeStock } from "../judgement/judge.ts";
@@ -68,6 +68,31 @@ const PortfolioForm = z.object({
   name: z.string().trim().min(1),
   profile: z.enum(["fokussiert", "global"]).catch("fokussiert"),
 });
+/** Art eines Portfolios mit seiner Verbindung: Depot bei der comdirect (leer: beim ersten Abruf wählen), Symbol des Wikifolios. */
+const SourceForm = z.object({
+  art: z.enum(["hand", "comdirect", "wikifolio"]).catch("hand"),
+  depot: z.string().trim().max(64),
+  wikifolio: z.union([z.literal(""), WikifolioSymbol]),
+});
+
+/** Liest Art, Depot und Symbol; ein Depot muss einer der bekannten sein. */
+function sourceOf(form: FormData, back: string) {
+  const parsed = SourceForm.safeParse({
+    art: form.get("art"),
+    depot: field(form.get("depot")),
+    wikifolio: field(form.get("wikifolio")),
+  });
+  if (!parsed.success) redirect(`${back}?fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültige Angaben.")}`);
+  const { art, depot, wikifolio } = parsed.data;
+  if (
+    depot !== "" &&
+    !database()
+      .comdirectDepots()
+      .some((d) => d.id === depot)
+  )
+    redirect(`${back}?fehler=${encodeURIComponent("Unbekanntes Depot.")}`);
+  return { art, link: { comdirectDepotId: depot || null, wikifolio: wikifolio || null } };
+}
 /** Nur Rücksprünge innerhalb der Anwendung, nie auf fremde Seiten. */
 const LocalPath = z.string().regex(/^\/(?![/\\])/);
 
@@ -105,7 +130,8 @@ export async function saveManualPrice(stockId: string, form: FormData): Promise<
 export async function createPortfolio(form: FormData): Promise<void> {
   const parsed = PortfolioForm.safeParse({ name: field(form.get("name")), profile: form.get("profile") });
   if (!parsed.success) redirect(`/portfolio?fehler=${encodeURIComponent("Bitte einen Namen angeben.")}`);
-  const id = database().createPortfolio(parsed.data.name, parsed.data.profile);
+  const { art, link } = sourceOf(form, "/portfolio");
+  const id = database().createPortfolio(parsed.data.name, parsed.data.profile, art, link);
   redirect(`/portfolio/${id}`);
 }
 
@@ -135,7 +161,7 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   const portfolio = db.portfolio(id);
   if (!portfolio) redirect("/portfolio");
   // Beim Wikifolio ist wikifolio die Quelle; von Hand geänderte Stückzahlen überschriebe der nächste Abgleich.
-  if (portfolio.wikifolio !== null)
+  if (syncsFromWikifolio(portfolio, process.env))
     redirect(`${page}?fehler=${encodeURIComponent("Der Bestand kommt aus wikifolio und lässt sich hier nicht ändern.")}`);
 
   const read = (name: string, label: string): number => {
@@ -156,22 +182,20 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   redirect(`${page}?gespeichert=1`);
 }
 
-const SourceForm = z.union([z.literal(""), WikifolioSymbol]);
-
 /**
- * Setzt die Bestandsquelle eines Portfolios: ein Wikifolio-Symbol (der Bestand kommt dann aus wikifolio) oder leer für
- * Pflege von Hand. Mit Symbol startet gleich ein Abgleich.
+ * Stellt die Art eines Portfolios um (von Hand, comdirect, wikifolio) samt Depot oder Symbol. Ein Wikifolio mit Symbol und
+ * Schlüsseln wird gleich abgeglichen.
  */
 export async function setPortfolioSource(id: number, form: FormData): Promise<void> {
   const page = `/portfolio/${id}`;
   const db = database();
   if (!db.portfolio(id)) redirect("/portfolio");
-  const parsed = SourceForm.safeParse(field(form.get("wikifolio")));
-  if (!parsed.success) redirect(`${page}?fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültiges Symbol.")}`);
-  const symbol = parsed.data === "" ? null : parsed.data;
-  db.setWikifolio(id, symbol);
+  const { art, link } = sourceOf(form, page);
+  db.setPortfolioSource(id, art, link);
   revalidatePath(page);
-  if (symbol === null) redirect(`${page}?gespeichert=1`);
+  revalidatePath("/portfolio");
+  const portfolio = db.portfolio(id)!;
+  if (!syncsFromWikifolio(portfolio, process.env)) redirect(`${page}?gespeichert=1`);
   enqueue("wikifolio", { portfolioId: id }, page);
 }
 

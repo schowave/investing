@@ -39,7 +39,7 @@ beforeEach(() => {
   db.setIsin("BAS.XETRA", "DE000BASF111");
   db.addStockIfMissing({ ...stock, id: "ALT.XETRA", name: "Alt AG" });
   db.setIsin("ALT.XETRA", "DE000ALT0001");
-  portfolio = db.createPortfolio("Depot", "fokussiert");
+  portfolio = db.createPortfolio("Depot", "fokussiert", "comdirect");
   db.setHolding(portfolio, "ALT.XETRA", 4);
   db.setCash(portfolio, 10);
   db.setOtherAssets(portfolio, 20);
@@ -74,10 +74,10 @@ describe("Abruf bei der comdirect", () => {
     // Bis zur Übernahme ändert sich nichts.
     expect(db.holdings(portfolio)).toEqual(new Map([["ALT.XETRA", 4]]));
 
-    // Ein Portfolio mit Bestandsquelle wikifolio nimmt keinen Bestand aus der comdirect an.
+    // Ein Portfolio, das kein comdirect-Depot ist, nimmt keinen Bestand aus der comdirect an.
     db.setWikifolio(portfolio, "WF0SHYSEL");
-    await expect(applyVorschau(db, vorgang)).rejects.toThrow("kommt aus wikifolio");
-    db.setWikifolio(portfolio, null);
+    await expect(applyVorschau(db, vorgang)).rejects.toThrow("kein Depot bei der comdirect");
+    db.setPortfolioSource(portfolio, "comdirect");
 
     expect(await applyVorschau(db, vorgang)).toEqual(["US0000000009"]);
     expect(db.holdings(portfolio)).toEqual(new Map([["BAS.XETRA", 12]]));

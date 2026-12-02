@@ -43,7 +43,7 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.addStockIfMissing({ ...stock, id: "BAS.XETRA", name: "BASF" });
   db.setIsin("BAS.XETRA", "DE000BASF111");
-  portfolio = db.createPortfolio("Depot", "fokussiert");
+  portfolio = db.createPortfolio("Depot", "fokussiert", "comdirect");
 });
 afterEach(() => {
   vi.unstubAllEnvs();

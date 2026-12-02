@@ -46,6 +46,7 @@ const form = (fields: Record<string, string>) => {
 const london = { ...stock, id: "IMB.LSE", priceCurrency: "GBP", reportingCurrency: "GBP", priceDivisor: 100 };
 
 beforeEach(() => {
+  vi.unstubAllEnvs();
   db = new Database(":memory:");
   db.addStockIfMissing(london);
 });
@@ -227,20 +228,45 @@ describe("Server Actions", () => {
   it("setzt die Bestandsquelle wikifolio, gleicht gleich ab und sperrt die Pflege von Hand", async () => {
     const id = db.createPortfolio("Wikifolio", "fokussiert");
     const page = `/portfolio/${id}`;
-    await expect(setPortfolioSource(id, form({ wikifolio: "wf0shysel" }))).rejects.toThrow(`redirect:${page}?lauf=1`);
+    // Ohne Schlüssel bleibt ein Wikifolio von Hand pflegbar und wird nicht abgeglichen.
+    await expect(setPortfolioSource(id, form({ art: "wikifolio", wikifolio: "wf0shysel" }))).rejects.toThrow(
+      `redirect:${page}?gespeichert=1`,
+    );
+    expect(db.portfolio(id)).toMatchObject({ source: "wikifolio", wikifolio: "WF0SHYSEL" });
+    await expect(saveHoldings(id, form({ cash: "5" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
+    vi.stubEnv("WIKIFOLIO_CLIENT_API_KEY", "c");
+    vi.stubEnv("WIKIFOLIO_USER_API_KEY", "u");
+    await expect(setPortfolioSource(id, form({ art: "wikifolio", wikifolio: "wf0shysel" }))).rejects.toThrow(`redirect:${page}?lauf=1`);
     expect(db.portfolio(id)!.wikifolio).toBe("WF0SHYSEL");
     expect(db.job(1)!).toMatchObject({ kind: "wikifolio", args: { portfolioId: id, reloadUniverse: false } });
 
-    await expect(saveHoldings(id, form({ cash: "5" }))).rejects.toThrow(/fehler=Der%20Bestand%20kommt%20aus%20wikifolio/);
-    expect(db.portfolio(id)!.cashEur).toBe(0);
+    // Mit Schlüsseln kommt der Bestand aus wikifolio; von Hand gesetzte 5 € bleiben, bis der Abgleich sie ersetzt.
+    await expect(saveHoldings(id, form({ cash: "7" }))).rejects.toThrow(/fehler=Der%20Bestand%20kommt%20aus%20wikifolio/);
+    expect(db.portfolio(id)!.cashEur).toBe(5);
 
     await expect(startWikifolioSync(id)).rejects.toThrow(`redirect:${page}?lauf=`);
-    await expect(setPortfolioSource(id, form({ wikifolio: "kein symbol" }))).rejects.toThrow(/fehler=Symbol%20des%20Wikifolios/);
+    await expect(setPortfolioSource(id, form({ art: "wikifolio", wikifolio: "kein symbol" }))).rejects.toThrow(
+      /fehler=Symbol%20des%20Wikifolios/,
+    );
     expect(db.portfolio(id)!.wikifolio).toBe("WF0SHYSEL");
 
-    await expect(setPortfolioSource(id, form({ wikifolio: "" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
-    expect(db.portfolio(id)!.wikifolio).toBeNull();
+    await expect(setPortfolioSource(id, form({ art: "hand", wikifolio: "WF0SHYSEL" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
+    expect(db.portfolio(id)).toMatchObject({ source: "hand", wikifolio: null });
     await expect(setPortfolioSource(999, form({ wikifolio: "" }))).rejects.toThrow("redirect:/portfolio");
+  });
+
+  it("legt Portfolios mit Art und bekanntem Depot an und stellt die Art um", async () => {
+    db.rememberComdirectDepots([{ id: "D1", displayId: "123" }], "2026-12-02T05:00:00Z");
+    await expect(createPortfolio(form({ name: "Depot", art: "comdirect", depot: "D1" }))).rejects.toThrow("redirect:/portfolio/1");
+    expect(db.portfolio(1)).toMatchObject({ source: "comdirect", comdirectDepotId: "D1", wikifolio: null });
+    await expect(createPortfolio(form({ name: "Depot", art: "comdirect", depot: "FREMD" }))).rejects.toThrow(/fehler=Unbekanntes%20Depot/);
+    await expect(createPortfolio(form({ name: "WF", art: "wikifolio", wikifolio: "wf0abc", depot: "D1" }))).rejects.toThrow(
+      "redirect:/portfolio/2",
+    );
+    expect(db.portfolio(2)).toMatchObject({ source: "wikifolio", wikifolio: "WF0ABC", comdirectDepotId: null });
+    await expect(setPortfolioSource(1, form({ art: "comdirect", depot: "" }))).rejects.toThrow("redirect:/portfolio/1?gespeichert=1");
+    expect(db.portfolio(1)!.comdirectDepotId).toBe("D1");
+    expect(db.comdirectDepots()).toEqual([{ id: "D1", displayId: "123" }]);
   });
 
   it("liest ISINs und Symbole aus dem Textfeld", async () => {

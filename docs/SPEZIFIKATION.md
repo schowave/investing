@@ -209,11 +209,13 @@ Regeln:
   automatisch abrufen; die Portfolio-Tabelle wird kopiert und als Textdatei übergeben.
 - **CSV:** Jede Kennzahl kann per CSV eingetragen und korrigiert werden (`pnpm run import:fundamentals`; bereinigte Gewinne,
   Titel ohne Anbieterdaten).
-- **Ist-Positionen:** je Portfolio aus einer Bestandsquelle: von Hand, aus dem Depot bei der comdirect (Abschnitt 6.1) oder aus
-  wikifolio. Jede Aktie trägt dazu ihre ISIN aus den Stammdaten des Anbieters oder aus der Aufnahme über die ISIN.
+- **Ist-Positionen:** je Portfolio nach seiner Art, die beim Anlegen gewählt und später umgestellt wird: Depot bei der comdirect
+  (Übernahme auf Knopfdruck, Abschnitt 6.1; Depot aus den Depots, die ein Abruf schon gesehen hat, oder beim ersten Abruf
+  gewählt), eigenes Wikifolio (Abgleich, sobald Symbol und Schlüssel da sind; bis dahin von Hand) oder von Hand. Von Hand
+  pflegbar ist jedes Portfolio, das nicht gerade aus wikifolio abgleicht. Jede Aktie trägt dazu ihre ISIN aus den Stammdaten des Anbieters oder aus der Aufnahme über die ISIN.
 - **wikifolio:** Ein eigenes Wikifolio wird über die offizielle Trading-API angebunden (`src/data/wikifolio.ts`, ADR 0002); die
   Schlüssel (`WIKIFOLIO_CLIENT_API_KEY`, `WIKIFOLIO_USER_API_KEY`) gibt wikifolio nach schriftlicher Zustimmung aus. Das Symbol
-  steht am Portfolio; solange es gesetzt ist, lässt sich der Bestand weder von Hand noch aus der comdirect ändern. Der Abgleich
+  steht am Portfolio; solange es mit Schlüsseln abgleicht, lässt sich der Bestand nicht von Hand ändern, aus der comdirect nie. Der Abgleich
   (`src/jobs/wikifolio.ts`) übernimmt Bargeld und Stückzahlen und ordnet Positionen über die ISIN zu, bei mehreren Notizen nach
   derselben Reihenfolge wie die comdirect (6.1). Positionen ohne passende Aktie stehen mit ihrem Einstandswert unter sonstige
   Anlagen und werden auf der Portfolioseite genannt; aufgenommen werden sie von Hand über den Datenvorrat. Das Anlageuniversum
@@ -369,7 +371,9 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   aufnehmen“, nicht auf die Watchlist) und zählen bis dahin mit ihrem Kurswert laut Bank zu den sonstigen Anlagen; der nächste
   Abruf ordnet sie richtig zu. Eine ISIN, deren Aufnahme angestoßen war und keine Notiz brachte, stößt er 30 Tage lang nicht
   erneut an. Fonds, ETF, Anleihen, Zertifikate
-  und alles andere, was keine Aktie ist, zählen immer mit dem Kurswert laut Bank zu den sonstigen Anlagen.
+  und alles andere, was keine Aktie ist, zählen immer mit dem Kurswert laut Bank zu den sonstigen Anlagen. Jede dieser Positionen
+  wird mit Name, ISIN (ohne ISIN die WKN), Stückzahl und Kurswert gespeichert und steht in „Ist gegen Ziel“ unter „Im Depot“;
+  Titel des Zielportfolios ohne Bestand stehen getrennt darunter unter „Neu ins Depot“.
 - **Barbestand:** der Saldo des Verrechnungskontos, das zum Depot gehört. Tagesgeld und andere Konten zählen nicht.
 - **Vorschau:** je Position alte und neue Stückzahl, neue und weggefallene Positionen, Barbestand und sonstige Anlagen alt und
   neu. Die Übernahme ersetzt den ganzen Bestand; zurück geht es von Hand oder über den Tagesstand. Meldet die Bank mehr

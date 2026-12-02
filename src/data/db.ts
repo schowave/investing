@@ -69,17 +69,21 @@ export interface Price {
 
 export type ProfileName = "fokussiert" | "global";
 
+/** Art eines Portfolios und damit Herkunft seines Bestands. */
+export type PortfolioSource = "hand" | "comdirect" | "wikifolio";
+
 export interface Portfolio {
   id: number;
   name: string;
   profile: ProfileName;
+  source: PortfolioSource;
   /** Barbestand in Euro. */
   cashEur: number;
   /** Wert der Anlagen, die die Strategie nicht bewertet (Fonds, Anleihen, ETF), in Euro. */
   otherEur: number;
   /** Depot bei der comdirect, aus dem der Bestand übernommen wird. */
   comdirectDepotId: string | null;
-  /** Symbol des eigenen Wikifolios; gesetzt heißt Bestandsquelle wikifolio, `null` heißt von Hand. */
+  /** Symbol des eigenen Wikifolios (nur bei `source` "wikifolio"); `null`, solange keins eingetragen ist. */
   wikifolio: string | null;
   /** Letzter erfolgreicher Abgleich mit wikifolio (ISO-Zeitpunkt). */
   syncedAt: string | null;
@@ -87,11 +91,14 @@ export interface Portfolio {
   selection: PortfolioSelection;
 }
 
-/** Position eines Wikifolios ohne passende Aktie in der Datenbank. */
+/** Position eines Wikifolios oder comdirect-Depots ohne passende Aktie in der Datenbank. */
 export interface UnmatchedPosition {
+  /** ISIN; ohne ISIN „WKN <wkn>“. */
   isin: string;
+  /** Name laut Bank; wikifolio nennt keinen. */
+  name?: string | null;
   quantity: number;
-  /** Einstandswert in Euro; `null`, wenn wikifolio keinen Kaufkurs nennt. */
+  /** Wert in Euro (wikifolio: Einstand, comdirect: Kurswert); `null`, wenn keiner genannt ist. */
   valueEur: number | null;
 }
 
@@ -316,6 +323,7 @@ function toPortfolio(r: PortfolioRow): Portfolio {
     id: r.id,
     name: r.name,
     profile: r.profile === "global" ? "global" : "fokussiert",
+    source: r.source === "comdirect" || r.source === "wikifolio" ? r.source : "hand",
     cashEur: r.cashEur,
     otherEur: r.otherEur,
     comdirectDepotId: r.comdirectDepotId,
@@ -418,8 +426,72 @@ export class Database {
       .map((r) => ({ stock: toStock(r.stock), fiscalYears: Number(r.fiscalYears) }));
   }
 
-  createPortfolio(name: string, profile: ProfileName): number {
-    return this.#db.insert(t.portfolios).values({ name, profile }).returning({ id: t.portfolios.id }).get().id;
+  /** Legt ein Portfolio an; bei der comdirect optional mit Depot, bei wikifolio optional mit Symbol. */
+  createPortfolio(
+    name: string,
+    profile: ProfileName,
+    source: PortfolioSource = "hand",
+    link: { comdirectDepotId?: string | null; wikifolio?: string | null } = {},
+  ): number {
+    return this.#db
+      .insert(t.portfolios)
+      .values({
+        name,
+        profile,
+        source,
+        comdirectDepotId: source === "comdirect" ? (link.comdirectDepotId ?? null) : null,
+        wikifolio: source === "wikifolio" ? (link.wikifolio ?? null) : null,
+      })
+      .returning({ id: t.portfolios.id })
+      .get().id;
+  }
+
+  /**
+   * Ändert die Art eines Portfolios. Verbindungen der anderen Arten fallen weg (Depot, Symbol, Abgleich, Anlageuniversum);
+   * der Bestand bleibt, bis die neue Quelle ihn ersetzt.
+   */
+  setPortfolioSource(
+    portfolioId: number,
+    source: PortfolioSource,
+    link: { comdirectDepotId?: string | null; wikifolio?: string | null } = {},
+  ): void {
+    const before = this.portfolio(portfolioId);
+    const wikifolio = source === "wikifolio" ? (link.wikifolio ?? null) : null;
+    this.#db.transaction((tx) => {
+      tx.update(t.portfolios)
+        .set({
+          source,
+          comdirectDepotId: source === "comdirect" ? (link.comdirectDepotId ?? before?.comdirectDepotId ?? null) : null,
+          wikifolio,
+          ...(before?.wikifolio !== wikifolio ? { syncedAt: null } : {}),
+        })
+        .where(eq(t.portfolios.id, portfolioId))
+        .run();
+      if (before?.source !== source) tx.delete(t.unmatchedPositions).where(eq(t.unmatchedPositions.portfolioId, portfolioId)).run();
+      if (before?.wikifolio !== wikifolio) {
+        tx.delete(t.tradableStocks).where(eq(t.tradableStocks.portfolioId, portfolioId)).run();
+        tx.delete(t.tradableLoaded).where(eq(t.tradableLoaded.portfolioId, portfolioId)).run();
+      }
+    });
+  }
+
+  /** Merkt sich Depots, die ein Abruf bei der comdirect gesehen hat. */
+  rememberComdirectDepots(depots: readonly { id: string; displayId: string }[], seenAt: string): void {
+    for (const depot of depots)
+      this.#db
+        .insert(t.comdirectDepots)
+        .values({ depotId: depot.id, displayId: depot.displayId, seenAt })
+        .onConflictDoUpdate({ target: t.comdirectDepots.depotId, set: { displayId: depot.displayId, seenAt } })
+        .run();
+  }
+
+  /** Bekannte Depots bei der comdirect, nach Depotnummer. */
+  comdirectDepots(): { id: string; displayId: string }[] {
+    return this.#db
+      .select({ id: t.comdirectDepots.depotId, displayId: t.comdirectDepots.displayId })
+      .from(t.comdirectDepots)
+      .orderBy(t.comdirectDepots.displayId)
+      .all();
   }
 
   portfolios(): Portfolio[] {
@@ -459,14 +531,9 @@ export class Database {
       .run();
   }
 
-  /** Setzt die Bestandsquelle: ein Wikifolio-Symbol oder `null` für Pflege von Hand. Ein Wechsel vergisst den letzten Abgleich. */
+  /** Kurzform: mit Symbol ein Wikifolio, ohne ein Portfolio von Hand (siehe `setPortfolioSource`). */
   setWikifolio(portfolioId: number, symbol: string | null): void {
-    this.#db.transaction((tx) => {
-      tx.update(t.portfolios).set({ wikifolio: symbol, syncedAt: null }).where(eq(t.portfolios.id, portfolioId)).run();
-      tx.delete(t.unmatchedPositions).where(eq(t.unmatchedPositions.portfolioId, portfolioId)).run();
-      tx.delete(t.tradableStocks).where(eq(t.tradableStocks.portfolioId, portfolioId)).run();
-      tx.delete(t.tradableLoaded).where(eq(t.tradableLoaded.portfolioId, portfolioId)).run();
-    });
+    this.setPortfolioSource(portfolioId, symbol ? "wikifolio" : "hand", { wikifolio: symbol });
   }
 
   /**
@@ -494,7 +561,12 @@ export class Database {
 
   unmatchedPositions(portfolioId: number): UnmatchedPosition[] {
     return this.#db
-      .select({ isin: t.unmatchedPositions.isin, quantity: t.unmatchedPositions.quantity, valueEur: t.unmatchedPositions.valueEur })
+      .select({
+        isin: t.unmatchedPositions.isin,
+        name: t.unmatchedPositions.name,
+        quantity: t.unmatchedPositions.quantity,
+        valueEur: t.unmatchedPositions.valueEur,
+      })
       .from(t.unmatchedPositions)
       .where(eq(t.unmatchedPositions.portfolioId, portfolioId))
       .orderBy(t.unmatchedPositions.isin)
@@ -1361,11 +1433,32 @@ export class Database {
   }
 
   /**
-   * Ersetzt den ganzen Bestand eines Portfolios in einem Schritt: Barbestand, sonstige Anlagen und Stückzahlen. Positionen,
-   * die nicht in `shares` stehen, fallen weg.
+   * Ersetzt den ganzen Bestand eines Portfolios in einem Schritt: Barbestand, sonstige Anlagen, Stückzahlen und die Positionen
+   * ohne zugeordnete Aktie. Was nicht übergeben wird, fällt weg.
    */
-  replaceHoldings(portfolioId: number, bestand: { cashEur: number; otherEur: number; shares: ReadonlyMap<string, number> }): void {
+  replaceHoldings(
+    portfolioId: number,
+    bestand: { cashEur: number; otherEur: number; shares: ReadonlyMap<string, number>; unmatched?: readonly UnmatchedPosition[] },
+  ): void {
     this.#db.transaction((tx) => {
+      tx.delete(t.unmatchedPositions).where(eq(t.unmatchedPositions.portfolioId, portfolioId)).run();
+      // Dieselbe Kennung zweimal (zwei Lagerstellen einer Anleihe) wird zusammengezählt.
+      const merged = new Map<string, UnmatchedPosition>();
+      for (const position of bestand.unmatched ?? []) {
+        const known = merged.get(position.isin);
+        merged.set(position.isin, {
+          ...position,
+          quantity: (known?.quantity ?? 0) + position.quantity,
+          valueEur:
+            known && known.valueEur !== null && position.valueEur !== null
+              ? known.valueEur + position.valueEur
+              : (position.valueEur ?? known?.valueEur ?? null),
+        });
+      }
+      for (const position of merged.values())
+        tx.insert(t.unmatchedPositions)
+          .values({ portfolioId, ...position })
+          .run();
       tx.update(t.portfolios).set({ cashEur: bestand.cashEur, otherEur: bestand.otherEur }).where(eq(t.portfolios.id, portfolioId)).run();
       tx.delete(t.holdings).where(eq(t.holdings.portfolioId, portfolioId)).run();
       for (const [stockId, shares] of bestand.shares) {

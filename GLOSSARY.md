@@ -28,21 +28,22 @@ _Avoid_: Konto
 Ein Portfolio bei einer Bank, dessen Bestand von Hand gepflegt oder auf Knopfdruck aus der Bank übernommen wird (heute: das Depot bei der comdirect).
 
 **Eigenes Wikifolio**:
-Ein Portfolio, das als Wikifolio des Nutzers bei wikifolio.com geführt wird; wikifolio ist dort die Bestandsquelle.
+Ein Portfolio, das als Wikifolio des Nutzers bei wikifolio.com geführt wird; seine Art des Portfolios ist _eigenes Wikifolio_.
 _Avoid_: Wikifolio (ohne Zusatz)
 
 **Vorbild-Wikifolios**:
 Die Wikifolios des Buchautors, die nur als Referenz für Profile und Strategie dienen und nicht verwaltet werden.
 _Avoid_: Wikifolio (ohne Zusatz)
 
-**Bestandsquelle**:
-Woher ein Portfolio seine Ist-Positionen bezieht: _von Hand_ (auch per Übernahme aus der comdirect) oder _wikifolio_ (laufender Abgleich, Pflege von Hand gesperrt).
+**Art des Portfolios**:
+Woher ein Portfolio seine Ist-Positionen bezieht, gewählt beim Anlegen: _Depot bei der comdirect_ (Übernahme auf Knopfdruck), _eigenes Wikifolio_ (Abgleich, sobald Symbol und Schlüssel da sind) oder _von Hand_.
+_Avoid_: Bestandsquelle, Typ
 
 **Profil**:
 Der Regelsatz eines Portfolios für Positionsgrößen und Tausch: _fokussiert_ (etwa 6 bis 12 Titel) oder _global_ (etwa 20 bis 25).
 
 **Handelbar**:
-Ein Titel ist in einem Portfolio handelbar, wenn seine Bestandsquelle ihn kaufen kann; bei einem Eigenen Wikifolio entscheidet dessen Anlageuniversum.
+Ein Titel ist in einem Portfolio handelbar, wenn es ihn nach seiner Art des Portfolios kaufen kann; bei einem Eigenen Wikifolio entscheidet dessen Anlageuniversum.
 
 ## Handeln
 

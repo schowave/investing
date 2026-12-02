@@ -187,6 +187,7 @@ async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: D
 async function afterActivation(db: Database, vorgang: Vorgang, deps: AbrufDeps): Promise<void> {
   const list = await depots(deps.config, sessionOf(vorgang), deps.fetchFn, clock(deps));
   if (list.length === 0) throw new ComdirectError("Unter diesem Zugang gibt es kein Depot.");
+  db.rememberComdirectDepots(list, new Date(clock(deps)).toISOString());
   const remembered = list.find((d) => d.id === db.portfolio(vorgang.portfolioId)?.comdirectDepotId);
   const depot = remembered ?? (list.length === 1 ? list[0]! : null);
   vorgang.state = depot ? await loadVorschau(db, vorgang, depot, list, deps) : { step: "depot", depots: list };
@@ -260,10 +261,15 @@ export async function applyVorschau(db: Database, vorgang: Vorgang): Promise<str
     if (vorgang.state.step !== "vorschau") throw new ComdirectError("Es gibt noch keine Vorschau zum Übernehmen.");
     const { preview, depot, stand } = vorgang.state;
     if (!stand.complete) throw new ComdirectError("Die Bank hat nicht alle Positionen geliefert; übernommen wird nichts.");
-    if (db.portfolio(vorgang.portfolioId)?.wikifolio) {
-      throw new ComdirectError("Der Bestand dieses Portfolios kommt aus wikifolio; übernommen wird nichts.");
+    if (db.portfolio(vorgang.portfolioId)?.source !== "comdirect") {
+      throw new ComdirectError("Dieses Portfolio ist kein Depot bei der comdirect; übernommen wird nichts.");
     }
-    db.replaceHoldings(vorgang.portfolioId, { cashEur: preview.cash.after, otherEur: preview.other.after, shares: preview.shares });
+    db.replaceHoldings(vorgang.portfolioId, {
+      cashEur: preview.cash.after,
+      otherEur: preview.other.after,
+      shares: preview.shares,
+      unmatched: preview.others.map((o) => ({ isin: o.isin ?? `WKN ${o.wkn}`, name: o.name, quantity: o.quantity, valueEur: o.valueEur })),
+    });
     db.setComdirectDepot(vorgang.portfolioId, depot.id);
     closeVorgang(vorgang);
     return preview.missingIsins;

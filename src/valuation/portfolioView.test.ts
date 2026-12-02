@@ -127,6 +127,27 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
     db.setWatched("BATS.LSE", true);
     expect(db.stocks()).toHaveLength(2);
 
+    // Positionen ohne Aktie: dieselbe Kennung aus zwei Lagerstellen zusammengezählt, ohne Wert bleibt der bekannte.
+    const depot = db.createPortfolio("Bank", "global", "comdirect");
+    db.replaceHoldings(depot, {
+      cashEur: 0,
+      otherEur: 0,
+      shares: new Map(),
+      unmatched: [
+        { isin: "IE00B4L5Y983", name: "ETF", quantity: 2, valueEur: 200 },
+        { isin: "IE00B4L5Y983", name: "ETF", quantity: 3, valueEur: 300 },
+        { isin: "WKN 123456", name: "Anleihe", quantity: 1000, valueEur: null },
+        { isin: "WKN 123456", name: "Anleihe", quantity: 1000, valueEur: 990 },
+      ],
+    });
+    expect(db.unmatchedPositions(depot)).toEqual([
+      { isin: "IE00B4L5Y983", name: "ETF", quantity: 5, valueEur: 500 },
+      { isin: "WKN 123456", name: "Anleihe", quantity: 2000, valueEur: 990 },
+    ]);
+    db.replaceHoldings(depot, { cashEur: 0, otherEur: 0, shares: new Map() });
+    expect(db.unmatchedPositions(depot)).toEqual([]);
+    db.deletePortfolio(depot);
+
     db.saveManualPrice("IMB.LSE", "2026-11-19", 28.5);
     expect(db.latestPrice("IMB.LSE")).toEqual({ date: "2026-11-19", close: 28.5 });
 
@@ -140,6 +161,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
       id,
       name: "Depot",
       profile: "global",
+      source: "hand",
       cashEur: 2500,
       otherEur: 800,
       comdirectDepotId: null,

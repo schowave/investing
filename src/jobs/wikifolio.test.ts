@@ -100,7 +100,7 @@ describe("Wikifolio abgleichen", () => {
     expect(result).toEqual({ summary: "1 von 1 Wikifolios abgeglichen", ok: true });
     expect(db.holdings(id)).toEqual(new Map([["IMB.LSE", 300]]));
     expect(db.portfolio(id)).toMatchObject({ cashEur: 5000, otherEur: 800, syncedAt: "2026-11-24T06:00:00.000Z" });
-    expect(db.unmatchedPositions(id)).toEqual([{ isin: ETF, quantity: 10, valueEur: 800 }]);
+    expect(db.unmatchedPositions(id)).toEqual([{ isin: ETF, name: null, quantity: 10, valueEur: 800 }]);
     expect(db.tradable(id)).toEqual({
       stockIds: new Set(["IMB.LSE", "IMB.XETRA", "BATS.LSE"]),
       loadedAt: "2026-11-24T06:00:00.000Z",

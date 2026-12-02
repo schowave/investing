@@ -33,6 +33,7 @@ interface OtherRow {
   name: string;
   isin: string | null;
   wkn: string;
+  quantity: number;
   valueEur: number | null;
   /** `true`: eine Aktie, die über die ISIN aufgenommen wird und beim nächsten Abruf in den Bestand geht. */
   pendingImport: boolean;
@@ -109,7 +110,15 @@ export function previewBestand(
     if (position.kind === "aktie" && position.isin === null)
       warnings.push(`${position.name} (WKN ${position.wkn}): Aktie ohne ISIN, zählt als sonstige Anlage.`);
     if (position.valueEur === null) warnings.push(`${position.name} (WKN ${position.wkn}): kein Kurswert in Euro, zählt mit 0.`);
-    others.push({ name: position.name, isin: position.isin, wkn: position.wkn, valueEur: position.valueEur, pendingImport, notFound });
+    others.push({
+      name: position.name,
+      isin: position.isin,
+      wkn: position.wkn,
+      quantity: position.quantity,
+      valueEur: position.valueEur,
+      pendingImport,
+      notFound,
+    });
   }
 
   const ids = new Set([...current.shares.keys(), ...shares.keys()]);

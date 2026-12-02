@@ -20,6 +20,17 @@ export function wikifolioCredentials(env: Record<string, string | undefined>): W
   return clientApiKey && userApiKey ? { clientApiKey, userApiKey } : null;
 }
 
+/**
+ * Kommt der Bestand dieses Portfolios aus wikifolio? Nur mit Symbol und Schlüsseln; bis dahin wird ein Wikifolio von Hand
+ * gepflegt.
+ */
+export function syncsFromWikifolio(
+  portfolio: { source: string; wikifolio: string | null },
+  env: Record<string, string | undefined>,
+): boolean {
+  return portfolio.source === "wikifolio" && portfolio.wikifolio !== null && wikifolioCredentials(env) !== null;
+}
+
 /** Symbol eines Wikifolios, wie wikifolio es vergibt (z. B. WFSHYSEL); Groß- und Kleinschreibung egal. */
 export const WikifolioSymbol = z
   .string()

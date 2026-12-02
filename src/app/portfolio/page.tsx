@@ -3,6 +3,7 @@ import { loadPortfolio } from "../../valuation/portfolioRun.ts";
 import { createPortfolio } from "../actions.ts";
 import { amount } from "../format.ts";
 import { database, today } from "../server.ts";
+import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
               <thead>
                 <tr>
                   <th>Portfolio</th>
+                  <th>Art</th>
                   <th>Profil</th>
                   <th className="num">Wert</th>
                   <th className="num">Positionen</th>
@@ -48,6 +50,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                           {portfolio.name}
                         </Link>
                       </td>
+                      <td>{SOURCE_LABELS[portfolio.source]}</td>
                       <td>{portfolio.profile}</td>
                       <td className="num">{amount(view.totalEur, 0)} €</td>
                       <td className="num">{holdings.size}</td>
@@ -72,6 +75,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
             <option value="fokussiert">fokussiert</option>
             <option value="global">global</option>
           </select>
+          <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} />
           <button type="submit">Anlegen</button>
         </form>
       </section>
