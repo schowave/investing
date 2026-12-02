@@ -589,6 +589,10 @@ table.plain td.num {
   padding: 28px var(--pad);
   color: var(--muted);
 }
+.buy,
+.sell {
+  white-space: nowrap;
+}
 .buy {
   color: var(--data);
   font-weight: 500;
@@ -947,7 +951,7 @@ details.more[open] > summary {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 20px;
-  margin: 0 0 var(--gap);
+  margin: var(--gap) 0;
   padding: 10px 16px;
   background: var(--surface);
   border: 1px solid var(--border);

@@ -144,6 +144,17 @@ export interface DividendYear {
 }
 
 /**
+ * Währung der Dividendenreihe: die Kurswährung, wenn darin gezahlt wurde, sonst die häufigste Währung der Zahlungen (bei
+ * Hinterlegungsscheinen meldet der Anbieter die Dividende oft in der Heimatwährung). `null` ohne Zahlungen.
+ */
+export function dividendCurrency(payments: readonly { currency: string }[], priceCurrency: string): string | null {
+  if (payments.some((p) => p.currency === priceCurrency)) return priceCurrency;
+  const counts = new Map<string, number>();
+  for (const p of payments) counts.set(p.currency, (counts.get(p.currency) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/**
  * Dividenden je Kalenderjahr in einer Währung (Zahlungen in anderen Währungen fallen weg, sonst stimmen die Summen nicht).
  * Jahre ohne Zahlung zwischen der ersten und der letzten bleiben mit 0 stehen, damit Kürzungen sichtbar sind.
  */

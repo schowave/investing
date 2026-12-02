@@ -42,7 +42,7 @@ import { stockpileNeighbours } from "../../vorrat/filter.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
 import { guideFor } from "./guide.ts";
 import { LivePreview } from "./livePreview.tsx";
-import { type Curve, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -222,6 +222,7 @@ export default async function StockPage(props: {
   const withJev = withSuggestions(v, Object.fromEntries(judged.map((factorId) => [`risk.${factorId}`, jevFor(`risk.${factorId}`)?.value])));
   const preview = {
     formId: "urteil",
+    formHref: `${link({ ansicht: "bewertung" })}#urteil`,
     proposals: proposals.values,
     price: v.price,
     inflationGap: v.inflationGap,
@@ -272,7 +273,7 @@ export default async function StockPage(props: {
         {reasons.map((reason, index) => (
           <Fragment key={reason.key}>
             {index > 0 && "; "}
-            {reason.anchor ? <a href={reason.anchor}>{reason.text}</a> : reason.text}
+            {reason.anchor ? <Link href={link({ ansicht: "bewertung" }) + reason.anchor}>{reason.text}</Link> : reason.text}
           </Fragment>
         ))}
         {reasons.length === 0 && "Eingaben ohne Lösung"}
@@ -431,7 +432,7 @@ export default async function StockPage(props: {
                 href={stockPath(previous.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
                 title={previous.name}
               >
-                ← Vorheriger {listName}
+                ← Vorheriger<span className="wide-only"> {listName}</span>
               </Link>
             )}
             {following && (
@@ -440,7 +441,7 @@ export default async function StockPage(props: {
                 href={stockPath(following.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
                 title={following.name}
               >
-                Nächster {listName} →
+                Nächster<span className="wide-only"> {listName}</span> →
               </Link>
             )}
           </span>
@@ -519,7 +520,7 @@ export default async function StockPage(props: {
               scaleMax={scaleFor([v.returns.optimistic], hurdle)}
             />
           )}
-          {v.payoutRatio && (
+          {tab === "bewertung" && v.payoutRatio && (
             <span className="sub">
               Ausschüttungsquote steigt in der Rechnung von {percent(v.payoutRatio.now, 0)} auf {percent(v.payoutRatio.terminal, 0)}, wenn
               das Wachstum abflacht
@@ -566,7 +567,7 @@ export default async function StockPage(props: {
           {held.map((h) => (
             <span key={h.portfolio.id}>
               <Link href={`/portfolio/${h.portfolio.id}`}>{h.portfolio.name}</Link>:{" "}
-              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St., ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
+              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St. · Ist ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
               {` · Ziel ${percent(h.row.targetWeight, 1)}`}
               {h.row.action ? ` · ${h.row.action}` : ""}
             </span>
@@ -587,6 +588,7 @@ export default async function StockPage(props: {
         <>
           <PriceSection stock={stock} market={market} period={period} curve={curve} link={link} reference={reference} hurdle={hurdle} />
           <div className="halves">
+            <DividendSection stock={stock} market={market} />
             {v.price !== null && payoutLevel !== undefined && growth !== undefined && (
               <section className="card">
                 <div className="card-head">
@@ -616,38 +618,30 @@ export default async function StockPage(props: {
                 </div>
               </section>
             )}
-
-            {proposals.notes.length > 0 && (
-              <section className="card">
-                <div className="card-head">
-                  <h2>Hinweise</h2>
-                </div>
-                <div className="card-body">
-                  <ul className="notes">
-                    {proposals.notes.map((note) => (
-                      <li key={note}>{note}</li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-
-            <section className="card">
-              <div className="card-head">
-                <h2>Bewertung</h2>
-                <Link className="crumb" href={link({ ansicht: "bewertung" })}>
-                  Eingaben und Herleitung →
-                </Link>
-              </div>
-              <div className="card-body">
-                <p className="meta">
-                  {v.missing.length === 0 ? "Alle Eingaben gesetzt" : `${v.missing.length} Eingaben offen`}
-                  {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ", noch nicht gespeichert"}. Rückfluss{" "}
-                  {amount(payoutLevel)} je Aktie, Wachstum zu Beginn {percent(growth ?? null)}, Risikowert {percent(v.riskScore, 0)}.
-                </p>
-              </div>
-            </section>
           </div>
+          <section className="card" style={{ marginTop: "var(--gap)" }}>
+            <div className="card-head">
+              <h2>Bewertung</h2>
+              <Link className="crumb" href={link({ ansicht: "bewertung" })}>
+                Eingaben und Herleitung →
+              </Link>
+            </div>
+            <div className="card-body">
+              <p>
+                {v.missing.length === 0 ? "Alle Eingaben gesetzt" : `${v.missing.length} Eingaben offen`}
+                {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ", noch nicht gespeichert"}. Rückfluss{" "}
+                {amount(payoutLevel)} {currency} je Aktie, Wachstum zu Beginn {percent(growth ?? null)}, Risikowert{" "}
+                {percent(v.riskScore, 0)}.
+              </p>
+              {proposals.notes.length > 0 && (
+                <ul className="notes" style={{ marginTop: 8 }}>
+                  {proposals.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         </>
       )}
 

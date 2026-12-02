@@ -59,7 +59,7 @@ export default function Ranking() {
         </div>
         <div className="title-actions">
           {next && (
-            <Link className="button" href={stockPath(next.stock.id, "/", {}, "#urteil")}>
+            <Link className="button" href={stockPath(next.stock.id, "/", { ansicht: "bewertung" }, "#urteil")}>
               {next.stock.name} bewerten
             </Link>
           )}
@@ -138,6 +138,7 @@ export default function Ranking() {
                     const base = v.returns?.base ?? null;
                     const excluded = v.riskFloor >= EXCLUSION_SCORE;
                     const link = stockPath(stock.id);
+                    const form = stockPath(stock.id, "/", { ansicht: "bewertung" }, "#urteil");
                     const kgv = priceToEarnings(v.price, row.proposals.details.earningsLevel);
                     return [
                       index === firstBelow && firstBelow > 0 ? (
@@ -202,14 +203,14 @@ export default function Ranking() {
                               <span className="tag">unter der Anleiherendite</span>
                             )
                           ) : (
-                            <Link className="tag warn" href={`${link}#urteil`}>
+                            <Link className="tag warn" href={form}>
                               {v.missing.length > 0 ? `${v.missing.length} offen, bewerten` : "Kurs fehlt"}
                             </Link>
                           )}
                           {v.complete && needsReview(review) && (
                             <Link
                               className="tag warn"
-                              href={`${link}#urteil`}
+                              href={form}
                               title={review.overdue ? "Bewertung älter als ein Jahr" : review.changes.join("; ")}
                             >
                               prüfen

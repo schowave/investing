@@ -3,6 +3,7 @@ import { FUNDAMENTAL_FIELDS, type FundamentalsYear } from "../../data/db.ts";
 import {
   cagr,
   compact,
+  dividendCurrency,
   dividendGrowth,
   dividendsByYear,
   formatUnit,
@@ -134,6 +135,12 @@ describe("Dividenden", () => {
       [2026, 1.5, true],
     ]);
     expect(dividendsByYear([], "EUR", "2026-01-01")).toEqual([]);
+  });
+
+  it("nimmt die Kurswährung, sonst die häufigste Währung der Zahlungen", () => {
+    expect(dividendCurrency(payments, "EUR")).toBe("EUR");
+    expect(dividendCurrency(payments, "GBP")).toBe("EUR");
+    expect(dividendCurrency([], "GBP")).toBeNull();
   });
 
   it("rechnet Wachstum, Jahre ohne Kürzung und die letzten zwölf Monate", () => {

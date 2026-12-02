@@ -6,9 +6,9 @@ import type { ReactNode } from "react";
 import type { Database, Stock } from "../../../data/db.ts";
 import { isoDate, percent } from "../../format.ts";
 import {
+  dividendCurrency,
   dividendGrowth,
   dividendsByYear,
-  formatUnit,
   fundamentalSeries,
   PERIODS,
   type periodOf,
@@ -39,12 +39,15 @@ export type Curve = (typeof CURVES)[number]["key"];
 export function marketData(db: Database, stock: Stock, day: string) {
   const points = withLatest(priceSeries(db.monthlyPrices(stock.id), db.splits(stock.id), stock.priceDivisor), db.latestPrice(stock.id));
   const payments = db.dividends(stock.id) ?? [];
-  const divYears = dividendsByYear(payments, stock.priceCurrency, day);
+  const divCurrency = dividendCurrency(payments, stock.priceCurrency) ?? stock.priceCurrency;
+  const divYears = dividendsByYear(payments, divCurrency, day);
   const fundamentals = db.fundamentals(stock.id);
   return {
     points,
     divYears,
-    trailing: trailingDividends(payments, stock.priceCurrency, day),
+    divCurrency,
+    // Die Rendite nur, wenn Dividende und Kurs dieselbe Währung haben.
+    trailing: divCurrency === stock.priceCurrency ? trailingDividends(payments, divCurrency, day) : 0,
     price: points.at(-1)?.price ?? null,
     fundamentals,
     sameCurrency: stock.reportingCurrency === stock.priceCurrency,
@@ -52,18 +55,8 @@ export function marketData(db: Database, stock: Stock, day: string) {
 }
 type Market = ReturnType<typeof marketData>;
 
-function Figure(props: { label: string; value: string; sub?: string; tone?: "neg" }) {
-  return (
-    <div className="figure">
-      <dt>{props.label}</dt>
-      <dd className={props.tone === "neg" ? "negative" : undefined}>{props.value}</dd>
-      {props.sub && <span className="sub">{props.sub}</span>}
-    </div>
-  );
-}
-
 /**
- * Kennzahlen und Kursverlauf. `reference` ist der Kurs, bei dem die innere Rendite die Hürde erreicht, schon in der Währung
+ * Kursverlauf mit Rendite pro Jahr und größtem Rückgang. `reference` ist der Kurs, bei dem die innere Rendite die Hürde erreicht, schon in der Währung
  * der Notiz; `link` baut die Adresse mit anderem Zeitraum oder anderer Kurve.
  */
 export function PriceSection(props: {
@@ -81,12 +74,6 @@ export function PriceSection(props: {
   const stats = periodStats(shown);
   const spanYears = shown.length > 1 ? yearsBetween(shown[0]!.date, shown.at(-1)!.date) : 0;
   const log = curve === "kurs" && preferLog([...shown.map((p) => p.price), ...(reference === null ? [] : [reference])], spanYears);
-  const { price, trailing, divYears, fundamentals, sameCurrency } = market;
-  const growth5 = dividendGrowth(divYears, 5);
-  const growth10 = dividendGrowth(divYears, 10);
-  const streak = yearsWithoutCut(divYears);
-  const lastEps = [...fundamentals].reverse().find((f) => f.epsDiluted !== null)?.epsDiluted ?? null;
-  const pe = sameCurrency && price !== null && lastEps !== null && lastEps > 0 ? price / lastEps : null;
   const indexed = (values: number[]) => values.map((v) => (v / values[0]!) * 100);
   const lines =
     curve === "kurs"
@@ -97,101 +84,130 @@ export function PriceSection(props: {
         ];
 
   return (
-    <>
-      <dl className="card figures">
-        <Figure
-          label={`Rendite pro Jahr, ${period.years === null ? "gesamt" : `${period.years} J.`}`}
-          value={percent(stats?.totalPerYear ?? null)}
-          sub={stats ? `mit Dividenden; nur Kurs ${percent(stats.priceReturn)} gesamt` : undefined}
-          tone={stats?.totalPerYear != null && stats.totalPerYear < 0 ? "neg" : undefined}
+    <section className="card">
+      <div className="card-head">
+        <h2>Kursverlauf</h2>
+        <div className="segmented-group">
+          <nav className="segmented" aria-label="Kurve">
+            {CURVES.map((c) => (
+              <Link key={c.key} href={link({ kurve: c.key })} aria-current={c.key === curve ? "page" : undefined} scroll={false}>
+                {c.label}
+              </Link>
+            ))}
+          </nav>
+          <nav className="segmented" aria-label="Zeitraum">
+            {PERIODS.map((p) => (
+              <Link key={p.key} href={link({ zeitraum: p.key })} aria-current={p.key === period.key ? "page" : undefined} scroll={false}>
+                {p.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </div>
+      <div className="card-body">
+        <LineChart
+          key={`${stock.id}-${period.key}-${curve}`}
+          dates={shown.map((p) => p.date)}
+          series={lines}
+          unit={curve === "kurs" ? "amount" : "index"}
+          log={log}
+          baseline={curve === "vergleich" ? 100 : undefined}
+          reference={
+            curve === "kurs" && reference !== null ? { value: reference, label: `Rendite ${percent(hurdle)} (Hürde) bei` } : undefined
+          }
+          label={`Kursverlauf ${stock.name}`}
         />
-        <Figure
-          label="Dividendenrendite"
-          value={price && trailing > 0 ? percent(trailing / price) : "–"}
-          sub={trailing > 0 ? `${formatUnit(trailing, "amount")} ${stock.priceCurrency} in 12 Monaten` : "keine Zahlung in 12 Monaten"}
-        />
-        <Figure
-          label="Dividendenwachstum"
-          value={growth5 === null ? "–" : `${percent(growth5)} p. a.`}
-          sub={`über 5 Jahre${growth10 === null ? "" : `, 10 Jahre ${percent(growth10)}`}; ${streak} ${streak === 1 ? "Jahr" : "Jahre"} ohne Kürzung`}
-        />
-        <Figure
-          label="KGV"
-          value={pe === null ? "–" : formatUnit(pe, "times").replace("×", "")}
-          sub={pe === null ? (sameCurrency ? "kein Gewinn" : "andere Berichtswährung") : "auf den letzten Jahresgewinn"}
-        />
-      </dl>
+        {stats && (
+          <dl className="stat-line">
+            <div>
+              <dt>Zeitraum</dt>
+              <dd>
+                {isoDate(stats.from)} bis {isoDate(stats.to)}
+              </dd>
+            </div>
+            <div>
+              <dt>Kurs</dt>
+              <dd className={stats.priceReturn !== null && stats.priceReturn < 0 ? "negative" : undefined}>{percent(stats.priceReturn)}</dd>
+            </div>
+            <div>
+              <dt>Mit Dividenden</dt>
+              <dd className={stats.totalReturn !== null && stats.totalReturn < 0 ? "negative" : undefined}>{percent(stats.totalReturn)}</dd>
+            </div>
+            <div>
+              <dt>Pro Jahr mit Dividenden</dt>
+              <dd className={stats.totalPerYear !== null && stats.totalPerYear < 0 ? "negative" : undefined}>
+                {percent(stats.totalPerYear)}
+              </dd>
+            </div>
+            <div>
+              <dt>Größter Rückgang</dt>
+              <dd className="negative">{percent(stats.drawdown)}</dd>
+            </div>
+          </dl>
+        )}
+        <p className="meta chart-note">
+          Monatsschlusskurse in {stock.priceCurrency}, um Splits bereinigt.
+          {curve === "kurs" && reference !== null
+            ? " Grün: der Kurs, bei dem die innere Rendite genau die Hürde der Rangliste erreicht; darunter liegt sie höher."
+            : ""}
+          {log ? " Logarithmische Achse: gleiche Abstände sind gleiche prozentuale Änderungen." : ""}
+          {curve === "vergleich" ? " Beide Linien starten bei 100; „mit Dividenden“ legt jede Ausschüttung wieder an." : ""}
+        </p>
+      </div>
+    </section>
+  );
+}
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Kursverlauf</h2>
-          <div className="segmented-group">
-            <nav className="segmented" aria-label="Kurve">
-              {CURVES.map((c) => (
-                <Link key={c.key} href={link({ kurve: c.key })} aria-current={c.key === curve ? "page" : undefined} scroll={false}>
-                  {c.label}
-                </Link>
-              ))}
-            </nav>
-            <nav className="segmented" aria-label="Zeitraum">
-              {PERIODS.map((p) => (
-                <Link key={p.key} href={link({ zeitraum: p.key })} aria-current={p.key === period.key ? "page" : undefined} scroll={false}>
-                  {p.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        </div>
-        <div className="card-body">
-          <LineChart
-            key={`${stock.id}-${period.key}-${curve}`}
-            dates={shown.map((p) => p.date)}
-            series={lines}
-            unit={curve === "kurs" ? "amount" : "index"}
-            log={log}
-            baseline={curve === "vergleich" ? 100 : undefined}
-            reference={
-              curve === "kurs" && reference !== null ? { value: reference, label: `Rendite ${percent(hurdle)} (Hürde) bei` } : undefined
-            }
-            label={`Kursverlauf ${stock.name}`}
+/** Dividende im Überblick: Zahlungen je Jahr und was die Strategie an ihr misst (Rendite heute, Wachstum, Verlässlichkeit). */
+export function DividendSection(props: { stock: Stock; market: Market }) {
+  const { stock, market } = props;
+  const { price, trailing, divYears, divCurrency } = market;
+  const foreign = divCurrency !== stock.priceCurrency;
+  const growth5 = dividendGrowth(divYears, 5);
+  const growth10 = dividendGrowth(divYears, 10);
+  const streak = yearsWithoutCut(divYears);
+  const shown = divYears.slice(-15);
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Dividende</h2>
+        <span className="meta">je Jahr in {divCurrency}</span>
+      </div>
+      <div className="card-body">
+        {shown.length > 0 ? (
+          <BarChart
+            labels={shown.map((d) => d.year)}
+            values={shown.map((d) => d.sum)}
+            partial={shown.map((d) => d.partial)}
+            unit="amount"
+            height={170}
+            label={`Dividende je Jahr ${stock.name}`}
           />
-          {stats && (
-            <dl className="stat-line">
-              <div>
-                <dt>Zeitraum</dt>
-                <dd>
-                  {isoDate(stats.from)} bis {isoDate(stats.to)}
-                </dd>
-              </div>
-              <div>
-                <dt>Kurs</dt>
-                <dd className={stats.priceReturn !== null && stats.priceReturn < 0 ? "negative" : undefined}>
-                  {percent(stats.priceReturn)}
-                </dd>
-              </div>
-              <div>
-                <dt>Mit Dividenden</dt>
-                <dd className={stats.totalReturn !== null && stats.totalReturn < 0 ? "negative" : undefined}>
-                  {percent(stats.totalReturn)}
-                </dd>
-              </div>
-              <div>
-                <dt>Größter Rückgang</dt>
-                <dd className="negative">{percent(stats.drawdown)}</dd>
-              </div>
-            </dl>
-          )}
-          <p className="meta chart-note">
-            Monatsschlusskurse in {stock.priceCurrency}, um Splits bereinigt.
-            {curve === "kurs" && reference !== null
-              ? " Grün: der Kurs, bei dem die innere Rendite genau die Hürde der Rangliste erreicht; darunter liegt sie höher."
-              : ""}
-            {log ? " Logarithmische Achse: gleiche Abstände sind gleiche prozentuale Änderungen." : ""}
-            {curve === "vergleich" ? " Beide Linien starten bei 100; „mit Dividenden“ legt jede Ausschüttung wieder an." : ""}
-          </p>
-        </div>
-      </section>
-    </>
+        ) : (
+          <p className="meta">Keine Dividenden gespeichert.</p>
+        )}
+        <dl className="stat-line">
+          <div>
+            <dt>Rendite, 12 Monate</dt>
+            <dd title={foreign ? `Dividende in ${divCurrency}, Kurs in ${stock.priceCurrency}` : undefined}>
+              {price && trailing > 0 ? percent(trailing / price) : "–"}
+            </dd>
+          </div>
+          <div>
+            <dt>Wachstum 5 J.</dt>
+            <dd className={growth5 !== null && growth5 < 0 ? "negative" : undefined}>{percent(growth5)}</dd>
+          </div>
+          <div>
+            <dt>Wachstum 10 J.</dt>
+            <dd className={growth10 !== null && growth10 < 0 ? "negative" : undefined}>{percent(growth10)}</dd>
+          </div>
+          <div>
+            <dt>Ohne Kürzung</dt>
+            <dd>{shown.length === 0 ? "–" : `${streak} ${streak === 1 ? "Jahr" : "Jahre"}`}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
   );
 }
 
@@ -199,16 +215,22 @@ export function PriceSection(props: {
 export function NumbersSection(props: { stock: Stock; market: Market; table: ReactNode }) {
   const { stock, market, table } = props;
   const { divYears, fundamentals, points, sameCurrency } = market;
-  const multiples = yearMultiples(fundamentals, points, divYears, sameCurrency).slice(-FUNDAMENTAL_YEARS);
+  // Dividendenrendite je Jahr nur, wenn Dividende und Kurs dieselbe Währung haben.
+  const multiples = yearMultiples(fundamentals, points, market.divCurrency === stock.priceCurrency ? divYears : [], sameCurrency).slice(
+    -FUNDAMENTAL_YEARS,
+  );
   const series = fundamentalSeries(fundamentals);
   const shownDiv = divYears.slice(-25);
+  const rightCharts = [multiples.some((m) => m.pe !== null), multiples.some((m) => m.dividendYield !== null)].filter(Boolean).length;
+  // Neben zwei Diagrammen rechts so hoch wie diese, damit die Karten gemeinsam enden.
+  const divHeight = rightCharts === 2 ? 356 : 220;
   return (
     <>
-      <div className="halves">
+      {rightCharts === 0 ? (
         <section className="card">
           <div className="card-head">
             <h2>Dividende je Jahr</h2>
-            <span className="meta">in {stock.priceCurrency}, nach Zahltag</span>
+            <span className="meta">in {market.divCurrency}, nach Zahltag</span>
           </div>
           <div className="card-body">
             {shownDiv.length > 0 ? (
@@ -217,50 +239,81 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
                 values={shownDiv.map((d) => d.sum)}
                 partial={shownDiv.map((d) => d.partial)}
                 unit="amount"
-                height={220}
+                height={divHeight}
                 label={`Dividende je Jahr ${stock.name}`}
               />
             ) : (
               <p className="meta">Keine Dividenden gespeichert.</p>
             )}
-            <p className="meta chart-note">Das laufende Jahr ist heller, weil noch Zahlungen fehlen können.</p>
+            <p className="meta chart-note">
+              Das laufende Jahr ist heller, weil noch Zahlungen fehlen können.
+              {rightCharts === 0 &&
+                ` KGV und Dividendenrendite je Jahr fehlen: ${multiples.length === 0 ? "dafür fehlen Kurse oder Abschlüsse" : "Kurs, Dividende und Abschlüsse stehen in verschiedenen Währungen"}.`}
+            </p>
           </div>
         </section>
-        <section className="card">
-          <div className="card-head">
-            <h2>Bewertung zum Jahresende</h2>
-            <span className="meta">Kurs am Jahresende zu Gewinn und Dividende</span>
-          </div>
-          <div className="card-body stack">
-            {multiples.some((m) => m.pe !== null) && (
-              <div>
-                <h3 className="chart-title">KGV</h3>
+      ) : (
+        <div className="halves">
+          <section className="card">
+            <div className="card-head">
+              <h2>Dividende je Jahr</h2>
+              <span className="meta">in {market.divCurrency}, nach Zahltag</span>
+            </div>
+            <div className="card-body">
+              {shownDiv.length > 0 ? (
                 <BarChart
-                  labels={multiples.map((m) => m.year)}
-                  values={multiples.map((m) => m.pe)}
-                  unit="times"
-                  height={150}
-                  label="KGV je Jahr"
+                  labels={shownDiv.map((d) => d.year)}
+                  values={shownDiv.map((d) => d.sum)}
+                  partial={shownDiv.map((d) => d.partial)}
+                  unit="amount"
+                  height={divHeight}
+                  label={`Dividende je Jahr ${stock.name}`}
                 />
-              </div>
-            )}
-            {multiples.some((m) => m.dividendYield !== null) && (
-              <div>
-                <h3 className="chart-title">Dividendenrendite</h3>
-                <BarChart
-                  labels={multiples.map((m) => m.year)}
-                  values={multiples.map((m) => m.dividendYield)}
-                  unit="percent"
-                  height={150}
-                  label="Dividendenrendite je Jahr"
-                />
-              </div>
-            )}
-            {multiples.length === 0 && <p className="meta">Dafür fehlen Kurse oder Abschlüsse.</p>}
-            {!sameCurrency && <p className="meta">Kein KGV: Kurs und Abschlüsse stehen in verschiedenen Währungen.</p>}
-          </div>
-        </section>
-      </div>
+              ) : (
+                <p className="meta">Keine Dividenden gespeichert.</p>
+              )}
+              <p className="meta chart-note">
+                Das laufende Jahr ist heller, weil noch Zahlungen fehlen können.
+                {rightCharts === 0 &&
+                  ` KGV und Dividendenrendite je Jahr fehlen: ${multiples.length === 0 ? "dafür fehlen Kurse oder Abschlüsse" : "Kurs, Dividende und Abschlüsse stehen in verschiedenen Währungen"}.`}
+              </p>
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h2>Bewertung zum Jahresende</h2>
+              <span className="meta">Kurs am Jahresende zu Gewinn und Dividende</span>
+            </div>
+            <div className="card-body stack">
+              {multiples.some((m) => m.pe !== null) && (
+                <div>
+                  <h3 className="chart-title">KGV</h3>
+                  <BarChart
+                    labels={multiples.map((m) => m.year)}
+                    values={multiples.map((m) => m.pe)}
+                    unit="times"
+                    height={150}
+                    label="KGV je Jahr"
+                  />
+                </div>
+              )}
+              {multiples.some((m) => m.dividendYield !== null) && (
+                <div>
+                  <h3 className="chart-title">Dividendenrendite</h3>
+                  <BarChart
+                    labels={multiples.map((m) => m.year)}
+                    values={multiples.map((m) => m.dividendYield)}
+                    unit="percent"
+                    height={150}
+                    label="Dividendenrendite je Jahr"
+                  />
+                </div>
+              )}
+              {!sameCurrency && <p className="meta">Kein KGV: Kurs und Abschlüsse stehen in verschiedenen Währungen.</p>}
+            </div>
+          </section>
+        </div>
+      )}
 
       <section className="card" style={{ marginTop: "var(--gap)" }}>
         <div className="card-head">

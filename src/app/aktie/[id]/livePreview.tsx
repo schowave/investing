@@ -15,6 +15,8 @@ export interface PreviewSummary {
 interface Props {
   /** Formular, dessen Felder die Vorschau liest. */
   formId: string;
+  /** Adresse des Formulars, auch von einem anderen Reiter aus. */
+  formHref: string;
   proposals: InputValues;
   price: number | null;
   inflationGap: number;
@@ -65,7 +67,7 @@ export function LivePreview(props: Props) {
   const text = `Nach dem Speichern: ${result}, Risikowert ${percent(state.riskScore, 0)}${open}`;
   return props.variant === "figure" ? (
     <span className="sub" aria-live="polite">
-      <a href="#urteil">{text}</a>
+      <a href={props.formHref}>{text}</a>
     </span>
   ) : (
     <span aria-live="polite"> {text}.</span>

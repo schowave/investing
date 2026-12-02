@@ -265,17 +265,18 @@ export default async function PortfolioPage(props: {
                       {row.action === "kaufen" && (
                         <span className="buy">
                           kaufen +{percent(row.change)}
-                          {view.totalEur > 0 ? `, ${euro(row.changeEur)}` : ""}
+                          {view.totalEur > 0 && <small>{euro(row.changeEur)}</small>}
                         </span>
                       )}
                       {row.action === "verkaufen" && (
                         <span className="sell">
-                          verkaufen {percent(row.change)}, {euro(-row.changeEur)}
+                          verkaufen {percent(row.change)}
+                          <small>{euro(-row.changeEur)}</small>
                         </span>
                       )}
                       {row.action === "halten" && <span className="meta">halten</span>}
                       {row.action === "bewerten" && (
-                        <Link className="tag warn" href={stockPath(row.id, here, {}, "#urteil")}>
+                        <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
                           erst bewerten
                         </Link>
                       )}

@@ -105,6 +105,26 @@ export default async function Stockpile(props: {
       </nav>
     );
 
+  // Die Listen ohne Rendite sind Wege zu Randfällen: unter der Hauptliste, oben nur, solange man in einer von ihnen blättert.
+  const gapsCard = gapTotal > 0 && (
+    <section className="card">
+      <div className="card-head">
+        <h2>Ohne berechenbare Rendite</h2>
+        <span className="meta">{number(gapTotal)} Titel, die nur über diese Listen oder die Suche zu finden sind</span>
+      </div>
+      <ul className="gap-list">
+        {GAP_ORDER.filter((key) => gaps[key] > 0).map((key) => (
+          <li key={key}>
+            <Link href={here({ luecke: key })} aria-current={gap === key ? "true" : undefined}>
+              <strong>{GAP_LABELS[key].title}</strong> <span className="num">{number(gaps[key])}</span>
+            </Link>
+            <span className="meta">{GAP_LABELS[key].hint}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
   return (
     <>
       <div className="title-row">
@@ -141,7 +161,7 @@ export default async function Stockpile(props: {
         </form>
       </details>
       <form className="card card-body row" action="/vorrat" style={{ paddingTop: 16 }}>
-        <input type="search" name="q" defaultValue={query} placeholder="Name oder Symbol" aria-label="Suche" />
+        <input type="search" name="q" defaultValue={query} placeholder="Name, Symbol oder ISIN" aria-label="Suche" />
         <select name="region" defaultValue={region} aria-label="Region">
           <option value="">alle Regionen</option>
           {db.regions().map((r) => (
@@ -177,24 +197,7 @@ export default async function Stockpile(props: {
         <button type="submit">Anzeigen</button>
       </form>
 
-      {gapTotal > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>Ohne berechenbare Rendite</h2>
-            <span className="meta">{number(gapTotal)} Titel, die nur über diese Listen oder die Suche zu finden sind</span>
-          </div>
-          <ul className="gap-list">
-            {GAP_ORDER.filter((key) => gaps[key] > 0).map((key) => (
-              <li key={key}>
-                <Link href={here({ luecke: key })} aria-current={gap === key ? "true" : undefined}>
-                  <strong>{GAP_LABELS[key].title}</strong> <span className="num">{number(gaps[key])}</span>
-                </Link>
-                <span className="meta">{GAP_LABELS[key].hint}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {gap && gapsCard}
 
       {gap && (
         <section className="card">
@@ -365,6 +368,8 @@ export default async function Stockpile(props: {
           </div>
         </section>
       )}
+
+      {!gap && gapsCard}
     </>
   );
 }
