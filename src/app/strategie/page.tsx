@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { hurdleRate, PROFILE_FOCUSED } from "../../calc/index.ts";
-import { BOND_KEY } from "../../valuation/portfolioRun.ts";
+import { BOND_KEY } from "../../data/db.ts";
+import { type Strategy as StrategyInfo, strategyById } from "../../strategies/index.ts";
 import { STRATEGY_VERSION } from "../../valuation/run.ts";
 import { strategyHead, withoutHead } from "../../valuation/strategyDocument.ts";
 import { STRATEGY_CLAIM } from "../brand.ts";
@@ -15,7 +16,9 @@ export const dynamic = "force-dynamic";
 
 // Die Seite zeigt `docs/STRATEGIE.md`, die maßgebliche Beschreibung der Strategie. Eigener Text steht hier nur im Kasten mit den
 // Tageswerten, die nicht ins Dokument gehören.
-export default function Strategy() {
+export default async function Strategy(props: { searchParams: Promise<{ strategie?: string }> }) {
+  const strategy = strategyById((await props.searchParams).strategie);
+  if (strategy.id !== "rueckflussrendite") return <OtherStrategy strategy={strategy} />;
   const markdown = readDocument("STRATEGIE.md");
   // Version und Datum stehen in der Titelzeile (auch im Druck), deshalb nicht noch einmal im Text.
   const doc = renderMarkdown(withoutHead(markdown));
@@ -59,6 +62,31 @@ export default function Strategy() {
           </div>
         </dl>
       </section>
+      <DocumentBody doc={doc} />
+    </>
+  );
+}
+
+/** Strategien außer der Rückflussrendite: nur ihr Dokument, ohne Tageswerte und Änderungsprotokoll. */
+function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
+  const doc = renderMarkdown(withoutHead(readDocument(strategy.document)));
+  return (
+    <>
+      <div className="title-row">
+        <div>
+          <h1>{doc.title}</h1>
+          <p className="meta">
+            Version {strategy.version}
+            <span className="no-print">
+              {" · "}
+              <Link href="/strategie">Rückflussrendite</Link>
+            </span>
+          </p>
+        </div>
+        <div className="title-actions no-print">
+          <PrintButton />
+        </div>
+      </div>
       <DocumentBody doc={doc} />
     </>
   );

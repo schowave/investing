@@ -160,6 +160,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
     expect(db.portfolio(id)).toEqual({
       id,
       name: "Depot",
+      strategy: "rueckflussrendite",
       profile: "global",
       source: "hand",
       cashEur: 2500,

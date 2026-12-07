@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { EXCLUSION_SCORE, PROFILE_FOCUSED, positionLimit } from "../calc/index.ts";
+import { BOND_KEY } from "../data/db.ts";
+import { strategyById } from "../strategies/index.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
-import { BOND_KEY } from "../valuation/portfolioRun.ts";
 import { needsReview } from "../valuation/review.ts";
 import { priceToEarnings } from "../valuation/valuation.ts";
 import { startSync, unwatchStocks } from "./actions.ts";
@@ -11,6 +12,7 @@ import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
 import { SelectAll } from "./selectAll.tsx";
 import { database, watchlistRanking } from "./server.ts";
+import { StrategyRanking, StrategyTabs } from "./strategyRanking.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,9 @@ function syncProblem(report: SyncReport): string {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export default function Ranking() {
+export default async function Ranking(props: { searchParams: Promise<{ strategie?: string }> }) {
+  const strategy = strategyById((await props.searchParams).strategie);
+  if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} />;
   const db = database();
   const bondYield = db.referenceRate(BOND_KEY);
   const { hurdle, rows, candidates, incomplete, promising, toReview, next, firstBelow } = watchlistRanking();
@@ -72,6 +76,7 @@ export default function Ranking() {
         </div>
       </div>
 
+      <StrategyTabs current={strategy} />
       <dl className="card figures">
         <div className="figure">
           <dt>Hürde (Anleiherendite)</dt>

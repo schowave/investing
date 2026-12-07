@@ -28,6 +28,7 @@ const {
   saveManualPrice,
   setAutoSync,
   setPortfolioSelection,
+  setPortfolioStrategy,
   setPortfolioSource,
   setWatched,
   startHistory,
@@ -72,13 +73,27 @@ describe("Server Actions", () => {
     await expect(setPortfolioSelection(9999, form({ auswahl: "bestand" }))).rejects.toThrow("redirect:/portfolio");
   });
 
-  it("legt Portfolios an und fällt bei unbekanntem Profil auf fokussiert zurück", async () => {
-    await expect(createPortfolio(form({ name: "  ", profile: "global" }))).rejects.toThrow(/fehler=Bitte/);
-    await expect(createPortfolio(form({ name: " Depot ", profile: "global" }))).rejects.toThrow("redirect:/portfolio/1");
-    await expect(createPortfolio(form({ name: "Zweites", profile: "erfunden" }))).rejects.toThrow("redirect:/portfolio/2");
-    expect(db.portfolios().map((p) => [p.name, p.profile])).toEqual([
-      ["Depot", "global"],
-      ["Zweites", "fokussiert"],
+  it("wechselt die Strategie eines Portfolios und weist Unbekanntes ab", async () => {
+    const id = db.createPortfolio("Depot", "fokussiert");
+    await expect(setPortfolioStrategy(id, form({ strategie: "dividendenrendite:top10" }))).rejects.toThrow(`redirect:/portfolio/${id}`);
+    expect(db.portfolio(id)).toMatchObject({ strategy: "dividendenrendite", profile: "top10" });
+    await expect(setPortfolioStrategy(id, form({ strategie: "rueckflussrendite:top10" }))).rejects.toThrow(/fehler=Unbekannte/);
+    await expect(setPortfolioStrategy(9999, form({ strategie: "rueckflussrendite:global" }))).rejects.toThrow("redirect:/portfolio");
+  });
+
+  it("legt Portfolios mit Strategie und Profil an und weist unbekannte Paare ab", async () => {
+    await expect(createPortfolio(form({ name: "  ", strategie: "rueckflussrendite:global" }))).rejects.toThrow(/fehler=Bitte/);
+    await expect(createPortfolio(form({ name: " Depot ", strategie: "rueckflussrendite:global" }))).rejects.toThrow(
+      "redirect:/portfolio/1",
+    );
+    await expect(createPortfolio(form({ name: "Hochzins", strategie: "dividendenrendite:top10" }))).rejects.toThrow(
+      "redirect:/portfolio/2",
+    );
+    await expect(createPortfolio(form({ name: "Falsch", strategie: "dividendenrendite:global" }))).rejects.toThrow(/fehler=Unbekannte/);
+    await expect(createPortfolio(form({ name: "Falsch", strategie: "erfunden:top10" }))).rejects.toThrow(/fehler=Unbekannte/);
+    expect(db.portfolios().map((p) => [p.name, p.strategy, p.profile])).toEqual([
+      ["Depot", "rueckflussrendite", "global"],
+      ["Hochzins", "dividendenrendite", "top10"],
     ]);
     await expect(deletePortfolio(1)).rejects.toThrow("redirect:/portfolio");
     expect(db.portfolios()).toHaveLength(1);

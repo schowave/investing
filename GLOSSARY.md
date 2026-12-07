@@ -2,13 +2,23 @@
 
 Bewertung von Dividendenaktien und Abgleich der eigenen Bestände mit dem Zielportfolio, das die Strategie ableitet.
 
+## Strategien
+
+**Strategie**:
+Eine eigenständige Methode, die aus dem gemeinsamen Datenstamm eine eigene Rangliste und ein eigenes Zielportfolio ableitet; sie hat ihr eigenes Strategiedokument, ihre eigene Version und ihre eigenen Profile. Die erste ist die _Rückflussrendite_.
+_Avoid_: Sicht, Modell, Ansatz
+
+**Musterportfolio**:
+Ein Portfolio ohne echtes Geld, das ab seinem Anlegen den Vorschlägen seiner Strategie selbsttätig folgt, damit sich Strategien im Lauf nebeneinander zeigen.
+_Avoid_: Simulation, Papierdepot, Testdepot
+
 ## Aktien
 
 **Watchlist**:
 Die Titel, die der Nutzer beobachtet und aus denen das Zielportfolio gewählt wird.
 
 **Rangliste**:
-Die Watchlist, sortiert nach innerer Rendite; der tägliche Einstieg.
+Die Watchlist, sortiert nach der Kennzahl einer Strategie (bei der Rückflussrendite: innere Rendite); der tägliche Einstieg.
 
 **Datenvorrat**:
 Alle Titel mit gespeicherten Daten, auf der Watchlist oder nicht; der Ort zum Stöbern und Aufnehmen.
@@ -21,7 +31,7 @@ _Avoid_: Analyse-Seite, Detailseite
 ## Bestände
 
 **Portfolio**:
-Ein Bestand aus Aktien und Bargeld, den die Anwendung mit seinem Zielportfolio vergleicht; jedes Portfolio hat genau ein Profil.
+Ein Bestand aus Aktien und Bargeld, den die Anwendung mit seinem Zielportfolio vergleicht; jedes Portfolio hat genau eine Strategie und genau ein Profil dieser Strategie.
 _Avoid_: Konto
 
 **Depot**:
@@ -40,7 +50,7 @@ Woher ein Portfolio seine Ist-Positionen bezieht, gewählt beim Anlegen: _Depot 
 _Avoid_: Bestandsquelle, Typ
 
 **Profil**:
-Der Regelsatz eines Portfolios für Positionsgrößen und Tausch: _fokussiert_ (etwa 6 bis 12 Titel) oder _global_ (etwa 20 bis 25).
+Eine Ausprägung einer Strategie für Positionsgrößen und Tausch; bei der Rückflussrendite _fokussiert_ (etwa 6 bis 12 Titel) oder _global_ (etwa 20 bis 25).
 
 **Handelbar**:
 Ein Titel ist in einem Portfolio handelbar, wenn es ihn nach seiner Art des Portfolios kaufen kann; bei einem Eigenen Wikifolio entscheidet dessen Anlageuniversum.

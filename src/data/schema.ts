@@ -118,6 +118,8 @@ export const valuations = sqliteTable(
 export const portfolios = sqliteTable("portfolios", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
+  /** Strategie des Portfolios (`STRATEGY_IDS` in db.ts). */
+  strategy: text("strategy").notNull().default("rueckflussrendite"),
   profile: text("profile").notNull(),
   cashEur: real("cash_eur").notNull().default(0),
   otherEur: real("other_eur").notNull().default(0),

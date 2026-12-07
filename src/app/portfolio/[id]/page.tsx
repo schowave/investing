@@ -1,13 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio, wikifolioCredentials } from "../../../data/wikifolio.ts";
+import { strategyOf } from "../../../strategies/index.ts";
 import { loadPortfolio } from "../../../valuation/portfolioRun.ts";
 import type { Share } from "../../../valuation/portfolioView.ts";
-import { deletePortfolio, saveHoldings, setPortfolioSelection, setPortfolioSource, startWikifolioSync } from "../../actions.ts";
+import {
+  deletePortfolio,
+  saveHoldings,
+  setPortfolioSelection,
+  setPortfolioSource,
+  setPortfolioStrategy,
+  startWikifolioSync,
+} from "../../actions.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { stockPath } from "../../origin.ts";
 import { database, today } from "../../server.ts";
 import { SourceFields } from "../sourceFields.tsx";
+import { StrategySelect } from "../strategySelect.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +87,9 @@ export default async function PortfolioPage(props: {
   const portfolio = Number.isInteger(id) ? db.portfolio(id) : null;
   if (!portfolio) notFound();
 
-  const { profile, holdings, stocks, view, doubtful } = loadPortfolio(db, portfolio, today());
+  const { strategy, profile, holdings, stocks, view, doubtful } = loadPortfolio(db, portfolio, today());
+  const profileLabel = strategyOf(portfolio).profile.label;
+  const byReturn = strategy.id === "rueckflussrendite";
   const here = `/portfolio/${portfolio.id}`;
   const names = new Map(stocks.map((s) => [s.id, s.name]));
   const history = db.portfolioSnapshots(portfolio.id, 12);
@@ -208,9 +219,11 @@ export default async function PortfolioPage(props: {
           <h1>{portfolio.name}</h1>
           <p className="finding">{finding}</p>
           <p className="meta">
-            {sourceText} · Profil {portfolio.profile} · Basislimit {percent(profile.baseLimit)} · Mindestposition{" "}
-            {percent(profile.minPosition, 0)} · Hürde {percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle{" "}
-            {profile.swapThreshold * 100} Punkte · Auswahl {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
+            {sourceText} · {strategy.name} · Profil {profileLabel}
+            {byReturn
+              ? ` · Basislimit ${percent(profile.baseLimit)} · Mindestposition ${percent(profile.minPosition, 0)} · Hürde ${percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle ${profile.swapThreshold * 100} Punkte`
+              : ` · je Titel ${percent(profile.baseLimit, 0)}`}{" "}
+            · Auswahl {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
           </p>
         </div>
         <div className="title-actions">
@@ -289,7 +302,7 @@ export default async function PortfolioPage(props: {
           <span className="sub">im Zielportfolio {targetCount}</span>
         </div>
         <div className="figure">
-          <dt>Innere Rendite im Schnitt</dt>
+          <dt>{byReturn ? "Innere Rendite im Schnitt" : "Dividendenrendite im Schnitt"}</dt>
           <dd className={view.heldReturn === null ? "muted-value" : ""}>{percent(view.heldReturn)}</dd>
           <span className="sub">
             gehaltene Aktien nach Wert gewichtet; im Zielportfolio {percent(view.targetReturn)}
@@ -307,8 +320,9 @@ export default async function PortfolioPage(props: {
         <div className="card-head">
           <h2>Ist gegen Ziel</h2>
           <span className="meta">
-            Kandidat wird ein Titel mit vollständiger Bewertung, Risikowert unter 75 % und mindestens {percent(profile.minReturn)} innerer
-            Rendite (Hürde); aufgenommen werden die besten zuerst
+            {byReturn
+              ? `Kandidat wird ein Titel mit vollständiger Bewertung, Risikowert unter 75 % und mindestens ${percent(profile.minReturn)} innerer Rendite (Hürde); aufgenommen werden die besten zuerst`
+              : "Kandidat wird jeder Titel mit Dividende in den letzten zwölf Monaten; aufgenommen werden die mit der höchsten Dividendenrendite zuerst"}
           </span>
         </div>
         {view.rows.length === 0 ? (
@@ -544,6 +558,23 @@ export default async function PortfolioPage(props: {
               <button type="submit" style={{ marginTop: 12 }}>
                 Speichern
               </button>
+            </form>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h2>Strategie</h2>
+            </div>
+            <form className="card-body stack" action={setPortfolioStrategy.bind(null, portfolio.id)}>
+              <p className="hint">
+                Nach welcher Strategie das Zielportfolio entsteht. Ein Wechsel gilt ab sofort; die Tagesstände davor bleiben, wie sie
+                entstanden sind.
+              </p>
+              <div className="row">
+                <StrategySelect value={`${strategy.id}:${strategyOf(portfolio).profile.key}`} />
+                <button className="quiet" type="submit">
+                  Übernehmen
+                </button>
+              </div>
             </form>
           </section>
           <section className="card">

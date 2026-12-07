@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FUNDAMENTAL_FIELDS, type FundamentalsYear } from "../../data/db.ts";
+import { trailingDividends } from "../../strategies/dividendenrendite.ts";
 import {
   cagr,
   compact,
@@ -18,7 +19,6 @@ import {
   priceSeries,
   recentYears,
   sinceYears,
-  trailingDividends,
   trendText,
   withLatest,
   yearEndPrice,

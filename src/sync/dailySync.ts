@@ -5,6 +5,7 @@
 // gehaltene Aktien, dann die Watchlist, jeweils die mit dem ältesten Kurs zuerst; der Rest folgt am nächsten Tag.
 
 import type { Database, Stock } from "../data/db.ts";
+import { BOND_KEY } from "../data/db.ts";
 import { fetchEcbRates } from "../data/ecb.ts";
 import type { DailyClose } from "../data/eodhd.ts";
 import { EodhdError, fetchAccount, fetchDailyCloses } from "../data/eodhd.ts";
@@ -12,7 +13,6 @@ import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
-import { BOND_KEY } from "../valuation/portfolioRun.ts";
 import { recomputeAll } from "../valuation/recompute.ts";
 
 /** Der kostenlose Tarif liefert höchstens ein Jahr Kurshistorie. */

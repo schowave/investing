@@ -3,6 +3,9 @@
 Bewertung und Watchlist für Dividendenaktien: Next.js-Oberfläche, Skripte für Abgleich und Import, SQLite in `data/`.
 Fachliche Grundlage: `docs/STRATEGIE.md` (was die Strategie tut und warum; maßgeblich für Regeln und Werte) und
 `docs/SPEZIFIKATION.md` (wie die Anwendung sie umsetzt). Ermessensregeln fürs Review: `CODING_STANDARDS.md`.
+Weitere Strategien hängen über `src/strategies` an (Verzeichnis, Schnittstelle `Strategy`); heute zusätzlich „Höchste
+Dividendenrendite“ mit eigenem Dokument `docs/STRATEGIE-DIVIDENDENRENDITE.md`. Die Regeln unten zu `STRATEGIE.md`, Abdruck und
+Rückblick gelten bisher nur für die Rückflussrendite.
 
 ## Befehle
 

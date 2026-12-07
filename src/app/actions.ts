@@ -7,6 +7,7 @@ import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { judgeStock } from "../judgement/judge.ts";
+import { STRATEGIES } from "../strategies/index.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../valuation/run.ts";
 import { INPUT_KEYS, parseManualInput } from "../valuation/valuation.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
@@ -64,10 +65,20 @@ const Decimal = z
   .pipe(z.number().finite());
 const Amount = Decimal.pipe(z.number().min(0));
 const Price = Decimal.pipe(z.number().positive());
-const PortfolioForm = z.object({
-  name: z.string().trim().min(1),
-  profile: z.enum(["fokussiert", "global"]).catch("fokussiert"),
-});
+const PortfolioForm = z.object({ name: z.string().trim().min(1) });
+/**
+ * Strategie und Profil als „strategie:profil“, wie `StrategySelect` sie sendet; ohne Feld die Standardstrategie mit ihrem
+ * ersten Profil, `null`, wenn es das Paar nicht gibt.
+ */
+function strategyChoice(value: FormDataEntryValue | null) {
+  if (value === null) return { strategy: STRATEGIES[0]!.id, profile: STRATEGIES[0]!.profiles[0]!.key };
+  const parsed = z.string().max(64).safeParse(value);
+  if (!parsed.success) return null;
+  const [id, key] = parsed.data.split(":");
+  const strategy = STRATEGIES.find((s) => s.id === id);
+  const profile = strategy?.profiles.find((p) => p.key === key);
+  return strategy && profile ? { strategy: strategy.id, profile: profile.key } : null;
+}
 /** Art eines Portfolios mit seiner Verbindung: Depot bei der comdirect (leer: beim ersten Abruf wählen), Symbol des Wikifolios. */
 const SourceForm = z.object({
   art: z.enum(["hand", "comdirect", "wikifolio"]).catch("hand"),
@@ -128,11 +139,25 @@ export async function saveManualPrice(stockId: string, form: FormData): Promise<
 }
 
 export async function createPortfolio(form: FormData): Promise<void> {
-  const parsed = PortfolioForm.safeParse({ name: field(form.get("name")), profile: form.get("profile") });
+  const parsed = PortfolioForm.safeParse({ name: field(form.get("name")) });
   if (!parsed.success) redirect(`/portfolio?fehler=${encodeURIComponent("Bitte einen Namen angeben.")}`);
+  const choice = strategyChoice(form.get("strategie"));
+  if (!choice) redirect(`/portfolio?fehler=${encodeURIComponent("Unbekannte Strategie.")}`);
   const { art, link } = sourceOf(form, "/portfolio");
-  const id = database().createPortfolio(parsed.data.name, parsed.data.profile, art, link);
+  const id = database().createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy);
   redirect(`/portfolio/${id}`);
+}
+
+/** Wechselt Strategie und Profil eines Portfolios. */
+export async function setPortfolioStrategy(id: number, form: FormData): Promise<void> {
+  const page = `/portfolio/${id}`;
+  if (!database().portfolio(id)) redirect("/portfolio");
+  const choice = strategyChoice(form.get("strategie"));
+  if (!choice) redirect(`${page}?fehler=${encodeURIComponent("Unbekannte Strategie.")}`);
+  database().setPortfolioStrategy(id, choice.strategy, choice.profile);
+  revalidatePath(page);
+  revalidatePath("/portfolio");
+  redirect(page);
 }
 
 const SelectionForm = z.enum(["watchlist", "bestand"]);

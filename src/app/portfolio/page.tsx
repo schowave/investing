@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { strategyOf } from "../../strategies/index.ts";
 import { loadPortfolio } from "../../valuation/portfolioRun.ts";
 import { createPortfolio } from "../actions.ts";
 import { amount } from "../format.ts";
 import { database, today } from "../server.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
+import { StrategySelect } from "./strategySelect.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +36,14 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                 <tr>
                   <th>Portfolio</th>
                   <th>Art</th>
-                  <th>Profil</th>
+                  <th>Strategie</th>
                   <th className="num">Wert</th>
                   <th className="num">Positionen</th>
                   <th className="num">Vorschläge</th>
                 </tr>
               </thead>
               <tbody>
-                {portfolios.map(({ portfolio, holdings, view }) => {
+                {portfolios.map(({ portfolio, strategy, holdings, view }) => {
                   const actions = view.rows.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
                   return (
                     <tr key={portfolio.id}>
@@ -51,7 +53,9 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                         </Link>
                       </td>
                       <td>{SOURCE_LABELS[portfolio.source]}</td>
-                      <td>{portfolio.profile}</td>
+                      <td>
+                        {strategy.name} · {strategyOf(portfolio).profile.label}
+                      </td>
                       <td className="num">{amount(view.totalEur, 0)} €</td>
                       <td className="num">{holdings.size}</td>
                       <td className="num">{actions === 0 ? <span className="meta">keine</span> : actions}</td>
@@ -67,14 +71,14 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
       <section className="card">
         <div className="card-head">
           <h2>Neues Portfolio</h2>
-          <span className="meta">fokussiert: wenige große Positionen · global: viele kleine mit Grenzen je Branche und Region</span>
+          <span className="meta">
+            Rückflussrendite fokussiert: wenige große Positionen · global: viele kleine mit Grenzen je Branche und Region · Höchste
+            Dividendenrendite: die zehn Titel mit der höchsten Dividendenrendite, gleich gewichtet
+          </span>
         </div>
         <form className="card-body row" action={createPortfolio}>
           <input className="wide" type="text" name="name" placeholder="Name, z. B. Depot" aria-label="Name" autoComplete="off" required />
-          <select name="profile" aria-label="Profil" defaultValue="fokussiert">
-            <option value="fokussiert">fokussiert</option>
-            <option value="global">global</option>
-          </select>
+          <StrategySelect value="rueckflussrendite:fokussiert" />
           <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} />
           <button type="submit">Anlegen</button>
         </form>

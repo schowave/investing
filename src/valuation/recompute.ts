@@ -102,8 +102,10 @@ export function recomputeAll(db: Database, date: string): RecomputeReport {
   }
 
   for (const portfolio of db.portfolios()) {
-    const { view } = loadPortfolio(db, portfolio, date, valued);
+    const { strategy, view } = loadPortfolio(db, portfolio, date, valued);
     db.savePortfolioSnapshot(portfolio.id, date, view.totalEur, {
+      strategy: portfolio.strategy,
+      strategyVersion: strategy.version,
       profile: portfolio.profile,
       cashEur: portfolio.cashEur,
       targetCashWeight: view.targetCashWeight,

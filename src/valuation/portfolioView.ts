@@ -7,6 +7,7 @@ export interface PortfolioItem {
   id: string;
   sector: string;
   region: string;
+  /** Kennzahl der Strategie; bei der Rückflussrendite die innere Rendite (daher der Name). */
   innerReturn: number | null;
   riskScore: number;
   complete: boolean;
@@ -85,11 +86,18 @@ function averageReturn(entries: readonly { weight: number; innerReturn: number |
 /** So weit kann dein Urteil den Risikowert höchstens senken (Boni der Urteilsfaktoren). */
 const MAX_JUDGEMENT_BONUS = RISK_FACTOR_IDS.filter((id) => RISK_FACTORS[id].manual).reduce((sum, id) => sum + RISK_FACTORS[id].bonus, 0);
 
-function reasonFor(item: PortfolioItem, profile: Profile): string {
+/** Wie die Gründe die Kennzahl nennen; Standard ist die Rückflussrendite. */
+interface Wording {
+  metricLabel: string;
+  belowMinimum: string;
+}
+const RETURN_WORDING: Wording = { metricLabel: "innere Rendite", belowMinimum: "bringt weniger als die Anleihe" };
+
+function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): string {
   if (item.riskScore - (item.complete ? 0 : MAX_JUDGEMENT_BONUS) >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
   if (!item.complete) return "Bewertung unvollständig";
-  if (item.innerReturn === null) return "innere Rendite nicht berechenbar";
-  if (item.innerReturn < profile.minReturn) return "bringt weniger als die Anleihe";
+  if (item.innerReturn === null) return `${wording.metricLabel} nicht berechenbar`;
+  if (item.innerReturn < profile.minReturn) return wording.belowMinimum;
   return "von Titeln mit höherer Rendite verdrängt oder Regelgrenze erreicht";
 }
 
@@ -109,7 +117,13 @@ function shares(rows: readonly PortfolioRow[], items: ReadonlyMap<string, Portfo
  * @param otherEur Wert der Anlagen außerhalb der Strategie (Fonds, Anleihen, ETF). Er zählt zum Gesamtwert, damit die
  *   Gewichte der Aktien stimmen, und geht im Ziel vom Barbestand ab.
  */
-export function buildPortfolioView(profile: Profile, cashEur: number, items: readonly PortfolioItem[], otherEur = 0): PortfolioView {
+export function buildPortfolioView(
+  profile: Profile,
+  cashEur: number,
+  items: readonly PortfolioItem[],
+  otherEur = 0,
+  wording: Wording = RETURN_WORDING,
+): PortfolioView {
   const value = (item: PortfolioItem) => (item.shares > 0 && item.priceEur !== null ? item.shares * item.priceEur : 0);
   const totalEur = cashEur + otherEur + items.reduce((sum, item) => sum + value(item), 0);
   const otherWeight = totalEur > 0 ? otherEur / totalEur : 0;
@@ -149,7 +163,7 @@ export function buildPortfolioView(profile: Profile, cashEur: number, items: rea
         action: needsRating ? "bewerten" : (suggested?.action ?? (inTarget ? "halten" : null)),
         change: suggested?.change ?? 0,
         changeEur: (suggested?.change ?? 0) * totalEur,
-        reason: inTarget ? null : reasonFor(item, profile),
+        reason: inTarget ? null : reasonFor(item, profile, wording),
       };
     })
     .sort((a, b) => b.targetWeight - a.targetWeight || b.heldWeight - a.heldWeight || a.id.localeCompare(b.id));

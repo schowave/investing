@@ -183,17 +183,6 @@ export function dividendsByYear(
   return out;
 }
 
-/** Summe der Dividenden der letzten zwölf Monate bis `today` in einer Währung. */
-export function trailingDividends(
-  payments: readonly { date: string; value: number; currency: string }[],
-  currency: string,
-  today: string,
-): number {
-  const [y, m, d] = today.split("-");
-  const start = `${Number(y) - 1}-${m}-${d}`;
-  return payments.filter((p) => p.currency === currency && p.date > start && p.date <= today).reduce((s, p) => s + p.value, 0);
-}
-
 /** Wachstum der Dividende pro Jahr über `years` volle Jahre bis zum letzten vollständigen Jahr. */
 export function dividendGrowth(years: readonly DividendYear[], span: number): number | null {
   const complete = years.filter((y) => !y.partial);

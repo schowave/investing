@@ -33,8 +33,7 @@ import { fetchEcbRates, parseEcbRates } from "../src/backtest/rates.ts";
 import { compareResults, describeResult } from "../src/backtest/report.ts";
 import { DEFAULT_OPTIONS, runBacktest } from "../src/backtest/run.ts";
 import { parseSaved } from "../src/backtest/saved.ts";
-import { Database } from "../src/data/db.ts";
-import { BOND_KEY } from "../src/valuation/portfolioRun.ts";
+import { BOND_KEY, Database } from "../src/data/db.ts";
 
 const dbPath = process.env.INVESTING_DB ?? "data/investing.sqlite";
 const outDir = join(dirname(dbPath), "backtest");

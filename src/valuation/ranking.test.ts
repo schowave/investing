@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXCLUSION_SCORE } from "../calc/index.ts";
-import { Database } from "../data/db.ts";
+import { BOND_KEY, Database } from "../data/db.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
-import { BOND_KEY } from "./portfolioRun.ts";
 import { rank, rankingHurdle, rankWatchlist } from "./ranking.ts";
 import type { StockValuation } from "./run.ts";
 import { evaluate, priceSensitivity } from "./valuation.ts";

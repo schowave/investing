@@ -10,7 +10,7 @@
 import type { Profile } from "../calc/index.ts";
 import { isCandidate, PROFILE_FOCUSED, PROFILE_GLOBAL, targetPortfolio, withHurdle } from "../calc/index.ts";
 import type { Database } from "../data/db.ts";
-import { BOND_KEY } from "./portfolioRun.ts";
+import { BOND_KEY } from "../data/db.ts";
 import type { StockValuation } from "./run.ts";
 import { CALC_VERSION, computeValuation, STRATEGY_VERSION } from "./run.ts";
 import { fingerprint, isCommonShare, MIN_MARKET_CAP_EUR } from "./universe.ts";

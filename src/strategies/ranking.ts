@@ -1,0 +1,35 @@
+// Rangliste einer Strategie ohne eigene Seite: die Watchlist nach der Kennzahl der Strategie und das Gewicht, das ein leeres
+// Portfolio mit ihrem ersten Profil jedem Titel gäbe. Die Rückflussrendite hat ihre eigene Rangliste (valuation/ranking.ts).
+
+import { targetPortfolio } from "../calc/index.ts";
+import type { Database, Stock } from "../data/db.ts";
+import type { StockScore, Strategy } from "./strategy.ts";
+
+export interface StrategyRankingRow {
+  stock: Stock;
+  score: StockScore;
+  /** Gewicht im Zielportfolio eines leeren Portfolios; 0, wenn der Titel nicht hineinkäme. */
+  targetWeight: number;
+}
+
+/** Höchste Kennzahl zuerst, Titel ohne Kennzahl am Ende. */
+export function strategyRanking(db: Database, strategy: Strategy, date: string): StrategyRankingRow[] {
+  const profile = strategy.profile(db, strategy.profiles[0]!.key);
+  const scored = db.stocks().map((stock) => ({ stock, score: strategy.score(db, stock, date) }));
+  const target = targetPortfolio(
+    scored.map(({ stock, score }) => ({
+      id: stock.id,
+      innerReturn: score.doubtful ? null : score.metric,
+      riskScore: score.riskScore,
+      complete: score.complete,
+      sector: stock.sector,
+      region: stock.region,
+      heldWeight: 0,
+    })),
+    profile,
+  );
+  const weights = new Map(target.positions.map((p) => [p.id, p.weight]));
+  return scored
+    .map((row) => ({ ...row, targetWeight: weights.get(row.stock.id) ?? 0 }))
+    .sort((a, b) => (b.score.metric ?? -Infinity) - (a.score.metric ?? -Infinity) || a.stock.name.localeCompare(b.stock.name));
+}

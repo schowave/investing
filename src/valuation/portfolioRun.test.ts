@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PROFILE_FOCUSED, PROFILE_GLOBAL } from "../calc/index.ts";
-import { Database } from "../data/db.ts";
+import { BOND_KEY, Database } from "../data/db.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
-import { BOND_KEY, loadPortfolio } from "./portfolioRun.ts";
+import { loadPortfolio } from "./portfolioRun.ts";
 
 function prepared() {
   const db = new Database(":memory:");

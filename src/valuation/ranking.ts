@@ -3,7 +3,7 @@
 
 import { EXCLUSION_SCORE, PROFILE_FOCUSED, withHurdle } from "../calc/index.ts";
 import type { Database } from "../data/db.ts";
-import { BOND_KEY } from "./portfolioRun.ts";
+import { BOND_KEY } from "../data/db.ts";
 import { needsReview } from "./review.ts";
 import type { StockValuation } from "./run.ts";
 import { computeValuation } from "./run.ts";

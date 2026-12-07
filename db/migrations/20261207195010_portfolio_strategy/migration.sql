@@ -1,0 +1,1 @@
+ALTER TABLE `portfolios` ADD `strategy` text DEFAULT 'rueckflussrendite' NOT NULL;
