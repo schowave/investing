@@ -17,10 +17,12 @@ export default defineConfig({
       reportsDirectory: "coverage-szenarien",
       // Sperrklinke wie KNOWN_GAPS: die Werte von heute; ein neues Szenario hebt sie, gestrichene Szenarien brechen.
       thresholds: {
-        statements: 22,
-        branches: 13,
-        functions: 22,
-        lines: 23,
+        statements: 60,
+        branches: 54,
+        functions: 58,
+        lines: 61,
+        "src/strategies/rueckflussrendite/calc/**": { statements: 95, branches: 90, functions: 100 },
+        "src/strategies/rueckflussrendite/valuation/review.ts": { statements: 90, branches: 72, functions: 85 },
         "src/portfolio/target.ts": { statements: 100, branches: 97, functions: 100, lines: 100 },
         "src/strategies/dividendenrendite/index.ts": { statements: 70, branches: 61, functions: 83 },
       },

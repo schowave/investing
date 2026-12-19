@@ -77,9 +77,7 @@ Funktionalität: Probe
  * Regeln ohne Szenario, festgeschrieben: Eine neue Regel im Dokument bringt ihr Szenario mit (die Liste wächst nicht), und eine
  * geschlossene Lücke wird hier gestrichen (die Liste schrumpft nur). Die Seite „Szenarien“ zeigt dieselbe Liste.
  */
-const KNOWN_GAPS: Record<string, string[]> = {
-  rueckflussrendite: ["3.1", "3.5", "3.6", "3.7", "3.8", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.2", "6.2", "6.3", "6.4", "7.5"],
-};
+const KNOWN_GAPS: Record<string, string[]> = {};
 
 describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strategie %s", (_name, strategy) => {
   const dir = join(ROOT, "docs", "strategien", strategy.id, "szenarien");

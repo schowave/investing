@@ -85,6 +85,15 @@ export function terminalPayoutRatio(inputs: ReturnInputs, params: ReturnParams =
   return ratio + credit * (target - ratio);
 }
 
+/**
+ * Wachstum im Jahr `t` (1 … `fadeYears`): schmilzt linear von `growth` auf das Dauerwachstum ab (Strategie 4.4),
+ * `g_t = g0 + (g∞ − g0) · (t − 1) / n`.
+ */
+export function fadedGrowth(growth: number, t: number, params: ReturnParams = DEFAULT_RETURN_PARAMS): number {
+  const terminalGrowth = Math.min(growth, params.maxTerminalGrowth);
+  return growth + ((terminalGrowth - growth) * (t - 1)) / params.fadeYears;
+}
+
 /** Barwert aller erwarteten Rückflüsse beim Zinssatz `rate`. */
 export function presentValue(rate: number, inputs: ReturnInputs, params: ReturnParams = DEFAULT_RETURN_PARAMS): number {
   const n = params.fadeYears;
@@ -100,7 +109,7 @@ export function presentValue(rate: number, inputs: ReturnInputs, params: ReturnP
   let level = inputs.payoutLevel;
   let value = 0;
   for (let t = 1; t <= n; t++) {
-    if (t > 1) level *= 1 + inputs.growth + ((terminalGrowth - inputs.growth) * (t - 1)) / n;
+    if (t > 1) level *= 1 + fadedGrowth(inputs.growth, t, params);
     const lift = 1 + ((terminalLift - 1) * (t - 1)) / n;
     value += (level * lift * survival ** t) / (1 + rate) ** t;
   }

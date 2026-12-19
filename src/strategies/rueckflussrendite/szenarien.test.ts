@@ -3,26 +3,49 @@
 
 import { join } from "node:path";
 import { expect } from "vitest";
+import type { Stock as Company, FundamentalsYear } from "../../data/db.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
 import {
   assessRisk,
   comparableReturn,
+  DEFAULT_RETURN_PARAMS,
   defaultProbability,
   dividendLevel,
   dividendWasCut,
   earningsLevel,
+  fadedGrowth,
+  type GrowthProposal,
+  growthParamsFor,
+  growthProposal,
   historicalGrowth,
   innerReturn,
   levelFromAverage,
+  proposeAge,
+  proposeCashFlow,
+  proposeCountry,
+  proposeCurrency,
+  proposeEarnings,
+  proposeFinancing,
+  proposeProfitability,
+  proposeSize,
+  type Region,
   RISK_FACTOR_IDS,
   RISK_FACTORS,
   type RiskAssessment,
   type RiskRatings,
+  returnParamsFor,
   riskClass,
+  type ScenarioReturns,
+  scenarioReturns,
+  terminalPayoutRatio,
+  toLocalTerms,
 } from "./calc/index.ts";
 import { RUECKFLUSSRENDITE } from "./index.ts";
+import { FACTOR_QUESTIONS, type JudgedFactor, proposalFromScore } from "./judgement/factors.ts";
+import { type Basis, type EstimateRow, estimateShiftOf, needsReview, type Review, reviewOf } from "./valuation/review.ts";
+import { evaluate, type InputKey, type InputValues, type Proposals, proposeInputs, type Valuation } from "./valuation/valuation.ts";
 
 /** Toleranz für „etwa“: eine Nachkommastelle in Prozent. */
 const ABOUT = 0.0005;
@@ -47,7 +70,105 @@ let world: {
   candidates: string[];
   target: TargetPortfolio | null;
   orders: Proposal[];
+  company: Company;
+  years: FundamentalsYear[];
+  proposals: Proposals | null;
+  manual: InputValues;
+  valuation: Valuation | null;
+  growthArgs: Parameters<typeof growthProposal>[0];
+  growthProposal: GrowthProposal | null;
+  earningsLevel: number | null;
+  ebit: (number | null)[];
+  band: ScenarioReturns | null;
+  review: { today: string; assessedOn: string | null; before: Basis; now: Basis; priceBefore: number | null; priceNow: number | null };
+  reviewResult: Review | null;
+  trend: EstimateRow[];
 };
+
+/**
+ * Das ruhige Unternehmen der Szenarien zu Rückfluss, Daten und Finanzwerten (Dokument 3): Sitz in Europa, Bericht in Euro,
+ * gegründet 1950, 100 Aktien; Gewinn je Aktie 5,00 im Jahr 2016, jedes Jahr 0,10 mehr bis 5,90 im Jahr 2025; Dividende 2,00
+ * je Aktie; keine Rückkäufe, keine neuen Aktien, keine Vergütung in Aktien; freier Cashflow 400 (4,00 je Aktie), operativer 600;
+ * Umsatz 1 000, jedes Jahr 3 % mehr; EBIT 750 und EBITDA 900, jedes Jahr 3 % mehr; Eigenkapital 2 500 (25,00 je Aktie);
+ * Bilanzsumme 30 Mrd. €; keine Nettoschulden, kein Zinsaufwand; Umlaufvermögen 2 000 über den kurzfristigen Verbindlichkeiten 1 000.
+ */
+const quietYears = (): FundamentalsYear[] =>
+  Array.from({ length: 10 }, (_, i) => ({
+    fiscalYear: 2016 + i,
+    epsDiluted: Math.round((5 + i * 0.1) * 100) / 100,
+    dividendPerShare: 2,
+    shares: 100,
+    repurchases: 0,
+    issuance: 0,
+    stockBasedCompensation: 0,
+    revenue: 1000 * 1.03 ** i,
+    ebit: 750 * 1.03 ** i,
+    totalAssets: 30e9,
+    equity: 2500,
+    currentAssets: 2000,
+    currentLiabilities: 1000,
+    longTermDebt: null,
+    cash: 0,
+    operatingCashFlow: 600,
+    freeCashFlow: 400,
+    netDebt: 0,
+    interestExpense: 0,
+    ebitda: 900 * 1.03 ** i,
+  }));
+
+const quietCompany = (): Company => ({
+  id: "RUHIG.XETRA",
+  name: "Ruhig",
+  sector: "Industrials",
+  region: "Europa",
+  country: "DE",
+  reportingCurrency: "EUR",
+  priceCurrency: "EUR",
+  priceDivisor: 1,
+  foundedYear: 1950,
+  isFinancial: false,
+  watched: true,
+});
+
+/** Posten der Tabellen „in den Geschäftsjahren gilt“; Beträge für das ganze Unternehmen, außer „je Aktie“. */
+const POSTEN: Record<string, keyof FundamentalsYear> = {
+  "Gewinn je Aktie": "epsDiluted",
+  "Dividende je Aktie": "dividendPerShare",
+  Aktienzahl: "shares",
+  Rückkäufe: "repurchases",
+  "Ausgabe neuer Aktien": "issuance",
+  "Vergütung in Aktien": "stockBasedCompensation",
+  "Freier Cashflow": "freeCashFlow",
+  "Operativer Cashflow": "operatingCashFlow",
+  Umsatz: "revenue",
+  EBIT: "ebit",
+  EBITDA: "ebitda",
+  Nettoschulden: "netDebt",
+  Eigenkapital: "equity",
+};
+
+/** Eingaben in den Tabellen „von Hand gesetzt“: „Rückflussniveau“, „Wachstum“ oder „Faktor 2“. */
+function inputKey(label: string): InputKey {
+  if (label === "Rückflussniveau") return "payoutLevel";
+  if (label === "Wachstum") return "growth";
+  return `risk.${factorByNumber(Number(label.replace("Faktor ", "")))}`;
+}
+const factorByNumber = (n: number) => {
+  const id = RISK_FACTOR_IDS[n - 1];
+  if (!id) throw new Error(`Unbekannter Faktor ${n}`);
+  return id;
+};
+const JUDGED_BY_LABEL: Record<string, JudgedFactor> = {
+  Branche: "sector",
+  Wettbewerbsvorteile: "moat",
+  Management: "management",
+  "Zuverlässigkeit der Prognosen": "forecast",
+  Abhängigkeiten: "dependencies",
+  "Aktuelle Situation": "situation",
+};
+/** „ohne Abzug“ oder ein Prozentwert. */
+const parseDeduction = (value: string) => (value === "ohne Abzug" ? 0 : parsePercent(value));
+const parseMaybe = (value: string): number | null => (value === "–" ? null : parseNumber(value));
 
 const reset = () => {
   world = {
@@ -68,6 +189,26 @@ const reset = () => {
     candidates: [],
     target: null,
     orders: [],
+    company: quietCompany(),
+    years: quietYears(),
+    proposals: null,
+    manual: {},
+    valuation: null,
+    growthArgs: { historicalGrowth: null, revenueGrowth: null, payoutLevel: 0, earningsLevel: null, equityPerShare: 0 },
+    growthProposal: null,
+    earningsLevel: null,
+    ebit: [],
+    band: null,
+    review: {
+      today: "2026-12-01",
+      assessedOn: null,
+      before: { payoutLevel: null, growth: null, earningsLevel: null, numberRisk: 0 },
+      now: { payoutLevel: null, growth: null, earningsLevel: null, numberRisk: 0 },
+      priceBefore: null,
+      priceNow: null,
+    },
+    reviewResult: null,
+    trend: [],
   };
 };
 
@@ -241,6 +382,457 @@ runScenarios(
       world.target = targetPortfolio(world.stocks, profile());
       world.orders = proposals(world.stocks, world.target);
     });
+    // Das ruhige Unternehmen: Datengrundlage, Rückfluss, Eingaben von Hand, Finanzwerte (3.1, 3.5 bis 3.8, 6.4)
+    Step("ein ruhiges Unternehmen mit {zahl} Geschäftsjahren", (_ctx, count: number) => {
+      world.years = quietYears().slice(-count);
+    });
+    Step("das Unternehmen ist ein Finanzwert", () => {
+      world.company = { ...world.company, sector: "Financial Services", isFinancial: true };
+    });
+    Step("das Unternehmen ist ein Immobilienwert", () => {
+      world.company = { ...world.company, sector: "Real Estate", gicSector: "Real Estate" };
+    });
+    Step("in den Geschäftsjahren gilt:", (_ctx, rows: Rows) => {
+      for (const row of rows) {
+        const field = POSTEN[row.Posten!];
+        if (!field) throw new Error(`Unbekannter Posten „${row.Posten}“`);
+        for (const [column, cell] of Object.entries(row)) {
+          if (column === "Posten") continue;
+          const year = world.years.find((y) => y.fiscalYear === Number(column));
+          if (!year) throw new Error(`Geschäftsjahr ${column} fehlt`);
+          (year as unknown as Record<string, number | null>)[field] = parseMaybe(cell);
+        }
+      }
+    });
+    Step("die Vorschläge bestimmt werden", () => {
+      world.proposals = proposeInputs(world.company, world.years, 1, 2026, undefined, world.inflationGap);
+    });
+    const proposed = () => {
+      if (!world.proposals) throw new Error("Erst die Vorschläge bestimmen");
+      return world.proposals;
+    };
+    Step("gibt es Vorschläge für Rückflussniveau und Wachstum", () => {
+      expect(proposed().values.payoutLevel).toBeDefined();
+      expect(proposed().values.growth).toBeDefined();
+    });
+    Step("gibt es keinen Vorschlag für Rückflussniveau und Wachstum", () => {
+      expect(proposed().values.payoutLevel).toBeUndefined();
+      expect(proposed().values.growth).toBeUndefined();
+    });
+    Step("weist ein Hinweis auf die kürzere Reihe hin", () => {
+      expect(proposed().notes.some((n) => n.includes("statt 10 Geschäftsjahre"))).toBe(true);
+    });
+    Step("beträgt das Dividendenniveau {zahl}", (_ctx, value: number) => {
+      expect(proposed().details.dividendLevel).toBeCloseTo(value, 9);
+    });
+    Step("betragen die Netto-Rückkäufe etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().details.netBuybacksPerShare! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("beträgt der Rückflussdeckel etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().details.sustainablePayout! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("gilt für den Cashflow der Median der ganzen Reihe", () => {
+      expect(proposed().details.cashFlowWindow?.usedLong).toBe(true);
+    });
+    Step("beträgt das Rückflussniveau etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().values.payoutLevel! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("beträgt das Rückflussniveau {zahl}", (_ctx, value: number) => {
+      expect(proposed().values.payoutLevel).toBe(value);
+    });
+    Step("beträgt die Grenze aus Einbehaltung etwa {prozent}", (_ctx, value: number) => {
+      const cap = world.growthProposal ? world.growthProposal.retentionCap : proposed().details.retentionCap;
+      expect(Math.abs(cap! - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt das Gewinnwachstum etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().details.historicalGrowth! - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt das Wachstum des Gewinns je Aktie etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().details.earningsGrowthPerShare! - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt der Vorschlag für das Wachstum etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(proposed().values.growth! - value)).toBeLessThan(ABOUT);
+    });
+    Step("schlägt Faktor {zahl} {prozent} vor", (_ctx, n: number, value: number) => {
+      expect(proposed().values[`risk.${factorByNumber(n)}`]).toBeCloseTo(value, 9);
+    });
+    Step("schlägt Faktor {zahl} {prozent} Bonus vor", (_ctx, n: number, value: number) => {
+      expect(proposed().values[`risk.${factorByNumber(n)}`]).toBeCloseTo(-value, 9);
+    });
+    Step("gibt es für Faktor {zahl} keinen Vorschlag", (_ctx, n: number) => {
+      expect(proposed().values[`risk.${factorByNumber(n)}`]).toBeUndefined();
+    });
+    Step("zählt für Faktor {zahl} vorläufig ein Ersatzabzug von {prozent}", (_ctx, n: number, value: number) => {
+      expect(proposed().standIns[`risk.${factorByNumber(n)}`]).toBeCloseTo(value, 9);
+    });
+    Step("kommt der Rückflussdeckel aus dem Gewinnniveau", () => {
+      expect(proposed().details.sustainableFrom).toBe("earnings");
+      expect(proposed().details.sustainablePayout).toBe(proposed().details.earningsLevel);
+    });
+    Step("kommt der Rückflussdeckel aus dem operativen Cashflow", () => {
+      expect(proposed().details.sustainableFrom).toBe("operatingCashFlow");
+    });
+    Step("von Hand gesetzt sind:", (_ctx, rows: Rows) => {
+      for (const r of rows) world.manual[inputKey(r.Eingabe!)] = r.Wert!.includes("%") ? parsePercent(r.Wert!) : parseNumber(r.Wert!);
+    });
+    Step("alle Urteilsfaktoren sind mit 0 % bewertet", () => {
+      for (const id of RISK_FACTOR_IDS) if (RISK_FACTORS[id].manual) world.manual[`risk.${id}`] = 0;
+    });
+    Step("die Bewertung gerechnet wird", () => {
+      const p = proposed();
+      world.valuation = evaluate(
+        p.values,
+        world.manual,
+        world.price || null,
+        world.inflationGap,
+        p.details.earningsLevel,
+        p.details.payoutEarningsLevel ?? null,
+        p.standIns,
+      );
+    });
+    const valued = () => {
+      if (!world.valuation) throw new Error("Erst die Bewertung rechnen");
+      return world.valuation;
+    };
+    Step("gilt für das Wachstum {prozent}", (_ctx, value: number) => {
+      expect(valued().inputs.growth).toBeCloseTo(value, 9);
+    });
+    Step("gilt für das Rückflussniveau {zahl}", (_ctx, value: number) => {
+      expect(valued().inputs.payoutLevel).toBeCloseTo(value, 9);
+    });
+    Step("gilt für Faktor {zahl} {prozent}", (_ctx, n: number, value: number) => {
+      expect(valued().inputs[`risk.${factorByNumber(n)}`]).toBeCloseTo(value, 9);
+      expect(valued().manual).toContain(`risk.${factorByNumber(n)}`);
+    });
+    Step("gilt das Wachstum als Wert von Hand", () => {
+      expect(valued().manual).toContain("growth");
+    });
+    Step("folgt das Wachstum dem Vorschlag", () => {
+      expect(valued().manual).not.toContain("growth");
+      expect(valued().inputs.growth).toBe(proposed().values.growth);
+    });
+    Step("beträgt die Ausschüttungsquote heute etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(valued().payoutRatio!.now - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt der vorläufige Risikowert {prozent}", (_ctx, value: number) => {
+      expect(valued().riskScore).toBeCloseTo(value, 9);
+    });
+    Step("beträgt der Risikowert ohne Ersatzabzüge {prozent}", (_ctx, value: number) => {
+      expect(valued().riskFloor).toBeCloseTo(value, 9);
+    });
+    Step("ist die Bewertung der Aktie unvollständig", () => {
+      expect(valued().complete).toBe(false);
+    });
+    Step("ist die Bewertung der Aktie vollständig", () => {
+      expect(valued().complete).toBe(true);
+    });
+
+    // Wachstumsvorschlag (4.1 bis 4.3, 4.6)
+    Step("das Gewinnwachstum ist {prozent}", (_ctx, value: number) => {
+      world.growthArgs.historicalGrowth = value;
+    });
+    Step("das Gewinnwachstum ist nicht bestimmbar", () => {
+      world.growthArgs.historicalGrowth = null;
+    });
+    Step("das Umsatzwachstum ist {prozent}", (_ctx, value: number) => {
+      world.growthArgs.revenueGrowth = value;
+    });
+    Step("das Umsatzwachstum ist nicht bestimmbar", () => {
+      world.growthArgs.revenueGrowth = null;
+    });
+    Step(
+      "das Ausschüttungsniveau ist {zahl}, das Gewinnniveau {zahl} und das Eigenkapital {zahl} je Aktie",
+      (_ctx, payout: number, earnings: number, equity: number) => {
+        Object.assign(world.growthArgs, { payoutLevel: payout, earningsLevel: earnings, equityPerShare: equity });
+      },
+    );
+    Step("die Verluste liegen am Ende der Reihe", () => {
+      world.growthArgs.lossesAtEnd = true;
+    });
+    Step("die Berichtswährung hat einen Inflationsabstand von {prozent}", (_ctx, gap: number) => {
+      world.inflationGap = gap;
+    });
+    Step("der Wachstumsvorschlag bestimmt wird", () => {
+      world.growthProposal = growthProposal(world.growthArgs, growthParamsFor(world.inflationGap));
+    });
+    const grown = () => {
+      if (!world.growthProposal) throw new Error("Erst den Wachstumsvorschlag bestimmen");
+      return world.growthProposal;
+    };
+    Step("beträgt der Wachstumsvorschlag etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(grown().value! - value)).toBeLessThan(ABOUT);
+    });
+    Step("gibt es keinen Wachstumsvorschlag", () => {
+      expect(grown().value).toBeNull();
+    });
+    Step("gilt der Gewinn als schrumpfend", () => {
+      expect(grown().shrinking).toBe(true);
+    });
+    Step("gilt der Gewinn nicht als schrumpfend", () => {
+      expect(grown().shrinking).toBe(false);
+    });
+    Step("kommt der Vorschlag aus dem Umsatz", () => {
+      expect(grown().fromRevenue).toBe(true);
+    });
+    Step("gibt es keine Grenze aus Einbehaltung", () => {
+      expect(grown().retentionCap).toBeNull();
+    });
+    Step("liegen die Wachstumsgrenzen in der Berichtswährung bei:", (_ctx, rows: Rows) => {
+      const params = growthParamsFor(world.inflationGap);
+      const local: Record<string, number> = {
+        Obergrenze: params.maxGrowth,
+        Untergrenze: params.minGrowth,
+        Preissteigerung: params.inflationAllowance,
+        "Obergrenze aus dem Umsatz": params.maxGrowthFromRevenue,
+        Dauerwachstum: returnParamsFor(world.inflationGap).maxTerminalGrowth,
+        "Schwelle bei 0": params.inflationGap,
+      };
+      for (const r of rows) {
+        expect(Math.abs(toLocalTerms(parsePercent(r["in Euro-Kaufkraft"]!), world.inflationGap) - local[r.Grenze!]!)).toBeLessThan(1e-12);
+        expect(Math.abs(local[r.Grenze!]! - parsePercent(r.lokal!))).toBeLessThan(ABOUT);
+      }
+    });
+    Step(
+      "eine Aktie hat einen Rückfluss von {prozent} des Kurses, ein Wachstum von {prozent} in Euro-Kaufkraft und eine Ausfallwahrscheinlichkeit von {prozent}",
+      (_ctx, payoutYield: number, growth: number, probability: number) => {
+        Object.assign(world, { price: 100, payoutLevel: 100 * payoutYield, growth, riskScore: probability });
+      },
+    );
+    // Mit verschobenen Grenzen ist der Rückfluss des kommenden Jahres in der fremden Währung um die Inflation höher und wächst um
+    // das verschobene Wachstum (Spezifikation 7: R0 · (1 + Abstand)); nominal rechnet das Beispiel wie in Euro.
+    const returnIn = (gap: number, shifted: boolean) => {
+      const inputs = {
+        payoutLevel: shifted ? world.payoutLevel * (1 + gap) : world.payoutLevel,
+        growth: shifted ? toLocalTerms(world.growth, gap) : world.growth,
+        defaultProbability: world.riskScore,
+      };
+      const local = innerReturn(world.price, inputs, shifted ? returnParamsFor(gap) : DEFAULT_RETURN_PARAMS);
+      return comparableReturn(local, gap)!;
+    };
+    Step("beträgt die vergleichbare Rendite in Euro etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(returnIn(0, true) - value)).toBeLessThan(ABOUT);
+    });
+    Step(
+      "beträgt sie bei einem Inflationsabstand von {prozent} mit verschobenen Grenzen etwa {prozent}",
+      (_ctx, gap: number, value: number) => {
+        expect(Math.abs(returnIn(gap, true) - value)).toBeLessThan(ABOUT);
+      },
+    );
+    Step(
+      "beträgt sie bei einem Inflationsabstand von {prozent} mit nominalen Grenzen etwa {prozent}",
+      (_ctx, gap: number, value: number) => {
+        expect(Math.abs(returnIn(gap, false) - value)).toBeLessThan(ABOUT);
+      },
+    );
+
+    // Abschmelzen und steigende Ausschüttungsquote (4.4, 4.5)
+    Step("schmilzt ein Wachstum von {prozent} so ab:", (_ctx, growth: number, rows: Rows) => {
+      for (const r of rows) expect(Math.abs(fadedGrowth(growth, Number(r.Jahr)) - parsePercent(r.Wachstum!))).toBeLessThan(ABOUT);
+    });
+    Step("das Gewinnniveau ist {zahl}", (_ctx, value: number) => {
+      world.earningsLevel = value;
+    });
+    Step(
+      "eine Aktie hat ein Rückflussniveau von {zahl} je Aktie und ein Wachstum von {prozent}",
+      (_ctx, payout: number, growth: number) => {
+        Object.assign(world, { payoutLevel: payout, growth });
+      },
+    );
+    const ratioInputs = () => ({
+      payoutLevel: world.payoutLevel,
+      growth: world.growth,
+      defaultProbability: defaultProbability(world.riskScore),
+      earningsLevel: world.earningsLevel,
+    });
+    Step("steigt die Ausschüttungsquote bis zum Ende der Abschmelzphase auf etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(terminalPayoutRatio(ratioInputs())! - value)).toBeLessThan(ABOUT);
+    });
+    Step("bleibt die Ausschüttungsquote, wie sie ist", () => {
+      const ratio = terminalPayoutRatio(ratioInputs());
+      expect(ratio === null || Math.abs(ratio - world.payoutLevel / world.earningsLevel!) < 1e-12).toBe(true);
+    });
+
+    // Bandbreite (5.2)
+    Step("die Bandbreite berechnet wird", () => {
+      world.band = scenarioReturns(world.price, {
+        payoutLevel: world.payoutLevel,
+        growth: world.growth,
+        defaultProbability: defaultProbability(world.riskScore),
+        earningsLevel: world.earningsLevel,
+      });
+    });
+    const band = () => {
+      if (!world.band) throw new Error("Erst die Bandbreite berechnen");
+      return world.band;
+    };
+    Step("ergeben die drei Fälle etwa:", (_ctx, rows: Rows) => {
+      const byCase: Record<string, number | null> = { vorsichtig: band().cautious, Basis: band().base, optimistisch: band().optimistic };
+      for (const r of rows) expect(Math.abs(byCase[r.Fall!]! - parsePercent(r.Rendite!))).toBeLessThan(ABOUT);
+    });
+    Step(
+      "rechnet der vorsichtige Fall mit einem Rückflussniveau von {zahl} und einem Wachstum von {prozent}",
+      (_ctx, payout: number, growth: number) => {
+        const cautious = innerReturn(world.price, {
+          payoutLevel: payout,
+          growth,
+          defaultProbability: defaultProbability(world.riskScore),
+          earningsLevel: world.earningsLevel === null ? null : world.earningsLevel * 0.9,
+        });
+        expect(band().cautious).toBeCloseTo(cautious!, 12);
+      },
+    );
+
+    // Stufen der Zahlenfaktoren (6.2)
+    Step("das EBIT der Geschäftsjahre ist:", (_ctx, rows: Rows) => {
+      world.ebit = Object.values(rows[0]!).map(parseMaybe);
+    });
+    Step("ergibt die Gewinnentwicklung einen Abzug von {prozent}", (_ctx, value: number) => {
+      expect(proposeEarnings(world.earnings, world.ebit)).toBeCloseTo(value, 9);
+    });
+    Step("ergibt die Gewinnentwicklung einen Bonus von {prozent}", (_ctx, value: number) => {
+      expect(proposeEarnings(world.earnings, world.ebit)).toBeCloseTo(-value, 9);
+    });
+    Step("gelten für die Größe diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const amount = parseNumber(r["Bilanzsumme in Mio. €"]!) * 1e6;
+        expect(Math.abs(proposeSize(amount) - parseDeduction(r.Abzug!))).toBeLessThan(ABOUT);
+      }
+    });
+    Step("gelten für die Existenzdauer diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) expect(Math.abs(proposeAge(parseNumber(r.Jahre!)) - parseDeduction(r.Abzug!))).toBeLessThan(ABOUT);
+    });
+    Step("gelten für das Land diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) expect(proposeCountry(r.Region as Region)).toBeCloseTo(parseDeduction(r.Abzug!), 9);
+    });
+    Step("gelten für Kapitalrendite und EBIT-Marge diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const value = r.Abzug!.startsWith("Bonus") ? -parsePercent(r.Abzug!.replace("Bonus ", "")) : parseDeduction(r.Abzug!);
+        expect(Math.abs(proposeProfitability(parsePercent(r.Durchschnitt!)) - value)).toBeLessThan(ABOUT);
+      }
+    });
+    Step("gelten für die Währung diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) expect(proposeCurrency(r.Berichtswährung!)).toBeCloseTo(parseDeduction(r.Abzug!), 9);
+    });
+    Step("gelten für Free Cashflow und Ausschüttung diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const value = proposeCashFlow({
+          positiveFreeCashFlowYears: parseNumber(r["Jahre mit positivem Cashflow"]!),
+          years: 10,
+          paysOut: r.Ausschüttung === "ja",
+          dividendCutInLastTenYears: r.Kürzung === "ja",
+        });
+        expect(value).toBeCloseTo(parseDeduction(r.Abzug!), 9);
+      }
+    });
+    Step("gelten für die Finanzierung diese Abzüge:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const stetig: Record<string, number> = { "mit Abzug": 0.25, stetig: 0, "stetig steigend": -0.1 };
+        const value = proposeFinancing({
+          netDebt: parseNumber(r.Nettoschulden!),
+          operatingCashFlow: parseNumber(r["Operativer Cashflow"]!),
+          ebit: parseNumber(r.EBIT!),
+          interestExpense: parseNumber(r.Zinsaufwand!),
+          currentAssets: 100,
+          currentLiabilities: r["Kurzfristige über Umlaufvermögen"] === "ja" ? 200 : 50,
+          earningsRating: stetig[r["Faktor 1"]!],
+        });
+        expect(Math.abs(value - parseDeduction(r.Abzug!))).toBeLessThan(ABOUT);
+      }
+    });
+
+    // Stufen der Urteilsfaktoren (6.3)
+    Step("hat der Urteilsfaktor {string} diese Stufen:", (_ctx, label: string, rows: Rows) => {
+      const levels = FACTOR_QUESTIONS[JUDGED_BY_LABEL[label]!].levels;
+      expect(levels.map((l) => l.value)).toEqual(
+        rows.map((r) => (r.Abzug!.startsWith("Bonus") ? -parsePercent(r.Abzug!.replace("Bonus ", "")) : parseDeduction(r.Abzug!))),
+      );
+    });
+    Step("Jev hält für den Faktor {string} diese Stufen für wahrscheinlich:", (_ctx, label: string, rows: Rows) => {
+      const probabilities = Object.fromEntries(rows.map((r) => [String(Number(r.Stufe) - 1), parsePercent(r.Wahrscheinlichkeit!)]));
+      world.result = proposalFromScore(JUDGED_BY_LABEL[label]!, probabilities, 0.8).value;
+    });
+    Step("schlägt Jev einen Abzug von {prozent} vor", (_ctx, value: number) => {
+      expect(world.result).toBeCloseTo(value, 9);
+    });
+    Step("schlägt Jev einen Bonus von {prozent} vor", (_ctx, value: number) => {
+      expect(world.result).toBeCloseTo(-value, 9);
+    });
+
+    // Prüfung der Bewertungen (7.5)
+    Step("eine Bewertung vom {datum}, heute ist der {datum}", (_ctx, assessedOn: string, today: string) => {
+      Object.assign(world.review, { assessedOn, today });
+    });
+    Step("die Vorschläge damals und heute sind:", (_ctx, rows: Rows) => {
+      const basis = (column: string): Basis => {
+        const cell = (label: string) => rows.find((r) => r.Vorschlag === label)?.[column] ?? "–";
+        const value = (label: string) =>
+          cell(label) === "–" ? null : cell(label).includes("%") ? parsePercent(cell(label)) : parseNumber(cell(label));
+        return {
+          payoutLevel: value("Rückflussniveau"),
+          earningsLevel: value("Gewinnniveau"),
+          growth: value("Wachstum"),
+          numberRisk: value("Risiko aus Zahlen") ?? 0,
+        };
+      };
+      world.review.before = basis("damals");
+      world.review.now = basis("heute");
+    });
+    Step("der Kurs lag damals bei {zahl} und liegt heute bei {zahl}", (_ctx, before: number, now: number) => {
+      Object.assign(world.review, { priceBefore: before, priceNow: now });
+    });
+    Step("die Prüfung läuft", () => {
+      const r = world.review;
+      const estimate =
+        world.trend.length > 0 && r.assessedOn
+          ? estimateShiftOf({ assessedOn: r.assessedOn, fetchedOn: r.today, trend: world.trend })
+          : null;
+      world.reviewResult = reviewOf({
+        assessedOn: r.assessedOn,
+        today: r.today,
+        before: r.before,
+        now: r.now,
+        priceBefore: r.priceBefore,
+        priceNow: r.priceNow,
+        estimateShift: estimate,
+      });
+    });
+    const reviewed = () => {
+      if (!world.reviewResult) throw new Error("Erst prüfen");
+      return world.reviewResult;
+    };
+    Step("ist die Bewertung zu prüfen", () => {
+      expect(needsReview(reviewed())).toBe(true);
+    });
+    Step("ist die Bewertung nicht zu prüfen", () => {
+      expect(needsReview(reviewed())).toBe(false);
+    });
+    Step("gilt sie als überfällig", () => {
+      expect(reviewed().overdue).toBe(true);
+    });
+    Step("nennt die Prüfung diese Verschiebungen:", (_ctx, rows: Rows) => {
+      expect(reviewed().changes).toEqual(rows.map((r) => r.Verschiebung));
+    });
+    Step("meldet die Prüfung einen Kursrückgang um etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(reviewed().priceDrop! - value)).toBeLessThan(ABOUT);
+    });
+    Step("die Gewinnschätzung der Analysten lautet:", (_ctx, rows: Rows) => {
+      world.trend = rows.map((r) => ({
+        period: r.Geschäftsjahr === "laufendes" ? "0y" : "+1y",
+        analysts: parseNumber(r.Analysten!),
+        current: parseNumber(r.heute!),
+        daysAgo: {
+          7: parseMaybe(r["vor 7 Tagen"]!),
+          30: parseMaybe(r["vor 30 Tagen"]!),
+          60: parseMaybe(r["vor 60 Tagen"]!),
+          90: parseMaybe(r["vor 90 Tagen"]!),
+        },
+      }));
+    });
+    Step("meldet die Prüfung eine Verschiebung der Schätzung um etwa {prozent} über {zahl} Tage", (_ctx, value: number, days: number) => {
+      expect(Math.abs(reviewed().estimateShift!.shift - value)).toBeLessThan(ABOUT);
+      expect(reviewed().estimateShift!.days).toBe(days);
+    });
+
     portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
   },
   reset,
