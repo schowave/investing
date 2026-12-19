@@ -150,3 +150,40 @@ describe("recomputeAll", () => {
     db.close();
   });
 });
+
+describe("Datenvorrat nach anderen Strategien", () => {
+  const quarterly = (value: number) =>
+    ["2026-02-10", "2026-05-10", "2026-08-10", "2026-11-10"].map((date) => ({ date, value, currency: "EUR", period: "Quarterly" }));
+
+  it("hält die Kennzahl jeder anderen Strategie für alle Titel fest, höchste zuerst", () => {
+    const db = prepared();
+    db.saveDividends("VORRAT.US", quarterly(0.5));
+    db.saveDividends("GEHALTEN.US", quarterly(0.3));
+    db.saveDividends(stock.id, quarterly(2.5)); // 25 %: über der Obergrenze, zählt nicht
+    recomputeAll(db, "2026-11-19");
+    const ranked = db.strategyScreening("dividendenrendite", {}, 10);
+    expect(ranked.map((r) => [r.stock.id, r.row.metric])).toEqual([
+      ["VORRAT.US", 0.05],
+      ["GEHALTEN.US", 0.03],
+    ]);
+    expect(ranked[0]!.row.date).toBe("2026-11-19");
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(2);
+    expect(db.strategyScreening("dividendenrendite", { query: "gehalten" }, 10).map((r) => r.stock.id)).toEqual(["GEHALTEN.US"]);
+    expect(db.strategyScreening("dividendenrendite", {}, 1, 1).map((r) => r.stock.id)).toEqual(["GEHALTEN.US"]);
+    // Die Rückflussrendite reiht in `screening`, nicht hier.
+    expect(db.countStrategyScreening("rueckflussrendite", {})).toBe(0);
+  });
+
+  it("ersetzt den Stand des letzten Laufs und zeigt zweifelhafte Werte nur auf Wunsch", () => {
+    const db = prepared();
+    db.saveStrategyScreening("probe", "2026-11-18", [{ stockId: "VORRAT.US", metric: 0.04, doubtful: null }]);
+    db.saveStrategyScreening("probe", "2026-11-19", [
+      { stockId: "GEHALTEN.US", metric: 0.09, doubtful: "Zahlen prüfen" },
+      { stockId: stock.id, metric: 0, doubtful: null },
+    ]);
+    expect(db.countStrategyScreening("probe", {})).toBe(0);
+    expect(db.strategyScreening("probe", { includeImplausible: true }, 10).map((r) => [r.stock.id, r.row.doubtful])).toEqual([
+      ["GEHALTEN.US", "Zahlen prüfen"],
+    ]);
+  });
+});

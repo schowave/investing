@@ -45,7 +45,8 @@ export function rememberedStrategy(cookie: string): string | null {
 export function switchNote(pathname: string): string | null {
   if (/^\/portfolio\/\d+/.test(pathname))
     return "Dieses Portfolio rechnet nach seiner eigenen Strategie; die Wahl gilt für neue Portfolios.";
-  if (pathname.startsWith("/aktie/") || pathname.startsWith("/vorrat")) return "Diese Seite rechnet immer nach der Rückflussrendite.";
+  if (pathname.startsWith("/aktie/") || pathname.startsWith("/vorrat/maerkte"))
+    return "Diese Seite rechnet immer nach der Rückflussrendite.";
   if (pathname.startsWith("/abgleich")) return "Der Abgleich lädt Daten für alle Strategien.";
   return null;
 }

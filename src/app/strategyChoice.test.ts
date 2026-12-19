@@ -29,6 +29,7 @@ describe("switchNote", () => {
     expect(switchNote("/vorrat/maerkte")).toMatch(/Rückflussrendite/);
     expect(switchNote("/abgleich")).toMatch(/alle Strategien/);
     expect(switchNote("/")).toBeNull();
+    expect(switchNote("/vorrat")).toBeNull();
     expect(switchNote("/portfolio")).toBeNull();
     expect(switchNote("/strategie/szenarien")).toBeNull();
   });

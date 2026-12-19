@@ -242,6 +242,25 @@ export const screening = sqliteTable(
   (t) => [index("screening_inner_return").on(t.innerReturn)],
 );
 
+/**
+ * Kennzahl jeder anderen Strategie für alle Titel, auch den Datenvorrat, vom letzten Abgleich: Danach reiht der Datenvorrat, wenn
+ * diese Strategie gewählt ist. Die Rückflussrendite steht in `screening`, mit ihren Eingaben und Lücken.
+ */
+export const strategyScreening = sqliteTable(
+  "strategy_screening",
+  {
+    strategy: text("strategy").notNull(),
+    stockId: text("stock_id")
+      .notNull()
+      .references(() => stocks.id),
+    date: text("date").notNull(),
+    metric: real("metric"),
+    /** Warum die Kennzahl nicht zählt (`StockScore.doubtful`); `null`, wenn sie zählt. */
+    doubtful: text("doubtful"),
+  },
+  (t) => [primaryKey({ columns: [t.strategy, t.stockId] }), index("strategy_screening_metric").on(t.strategy, t.metric)],
+);
+
 export const referenceRates = sqliteTable("reference_rates", {
   key: text("key").primaryKey(),
   value: real("value").notNull(),

@@ -233,6 +233,13 @@ export interface ScreeningRow {
   implausible: boolean;
 }
 
+/** Kennzahl einer Strategie für einen Titel im Datenvorrat (`Strategy.score`). */
+export interface StrategyScreeningRow {
+  stockId: string;
+  metric: number | null;
+  doubtful: string | null;
+}
+
 export interface ManualInput {
   key: string;
   value: number;
@@ -1210,6 +1217,61 @@ export class Database {
           .run();
       }
     });
+  }
+
+  /** Ersetzt die Kennzahlen einer Strategie für den Datenvorrat (`strategy_screening`) durch die dieses Laufs. */
+  saveStrategyScreening(strategy: string, date: string, rows: readonly StrategyScreeningRow[]): void {
+    this.#transaction((tx) => {
+      tx.delete(t.strategyScreening).where(eq(t.strategyScreening.strategy, strategy)).run();
+      for (const row of rows)
+        tx.insert(t.strategyScreening)
+          .values({ strategy, date, ...row })
+          .run();
+    });
+  }
+
+  #strategyRated(strategy: string, filter: ScreeningFilter): SQL | undefined {
+    return this.#screeningWhere(
+      { region: filter.region, query: filter.query },
+      eq(t.strategyScreening.strategy, strategy),
+      gt(t.strategyScreening.metric, 0),
+      filter.includeImplausible ? undefined : isNull(t.strategyScreening.doubtful),
+    );
+  }
+
+  /**
+   * Titel mit Kennzahl über null nach einer anderen Strategie als der Rückflussrendite, höchste zuerst. Es zählen nur Suche und
+   * Region des Filters und `includeImplausible` für zweifelhafte Werte; Risiko, Rendite und Bewertung sind die der Rückflussrendite.
+   */
+  strategyScreening(
+    strategy: string,
+    filter: ScreeningFilter,
+    limit: number,
+    offset = 0,
+  ): { stock: Stock; row: StrategyScreeningRow & { date: string } }[] {
+    return this.#db
+      .select({ stock: t.stocks, row: t.strategyScreening })
+      .from(t.strategyScreening)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
+      .where(this.#strategyRated(strategy, filter))
+      .orderBy(desc(t.strategyScreening.metric), asc(t.stocks.id))
+      .limit(limit)
+      .offset(offset)
+      .all()
+      .map(({ stock, row }) => ({
+        stock: toStock(stock),
+        row: { stockId: row.stockId, date: row.date, metric: row.metric, doubtful: row.doubtful },
+      }));
+  }
+
+  /** Anzahl der Titel, die `strategyScreening` ohne Begrenzung liefern würde. */
+  countStrategyScreening(strategy: string, filter: ScreeningFilter): number {
+    return this.#db
+      .select({ n: count() })
+      .from(t.strategyScreening)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
+      .where(this.#strategyRated(strategy, filter))
+      .get()!.n;
   }
 
   /** Bedingungen der Titelsuche im Datenvorrat. Nur Stammaktien: Vorzugspapiere und Anleihen tragen die Zahlen des Mutterkonzerns. */

@@ -66,22 +66,25 @@ export default async function Stockpile(props: {
   const strategy = await chosenStrategy();
   const { query, region, filter, assessed } = stockpileFilter(params);
   const db = database();
-  const gap = isGap(params.luecke) ? params.luecke : undefined;
-  const total = gap ? 0 : db.countScreening(filter);
+  // Die Rückflussrendite reiht mit ihren Eingaben und Lücken (`screening`), jede andere Strategie nach ihrer Kennzahl.
+  const own = strategy.id === "rueckflussrendite";
+  const gap = own && isGap(params.luecke) ? params.luecke : undefined;
+  const total = gap ? 0 : own ? db.countScreening(filter) : db.countStrategyScreening(strategy.id, filter);
   const pages = Math.max(1, Math.ceil(total / LIMIT));
   const rawPage = Number(params.seite);
   const page = Number.isInteger(rawPage) ? Math.min(Math.max(rawPage, 1), pages) : 1;
-  const ranked = gap ? [] : db.screening(filter, LIMIT, (page - 1) * LIMIT);
+  const ranked = gap || !own ? [] : db.screening(filter, LIMIT, (page - 1) * LIMIT);
+  const byMetric = own ? [] : db.strategyScreening(strategy.id, filter, LIMIT, (page - 1) * LIMIT);
   const sources = db.assessmentSources(
     ranked.map((r) => r.stock.id),
     LEVELS_VERSION,
   );
   const gaps = db.ratingGaps(filter);
-  const gapTotal = GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0);
+  const gapTotal = own ? GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0) : 0;
   const gapPage = gap ? db.unrated(gap, filter, LIMIT, (page - 1) * LIMIT) : [];
   const gapPages = gap ? Math.max(1, Math.ceil(gaps[gap] / LIMIT)) : 1;
   // Titel ohne berechenbare Rendite (kein Kurs, zu wenige Jahre) erscheinen nur bei einer Suche.
-  const rankedIds = new Set(ranked.map((r) => r.stock.id));
+  const rankedIds = new Set([...ranked, ...byMetric].map((r) => r.stock.id));
   const others = query.length >= 2 ? db.searchStocks(query, 40).filter((h) => !rankedIds.has(h.stock.id)) : [];
   const base = {
     q: query,
@@ -133,25 +136,24 @@ export default async function Stockpile(props: {
         <div>
           <h1>Datenvorrat</h1>
           <p className="finding">
-            Alle gespeicherten Titel nach vorläufiger innerer Rendite der Rückflussrendite, gerechnet allein aus den Vorschlägen.
+            {own
+              ? "Alle gespeicherten Titel nach vorläufiger innerer Rendite der Rückflussrendite, gerechnet allein aus den Vorschlägen."
+              : `Alle gespeicherten Titel nach ${strategy.metricLabel} (${strategy.name}), Stand des letzten Abgleichs.`}
           </p>
-          <details className="explain">
-            <summary>Warum vorläufig?</summary>
-            <p>
-              Dein Urteil fehlt noch, der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung, Kapitalrendite
-              und EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
-              {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
-            </p>
-          </details>
+          {!own && <p className="meta">{strategy.metricNote}.</p>}
+          {own && (
+            <details className="explain">
+              <summary>Warum vorläufig?</summary>
+              <p>
+                Dein Urteil fehlt noch, der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung, Kapitalrendite
+                und EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
+                {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
+              </p>
+            </details>
+          )}
         </div>
       </div>
       <StockpileTabs current="/vorrat" />
-      {strategy.id !== "rueckflussrendite" && (
-        <div className="notice">
-          Gewählt ist {strategy.name}. Der Datenvorrat ordnet heute nur nach der Rückflussrendite; was du aufnimmst, ordnet die Rangliste
-          dann nach {strategy.name}.
-        </div>
-      )}
       {params.fehler && <div className="notice error">{params.fehler}</div>}
       {params.lauf && (
         <div className="notice ok">
@@ -183,30 +185,34 @@ export default async function Stockpile(props: {
             </option>
           ))}
         </select>
-        <select name="risiko" defaultValue={params.risiko ?? ""} aria-label="Risiko">
-          {RISK_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <select name="rendite" defaultValue={params.rendite ?? ""} aria-label="Rendite">
-          {RETURN_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <select name="bewertung" defaultValue={assessed ?? ""} aria-label="Bewertung">
-          {ASSESSED_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <label className="meta">
-          <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen Zahlen
-        </label>
+        {own && (
+          <>
+            <select name="risiko" defaultValue={params.risiko ?? ""} aria-label="Risiko">
+              {RISK_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <select name="rendite" defaultValue={params.rendite ?? ""} aria-label="Rendite">
+              {RETURN_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <select name="bewertung" defaultValue={assessed ?? ""} aria-label="Bewertung">
+              {ASSESSED_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <label className="meta">
+              <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen Zahlen
+            </label>
+          </>
+        )}
         <button type="submit">Anzeigen</button>
       </form>
 
@@ -262,7 +268,75 @@ export default async function Stockpile(props: {
       )}
       {gap && pager(gapPage.length)}
 
-      {!gap && (
+      {!own && (
+        <>
+          <section className="card">
+            <div className="card-head">
+              <h2>{query ? `Treffer für „${query}"` : `Höchste ${strategy.metricLabel}`}</h2>
+              <span className="meta">
+                {byMetric.length === 0
+                  ? `Keine Titel mit ${strategy.metricLabel}. Der Datenvorrat wird beim täglichen Abgleich nach ${strategy.name} gerechnet.`
+                  : `${number(total)} Titel, höchste ${strategy.metricLabel} zuerst.`}
+              </span>
+            </div>
+            {byMetric.length === 0 ? (
+              <p className="empty">Nichts gefunden. Ohne Filter erscheinen die Titel mit der höchsten {strategy.metricLabel}.</p>
+            ) : (
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Aktie</th>
+                      <th className="num">{strategy.metricLabel}</th>
+                      <th className="num">Kurs</th>
+                      <th>Watchlist</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {byMetric.map(({ stock, row }) => {
+                      const price = db.latestPrice(stock.id);
+                      return (
+                        <tr key={stock.id}>
+                          <td>
+                            <Link className="name" href={stockPath(stock.id, returnTo)}>
+                              {stock.name}
+                            </Link>
+                            <small>
+                              {stock.id} · {stock.sector} · {stock.region}
+                            </small>
+                          </td>
+                          <td className="num">
+                            <span className="return">{percent(row.metric)}</span>
+                            {row.doubtful && <small title={row.doubtful}>zweifelhaft</small>}
+                          </td>
+                          <td className="num">
+                            {price ? amount(price.close) : "–"}
+                            {price && (
+                              <small>
+                                {stock.priceCurrency}, {isoDate(price.date)}
+                              </small>
+                            )}
+                          </td>
+                          <td>
+                            <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
+                              <button className="quiet small" type="submit">
+                                {stock.watched ? "Entfernen" : "Aufnehmen"}
+                              </button>
+                            </form>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          {pager(byMetric.length)}
+        </>
+      )}
+
+      {own && !gap && (
         <>
           <section className="card">
             <div className="card-head">

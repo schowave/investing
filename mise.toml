@@ -31,7 +31,7 @@ run = ["mise install", "pnpm install --frozen-lockfile", "lefthook install", "mi
 
 [tasks.check]
 description = "Alles, was vor einem Push grün sein muss: Lint/Format, Typen, Tests mit Abdeckung, toter Code, Schema (läuft genauso im CI)"
-depends = ["lint", "typecheck", "test:coverage", "knip", "db:check"]
+depends = ["lint", "typecheck", "test:coverage", "szenarien:abdeckung", "knip", "db:check"]
 
 [tasks.lint]
 description = "Biome (Lint und Format, ohne zu ändern), actionlint für die Workflows, shellcheck für die Shell-Skripte"
@@ -52,6 +52,10 @@ run = "pnpm run test"
 [tasks."test:coverage"]
 description = "Unit-Tests mit Abdeckung; bricht unter den Schwellen in vitest.config.ts (Bericht: coverage/index.html)"
 run = "pnpm exec vitest run --coverage"
+
+[tasks."szenarien:abdeckung"]
+description = "Wie gut die Szenarien (BDD) abdecken: Regeln mit Szenario je Strategie, Code allein durch die Szenarien"
+run = ["pnpm exec vitest run --config vitest.scenarios.config.ts --coverage", "node scripts/scenario-coverage.ts"]
 
 [tasks."strategy:imprint"]
 description = "Abdrücke der Strategien neu schreiben (src/strategies/<id>/imprints): bei neuer Version oder bewusst ohne Wirkung"

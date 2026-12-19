@@ -1,6 +1,7 @@
 // Rechnet alles neu, was aus den Daten abgeleitet gespeichert ist: Tagesstände der beobachteten Titel, das Screening
 // des Datenvorrats und die Tagesstände der Portfolios. Braucht nur die Datenbank, keinen Abruf. Bewertung, Screening und
-// Vorwärtsprotokoll sind die der Rückflussrendite; die Portfolios rechnet jedes nach seiner Strategie.
+// Vorwärtsprotokoll sind die der Rückflussrendite; die anderen Strategien halten ihre Kennzahl für den Datenvorrat fest, und
+// die Portfolios rechnet jedes nach seiner Strategie.
 //
 // Der Abgleich ruft es nach dem Laden der Kurse auf; der Worker stellt es beim Start ein, wenn die gespeicherten
 // Stände mit einer anderen Version der Rechnung entstanden sind (`CALC_VERSION`). So zeigt der Datenvorrat nach einem
@@ -8,11 +9,11 @@
 // (`follow`: der tägliche Abgleich); ein Neurechnen zwischendurch (Urteil gesetzt, „Neu rechnen“) bucht nur Splits und
 // Dividenden und hält den Tagesstand fest.
 
-import type { Database, Portfolio, ScreeningRow } from "../data/db.ts";
+import type { Database, Portfolio, ScreeningRow, StrategyScreeningRow } from "../data/db.ts";
 import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "../portfolio/musterportfolio.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
-import type { ScoreCache } from "../strategies/index.ts";
-import { valuationCache } from "../strategies/rueckflussrendite/index.ts";
+import { type ScoreCache, STRATEGIES } from "../strategies/index.ts";
+import { RUECKFLUSSRENDITE, valuationCache } from "../strategies/rueckflussrendite/index.ts";
 import { logForward } from "../strategies/rueckflussrendite/valuation/forwardLog.ts";
 import type { StockValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { CALC_VERSION, computeValuation, storedBaseline, valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
@@ -111,6 +112,20 @@ export function recomputeAll(db: Database, date: string, { follow = false }: { f
   }
 
   const cache = valuationCache(valued.values());
+  // Die anderen Strategien reihen den Datenvorrat nach ihrer Kennzahl (`strategy_screening`); die Portfolios nutzen danach dieselbe
+  // Rechnung aus dem Zwischenspeicher.
+  for (const strategy of STRATEGIES.filter((s) => s.id !== RUECKFLUSSRENDITE.id)) {
+    const rows: StrategyScreeningRow[] = [];
+    for (const stock of db.stocks({ includeStockpile: true })) {
+      try {
+        const { metric, doubtful } = strategy.score(db, stock, date, cache);
+        if (metric !== null || doubtful !== null) rows.push({ stockId: stock.id, metric, doubtful });
+      } catch (error) {
+        report.valuationErrors.push({ id: `${strategy.name}: ${stock.id}`, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    db.saveStrategyScreening(strategy.id, date, rows);
+  }
   // Ein Portfolio, das scheitert, hält die anderen und die Version nicht auf.
   for (const portfolio of db.portfolios()) {
     try {
