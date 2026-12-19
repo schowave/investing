@@ -1,11 +1,13 @@
 // Stellt zusammen, was Jev über ein Unternehmen erfährt: Stammdaten und Beschreibung, zehn Geschäftsjahre,
-// Insidergeschäfte, bei US-Werten die Mitteilungen an die SEC und, falls vorhanden, die Recherche aus dem Netz.
+// Insidergeschäfte, die Lage am Markt (Abstand zum 52-Wochen-Hoch, Umsatz des letzten Quartals), bei US-Werten die
+// Mitteilungen an die SEC und, falls vorhanden, die Recherche aus dem Netz mit ihrem Tag.
 // Die Gewinnüberraschungen des Anbieters gehen nicht mit: Außerhalb der USA mischen sie Einheiten (Pence und Pfund,
 // Aktie und Hinterlegungsschein, unbereinigte Splits) und sehen dann wie grobe Verfehlungen aus.
 
 import type { FundamentalsYear, Stock } from "../../../data/db.ts";
 import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import type { Filing } from "./edgar.ts";
+import type { MarketFacts } from "./situation.ts";
 
 type Row = Record<string, unknown>;
 
@@ -21,14 +23,19 @@ export interface Evidence {
   fiscalYears: Row[];
   insiderTransactions: Row[];
   analystRatings: Row | null;
+  /** Lage am Markt zum Stichtag; `null` ohne Rohdaten von EODHD. */
+  market: MarketFacts | null;
   /** Mitteilungen an die SEC der letzten zwölf Monate; `null`, wenn nicht abgefragt (kein US-Wert, keine CIK). */
   secFilings: Pick<Filing, "date" | "form" | "description" | "excerpt">[] | null;
   research: string | null;
+  /** Tag der Recherche; bei einer wiederverwendeten bis zu 30 Tage vor `asOf`. */
+  researchedAt: string | null;
 }
 
 /**
  * @param snapshot Momentaufnahme aus der Rohantwort von EODHD, sofern gespeichert.
- * @param research Text der Recherche aus dem Netz, sofern vorhanden.
+ * @param research Text der Recherche aus dem Netz, sofern vorhanden, mit ihrem Tag `researchedAt`.
+ * @param market Lage am Markt (`marketFacts`), sofern bekannt.
  * @param secFilings Mitteilungen an die SEC, sofern abgefragt.
  */
 export function buildEvidence(args: {
@@ -36,6 +43,8 @@ export function buildEvidence(args: {
   years: readonly FundamentalsYear[];
   snapshot: EodhdSnapshot | null;
   research: string | null;
+  researchedAt?: string | null;
+  market?: MarketFacts | null;
   secFilings?: readonly Filing[] | null;
   asOf: string;
 }): Evidence {
@@ -87,9 +96,11 @@ export function buildEvidence(args: {
     fiscalYears,
     insiderTransactions,
     analystRatings: snapshot?.analystRatings ?? null,
+    market: args.market ?? null,
     secFilings: args.secFilings
       ? args.secFilings.map(({ date, form, description, excerpt }) => ({ date, form, description, ...(excerpt ? { excerpt } : {}) }))
       : null,
     research: args.research,
+    researchedAt: args.research === null ? null : (args.researchedAt ?? null),
   };
 }

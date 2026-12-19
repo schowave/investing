@@ -42,10 +42,46 @@ Search the web and report dated facts for each of these headings, in this order:
 5. Dependencies: concentration on a single customer, supplier, partner, licence, concession or commodity, with percentages where disclosed (10-K, annual report).
 6. Current situation: anything from the last twelve months that changes the picture, such as takeover offers and their status, profit warnings, liquidity, litigation.
 
+The request identifies the company by ISIN, exchange ticker, sector and a short description. Make sure every fact is about this company, not a namesake or a former parent. If the request lists warning signs, find out what lies behind them and report it under the fitting heading. If it lists filings with the SEC, they are already known: do not search for them again, but report their context and consequences where they matter.
+
 Rules:
 - Prefer primary sources (annual reports, 10-K/10-Q, company releases, regulators) and reputable financial press.
 - Give the date of each fact. Say plainly when you found nothing on a heading; do not fill gaps with general knowledge.
 - Write in English, plain text, at most 600 words, with the six headings.`;
+
+/** Was die Recherche über das Unternehmen erfährt, damit sie den richtigen Titel findet und gezielt sucht. */
+export interface ResearchSubject {
+  name: string;
+  ticker: string;
+  country: string;
+  asOf: string;
+  isin?: string | null;
+  sector?: string | null;
+  industry?: string | null;
+  description?: string | null;
+  /** Warnsignale aus den Marktzahlen, englische Sätze (`marketWarnings`). */
+  warnings?: readonly string[];
+  /** Schon bekannte Mitteilungen an die SEC; `null` oder fehlend, wenn nicht abgefragt. */
+  secFilings?: readonly { date: string; form: string; description: string }[] | null;
+}
+
+/** Anfrage an das Modell; gleich für Claude und Gemini. Der feste Teil steht in `SYSTEM`, damit er im Cache bleibt. */
+export function researchPrompt(subject: ResearchSubject): string {
+  const classification = [subject.sector, subject.industry].filter(Boolean).join(" / ");
+  const lines = [
+    `Company: ${subject.name}`,
+    `Ticker: ${subject.ticker}${subject.isin ? `, ISIN ${subject.isin}` : ""}, country ${subject.country}`,
+    ...(classification ? [`Sector: ${classification}`] : []),
+    ...(subject.description ? [`Description: ${subject.description}`] : []),
+    `Today is ${subject.asOf}.`,
+  ];
+  if (subject.warnings?.length) lines.push("", "Warning signs from market data:", ...subject.warnings.map((w) => `- ${w}`));
+  if (subject.secFilings?.length) {
+    lines.push("", "Filings with the SEC in the last twelve months (already known):");
+    lines.push(...subject.secFilings.map((f) => `- ${f.date} ${f.form}: ${f.description}`));
+  }
+  return lines.join("\n");
+}
 
 /** Testweise: `RESEARCH_LLM=gemini` recherchiert mit Gemini statt mit Claude. */
 const geminiChosen = () => process.env.RESEARCH_LLM === "gemini";
@@ -54,8 +90,8 @@ const geminiChosen = () => process.env.RESEARCH_LLM === "gemini";
  * Recherchiert ein Unternehmen. Benötigt ANTHROPIC_API_KEY oder eine Anmeldung per `ant auth login`,
  * mit RESEARCH_LLM=gemini stattdessen GEMINI_API_KEY.
  */
-export async function researchCompany(company: { name: string; ticker: string; country: string; asOf: string }): Promise<Research> {
-  const prompt = `Company: ${company.name} (ticker ${company.ticker}, ${company.country}). Today is ${company.asOf}.`;
+export async function researchCompany(subject: ResearchSubject): Promise<Research> {
+  const prompt = researchPrompt(subject);
   if (geminiChosen()) return researchWithGemini(SYSTEM, prompt);
   const client = new Anthropic();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];

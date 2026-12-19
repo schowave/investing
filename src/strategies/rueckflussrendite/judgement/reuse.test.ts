@@ -82,6 +82,31 @@ describe("Wiederverwendung der Recherche", () => {
     expect(researchCompany).toHaveBeenCalledTimes(2);
   });
 
+  it("gibt der Recherche Beschreibung und Warnsignale und Jev die Lage am Markt und den Tag der Recherche", async () => {
+    const db = databaseWith(null);
+    db.saveRawDocument(
+      stock.id,
+      "eodhd-fundamentals",
+      JSON.stringify({ General: { Description: "Builds machines.", Industry: "Machinery" }, Technicals: { "52WeekHigh": 20 } }),
+    );
+    db.saveRawCloses(stock.id, [{ date: "2026-11-19", close: 10 }]);
+    await judgeStock(db, stock, "2026-11-20");
+    expect(researchCompany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        industry: "Machinery",
+        description: "Builds machines.",
+        warnings: ["The share price is 50% below its 52-week high (as of 2026-11-19)."],
+      }),
+    );
+    const { state } = JSON.parse((vi.mocked(fetch).mock.calls[0]![1] as { body: string }).body) as {
+      state: { market: unknown; researchedAt: string };
+    };
+    expect(state).toMatchObject({
+      market: { priceDate: "2026-11-19", drawdownFrom52WeekHigh: 0.5, lastQuarterRevenueGrowthYoY: null },
+      researchedAt: "2026-11-20",
+    });
+  });
+
   it("nimmt bei Urteilen ohne Tag der Recherche den Tag des Urteils", () => {
     expect(reusableResearchDate(previous(null), "2026-11-20")).toBe("2026-11-01");
     expect(reusableResearchDate(previous(null, "2026-09-01T08:00:00.000Z"), "2026-11-20")).toBeNull();

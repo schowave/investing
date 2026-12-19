@@ -139,19 +139,26 @@ Für die Faktoren 5, 7, 10, 11, 13 und 15 kann auf der Aktienseite oder mit `pnp
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil Jev und
 die Unterlagen englisch sind.
 
-1. **Recherche (optional):** Claude (`claude-opus-5-5` mit Websuche) sammelt datierte Belege zu den sechs Faktoren, ohne sie
-   zu bewerten. Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl
-   (`--ohne-recherche`).
+1. **Lage am Markt:** Abstand des letzten Kurses zum 52-Wochen-Hoch (nur mit einem Kurs, der höchstens sieben Tage vor dem
+   Stichtag liegt) und Umsatz des letzten Quartals gegen das Vorjahresquartal (nicht bei Finanzwerten), aus den Rohdaten von
+   EODHD (`marketFacts` in `src/strategies/rueckflussrendite/judgement/situation.ts`). Die Gewinnüberraschungen gehen nicht
+   mit (Schritt 4).
 2. **Mitteilungen an die SEC:** Bei Titeln mit CIK (US-Werte, aus den Rohdaten von EODHD) holt `src/strategies/rueckflussrendite/judgement/edgar.ts` die
    Mitteilungen der letzten zwölf Monate von EDGAR, kostenlos und ohne Sprachmodell (User-Agent `SEC_USER_AGENT`). Genommen
    werden 8-Ks mit ausgeschriebenen Punkten und Formulare mit außergewöhnlichem Inhalt (Berichtigungen, verspätete Abschlüsse,
    13D, Übernahmeangebote, Delisting). Von bis zu acht 8-Ks mit gewichtigen Punkten (z. B. 1.02, 4.02, 5.02, 8.01) geht der
    Anfang des Textes mit. Fällt EDGAR aus, wird ohne eingestuft.
-3. **Einstufung:** Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`) bekommt Stammdaten und Beschreibung, zehn
-   Geschäftsjahre, die Insidergeschäfte der letzten drei Jahre, die Mitteilungen an die SEC und die Recherche. Die
+3. **Recherche (optional):** Claude (`claude-opus-5-5` mit Websuche) sammelt datierte Belege zu den sechs Faktoren, ohne sie
+   zu bewerten. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
+   Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
+   15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
+   Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
+4. **Einstufung:** Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`) bekommt Stammdaten und Beschreibung, zehn
+   Geschäftsjahre, die Insidergeschäfte der letzten drei Jahre, die Lage am Markt, die Mitteilungen an die SEC und die
+   Recherche mit ihrem Tag (eine wiederverwendete kann bis zu 30 Tage alt sein). Die
    Gewinnüberraschungen des Anbieters gehen nicht mit: Außerhalb der USA mischen sie Einheiten und sehen dann wie grobe
    Verfehlungen aus. Je Faktor wählt Jev unter den festen Stufen und nennt für jede eine Wahrscheinlichkeit.
-4. **Vorschlag:** der mit diesen Wahrscheinlichkeiten gewichtete Abzug, gerundet auf 0,5 Prozentpunkte und auf Bonus und
+5. **Vorschlag:** der mit diesen Wahrscheinlichkeiten gewichtete Abzug, gerundet auf 0,5 Prozentpunkte und auf Bonus und
    Höchstabzug begrenzt, dazu die Sicherheit laut Jev. Der gewichtete Abzug liegt über der wahrscheinlichsten Stufe, weil die
    Abzüge größer sind als die Boni.
 

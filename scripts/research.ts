@@ -3,6 +3,7 @@
 //         RESEARCH_LLM=gemini pnpm run research IMXI.US   mit Gemini
 
 import { Database } from "../src/data/db.ts";
+import { gatherContext, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchCompany, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
 /** Listenpreise in US-Dollar: je Million Tokens Eingabe und Ausgabe, je Suche (Stand November 2026). */
@@ -22,18 +23,16 @@ if (!researchAvailable()) {
 }
 const db = new Database(process.env.INVESTING_DB ?? "data/investing.sqlite");
 const stock = db.stock(id);
-db.close();
 if (!stock) {
   console.error(`${id}: unbekannt`);
   process.exit(1);
 }
+// Dieselbe Anfrage wie beim Einstufen, damit sich die Modelle an dem vergleichen lassen, was sie dort bekämen.
+const asOf = new Date().toISOString().slice(0, 10);
+const subject = researchSubject(stock, await gatherContext(db, stock, asOf), asOf);
+db.close();
 const started = Date.now();
-const research = await researchCompany({
-  name: stock.name,
-  ticker: stock.id,
-  country: stock.country,
-  asOf: new Date().toISOString().slice(0, 10),
-});
+const research = await researchCompany(subject);
 console.log(`${research.model}, ${((Date.now() - started) / 1000).toFixed(1)} s, ${research.sources.length} Quellen`);
 const usage = research.usage!;
 const price = PRICES.find((p) => research.model.startsWith(p.prefix));

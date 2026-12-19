@@ -110,10 +110,20 @@ describe("buildEvidence", () => {
     expect(evidence.research).toBe("notes");
   });
 
+  it("nennt die Lage am Markt und den Tag der Recherche", () => {
+    const market = { priceDate: "2026-11-18", drawdownFrom52WeekHigh: 0.637, lastQuarterRevenueGrowthYoY: -0.184 };
+    const args = { stock, years: [], snapshot: null, market, asOf: "2026-11-19" };
+    expect(buildEvidence({ ...args, research: "notes", researchedAt: "2026-10-30" })).toMatchObject({ market, researchedAt: "2026-10-30" });
+    // Ohne Recherche kein Tag, auch wenn einer übergeben wird.
+    expect(buildEvidence({ ...args, research: null, researchedAt: "2026-10-30" }).researchedAt).toBeNull();
+  });
+
   it("kommt ohne Rohdaten aus", () => {
     const evidence = buildEvidence({ stock, years: [], snapshot: null, research: null, asOf: "2026-11-19" });
     expect(evidence.company.name).toBe("Test");
     expect(evidence.insiderTransactions).toEqual([]);
+    expect(evidence.market).toBeNull();
+    expect(evidence.researchedAt).toBeNull();
   });
 });
 

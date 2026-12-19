@@ -16,7 +16,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { researchAvailable, researchCompany } = await import("./research.ts");
+const { researchAvailable, researchCompany, researchPrompt } = await import("./research.ts");
 const company = { name: "Test", ticker: "TEST.US", country: "US", asOf: "2026-11-19" };
 const reply = (stop_reason: string, content: unknown[], extra: object = {}) => ({
   model: "claude-opus-5-5",
@@ -64,6 +64,12 @@ describe("researchCompany", () => {
     await expect(researchCompany(company)).rejects.toThrow(/abgeschnitten/);
   });
 
+  it("schickt die Anfrage aus researchPrompt", async () => {
+    replies.push(reply("end_turn", [{ type: "text", text: "ok" }]));
+    await researchCompany({ ...company, isin: "US46005L1017" });
+    expect(requests[0]!.messages).toEqual([{ role: "user", content: expect.stringContaining("ISIN US46005L1017") }]);
+  });
+
   it("ist nur mit Zugangsdaten für Claude verfügbar", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "");
@@ -71,5 +77,40 @@ describe("researchCompany", () => {
     expect(researchAvailable()).toBe(false);
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
     expect(researchAvailable()).toBe(true);
+  });
+});
+
+describe("researchPrompt", () => {
+  it("nennt Kennung, Einordnung, Beschreibung, Warnsignale und die schon bekannten Mitteilungen", () => {
+    const prompt = researchPrompt({
+      ...company,
+      isin: "US46005L1017",
+      sector: "Industrials",
+      industry: "Credit Services",
+      description: "Sends money abroad.",
+      warnings: ["The share price is 64% below its 52-week high (as of 2026-11-18)."],
+      secFilings: [{ date: "2026-11-12", form: "8-K", description: "Termination of a Material Definitive Agreement" }],
+    });
+    expect(prompt).toBe(
+      [
+        "Company: Test",
+        "Ticker: TEST.US, ISIN US46005L1017, country US",
+        "Sector: Industrials / Credit Services",
+        "Description: Sends money abroad.",
+        "Today is 2026-11-19.",
+        "",
+        "Warning signs from market data:",
+        "- The share price is 64% below its 52-week high (as of 2026-11-18).",
+        "",
+        "Filings with the SEC in the last twelve months (already known):",
+        "- 2026-11-12 8-K: Termination of a Material Definitive Agreement",
+      ].join("\n"),
+    );
+  });
+
+  it("lässt fehlende Angaben weg", () => {
+    expect(researchPrompt({ ...company, secFilings: null, warnings: [] })).toBe(
+      "Company: Test\nTicker: TEST.US, country US\nToday is 2026-11-19.",
+    );
   });
 });

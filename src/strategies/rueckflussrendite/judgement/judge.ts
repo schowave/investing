@@ -1,7 +1,8 @@
-// Holt Vorschläge für die Urteilsfaktoren: erst die Mitteilungen an die SEC (bei US-Werten) und die Recherche im Netz
-// (falls möglich), dann Einstufung durch Jev.
+// Holt Vorschläge für die Urteilsfaktoren: erst die Lage am Markt und die Mitteilungen an die SEC (bei US-Werten), dann die
+// Recherche im Netz (falls möglich), die beides kennt, dann Einstufung durch Jev.
 
 import type { Database, Stock, StoredJudgement } from "../../../data/db.ts";
+import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
@@ -9,8 +10,10 @@ import { buildEvidence } from "./evidence.ts";
 import { FACTOR_QUESTIONS, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
 import type { ScoreQuestion } from "./jev.ts";
 import { askJev } from "./jev.ts";
-import type { Research } from "./research.ts";
+import type { Research, ResearchSubject } from "./research.ts";
 import { researchAvailable, researchCompany } from "./research.ts";
+import type { MarketFacts } from "./situation.ts";
+import { marketFacts, marketWarnings } from "./situation.ts";
 
 const QUESTIONS: Record<string, ScoreQuestion> = Object.fromEntries(
   JUDGED_FACTORS.map((factor) => {
@@ -31,6 +34,42 @@ async function secFilings(cik: string | null, asOf: string): Promise<Filing[] | 
     console.warn(`EDGAR (CIK ${cik}): ${error instanceof Error ? error.message : error}`);
     return null;
   }
+}
+
+/** Was über einen Titel vorliegt, bevor recherchiert und eingestuft wird. */
+interface Context {
+  snapshot: EodhdSnapshot | null;
+  market: MarketFacts | null;
+  filings: Filing[] | null;
+}
+
+/** Rohdaten, Lage am Markt und Mitteilungen an die SEC zu einem Titel. */
+export async function gatherContext(db: Database, stock: Stock, asOf: string): Promise<Context> {
+  const snapshot = storedSnapshot(db, stock.id);
+  const latest = db.latestPrice(stock.id);
+  // Das 52-Wochen-Hoch von EODHD steht in der Börseneinheit (z. B. Pence), der gespeicherte Kurs ist schon umgerechnet.
+  const price = latest === null ? null : { date: latest.date, close: latest.close * stock.priceDivisor };
+  return {
+    snapshot,
+    market: marketFacts({ snapshot, price, isFinancial: stock.isFinancial, asOf }),
+    filings: await secFilings(cikOf(snapshot), asOf),
+  };
+}
+
+/** Was die Recherche über den Titel erfährt: Kennung, Einordnung, Beschreibung, Warnsignale, bekannte Mitteilungen. */
+export function researchSubject(stock: Stock, context: Context, asOf: string): ResearchSubject {
+  return {
+    name: stock.name,
+    ticker: stock.id,
+    country: stock.country,
+    asOf,
+    isin: stock.isin ?? null,
+    sector: stock.sector,
+    industry: context.snapshot?.company.industry ?? null,
+    description: context.snapshot?.company.description ?? null,
+    warnings: marketWarnings(context.market),
+    secFilings: context.filings,
+  };
 }
 
 /** So viele Tage alt darf eine gespeicherte Recherche sein, um sie für ein neues Urteil wiederzuverwenden. */
@@ -64,23 +103,25 @@ export async function judgeStock(
   asOf: string,
   options: { research?: boolean; freshResearch?: boolean } = {},
 ): Promise<StoredJudgement> {
+  const context = await gatherContext(db, stock, asOf);
+  const filings = context.filings;
   let research: Research | null = null;
   let researchedAt: string | null = null;
   if (options.research !== false) {
     const recent = options.freshResearch ? null : recentResearch(db.judgement(stock.id), asOf);
     if (recent) ({ research, researchedAt } = recent);
     else if (researchAvailable()) {
-      research = await researchCompany({ name: stock.name, ticker: stock.id, country: stock.country, asOf });
+      research = await researchCompany(researchSubject(stock, context, asOf));
       researchedAt = asOf;
     }
   }
-  const snapshot = storedSnapshot(db, stock.id);
-  const filings = await secFilings(cikOf(snapshot), asOf);
   const evidence = buildEvidence({
     stock,
     years: db.fundamentals(stock.id),
-    snapshot,
+    snapshot: context.snapshot,
     research: research?.text ?? null,
+    researchedAt,
+    market: context.market,
     secFilings: filings,
     asOf,
   });
