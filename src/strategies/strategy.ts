@@ -80,6 +80,11 @@ export interface Strategy {
   summary: string;
   /** Version des Strategiedokuments. */
   version: string;
+  /**
+   * Version des Rechenmodells: steigt auch bei Änderungen der Rechnung ohne neue Regel (Rückflussrendite: `CALC_VERSION`).
+   * Der Rückblick hält sie fest und meldet beim Vergleich zweier Läufe, wenn sie sich unterscheidet.
+   */
+  calcVersion: number;
   /** Dokument und Änderungsprotokoll, Pfad unter `docs/`. */
   document: string;
   changelog: string;

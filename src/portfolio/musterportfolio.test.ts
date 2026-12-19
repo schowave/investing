@@ -88,7 +88,12 @@ describe("Musterportfolio", () => {
     const db = prepared();
     const model = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", 1000, TODAY);
     const own = db.createPortfolio("Eigenes", "top10", "hand", {}, "dividendenrendite", 1000);
+    // Ein Neurechnen zwischendurch (Urteil gesetzt, „Neu rechnen“) handelt nicht; erst der tägliche Abgleich.
     recomputeAll(db, TODAY);
+    expect(db.holdings(model).size).toBe(0);
+    expect(db.portfolioSnapshots(model, 1)[0]!.details).toMatchObject({ trades: [] });
+    recomputeAll(db, TODAY, { follow: true });
+    expect(db.holdings(model).size).toBe(10);
     expect(db.holdings(own).size).toBe(0);
     expect(db.portfolio(own)!.cashEur).toBe(1000);
 
@@ -96,6 +101,19 @@ describe("Musterportfolio", () => {
     const trades = snapshotPortfolio(db, db.portfolio(model)!, "2026-12-08");
     expect(trades.map((t) => `${t.action} ${t.id}`).sort()).toEqual(["kaufen D01.XETRA", "verkaufen D03.XETRA"]);
     expect(db.holdings(model).has("D03.XETRA")).toBe(false);
+  });
+
+  it("rechnet mit dem Bargeld von jetzt, auch wenn das übergebene Portfolio vor einem anderen Lauf gelesen wurde", () => {
+    const db = prepared();
+    const id = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", 1000, TODAY);
+    // Der nächtliche Abgleich hat die Liste gelesen, dann hat ein anderer Lauf schon gekauft.
+    const readBefore = db.portfolio(id)!;
+    expect(snapshotPortfolio(db, db.portfolio(id)!, TODAY)).toHaveLength(10);
+    const held = db.holdings(id);
+
+    expect(snapshotPortfolio(db, readBefore, TODAY)).toEqual([]);
+    expect(db.portfolio(id)!.cashEur).toBeCloseTo(0);
+    expect(db.holdings(id)).toEqual(held);
   });
 });
 

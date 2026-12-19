@@ -964,6 +964,25 @@ export class Database {
       .all();
   }
 
+  /**
+   * Buchungsstand aller Tagesstände eines Portfolios (Musterportfolio): nur Datum, Stückzahlen danach und gebuchte Schlüssel,
+   * ohne die Zeilen der Ansicht, damit ein langer Verlauf in der Transaktion des Tagesstands billig bleibt.
+   */
+  bookingHistory(portfolioId: number): { date: string; details: { sharesAfter: unknown; booked: unknown } }[] {
+    const parse = (value: string | null): unknown => (value === null ? undefined : JSON.parse(value));
+    return this.#db
+      .select({
+        date: t.portfolioSnapshots.date,
+        sharesAfter: sql<string | null>`json_extract(${t.portfolioSnapshots.details}, '$.sharesAfter')`,
+        booked: sql<string | null>`json_extract(${t.portfolioSnapshots.details}, '$.booked')`,
+      })
+      .from(t.portfolioSnapshots)
+      .where(eq(t.portfolioSnapshots.portfolioId, portfolioId))
+      .orderBy(asc(t.portfolioSnapshots.date))
+      .all()
+      .map(({ date, sharesAfter, booked }) => ({ date, details: { sharesAfter: parse(sharesAfter), booked: parse(booked) } }));
+  }
+
   saveSyncRun(ok: boolean, report: unknown): void {
     this.#db.insert(t.syncRuns).values({ finishedAt: new Date().toISOString(), ok, report }).run();
   }

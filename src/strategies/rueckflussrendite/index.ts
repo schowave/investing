@@ -8,7 +8,7 @@ import type { Database, Stock } from "../../data/db.ts";
 import { EXCLUSION_SCORE } from "../../portfolio/target.ts";
 import type { ScoreCache, Strategy } from "../strategy.ts";
 import { PROFILE_FOCUSED, PROFILE_GLOBAL, RISK_FACTOR_IDS, RISK_FACTORS } from "./calc/index.ts";
-import { computeValuation, type StockValuation } from "./valuation/run.ts";
+import { CALC_VERSION, computeValuation, type StockValuation } from "./valuation/run.ts";
 import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./valuation/valuation.ts";
 
 const cacheKey = (stockId: string) => `rueckflussrendite:${stockId}`;
@@ -41,6 +41,7 @@ export const RUECKFLUSSRENDITE: Strategy = {
   name: "Rückflussrendite",
   summary: "Titel mit der höchsten inneren Rendite aus Dividende, Rückkauf und Wachstum, nach Risiko gewichtet",
   version: VERSION,
+  calcVersion: CALC_VERSION,
   document: "strategien/rueckflussrendite/STRATEGIE.md",
   changelog: "strategien/rueckflussrendite/AENDERUNGEN.md",
   metricLabel: "innere Rendite",

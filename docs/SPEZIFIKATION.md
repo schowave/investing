@@ -361,15 +361,17 @@ zu prüfen.
   gegen Ziel nach diesem Paar als Vorschau (`?vorschau=<id>:<profil>`), ohne es zu speichern, mit einem Knopf zum Übernehmen. Teure Zwischenergebnisse (Bewertungen der Rückflussrendite) rechnet eine
   Seite dafür je Titel nur einmal (`ScoreCache`, `src/strategies/strategy.ts`).
 - **Musterportfolio** (GLOSSARY): vierte Art eines Portfolios neben von Hand, comdirect und wikifolio, angelegt mit Strategie,
-  Profil und Startkapital (Standard 100 000 €). Beim Anlegen und nach jedem Tagesstand (`snapshotPortfolio` im Neurechnen nach
-  dem Abgleich) setzt es die Vorschläge um: erst die Verkäufe ganz, dann die Käufe aus dem Bargeld, zum letzten Kurs in Euro,
+  Profil und Startkapital (Standard 100 000 €). Beim Anlegen und mit jedem täglichen Abgleich (`snapshotPortfolio` mit
+  `follow` im Neurechnen nach dem Abgleich) setzt es die Vorschläge um; ein Neurechnen zwischendurch (Urteil gesetzt, Vorfilter,
+  „Neu rechnen“) bucht nur Splits und Dividenden und hält den Tagesstand fest: erst die Verkäufe ganz, dann die Käufe aus dem Bargeld, zum letzten Kurs in Euro,
   ohne Kosten, mit Bruchstücken; reicht das Bargeld nicht, werden alle Käufe gekürzt; Titel ohne Kurs bleiben stehen
   (`src/portfolio/musterportfolio.ts`). Vor den Vorschlägen bucht es alle Splits (Stückzahl mal Verhältnis) und Dividenden
   (damals gehaltene Stückzahl, auf heutige Aktien umgerechnet, mal Zahlung, zum Wechselkurs des Zahltags in Euro, auch
   Sonderzahlungen, ohne Quellensteuer) seit dem Start, die noch nicht gebucht sind (`settleCorporateActions`); so kommen auch
   Ereignisse an, die der Abgleich erst Wochen später lädt. Gebucht ist ein Ereignis je Aktie und Tag, unabhängig vom Betrag, den
   ein Split neu lädt; eine Dividende ohne Wechselkurs bleibt bis zum nächsten Lauf offen. Buchung, Aufträge und Tagesstand sind
-  eine Transaktion. Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge, Buchungen und die Stückzahlen danach fest;
+  eine Transaktion; sie liest das Portfolio selbst neu und hält die Schreibsperre vom Anfang an (`BEGIN IMMEDIATE`), die
+  Bewertungen rechnet sie vorher außerhalb. Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge, Buchungen und die Stückzahlen danach fest;
   mehrere Läufe am selben Tag führen ihre Aufträge und Buchungen zusammen. Startkapital und Starttag stehen am Portfolio (`start_eur`, `started_on`), die
   Übersicht der Portfolios zeigt die Entwicklung seither („seit Start“). Bestand, Strategie und Art ändert niemand von Hand; die
   Server Actions lehnen das ab. Ein Knopf auf der Übersicht

@@ -6,9 +6,12 @@ export const STRATEGY_COOKIE = "strategie";
 /** Ein Jahr; die Wahl ist eine Vorliebe, kein Sitzungszustand. */
 export const STRATEGY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-/** Kennung aus der Adresse, wenn sie wie eine Strategie aussieht; unbekannte fängt `strategyById` mit der Standardstrategie ab. */
+/**
+ * Kennung aus der Adresse, wenn sie wie eine Strategie aussieht (dieselben Zeichen wie im Verzeichnis, `[a-z0-9-]`); unbekannte
+ * fängt `strategyById` mit der Standardstrategie ab.
+ */
 export function strategyParam(value: string | null | undefined): string | null {
-  return typeof value === "string" && /^[a-z]{1,40}$/.test(value) ? value : null;
+  return typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value) ? value : null;
 }
 
 /**

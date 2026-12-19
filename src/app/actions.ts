@@ -382,7 +382,7 @@ const FeedbackForm = z.object({
   szenario: z.string().max(200),
   urteil: z.enum(FEEDBACK_VERDICTS),
   name: z.string().trim().min(1).max(60),
-  text: z.string().trim().max(4000),
+  text: z.string().trim().max(4000, "Die Begründung ist zu lang, höchstens 4000 Zeichen."),
 });
 
 /**
@@ -396,12 +396,22 @@ export async function submitScenarioFeedback(form: FormData): Promise<void> {
   const file = readScenarios(strategy).find((f) => f.slug === field("thema"));
   if (strategy.id !== field("strategie") || !file) redirect(`/strategie/szenarien?strategie=${strategy.id}`);
   const page = `/strategie/szenarien/${file.slug}?strategie=${strategy.id}`;
-  const parsed = FeedbackForm.safeParse({ szenario: field("szenario"), urteil: field("urteil"), name: field("name"), text: field("text") });
+  // Browser senden Zeilenumbrüche als CRLF, zählen im Textfeld (maxLength) aber nur ein Zeichen dafür.
+  const text = field("text");
+  const parsed = FeedbackForm.safeParse({
+    szenario: field("szenario"),
+    urteil: field("urteil"),
+    name: field("name"),
+    text: typeof text === "string" ? text.replace(/\r\n?/g, "\n") : text,
+  });
   const scenarioName = parsed.success ? parsed.data.szenario : "";
   const scenario = scenarioName === "" ? null : (allScenarios(file.feature).find((s) => s.name === scenarioName)?.name ?? null);
   if (scenarioName !== "" && scenario === null) redirect(page);
   const back = (query: string): never => redirect(`${page}&${query}#${scenario ? scenarioAnchor(scenario) : "rueckmeldung"}`);
-  if (!parsed.success) back(`fehler=${encodeURIComponent("Bitte Urteil und Namen angeben.")}`);
+  if (!parsed.success) {
+    const tooLong = parsed.error.issues.find((issue) => issue.path[0] === "text");
+    back(`fehler=${encodeURIComponent(tooLong?.message ?? "Bitte Urteil und Namen angeben.")}`);
+  }
   const data = parsed.data!;
   if (data.urteil !== "passt" && data.text === "")
     back(`fehler=${encodeURIComponent("Bitte kurz beschreiben, was nicht passt oder fehlt.")}`);

@@ -4,7 +4,9 @@
 //
 // Der Abgleich ruft es nach dem Laden der Kurse auf; der Worker stellt es beim Start ein, wenn die gespeicherten
 // Stände mit einer anderen Version der Rechnung entstanden sind (`CALC_VERSION`). So zeigt der Datenvorrat nach einem
-// Deployment nicht bis zum nächsten Abgleich die alte Rechnung.
+// Deployment nicht bis zum nächsten Abgleich die alte Rechnung. Musterportfolios handeln nur, wenn der Aufrufer es sagt
+// (`follow`: der tägliche Abgleich); ein Neurechnen zwischendurch (Urteil gesetzt, „Neu rechnen“) bucht nur Splits und
+// Dividenden und hält den Tagesstand fest.
 
 import type { Database, Portfolio, ScreeningRow } from "../data/db.ts";
 import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "../portfolio/musterportfolio.ts";
@@ -55,8 +57,11 @@ export function stalePrice(priceDate: string | null, newestOnExchange: string | 
 
 const exchangeOf = (stockId: string) => stockId.slice(stockId.lastIndexOf(".") + 1);
 
-/** @param date ISO-Datum der Tagesstände, z. B. 2026-11-19. */
-export function recomputeAll(db: Database, date: string): RecomputeReport {
+/**
+ * @param date ISO-Datum der Tagesstände, z. B. 2026-11-19.
+ * @param follow Musterportfolios setzen die Vorschläge um; nur der tägliche Abgleich.
+ */
+export function recomputeAll(db: Database, date: string, { follow = false }: { follow?: boolean } = {}): RecomputeReport {
   const held = new Set<string>();
   for (const portfolio of db.portfolios()) for (const id of db.holdings(portfolio.id).keys()) held.add(id);
   const report: RecomputeReport = { valuations: 0, screened: 0, portfolios: 0, valuationErrors: [] };
@@ -107,7 +112,7 @@ export function recomputeAll(db: Database, date: string): RecomputeReport {
 
   const cache = valuationCache(valued.values());
   for (const portfolio of db.portfolios()) {
-    snapshotPortfolio(db, portfolio, date, cache);
+    snapshotPortfolio(db, portfolio, date, cache, { follow });
     report.portfolios++;
   }
 
@@ -133,23 +138,34 @@ function tradesOf(details: unknown): FollowedTrade[] {
 
 /**
  * Speichert den Tagesstand eines Portfolios (Ist, Ziel, Vorschläge). Ein Musterportfolio bucht vorher Splits und Dividenden
- * seit dem letzten Tagesstand und setzt danach die Vorschläge um; der Tagesstand zeigt so, was es vor dem Handel hielt und
- * warum es handelt. Läuft das Neurechnen mehrmals am Tag, kommen die Aufträge zu denen des Tages hinzu. Buchung, Aufträge und
- * Tagesstand sind eine Transaktion: Scheitert ein Schritt, bleibt der Bestand, wie er war, und nichts wird doppelt gebucht.
+ * seit dem letzten Tagesstand und setzt danach, mit `follow`, die Vorschläge um; der Tagesstand zeigt so, was es vor dem Handel
+ * hielt und warum es handelt. Läuft der Abgleich mehrmals am Tag, kommen die Aufträge zu denen des Tages hinzu. Buchung,
+ * Aufträge und Tagesstand sind eine Transaktion: Scheitert ein Schritt, bleibt der Bestand, wie er war, und nichts wird doppelt
+ * gebucht. Die Transaktion liest das Portfolio selbst neu, denn `portfolio` kann vor einem anderen Lauf gelesen sein, und
+ * die Bewertungen rechnet sie vorher außerhalb, damit sie die Schreibsperre nicht für die ganze Watchlist hält.
  */
-export function snapshotPortfolio(db: Database, portfolio: Portfolio, date: string, cache: ScoreCache = new Map()): FollowedTrade[] {
-  return db.atomic(() => snapshotInTransaction(db, portfolio, date, cache));
+export function snapshotPortfolio(
+  db: Database,
+  portfolio: Portfolio,
+  date: string,
+  cache: ScoreCache = new Map(),
+  { follow = true }: { follow?: boolean } = {},
+): FollowedTrade[] {
+  loadPortfolio(db, portfolio, date, cache);
+  return db.atomic(() => snapshotInTransaction(db, portfolio.id, date, cache, follow));
 }
 
-function snapshotInTransaction(db: Database, portfolio: Portfolio, date: string, cache: ScoreCache): FollowedTrade[] {
+function snapshotInTransaction(db: Database, id: number, date: string, cache: ScoreCache, follow: boolean): FollowedTrade[] {
+  const portfolio = db.portfolio(id);
+  if (!portfolio) return [];
   const model = portfolio.source === "muster";
   const previous = db.portfolioSnapshots(portfolio.id, 1)[0];
   const sameDay = previous?.date === date ? previous.details : null;
   // Alle Tagesstände: Stückzahlen vor jedem Ereignis und die gebuchten Schlüssel (ein zweiter Lauf am selben Tag sieht die des ersten).
-  const actions = model ? settleCorporateActions(db, portfolio, bookingStates(db.portfolioSnapshots(portfolio.id, 100_000)), date) : null;
+  const actions = model ? settleCorporateActions(db, portfolio, bookingStates(db.bookingHistory(portfolio.id)), date) : null;
   const current = actions && (actions.dividendsEur > 0 || actions.splits.length > 0) ? db.portfolio(portfolio.id)! : portfolio;
   const { strategy, choice, view } = loadPortfolio(db, current, date, cache);
-  const trades = followProposals(db, current, view);
+  const trades = model && follow ? followProposals(db, current, view) : [];
   db.savePortfolioSnapshot(portfolio.id, date, view.totalEur, {
     strategy: strategy.id,
     strategyVersion: strategy.version,

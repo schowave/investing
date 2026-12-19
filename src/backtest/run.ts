@@ -4,7 +4,6 @@
 import type { Database, Stock } from "../data/db.ts";
 import { MIN_MARKET_CAP_EUR } from "../portfolio/universe.ts";
 import { strategyById } from "../strategies/index.ts";
-import { CALC_VERSION } from "../strategies/rueckflussrendite/valuation/run.ts";
 import type { PriceSeries } from "./benchmark.ts";
 import { closeAtOrBefore } from "./benchmark.ts";
 import { monthEnd, monthRange, shiftMonth } from "./calendar.ts";
@@ -201,7 +200,7 @@ export function runBacktest(
     name: deps.name,
     meta: {
       erstelltAm: (deps.now ?? new Date()).toISOString(),
-      rechenversion: CALC_VERSION,
+      rechenversion: strategy.calcVersion,
       optionen: used,
       vergleichsindex: deps.benchmark?.symbol ?? null,
     },

@@ -113,6 +113,8 @@ export const DIVIDENDENRENDITE: Strategy = {
   name: "Höchste Dividendenrendite",
   summary: "die zehn Titel mit der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet",
   version: VERSION,
+  // Ohne eigenes Rechenmodell neben den Regeln: steigt mit jeder Änderung der Rechnung, auch ohne neue Version.
+  calcVersion: 1,
   document: "strategien/dividendenrendite/STRATEGIE.md",
   changelog: "strategien/dividendenrendite/AENDERUNGEN.md",
   metricLabel: "Dividendenrendite",

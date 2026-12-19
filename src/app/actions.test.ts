@@ -424,6 +424,18 @@ describe("Rückmeldungen zu Szenarien", () => {
     expect(db.scenarioFeedback()).toEqual([]);
   });
 
+  it("zählt Zeilenumbrüche des Browsers (CRLF) als ein Zeichen und nennt eine zu lange Begründung beim Namen", async () => {
+    // 3900 Zeichen im Textfeld, mit 200 Zeilenumbrüchen als CRLF gesendet: 4100 Zeichen auf dem Weg, 3900 gezählt.
+    const fits = Array.from({ length: 200 }, () => "x".repeat(18))
+      .join("\r\n")
+      .padEnd(3900, "y");
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "", urteil: "fehlt", text: fits }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.scenarioFeedback()[0]!.text).not.toContain("\r");
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "", urteil: "fehlt", text: "z".repeat(4001) }))).rejects.toThrow(
+      /fehler=Die%20Begr%C3%BCndung%20ist%20zu%20lang/,
+    );
+  });
+
   it("lehnt unbekannte Themen, Szenarien und Urteile ab", async () => {
     await expect(
       submitScenarioFeedback(form({ ...base, thema: "gibt-es-nicht", szenario: "", urteil: "fehlt", text: "x" })),

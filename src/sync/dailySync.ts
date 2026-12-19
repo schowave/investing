@@ -312,7 +312,7 @@ export async function runDailySync(
   }
 
   // --- Bewertungen, Screening und Portfolios aus den frischen Kursen ---
-  Object.assign(report, recomputeAll(db, date));
+  Object.assign(report, recomputeAll(db, date, { follow: true }));
 
   db.saveSyncRun(syncSucceeded(report), report);
   return report;

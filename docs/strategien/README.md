@@ -30,6 +30,8 @@ eine Strategie nur über das Verzeichnis zu.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze
      der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll; `judgementBonus`: wie weit ein Urteil
      den Risikowert senken kann, 0 ohne Urteil.
+   - `version` (aus `VERSION`) und `calcVersion`: die Version des Rechenmodells, die auch bei Änderungen der Rechnung ohne neue
+     Regel steigt; der Rückblick hält sie fest.
    - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`.
    - `document` und `changelog`: `strategien/<kennung>/STRATEGIE.md` und `strategien/<kennung>/AENDERUNGEN.md`.
 3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts`. Die Reihenfolge ist die des Umschalters in der Seitenleiste; die erste ist der Standard.

@@ -4,8 +4,9 @@ import { proxy } from "../proxy.ts";
 import { rememberedStrategy, STRATEGY_COOKIE, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
 
 describe("strategyParam", () => {
-  it("nimmt nur Kennungen aus Kleinbuchstaben", () => {
+  it("nimmt nur Kennungen aus Kleinbuchstaben, Ziffern und Bindestrich", () => {
     expect(strategyParam("dividendenrendite")).toBe("dividendenrendite");
+    expect(strategyParam("top10-us")).toBe("top10-us");
     expect(strategyParam("x; Path=/")).toBeNull();
     expect(strategyParam("")).toBeNull();
     expect(strategyParam(null)).toBeNull();
