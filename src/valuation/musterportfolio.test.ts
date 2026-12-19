@@ -100,7 +100,7 @@ describe("Musterportfolio", () => {
 });
 
 describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => {
-  it("bucht Splits und Dividenden seit dem letzten Tagesstand, auch in Pence, und nicht doppelt", () => {
+  it("bucht Splits und Dividenden seit dem Start, auch in Pence, und am selben Tag nicht doppelt", () => {
     const db = prepared();
     db.addStockIfMissing({ ...stock, id: "PENCE.LSE", name: "Pence", priceCurrency: "GBP", priceDivisor: 100 });
     db.saveFxRates("2026-12-04", { GBP: 0.8 });
@@ -125,8 +125,37 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     const before = (snapshot!.details as { trades: unknown[] }).trades;
     snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08");
     const [again] = db.portfolioSnapshots(id, 1);
-    expect(again!.details).toMatchObject({ dividendsEur: 0, splits: [] });
+    expect(again!.details).toMatchObject({ dividendsEur: 60, splits: [{ id: "D12.XETRA", date: "2026-12-08", ratio: 2 }] });
     expect((again!.details as { trades: unknown[] }).trades).toEqual(before);
+    expect(db.portfolio(id)!.cashEur).toBeLessThanOrEqual(60);
+    expect((again!.details as { booked: string[] }).booked).toEqual(
+      expect.arrayContaining(["split:D12.XETRA:2026-12-08", "div:D12.XETRA:2026-12-08:0.5", "div:PENCE.LSE:2026-12-08:40"]),
+    );
+  });
+
+  it("bucht Dividenden und Splits nach, die erst später geladen werden, mit der damals gehaltenen Stückzahl", () => {
+    const db = prepared();
+    const id = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", 0, TODAY);
+    db.setHolding(id, "D12.XETRA", 10);
+    // Tagesstände mit festgehaltenen Stückzahlen: bis zum 09.12. 10 Stück, danach 4 (6 verkauft).
+    db.savePortfolioSnapshot(id, TODAY, 1000, { sharesAfter: { "D12.XETRA": 10 }, booked: [] });
+    db.savePortfolioSnapshot(id, "2026-12-09", 1000, { sharesAfter: { "D12.XETRA": 4 }, booked: [] });
+    db.setHolding(id, "D12.XETRA", 4);
+    // Erst am 20.12. kommen Dividende (Ex-Tag 08.12.) und Split (15.12., 1:3) in die Datenbank.
+    db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 1, currency: "EUR", period: "" }]);
+    db.saveSplits("D12.XETRA", [{ date: "2026-12-15", ratio: 3 }]);
+
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20");
+    const [snapshot] = db.portfolioSnapshots(id, 1);
+    // Dividende je heutiger Aktie: 10 damals gehaltene Stück × 3 (Split danach) × 1 € = 30 €; Split: 4 + 4 × (3 − 1) = 12 Stück.
+    expect(snapshot!.details).toMatchObject({ dividendsEur: 30, splits: [{ id: "D12.XETRA", date: "2026-12-15", ratio: 3 }] });
+    // Die Zeilen des Tagesstands zeigen den Bestand nach der Buchung, vor dem Handel.
+    const rows = (snapshot!.details as { rows: { id: string; shares: number }[] }).rows;
+    expect(rows.find((r) => r.id === "D12.XETRA")?.shares).toBeCloseTo(12, 9);
+
+    // Ein späterer Lauf bucht nichts davon noch einmal.
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-21");
+    expect(db.portfolioSnapshots(id, 1)[0]!.details).toMatchObject({ dividendsEur: 0, splits: [] });
   });
 });
 

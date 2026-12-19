@@ -991,6 +991,13 @@ tr.group th {
 .scenario {
   padding: 16px var(--pad) 18px;
 }
+.scenario-note {
+  margin: -4px 0 10px;
+}
+.rule-note {
+  margin: -4px 0 10px;
+  max-width: 78ch;
+}
 .scenario h3 {
   margin: 0 0 10px;
   font-size: 15px;

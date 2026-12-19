@@ -57,7 +57,7 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
   `src/strategies/<id>/szenarien.test.ts`, gezeigt unter `/strategie/szenarien`). Eine Regeländerung mit Wirkung und jede neue
   Version bringt ein geändertes oder neues Szenario mit, das vorher _rot_ war; der Hook `commit-msg` verlangt eine geänderte
   `.feature` der Strategie, außer mit `Strategie: ohne Wirkung`. Eine neue Strategie bringt ihre Szenarien mit
-  (`src/scenarios/gherkin.test.ts`). Schritte rufen die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im
+  (`src/scenarios/gherkin.test.ts`). Regeln ohne Szenario stehen dort in `KNOWN_GAPS`; die Liste schrumpft nur. Schritte rufen die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im
   Schritt statt Szenariogrundriss. Leser geben auf der Seite Rückmeldungen (Tabelle `scenario_feedback`); eingearbeitet und
   beantwortet werden sie mit dem Skill `szenario-rueckmeldungen`.
 - Neue Logik bekommt Tests; `mise run check` bricht, wenn die Abdeckung unter die Schwellen in `vitest.config.ts` fällt.

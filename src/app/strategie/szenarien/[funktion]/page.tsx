@@ -65,6 +65,7 @@ export default async function StrategyFeature(props: {
           <h2>
             <span className="meta">Regel</span> {rule.name}
           </h2>
+          {rule.description.length > 0 && <p className="hint rule-note">{rule.description.join(" ")}</p>}
           {rule.scenarios.map(card)}
         </section>
       ))}

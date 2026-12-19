@@ -43,6 +43,11 @@ const STRATEGY_CODE = [
   /^src\/strategies\/rueckflussrendite\//,
 ];
 
+/** Code, den alle Strategien teilen (Verzeichnis, Schnittstelle, Profil mit Hürde, Rangliste): wirkt auf jede Strategie. */
+const SHARED_STRATEGY_CODE = [/^src\/strategies\/(index|strategy|ranking)\.ts$/];
+const ANY_STRATEGY_DOCUMENT = /^docs\/(STRATEGIE\.md|strategien\/[a-z0-9-]+\/STRATEGIE\.md)$/;
+const ANY_SCENARIO = /^docs\/strategien\/[a-z0-9-]+\/szenarien\/.+\.feature$/;
+
 /** Werkzeuge, die in SPEZIFIKATION.md beschrieben sind (Rückblick, Vorwärtsprotokoll); eines der beiden Dokumente genügt. */
 const TOOL_CODE = [/^src\/backtest\//, /^src\/valuation\/(forwardLog|forwardReport)\.ts$/, /^scripts\/(backtest|forward)\.ts$/];
 
@@ -110,6 +115,20 @@ export function commitProblems({
   const toolCode = files.filter((f) => isToolCode(f.path)).map((f) => f.path);
   if (toolCode.length > 0 && !paths.has(STRATEGY) && !paths.has(SPECIFICATION) && !noEffect)
     problems.push(`Werkzeug geändert (${toolCode.join(", ")}), aber weder ${STRATEGY} noch ${SPECIFICATION}. Nachziehen ${exemption}`);
+
+  const sharedCode = files.filter((f) => matches(SHARED_STRATEGY_CODE, f.path)).map((f) => f.path);
+  if (sharedCode.length > 0 && !noEffect) {
+    if (!files.some((f) => ANY_STRATEGY_DOCUMENT.test(f.path)))
+      problems.push(
+        `Gemeinsamer Code der Strategien geändert (${sharedCode.join(", ")}), aber kein Strategie-Dokument. Die betroffenen ` +
+          `Dokumente nachziehen ${exemption}`,
+      );
+    if (!files.some((f) => ANY_SCENARIO.test(f.path)))
+      problems.push(
+        `Gemeinsamer Code der Strategien geändert (${sharedCode.join(", ")}), aber kein Szenario in docs/strategien/*/szenarien/. ` +
+          `Ein Szenario ergänzen oder anpassen, das die Änderung zeigt, ${exemption}`,
+      );
+  }
 
   const byStrategy = new Map<string, string[]>();
   for (const f of files) {

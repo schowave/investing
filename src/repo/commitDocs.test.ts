@@ -171,6 +171,17 @@ describe("weitere Strategien in eigenen Ordnern", () => {
     expect(commit({ files: [scenario, m("src/strategies/dividendenrendite/szenarien.test.ts")] })).toEqual([]);
   });
 
+  it("verlangt bei gemeinsamem Code der Strategien ein Dokument und ein Szenario irgendeiner Strategie", () => {
+    const shared = m("src/strategies/index.ts");
+    const problems = commit({ files: [shared] });
+    expect(problems).toHaveLength(2);
+    expect(problems.join(" ")).toContain("Gemeinsamer Code");
+    expect(commit({ files: [shared, m(doc), scenario] })).toEqual([]);
+    expect(commit({ files: [shared, m("docs/STRATEGIE.md"), rfScenario] })).toEqual([]);
+    expect(commit({ files: [shared], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
+    expect(commit({ files: [m("src/strategies/index.test.ts")] })).toEqual([]);
+  });
+
   it("liest neue Versionen je Strategie aus dem Diff, die Rückflussrendite nicht", () => {
     const diff = [
       "diff --git a/src/strategies/dividendenrendite/index.ts b/src/strategies/dividendenrendite/index.ts",

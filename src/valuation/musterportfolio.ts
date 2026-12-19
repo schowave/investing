@@ -1,5 +1,5 @@
 // Musterportfolio (GLOSSARY): ein Portfolio ohne echtes Geld, das den Vorschlägen seiner Strategie selbst folgt. Vor jedem
-// Tagesstand bucht es Splits und Dividenden seit dem letzten, danach setzt es die Käufe und Verkäufe des Orderzettels zum letzten
+// Tagesstand bucht es Splits und Dividenden, die noch nicht gebucht sind, danach setzt es die Käufe und Verkäufe des Orderzettels zum letzten
 // Kurs um, ohne Kosten, Steuern und mit Bruchstücken, damit sich Strategien im Lauf nebeneinander zeigen (Spezifikation 6).
 
 import type { Database, Portfolio } from "../data/db.ts";
@@ -61,30 +61,81 @@ export interface CorporateActions {
   splits: { id: string; date: string; ratio: number }[];
 }
 
+/** Was ein früherer Tagesstand eines Musterportfolios für die Buchung festhält. */
+export interface BookingState {
+  date: string;
+  /** Stückzahlen nach dem Handel des Tages; fehlt bei Tagesständen ohne diese Angabe. */
+  sharesAfter: Record<string, number> | null;
+  /** Schon gebuchte Splits und Dividenden (`split:<id>:<tag>`, `div:<id>:<tag>:<betrag>`), fortgeschrieben. */
+  booked: string[];
+}
+
+/** Liest den Buchungsstand aus den gespeicherten Tagesständen (beliebige Reihenfolge). */
+export function bookingStates(snapshots: readonly { date: string; details: unknown }[]): BookingState[] {
+  return snapshots
+    .map(({ date, details }) => {
+      const d = (details ?? {}) as { sharesAfter?: unknown; booked?: unknown };
+      const sharesAfter = d.sharesAfter && typeof d.sharesAfter === "object" ? (d.sharesAfter as Record<string, number>) : null;
+      const booked = Array.isArray(d.booked) ? d.booked.filter((k): k is string => typeof k === "string") : [];
+      return { date, sharesAfter, booked };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /**
- * Bucht für ein Musterportfolio, was zwischen `since` (ausschließlich) und `until` geschah: Splits vervielfachen die Stückzahl,
- * Dividenden (Ex-Tag im Zeitraum, auch Sonderzahlungen; mit der Stückzahl nach Splits, weil die Datenquelle die Beträge je Aktie
- * auf heutige Aktien umrechnet) gehen zum Wechselkurs des Tages in den Barbestand. Andere Portfolios bleiben unberührt.
+ * Bucht für ein Musterportfolio alle Splits und Dividenden seit dem Start bis `until`, die noch nicht gebucht sind. Dividenden und
+ * Splits kommen oft erst Wochen später in die Datenbank (mit den Abschlüssen); deshalb zählt nicht der Zeitraum seit dem letzten
+ * Tagesstand, sondern was gebucht ist. Maßgeblich ist die Stückzahl am Ende des letzten Tagesstands vor dem Ereignis; ohne diese
+ * Angabe der Bestand vor dieser Buchung. Dividenden gibt die Datenquelle je heutiger Aktie an, deshalb zählen alle Splits danach mit; sie gehen
+ * (auch Sonderzahlungen) zum Wechselkurs des Tages in den Barbestand. Ein Split erhöht die heutige Stückzahl um die damals
+ * gehaltenen Aktien mal (Verhältnis − 1). Andere Portfolios bleiben unberührt.
  */
-export function settleCorporateActions(db: Database, portfolio: Portfolio, since: string, until: string): CorporateActions {
-  const result: CorporateActions = { dividendsEur: 0, splits: [] };
-  if (portfolio.source !== "muster" || since >= until) return result;
+export function settleCorporateActions(
+  db: Database,
+  portfolio: Portfolio,
+  history: readonly BookingState[],
+  until: string,
+): CorporateActions & { booked: string[] } {
+  const booked = new Set(history.at(-1)?.booked ?? []);
+  const result = { dividendsEur: 0, splits: [] as CorporateActions["splits"], booked: [...booked] };
+  if (portfolio.source !== "muster") return result;
+  const start = portfolio.startedOn ?? history[0]?.date ?? until;
   const shares = db.holdings(portfolio.id);
-  for (const [id, before] of shares) {
-    let count = before;
-    for (const split of db.splits(id))
-      if (split.date > since && split.date <= until && split.ratio > 0 && split.ratio !== 1) {
-        count *= split.ratio;
-        result.splits.push({ id, date: split.date, ratio: split.ratio });
-      }
-    shares.set(id, count);
+  // Ohne festgehaltene Stückzahlen gilt der Bestand vor dieser Buchung, Stand des letzten Tagesstands.
+  const original = new Map(shares);
+  const lastDate = history.at(-1)?.date ?? start;
+  const ids = new Set([...shares.keys(), ...history.flatMap((h) => Object.keys(h.sharesAfter ?? {}))]);
+  for (const id of ids) {
+    const splits = db.splits(id).filter((s) => s.ratio > 0 && s.ratio !== 1 && s.date <= until);
+    const factorBetween = (from: string, to: string) => splits.filter((s) => s.date > from && s.date < to).reduce((f, s) => f * s.ratio, 1);
+    /** Damals gehaltene Aktien in Stück des Ereignistags. */
+    const heldAt = (date: string) => {
+      const state = history.filter((h) => h.date < date).at(-1);
+      return state?.sharesAfter
+        ? (state.sharesAfter[id] ?? 0) * factorBetween(state.date, date)
+        : (original.get(id) ?? 0) * factorBetween(lastDate, date);
+    };
+    for (const split of splits) {
+      const key = `split:${id}:${split.date}`;
+      if (split.date <= start || booked.has(key)) continue;
+      booked.add(key);
+      const count = heldAt(split.date);
+      if (count <= 0) continue;
+      shares.set(id, (shares.get(id) ?? 0) + count * (split.ratio - 1));
+      result.splits.push({ id, date: split.date, ratio: split.ratio });
+    }
     for (const payment of db.dividends(id) ?? []) {
-      if (payment.date <= since || payment.date > until) continue;
+      const key = `div:${id}:${payment.date}:${payment.value}`;
+      if (payment.date <= start || payment.date > until || booked.has(key)) continue;
+      booked.add(key);
+      // In heutigen Aktien: damals gehalten mal alle Splits ab dem Ereignistag.
+      const count = heldAt(payment.date) * splits.filter((s) => s.date >= payment.date).reduce((f, s) => f * s.ratio, 1);
       const minor = MINOR_UNIT[payment.currency.toUpperCase()];
       const perEur = db.latestFxRate(minor?.currency ?? payment.currency.toUpperCase());
-      if (perEur) result.dividendsEur += (count * payment.value) / (minor?.divisor ?? 1) / perEur;
+      if (count > 0 && perEur) result.dividendsEur += (count * payment.value) / (minor?.divisor ?? 1) / perEur;
     }
   }
+  result.booked = [...booked];
   if (result.splits.length > 0 || result.dividendsEur > 0)
     db.replaceHoldings(portfolio.id, { cashEur: portfolio.cashEur + result.dividendsEur, otherEur: portfolio.otherEur, shares });
   return result;

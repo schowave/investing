@@ -5,6 +5,24 @@ Funktionalität: Innere Rendite
   die Strategie die Kandidaten. In diesen Beispielen wächst der Rückfluss nicht schneller als das Dauerwachstum von 3 %, und
   die Ausschüttungsquote bleibt fest; dann gilt r = R0 · (1 − p) / P + (1 + g) · (1 − p) − 1.
 
+  Regel: Die Rechnung trifft das Beispiel der Folien
+    Imperial Brands auf Folie 7: Dividende 1,59 und Rückkäufe 1,50 GBP je Aktie, Wachstum 2,3 %, Ausfallwahrscheinlichkeit
+    1,8 % (das entspricht einem Risikowert von 26 %). Die Folie nennt 10,6 % bei 30 GBP und 12,7 % bei 25 GBP.
+
+    Szenario: Imperial Brands zu 30 GBP
+      Angenommen eine Aktie hat ein Rückflussniveau von 3,09 je Aktie, ein Wachstum von 2,3 % und einen Risikowert von 26 %
+      Und der Kurs ist 30
+      Wenn die innere Rendite berechnet wird
+      Dann beträgt die innere Rendite etwa 10,6 %
+
+    Szenario: Imperial Brands zu 25 GBP
+      Die Rechnung ergibt 12,6 %, einen Zehntelpunkt unter der Folie.
+
+      Angenommen eine Aktie hat ein Rückflussniveau von 3,09 je Aktie, ein Wachstum von 2,3 % und einen Risikowert von 26 %
+      Und der Kurs ist 25
+      Wenn die innere Rendite berechnet wird
+      Dann beträgt die innere Rendite etwa 12,6 %
+
   Regel: Je niedriger der Kurs, desto höher die innere Rendite
 
     Szenario: Rückfluss von 5 bei einem Kurs von 100

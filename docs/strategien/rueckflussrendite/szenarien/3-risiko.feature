@@ -32,6 +32,34 @@ Funktionalität: Risikowert und Risikoklassen
       Wenn der Risikowert berechnet wird
       Dann wird die Bewertung abgelehnt
 
+  Regel: Die Einstufungen aus dem Buch (Kapitel 5.9) ergeben dieselbe Klasse
+
+    Szenario: Wal-Mart ist hervorragend
+      Angenommen diese Risikofaktoren sind bewertet:
+        | Faktor                        | Abzug |
+        | Gewinn- und Umsatzentwicklung | -10 % |
+        | Finanzierung                  | 5 %   |
+        | Wettbewerbsvorteile           | -5 %  |
+        | EBIT-Marge                    | 10 %  |
+      Wenn der Risikowert berechnet wird
+      Dann beträgt der Risikowert 0 %
+      Und die Risikoklasse ist hervorragend
+
+    Szenario: Flughafen Wien ist durchschnittlich
+      Die Einzelwerte des Buchs ergeben 35 %; das Buch nennt als Summe 40 %. Die Klasse ist in beiden Fällen dieselbe.
+
+      Angenommen diese Risikofaktoren sind bewertet:
+        | Faktor                           | Abzug |
+        | Gewinn- und Umsatzentwicklung    | 10 %  |
+        | Größe                            | 10 %  |
+        | Finanzierung                     | 15 %  |
+        | Rendite auf eingesetztes Kapital | 5 %   |
+        | Free Cashflow und Ausschüttung   | 5 %   |
+        | Wettbewerbsvorteile              | -10 % |
+      Wenn der Risikowert berechnet wird
+      Dann beträgt der Risikowert 35 %
+      Und die Risikoklasse ist durchschnittlich
+
   Regel: Die Klasse folgt aus dem Risikowert; ab 75 % ist eine Aktie Spekulation
 
     Szenario: Grenzen der Klassen

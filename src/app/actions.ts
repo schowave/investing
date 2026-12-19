@@ -204,7 +204,11 @@ const SelectionForm = z.enum(["watchlist", "bestand"]);
 /** Kandidaten des Zielportfolios: die Watchlist oder nur der eigene Bestand (etwa ein Wikifolio). */
 export async function setPortfolioSelection(id: number, form: FormData): Promise<void> {
   const page = `/portfolio/${id}`;
-  if (!database().portfolio(id)) redirect("/portfolio");
+  const portfolio = database().portfolio(id);
+  if (!portfolio) redirect("/portfolio");
+  // Ein Musterportfolio folgt seiner Strategie über die ganze Watchlist; „nur Bestand“ machte „seit Start“ unvergleichbar.
+  if (portfolio.source === "muster")
+    redirect(`${page}?fehler=${encodeURIComponent("Ein Musterportfolio wählt immer aus der ganzen Watchlist.")}`);
   const parsed = SelectionForm.safeParse(form.get("auswahl"));
   if (!parsed.success) redirect(`${page}?fehler=${encodeURIComponent("Unbekannte Auswahl.")}`);
   database().setSelection(id, parsed.data);

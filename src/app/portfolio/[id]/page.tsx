@@ -660,26 +660,28 @@ export default async function PortfolioPage(props: {
               </section>
             </>
           )}
-          <section className="card">
-            <div className="card-head">
-              <h2>Auswahl</h2>
-            </div>
-            <form className="card-body stack" action={setPortfolioSelection.bind(null, portfolio.id)}>
-              <p className="hint">
-                Welche Titel ins Zielportfolio dürfen: alle vollständig bewerteten der Watchlist oder nur die, die das Portfolio schon hält
-                (etwa um ein Wikifolio nachzubilden; der Rest des Ziels ist dann Bargeld).
-              </p>
-              <div className="row">
-                <select name="auswahl" aria-label="Auswahl" defaultValue={portfolio.selection}>
-                  <option value="watchlist">Watchlist</option>
-                  <option value="bestand">nur Bestand</option>
-                </select>
-                <button className="quiet" type="submit">
-                  Übernehmen
-                </button>
+          {!isModel && (
+            <section className="card">
+              <div className="card-head">
+                <h2>Auswahl</h2>
               </div>
-            </form>
-          </section>
+              <form className="card-body stack" action={setPortfolioSelection.bind(null, portfolio.id)}>
+                <p className="hint">
+                  Welche Titel ins Zielportfolio dürfen: alle vollständig bewerteten der Watchlist oder nur die, die das Portfolio schon
+                  hält (etwa um ein Wikifolio nachzubilden; der Rest des Ziels ist dann Bargeld).
+                </p>
+                <div className="row">
+                  <select name="auswahl" aria-label="Auswahl" defaultValue={portfolio.selection}>
+                    <option value="watchlist">Watchlist</option>
+                    <option value="bestand">nur Bestand</option>
+                  </select>
+                  <button className="quiet" type="submit">
+                    Übernehmen
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
           <section className="card">
             <div className="card-head">
               <h2>Portfolio löschen</h2>

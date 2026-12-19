@@ -75,6 +75,9 @@ describe("Server Actions", () => {
     expect(db.portfolio(id)!.selection).toBe("bestand");
     await expect(setPortfolioSelection(id, form({ auswahl: "alles" }))).rejects.toThrow(/fehler=Unbekannte/);
     await expect(setPortfolioSelection(9999, form({ auswahl: "bestand" }))).rejects.toThrow("redirect:/portfolio");
+    const model = db.createPortfolio("Muster", "fokussiert", "muster", {}, "rueckflussrendite", 0, "2026-11-19");
+    await expect(setPortfolioSelection(model, form({ auswahl: "bestand" }))).rejects.toThrow(/fehler=Ein%20Musterportfolio/);
+    expect(db.portfolio(model)!.selection).toBe("watchlist");
   });
 
   it("wechselt die Strategie eines Portfolios und weist Unbekanntes ab", async () => {

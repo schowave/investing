@@ -1,6 +1,6 @@
 // Liest die Szenarien einer Strategie (Gherkin auf Deutsch, `docs/strategien/<id>/szenarien/*.feature`) für die Oberfläche.
 // Ausgeführt werden sie in den Tests (`src/strategies/<id>/szenarien.test.ts`); hier geht es nur ums Zeigen. Unterstützt ist,
-// was die Szenarien brauchen: Funktionalität mit Beschreibung, Regeln, Szenarien, Schritte und Tabellen. Szenariogrundrisse
+// was die Szenarien brauchen: Funktionalität, Regeln und Szenarien je mit Beschreibung, Schritte und Tabellen. Szenariogrundrisse
 // lehnt der Leser ab, weil die gemeinsamen Schritte sie nicht ausführen können; Beispiele stehen als Tabelle im Schritt.
 
 export interface Step {
@@ -12,11 +12,15 @@ export interface Step {
 
 export interface Scenario {
   name: string;
+  /** Freitext unter dem Namen, vor dem ersten Schritt. */
+  description: string[];
   steps: Step[];
 }
 
 interface Rule {
   name: string;
+  /** Freitext unter dem Namen der Regel, vor dem ersten Szenario. */
+  description: string[];
   scenarios: Scenario[];
 }
 
@@ -67,7 +71,7 @@ export function parseFeature(text: string): Feature {
 
     const ruleName = header(line, ["Regel"]);
     if (ruleName !== null) {
-      rule = { name: ruleName, scenarios: [] };
+      rule = { name: ruleName, description: [], scenarios: [] };
       current.rules.push(rule);
       scenario = null;
       step = null;
@@ -75,7 +79,7 @@ export function parseFeature(text: string): Feature {
     }
     const scenarioName = header(line, ["Szenario", "Beispiel"]);
     if (scenarioName !== null) {
-      scenario = { name: scenarioName, steps: [] };
+      scenario = { name: scenarioName, description: [], steps: [] };
       (rule ? rule.scenarios : current.scenarios).push(scenario);
       step = null;
       return;
@@ -97,7 +101,17 @@ export function parseFeature(text: string): Feature {
       );
       return;
     }
-    if (scenario || rule) throw fail(`unerwartete Zeile „${line}“`);
+    // Freitext unter Szenario oder Regel ist eine Beschreibung, solange noch kein Schritt oder Szenario folgt.
+    if (scenario) {
+      if (scenario.steps.length > 0) throw fail(`unerwartete Zeile „${line}“ nach den Schritten`);
+      scenario.description.push(line);
+      return;
+    }
+    if (rule) {
+      if (rule.scenarios.length > 0) throw fail(`unerwartete Zeile „${line}“`);
+      rule.description.push(line);
+      return;
+    }
     const sections = SECTIONS.exec(line);
     if (sections) current.sections.push(...sections[1]!.split(/,\s*|\s+und\s+/).map((s) => s.trim()));
     else current.description.push(line);

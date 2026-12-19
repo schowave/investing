@@ -7,7 +7,7 @@
 
 import type { Database, Portfolio, ScreeningRow } from "../data/db.ts";
 import { logForward } from "./forwardLog.ts";
-import { type FollowedTrade, followProposals, settleCorporateActions } from "./musterportfolio.ts";
+import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "./musterportfolio.ts";
 import { loadPortfolio } from "./portfolioRun.ts";
 import type { StockValuation } from "./run.ts";
 import { CALC_VERSION, computeValuation, storedBaseline, valueStock } from "./run.ts";
@@ -111,6 +111,16 @@ export function recomputeAll(db: Database, date: string): RecomputeReport {
   return report;
 }
 
+/** Zahl oder Liste, die ein früherer Lauf desselben Tages im Tagesstand festgehalten hat. */
+function numberOf(details: unknown, key: string): number {
+  const value = (details as Record<string, unknown> | null)?.[key];
+  return typeof value === "number" ? value : 0;
+}
+function listOf<T>(details: unknown, key: string): T[] {
+  const value = (details as Record<string, unknown> | null)?.[key];
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
 /** Aufträge, die ein früherer Lauf desselben Tages schon im Tagesstand festgehalten hat. */
 function tradesOf(details: unknown): FollowedTrade[] {
   const trades = (details as { trades?: unknown } | null)?.trades;
@@ -130,11 +140,12 @@ export function snapshotPortfolio(
 ): FollowedTrade[] {
   const model = portfolio.source === "muster";
   const previous = db.portfolioSnapshots(portfolio.id, 1)[0];
-  const actions = model ? settleCorporateActions(db, portfolio, previous?.date ?? portfolio.startedOn ?? date, date) : null;
+  const sameDay = previous?.date === date ? previous.details : null;
+  // Alle Tagesstände: Stückzahlen vor jedem Ereignis und die gebuchten Schlüssel (ein zweiter Lauf am selben Tag sieht die des ersten).
+  const actions = model ? settleCorporateActions(db, portfolio, bookingStates(db.portfolioSnapshots(portfolio.id, 100_000)), date) : null;
   const current = actions && (actions.dividendsEur > 0 || actions.splits.length > 0) ? db.portfolio(portfolio.id)! : portfolio;
   const { strategy, choice, view } = loadPortfolio(db, current, date, valued);
   const trades = followProposals(db, current, view);
-  const sameDay = previous?.date === date ? previous.details : null;
   db.savePortfolioSnapshot(portfolio.id, date, view.totalEur, {
     strategy: strategy.id,
     strategyVersion: strategy.version,
@@ -142,7 +153,16 @@ export function snapshotPortfolio(
     cashEur: current.cashEur,
     targetCashWeight: view.targetCashWeight,
     rows: view.rows,
-    ...(model ? { trades: [...tradesOf(sameDay), ...trades], ...actions } : {}),
+    ...(model && actions
+      ? {
+          trades: [...tradesOf(sameDay), ...trades],
+          // Buchungen eines früheren Laufs am selben Tag bleiben stehen.
+          dividendsEur: numberOf(sameDay, "dividendsEur") + actions.dividendsEur,
+          splits: [...listOf(sameDay, "splits"), ...actions.splits],
+          booked: actions.booked,
+          sharesAfter: Object.fromEntries(db.holdings(portfolio.id)),
+        }
+      : {}),
   });
   return trades;
 }

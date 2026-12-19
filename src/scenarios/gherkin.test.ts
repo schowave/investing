@@ -4,6 +4,7 @@ import { loadFeatureFromText } from "@amiceli/vitest-cucumber";
 import { describe, expect, it } from "vitest";
 import { STRATEGIES } from "../strategies/index.ts";
 import { featureFiles } from "../test/scenarios.ts";
+import { uncoveredRules } from "./coverage.ts";
 import { allScenarios, parseFeature } from "./gherkin.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -43,6 +44,14 @@ Funktionalität: Probe
     expect(allScenarios(feature).map((s) => s.name)).toEqual(["Ohne Regel", "Mit Tabelle"]);
   });
 
+  it("liest Freitext unter Regel und Szenario als Beschreibung", () => {
+    const feature = parseFeature(
+      "Funktionalität: a\nRegel: r\n  Warum es die Regel gibt.\n  Szenario: s\n    Was das Beispiel zeigt.\n    Dann x\n",
+    );
+    expect(feature.rules[0]!.description).toEqual(["Warum es die Regel gibt."]);
+    expect(feature.rules[0]!.scenarios[0]!.description).toEqual(["Was das Beispiel zeigt."]);
+  });
+
   it.each([
     ["Szenariogrundriss: x", /Szenariogrundrisse/],
     ["Hintergrund:", /Hintergrund/],
@@ -56,10 +65,21 @@ Funktionalität: Probe
     expect(() => parseFeature("Funktionalität: a\nFunktionalität: b")).toThrow(/Zeile 2: nur eine/);
     expect(() => parseFeature("Funktionalität: a\nDann etwas")).toThrow(/Schritt außerhalb/);
     expect(() => parseFeature("Funktionalität: a\n| x |")).toThrow(/Tabelle ohne Schritt/);
-    expect(() => parseFeature("Funktionalität: a\nSzenario: s\nirgendwas")).toThrow(/unerwartete Zeile/);
+    expect(() => parseFeature("Funktionalität: a\nSzenario: s\nDann x\nirgendwas")).toThrow(
+      /unerwartete Zeile „irgendwas“ nach den Schritten/,
+    );
+    expect(() => parseFeature("Funktionalität: a\nRegel: r\nSzenario: s\nDann x\n\n")).not.toThrow();
     expect(() => parseFeature("# nur ein Kommentar")).toThrow(/Keine Funktionalität/);
   });
 });
+
+/**
+ * Regeln ohne Szenario, festgeschrieben: Eine neue Regel im Dokument bringt ihr Szenario mit (die Liste wächst nicht), und eine
+ * geschlossene Lücke wird hier gestrichen (die Liste schrumpft nur). Die Seite „Szenarien“ zeigt dieselbe Liste.
+ */
+const KNOWN_GAPS: Record<string, string[]> = {
+  rueckflussrendite: ["3.1", "3.5", "3.6", "3.7", "3.8", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.2", "6.2", "6.3", "6.4", "7.5"],
+};
 
 describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strategie %s", (_name, strategy) => {
   const dir = join(ROOT, "docs", "strategien", strategy.id, "szenarien");
@@ -67,6 +87,15 @@ describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strate
   const headings = new Set(
     [...readFileSync(join(ROOT, "docs", strategy.document), "utf8").matchAll(/^#{2,3} (\d+(?:\.\d+)?)[. ]/gm)].map((m) => m[1]),
   );
+
+  it("hat für jede Regel des Dokuments ein Szenario, bis auf die festgeschriebenen Lücken", () => {
+    const markdown = readFileSync(join(ROOT, "docs", strategy.document), "utf8");
+    const uncovered = uncoveredRules(
+      markdown,
+      files.map((f) => parseFeature(readFileSync(f, "utf8"))),
+    ).map((r) => r.number);
+    expect(uncovered, "neue Regel ohne Szenario oder Lücke geschlossen: KNOWN_GAPS anpassen").toEqual(KNOWN_GAPS[strategy.id] ?? []);
+  });
 
   it("hat Szenarien und Schritte dazu", () => {
     expect(files.length).toBeGreaterThan(0);

@@ -9,8 +9,11 @@ import {
   defaultProbability,
   dividendLevel,
   dividendWasCut,
+  earningsLevel,
+  historicalGrowth,
   innerReturn,
   isCandidate,
+  levelFromAverage,
   type Proposal,
   proposals,
   RISK_FACTOR_IDS,
@@ -28,9 +31,12 @@ import { RUECKFLUSSRENDITE } from "./index.ts";
 
 /** Toleranz für „etwa“: eine Nachkommastelle in Prozent. */
 const ABOUT = 0.0005;
+/** Toleranz für „etwa“ bei Beträgen je Aktie (Spezifikation 7). */
+const ABOUT_AMOUNT = 0.01;
 
 let world: {
   dividends: number[];
+  earnings: number[];
   payoutLevel: number;
   growth: number;
   riskScore: number;
@@ -51,6 +57,7 @@ let world: {
 const reset = () => {
   world = {
     dividends: [],
+    earnings: [],
     payoutLevel: 0,
     growth: 0,
     riskScore: 0,
@@ -97,6 +104,39 @@ runScenarios(
     });
     Step("das Dividendenniveau beträgt {zahl}", (_ctx, level: number) => {
       expect(Math.abs(dividendLevel(world.dividends) - level)).toBeLessThan(0.005);
+    });
+
+    // Wachstum und Gewinnniveau (3.2, 3.3)
+    Step("der Gewinn je Aktie der Geschäftsjahre ist:", (_ctx, rows: Rows) => {
+      world.earnings = Object.values(rows[0]!).map(parseNumber);
+    });
+    Step("das Gewinnniveau bestimmt wird", () => {});
+    Step("beträgt das Wachstum etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(historicalGrowth(world.earnings)! - value)).toBeLessThan(ABOUT);
+    });
+    Step("gibt es kein Wachstum", () => {
+      expect(historicalGrowth(world.earnings)).toBeNull();
+    });
+    Step("es gibt kein Gewinnniveau", () => {
+      expect(earningsLevel(world.earnings)).toBeNull();
+    });
+    Step("ergibt die Hochrechnung aus der ganzen Reihe etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(levelFromAverage(world.earnings, 10)! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("ergibt die Kontrolle über fünf Jahre etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(levelFromAverage(world.earnings, 5)! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("ist der höchste Gewinn der letzten drei Jahre {zahl}", (_ctx, value: number) => {
+      expect(Math.max(...world.earnings.slice(-3))).toBe(value);
+    });
+    Step("das Gewinnniveau beträgt etwa {zahl}", (_ctx, value: number) => {
+      expect(Math.abs(earningsLevel(world.earnings)! - value)).toBeLessThan(ABOUT_AMOUNT);
+    });
+    Step("ist der Gewinn jedes Jahr gestiegen", () => {
+      expect(world.earnings.every((v, i) => i === 0 || v > world.earnings[i - 1]!)).toBe(true);
+    });
+    Step("das Gewinnniveau beträgt {zahl}", (_ctx, value: number) => {
+      expect(earningsLevel(world.earnings)).toBe(value);
     });
 
     // Innere Rendite (5.1, 5.3, 6.5)
@@ -164,6 +204,10 @@ runScenarios(
     Step("wird die Bewertung abgelehnt", () => {
       expect(world.assessment).toBeInstanceOf(Error);
     });
+    for (const klasse of ["hervorragend", "durchschnittlich", "riskant", "Spekulation"])
+      Step(`die Risikoklasse ist ${klasse}`, () => {
+        expect(riskClass(assessment().score)).toBe(klasse);
+      });
     Step("gelten diese Risikoklassen:", (_ctx, rows: Rows) => {
       for (const r of rows) expect(riskClass(parsePercent(r.Risikowert!))).toBe(r.Klasse);
     });
