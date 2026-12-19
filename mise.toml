@@ -172,6 +172,8 @@ for _ in $(seq 1 60); do
     # Die Strategie liest docs/*.md zur Laufzeit: fehlt ein Dokument im Image, antworten diese Seiten mit einem Fehler.
     curl -sf -o /dev/null localhost:3999/strategie && curl -sf -o /dev/null localhost:3999/strategie/aenderungen || { echo "Strategie-Seiten antworten nicht (docs im Image?)"; exit 1; }
     curl -sf localhost:3999/strategie/szenarien | grep -q "Tausch" && curl -sf -o /dev/null "localhost:3999/strategie/szenarien/sonderdividenden?strategie=dividendenrendite" || { echo "Szenarien fehlen im Image (docs/strategien/*/szenarien?)"; exit 1; }
+    # Der Worker kann nach der Oberfläche bereit werden: bis zu 30 Sekunden auf seine Meldung warten.
+    for _ in $(seq 1 30); do docker logs investing-smoke-worker 2>&1 | grep -q "Worker bereit" && break; sleep 1; done
     docker logs investing-smoke-worker 2>&1 | grep -q "Worker bereit" || { docker logs investing-smoke-worker; exit 1; }
     echo "Rauchtest ok: $image (Oberfläche und Worker)"
     exit 0
