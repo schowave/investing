@@ -38,9 +38,22 @@ describe("switchNote", () => {
 describe("switchHref", () => {
   it("behält Seite und übrige Parameter", () => {
     expect(switchHref("/aktie/MBG.XETRA", "?von=%2Fvorrat&strategie=rueckflussrendite", "dividendenrendite")).toBe(
-      "/aktie/MBG.XETRA?von=%2Fvorrat&strategie=dividendenrendite",
+      "/aktie/MBG.XETRA?von=%2Fvorrat%3Fstrategie%3Ddividendenrendite&strategie=dividendenrendite",
     );
     expect(switchHref("/", "", "rueckflussrendite")).toBe("/?strategie=rueckflussrendite");
+  });
+
+  it("nimmt die neue Wahl in die Rückkehradresse des Datenvorrats mit", () => {
+    const from = encodeURIComponent("/vorrat?q=bank&strategie=dividendenrendite");
+    const target = new URL(switchHref("/aktie/MBG.XETRA", `?von=${from}`, "rueckflussrendite"), "http://x");
+    expect(target.searchParams.get("von")).toBe("/vorrat?q=bank&strategie=rueckflussrendite");
+    // Auch ohne Strategie in der Adresse: der Datenvorrat zeigt sonst die Liste der alten Wahl.
+    const plain = new URL(switchHref("/aktie/MBG.XETRA", `?von=${encodeURIComponent("/vorrat")}`, "dividendenrendite"), "http://x");
+    expect(plain.searchParams.get("von")).toBe("/vorrat?strategie=dividendenrendite");
+    // Andere Herkunft ohne Strategie bleibt, wie sie ist.
+    expect(switchHref("/aktie/MBG.XETRA", "?von=%2Fportfolio%2F2", "dividendenrendite")).toBe(
+      "/aktie/MBG.XETRA?von=%2Fportfolio%2F2&strategie=dividendenrendite",
+    );
   });
 
   it("verwirft die Vorschau eines Portfolios, die zur alten Wahl gehörte", () => {

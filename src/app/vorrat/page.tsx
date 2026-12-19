@@ -79,10 +79,14 @@ export default async function Stockpile(props: {
     ranked.map((r) => r.stock.id),
     LEVELS_VERSION,
   );
-  const gaps = db.ratingGaps(filter);
-  const gapTotal = own ? GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0) : 0;
+  // Die Listen ohne Rendite gehören zur Rückflussrendite; für jede andere Strategie bleibt die Zählung über den Datenvorrat aus.
+  const gaps = own ? db.ratingGaps(filter) : (Object.fromEntries(GAP_ORDER.map((key) => [key, 0])) as ReturnType<typeof db.ratingGaps>);
+  const gapTotal = GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0);
   const gapPage = gap ? db.unrated(gap, filter, LIMIT, (page - 1) * LIMIT) : [];
   const gapPages = gap ? Math.max(1, Math.ceil(gaps[gap] / LIMIT)) : 1;
+  // Leere Liste: Ist gar nichts gerechnet (frische Datenbank) oder passt nur nichts zu Suche und Filter?
+  const listed = own ? ranked.length : byMetric.length;
+  const nothingComputed = !gap && listed === 0 && (own ? db.countScreening({}) : db.countStrategyScreening(strategy.id, {})) === 0;
   // Titel ohne berechenbare Rendite (kein Kurs, zu wenige Jahre) erscheinen nur bei einer Suche.
   const rankedIds = new Set([...ranked, ...byMetric].map((r) => r.stock.id));
   const others = query.length >= 2 ? db.searchStocks(query, 40).filter((h) => !rankedIds.has(h.stock.id)) : [];
@@ -281,9 +285,11 @@ export default async function Stockpile(props: {
             <div className="card-head">
               <h2>{query ? `Treffer für „${query}"` : `Höchste ${strategy.metricLabel}`}</h2>
               <span className="meta">
-                {byMetric.length === 0
+                {nothingComputed
                   ? `Keine Titel mit ${strategy.metricLabel}. Der Datenvorrat wird beim täglichen Abgleich nach ${strategy.name} gerechnet.`
-                  : `${number(total)} Titel, höchste ${strategy.metricLabel} zuerst.`}
+                  : byMetric.length === 0
+                    ? "Kein Titel passt zu Suche und Filter."
+                    : `${number(total)} Titel, höchste ${strategy.metricLabel} zuerst.`}
               </span>
             </div>
             {byMetric.length === 0 ? (
@@ -349,9 +355,11 @@ export default async function Stockpile(props: {
             <div className="card-head">
               <h2>{query ? `Treffer für „${query}"` : "Höchste vorläufige Rendite"}</h2>
               <span className="meta">
-                {ranked.length === 0
+                {nothingComputed
                   ? "Keine Titel mit berechenbarer Rendite. Der Datenvorrat wird beim täglichen Abgleich bewertet."
-                  : `${number(total)} Titel, höchste vorläufige Rendite zuerst.`}
+                  : ranked.length === 0
+                    ? "Kein Titel passt zu Suche und Filter."
+                    : `${number(total)} Titel, höchste vorläufige Rendite zuerst.`}
               </span>
             </div>
             {ranked.length === 0 ? (

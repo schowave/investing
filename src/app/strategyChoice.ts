@@ -19,13 +19,24 @@ export function strategyParam(value: string | null | undefined): string | null {
 
 /**
  * Ziel des Umschalters: dieselbe Seite mit der anderen Strategie. Eine einzelne Funktionalität der Szenarien gibt es nur in
- * ihrer Strategie, deshalb führt der Wechsel dort auf die Übersicht der Szenarien.
+ * ihrer Strategie, deshalb führt der Wechsel dort auf die Übersicht der Szenarien. Die Rückkehradresse (`von`) bekommt die neue
+ * Wahl mit, wenn sie eine Strategie trägt oder in den Datenvorrat führt: Sonst setzte der Weg zurück die alte Wahl wieder, und
+ * Vorheriger/Nächster blätterten in deren Liste.
  */
 export function switchHref(pathname: string, search: string, strategyId: string): string {
   const path = pathname.startsWith("/strategie/szenarien/") ? "/strategie/szenarien" : pathname;
   const params = new URLSearchParams(path === pathname ? search : "");
   params.delete("vorschau");
   params.set("strategie", strategyId);
+  const from = params.get("von");
+  if (from !== null) {
+    const [fromPath = "", fromSearch = ""] = from.split("?");
+    const fromParams = new URLSearchParams(fromSearch);
+    if (fromPath === "/vorrat" || fromParams.has("strategie")) {
+      fromParams.set("strategie", strategyId);
+      params.set("von", `${fromPath}?${fromParams.toString()}`);
+    }
+  }
   return `${path}?${params.toString()}`;
 }
 

@@ -187,29 +187,34 @@ describe("Datenvorrat nach anderen Strategien", () => {
     recomputeAll(db, "2026-11-19");
     expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
     db.saveDividends("GEHALTEN.US", quarterly(0.3));
-    // Neu rechnen zwischendurch (Urteil gesetzt): Version unverändert, Kennzahlen bleiben.
+    // Neu rechnen nach einem Urteil: Version unverändert, Kennzahlen bleiben.
     recomputeAll(db, "2026-11-19");
     expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
-    // Der Abgleich rechnet sie neu.
-    recomputeAll(db, "2026-11-19", { follow: true });
+    // Der Auftrag „Neu rechnen“ rechnet sie neu (etwa nach dem Laden fehlender Dividenden), ebenso der Abgleich.
+    recomputeAll(db, "2026-11-19", { others: true });
     expect(db.countStrategyScreening("dividendenrendite", {})).toBe(2);
+    db.saveDividends("TEST.US", quarterly(0.2));
+    recomputeAll(db, "2026-11-19", { follow: true });
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(3);
     // Eine ältere Marke (etwa vor einer neuen Version der Dividendenrendite) ebenso.
     db.saveDividends("GEHALTEN.US", []);
     db.setSetting("calc-version", "rueckflussrendite:10");
     recomputeAll(db, "2026-11-19");
-    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(2);
   });
 
-  it("ersetzt den Stand des letzten Laufs und zeigt zweifelhafte Werte nur auf Wunsch", () => {
+  it("ersetzt den Stand des letzten Laufs und zeigt zweifelhafte Werte nur auf Wunsch, hinter allen anderen", () => {
     const db = prepared();
     db.saveStrategyScreening("probe", "2026-11-18", [{ stockId: "VORRAT.US", metric: 0.04, doubtful: null }]);
     db.saveStrategyScreening("probe", "2026-11-19", [
       { stockId: "GEHALTEN.US", metric: 0.09, doubtful: "Zahlen prüfen" },
-      { stockId: stock.id, metric: 0, doubtful: null },
+      { stockId: stock.id, metric: 0.05, doubtful: null },
       { stockId: "VORRAT.US", metric: null, doubtful: "über der Obergrenze" },
     ]);
-    expect(db.countStrategyScreening("probe", {})).toBe(0);
+    expect(db.countStrategyScreening("probe", {})).toBe(1);
+    // Ein zweifelhafter Wert mit Kennzahl steht trotz höherer Kennzahl hinter den belastbaren.
     expect(db.strategyScreening("probe", { includeImplausible: true }, 10).map((r) => [r.stock.id, r.row.doubtful])).toEqual([
+      [stock.id, null],
       ["GEHALTEN.US", "Zahlen prüfen"],
       ["VORRAT.US", "über der Obergrenze"],
     ]);

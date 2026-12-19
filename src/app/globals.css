@@ -235,7 +235,7 @@ ul {
   box-shadow: 0 0 0 2px rgb(249 250 251);
 }
 
-/* Strategie: gilt für die ganze Oberfläche, deshalb in der Seitenleiste und nicht als Reiter einer Seite. */
+/* Strategie: gilt für die ganze Oberfläche, deshalb in der Kopfleiste (am Telefon im Menü oben) und nicht als Reiter einer Seite. */
 .strategy-switch {
   display: grid;
   gap: 2px;

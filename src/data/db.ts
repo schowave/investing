@@ -1257,7 +1257,12 @@ export class Database {
       .from(t.strategyScreening)
       .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
       .where(this.#strategyRated(strategy, filter))
-      .orderBy(sql`${t.strategyScreening.metric} IS NULL`, desc(t.strategyScreening.metric), asc(t.stocks.id))
+      .orderBy(
+        sql`${t.strategyScreening.doubtful} IS NOT NULL`,
+        sql`${t.strategyScreening.metric} IS NULL`,
+        desc(t.strategyScreening.metric),
+        asc(t.stocks.id),
+      )
       .limit(limit)
       .offset(offset)
       .all()

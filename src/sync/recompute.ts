@@ -67,8 +67,14 @@ const exchangeOf = (stockId: string) => stockId.slice(stockId.lastIndexOf(".") +
 /**
  * @param date ISO-Datum der Tagesstände, z. B. 2026-11-19.
  * @param follow Musterportfolios setzen die Vorschläge um; nur der tägliche Abgleich.
+ * @param others Kennzahlen der anderen Strategien neu rechnen, auch ohne Abgleich und neue Version: der Auftrag „Neu rechnen“,
+ *   den man nach dem Laden von Dividenden oder Kursen auf der Seite Abgleich startet.
  */
-export function recomputeAll(db: Database, date: string, { follow = false }: { follow?: boolean } = {}): RecomputeReport {
+export function recomputeAll(
+  db: Database,
+  date: string,
+  { follow = false, others = false }: { follow?: boolean; others?: boolean } = {},
+): RecomputeReport {
   const held = new Set<string>();
   for (const portfolio of db.portfolios()) for (const id of db.holdings(portfolio.id).keys()) held.add(id);
   const report: RecomputeReport = { valuations: 0, screened: 0, portfolios: 0, valuationErrors: [] };
@@ -119,9 +125,9 @@ export function recomputeAll(db: Database, date: string, { follow = false }: { f
 
   const cache = valuationCache(valued.values());
   // Die anderen Strategien reihen den Datenvorrat nach ihrer Kennzahl (`strategy_screening`). Das kostet je Strategie einen Blick
-  // auf jeden Titel; nötig nur, wenn neue Kurse und Dividenden da sind (Abgleich) oder sich eine Rechnung geändert hat. Ein
-  // Neurechnen zwischendurch (Urteil gesetzt, „Neu rechnen“) ändert ihre Kennzahlen nicht.
-  const screenOthers = follow || db.setting(CALC_VERSION_KEY) !== calcStamp();
+  // auf jeden Titel; nötig nur, wenn neue Kurse und Dividenden da sein können (Abgleich, „Neu rechnen“) oder sich eine Rechnung
+  // geändert hat. Ein gespeichertes Urteil (set-assessment, prefilter) ändert ihre Kennzahlen nicht.
+  const screenOthers = follow || others || db.setting(CALC_VERSION_KEY) !== calcStamp();
   for (const strategy of STRATEGIES.filter((s) => screenOthers && s.id !== RUECKFLUSSRENDITE.id)) {
     const rows: StrategyScreeningRow[] = [];
     for (const stock of db.stocks({ includeStockpile: true })) {

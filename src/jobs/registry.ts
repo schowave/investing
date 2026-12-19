@@ -124,7 +124,8 @@ export const JOB_KINDS = {
     args: z.object({}),
     cancellable: false,
     run: async (ctx: JobContext) => {
-      const report = recomputeAll(ctx.db, ctx.today);
+      // Oft nach dem Laden von Dividenden oder Kursen gestartet: auch die Kennzahlen der anderen Strategien.
+      const report = recomputeAll(ctx.db, ctx.today, { others: true });
       for (const { id, error } of report.valuationErrors) ctx.log(`fehlt  ${id.padEnd(12)} ${error}`);
       const failed = report.valuationErrors.length;
       return {
