@@ -404,18 +404,20 @@ export class Database {
 
   /**
    * Führt mehrere Schreibvorgänge als eine Transaktion aus: Wirft `fn`, wird alles zurückgenommen. Verschachtelt läuft der
-   * innere Aufruf in der äußeren Transaktion mit.
+   * innere Aufruf in der äußeren Transaktion mit. Die Schreibsperre gilt vom Anfang an (`IMMEDIATE`): Liest `fn` erst und
+   * schreibt dann, ließe ein anderer Schreiber dazwischen (der Worker) den Schreibvorgang sonst sofort scheitern
+   * (SQLITE_BUSY_SNAPSHOT, ohne die Wartezeit). Hat SQLite selbst schon zurückgerollt, bleibt der ursprüngliche Fehler stehen.
    */
   atomic<T>(fn: () => T): T {
     if (this.#atomicDepth > 0) return fn();
-    this.#client.exec("BEGIN");
+    this.#client.exec("BEGIN IMMEDIATE");
     this.#atomicDepth++;
     try {
       const result = fn();
       this.#client.exec("COMMIT");
       return result;
     } catch (error) {
-      this.#client.exec("ROLLBACK");
+      if (this.#client.isTransaction) this.#client.exec("ROLLBACK");
       throw error;
     } finally {
       this.#atomicDepth--;

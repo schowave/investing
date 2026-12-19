@@ -42,7 +42,8 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
       ) : (
         <div className="feature-list">
           {files.map(({ slug, feature }) => {
-            const rules = feature.rules.length > 0 ? feature.rules : [{ name: null, scenarios: feature.scenarios }];
+            // Szenarien vor der ersten Regel stehen ohne Regelnamen voran, wie auf der Seite der Funktionalität.
+            const rules = [...(feature.scenarios.length > 0 ? [{ name: null, scenarios: feature.scenarios }] : []), ...feature.rules];
             return (
               <section key={slug} className="card feature-summary">
                 <div className="card-head">

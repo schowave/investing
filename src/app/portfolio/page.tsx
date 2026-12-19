@@ -18,12 +18,9 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
   const valued = new Map();
   const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
   const models = portfolios.filter((p) => p.portfolio.source === "muster");
-  const missingModels = allChoices().filter(
-    (choice) =>
-      !models.some(
-        ({ portfolio }) => portfolio.strategy === choice.strategy.id && strategyOf(portfolio).profile.key === choice.profile.key,
-      ),
-  );
+  // Dieselbe Prüfung wie `createModelPortfolios`: ein Musterportfolio zählt als das Paar, nach dem es rechnet.
+  const modelKeys = new Set(models.map(({ portfolio }) => choiceKey(strategyOf(portfolio))));
+  const missingModels = allChoices().filter((choice) => !modelKeys.has(choiceKey(choice)));
   /** Entwicklung eines Musterportfolios seit seinem Start; `null` ohne Start. */
   const sinceStart = (portfolio: (typeof portfolios)[number]["portfolio"], totalEur: number) =>
     portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, change: totalEur / portfolio.startEur - 1 } : null;

@@ -41,6 +41,9 @@ zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflu
   wenigen Pence), Volution (1,28 GBP im März 2020 neben 0,03 GBP) und Bonava (25 SEK im Oktober 2019 neben 1,50 SEK). Die Grenzen aus Strategie 8.3 der Rückflussrendite gelten sinngemäß: Ein Vorsprung
   nur in einem Zeitraum trägt keine Regel, und hier trägt er die alte nicht. Version 1.1 verteilt sich gleichmäßig über die drei
   Zeiträume. Die Werte in 2.3 sind gesetzt, nicht optimiert (offene Frage 4).
+- **Nachtrag zum Ablauf:** Der Commit der Version 1.1 (`a07e131`) trug den Vermerk „Strategie: ohne Wirkung“ und kein
+  geändertes Szenario, obwohl die Regeln Wirkung haben; die Szenarien zu 2.1 bis 2.3 kamen erst mit `96dcebc`. Eine neue
+  Version kommt künftig ohne diesen Vermerk und mit ihrem Szenario im selben Commit.
 
 ## 07.12.2026 · Version 1.0 · Einführung
 
