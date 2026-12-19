@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { STRATEGIES } from "../strategies/index.ts";
 import { APP_NAME } from "./brand.ts";
 import { isoDate } from "./format.ts";
+import { AppMark } from "./icons.tsx";
 import "./globals.css";
 import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
@@ -29,16 +30,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const { open, rows: watchlist } = watchlistRanking();
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
-    { href: "/", label: "Rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
-    { href: "/portfolio", label: "Portfolios" },
-    { href: "/vorrat", label: "Datenvorrat" },
-    { href: "/strategie", label: "Strategie" },
+    { href: "/", label: "Rangliste", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
+    { href: "/portfolio", label: "Portfolios", icon: "portfolio" },
+    { href: "/vorrat", label: "Datenvorrat", icon: "vorrat" },
+    { href: "/strategie", label: "Strategie", icon: "strategie" },
   ];
-  // Der Abgleich ist Betrieb, keine Arbeit an Aktien: unten in der Seitenleiste, mit Stand und laufenden Läufen.
+  // Der Abgleich ist Betrieb, keine Arbeit an Aktien: in der Kopfleiste, nicht unten bei den Zielen, mit Stand und laufenden Läufen.
   const status: NavItem[] = [
     {
       href: "/abgleich",
       label: "Abgleich",
+      icon: "abgleich",
       sub: lastSync ? `zuletzt ${isoDate(lastSync.finishedAt.slice(0, 10))}${lastSync.ok ? "" : ", unvollständig"}` : "noch keiner",
       count: db.activeJobs().length,
       countLabel: "laufende oder wartende Läufe",
@@ -51,32 +53,37 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <details className="topbar">
           <summary>
-            {APP_NAME} <span>Suche und Strategie</span>
+            <span className="brand">
+              <AppMark />
+              {APP_NAME}
+            </span>
+            <span>Suche und Strategie</span>
           </summary>
           <StockSearch />
           <StrategySwitch strategies={strategies} remembered={remembered} />
           <Nav items={status} label="Betrieb" className="nav status" />
         </details>
-        <div className="shell">
-          <aside className="sidebar">
-            <Link href="/" className="brand">
+        {/* Am Rechner wie die App am Telefon: Kopfleiste oben mit Strategie, Suche und Abgleich, die Ziele als Leiste unten. */}
+        <header className="appbar">
+          <Link href="/" className="brand">
+            <AppMark />
+            <span>
               {APP_NAME}
-            </Link>
-            <span className="scope">{scope}</span>
-            <StrategySwitch strategies={strategies} remembered={remembered} />
-            <StockSearch />
-            <Nav items={items} />
-            <Nav items={status} label="Betrieb" className="nav status" />
-          </aside>
-          <main className="canvas">
-            {children}
-            <p className="legal">
-              Eigene Rechnung auf Basis von Anbieterdaten. Keine Anlageberatung. Wechselkurse: EZB, ergänzt um{" "}
-              <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a>.
-            </p>
-          </main>
-        </div>
-        {/* Am Telefon die Hauptziele unten, mit Wortbeschriftung statt hinter einem Menü (NN/g, Apple HIG: höchstens fünf). */}
+              <small>{scope}</small>
+            </span>
+          </Link>
+          <StrategySwitch strategies={strategies} remembered={remembered} />
+          <StockSearch />
+          <Nav items={status} label="Betrieb" className="nav status" />
+        </header>
+        <main className="canvas">
+          {children}
+          <p className="legal">
+            Eigene Rechnung auf Basis von Anbieterdaten. Keine Anlageberatung. Wechselkurse: EZB, ergänzt um{" "}
+            <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a>.
+          </p>
+        </main>
+        {/* Die Hauptziele unten wie die Tab-Leiste von iOS, mit Symbol und Wort statt hinter einem Menü (NN/g, Apple HIG: höchstens fünf). */}
         <Nav items={items} label="Hauptnavigation unten" className="tabbar" />
       </body>
     </html>

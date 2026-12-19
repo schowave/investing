@@ -1,6 +1,6 @@
 "use client";
 
-// Umschalter der Strategie für die ganze Oberfläche, in der Seitenleiste unter dem Namen der Anwendung. Die Wahl landet in der
+// Umschalter der Strategie für die ganze Oberfläche, in der Kopfleiste (am Telefon im Menü oben). Die Wahl landet in der
 // Adresse; der Proxy merkt sie im Cookie (strategyChoice.ts), damit sie auf jeder Seite gilt.
 
 import Link from "next/link";
@@ -24,7 +24,7 @@ export function StrategySwitch({ strategies, remembered }: { strategies: { id: s
   const note = switchNote(pathname);
   const shown = strategies.some((s) => s.id === current) ? current : strategies[0]!.id;
   return (
-    <nav className="strategy-switch" aria-label="Strategie">
+    <nav className="strategy-switch" aria-label="Strategie" title={note ?? undefined}>
       <span className="switch-label">Strategie</span>
       {strategies.map((strategy) => (
         <Link

@@ -1,6 +1,6 @@
 "use client";
 
-// Suche in der Seitenleiste: Beim Tippen erscheinen bis zu acht Titel (Watchlist zuerst); Enter oder Klick öffnet die
+// Suche in der Kopfleiste: Beim Tippen erscheinen bis zu acht Titel (Watchlist zuerst); Enter oder Klick öffnet die
 // Aktienseite. Ohne Auswahl, und ohne JavaScript, geht die Suche an den Datenvorrat und filtert dort die Liste.
 
 import { useRouter } from "next/navigation";

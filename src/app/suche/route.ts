@@ -1,4 +1,4 @@
-// Vorschläge für die Suche in der Seitenleiste: Titel nach Name, Symbol oder ISIN, Watchlist zuerst. Ohne JavaScript schickt
+// Vorschläge für die Suche in der Kopfleiste: Titel nach Name, Symbol oder ISIN, Watchlist zuerst. Ohne JavaScript schickt
 // das Suchfeld an den Datenvorrat; dieser Endpunkt liefert nur die Liste unter dem Feld.
 
 import { database } from "../server.ts";

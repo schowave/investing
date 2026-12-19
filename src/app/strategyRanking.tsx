@@ -18,7 +18,7 @@ const SECTIONS = [
   { path: "/strategie/aenderungen", label: "Änderungen" },
 ] as const;
 
-/** Unterseiten der Strategie: ihr Dokument, ihre Szenarien und ihr Änderungsprotokoll. Die Strategie selbst wählt die Seitenleiste. */
+/** Unterseiten der Strategie: ihr Dokument, ihre Szenarien und ihr Änderungsprotokoll. Die Strategie selbst wählt die Kopfleiste. */
 export function StrategySections({ strategy, current }: { strategy: Strategy; current: (typeof SECTIONS)[number]["path"] }) {
   return (
     <nav className="tabs no-print" aria-label={`Teile der Strategie ${strategy.name}`}>
@@ -38,7 +38,7 @@ export function StrategyLine({ strategy }: { strategy: Strategy }) {
       Nach der Strategie <Link href={strategyHref("/strategie", strategy)}>{strategy.name}</Link>, Version {strategy.version}
       {STRATEGIES.length > 1 && (
         <>
-          ; wechseln <span className="wide-only">in der Seitenleiste</span>
+          ; wechseln <span className="wide-only">oben in der Kopfleiste</span>
           <span className="narrow-only">oben unter „Suche und Strategie“</span>
         </>
       )}
