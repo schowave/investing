@@ -31,6 +31,9 @@ let world: {
   rows: Rows;
   ranking: StrategyRankingRow[];
   db: Database | null;
+  /** `null`: Dividenden nie geladen (anders als „zahlt keine“). */
+  loaded: boolean;
+  historical: ReturnType<typeof DIVIDENDENRENDITE.scoreAt> | null;
 };
 
 const reset = () => {
@@ -47,6 +50,8 @@ const reset = () => {
     rows: [],
     ranking: [],
     db: null,
+    loaded: true,
+    historical: null,
   };
 };
 
@@ -174,6 +179,45 @@ runScenarios(
         expect(row.score.doubtful ? "ja" : "nein").toBe(r.zweifelhaft);
         expect(row.targetWeight).toBeCloseTo(parsePercent(r.Zielgewicht!), 9);
       }
+    });
+    // Rückblick (Dokument 3): die Schnittstelle der Strategie für vergangene Stichtage.
+    Step("ihre Dividenden wurden nie geladen", () => {
+      world.loaded = false;
+    });
+    Step("der Rückblick die Aktie bewertet", () => {
+      const stock = {
+        id: "X",
+        name: "X",
+        sector: "Industrials",
+        region: "Europa",
+        country: "DE",
+        reportingCurrency: world.currency,
+        priceCurrency: world.currency,
+        priceDivisor: 1,
+        foundedYear: 1950,
+        isFinancial: false,
+        watched: true,
+      };
+      world.historical = DIVIDENDENRENDITE.scoreAt({
+        stock: stock as Parameters<typeof DIVIDENDENRENDITE.scoreAt>[0]["stock"],
+        month: world.today.slice(0, 7),
+        date: world.today,
+        years: [],
+        dividends: world.loaded ? world.payments.map((p) => ({ period: "", ...p })) : null,
+        splits: [],
+        price: world.price ?? 0,
+        reportingPrice: world.price ?? 0,
+        reportingFx: 1,
+        inflationGap: 0,
+      });
+    });
+    Step("beträgt die Kennzahl im Rückblick {prozent}", (_ctx, value: number) => {
+      const h = world.historical;
+      if (!h || !("metric" in h)) throw new Error("Im Rückblick übergangen");
+      expect(h.metric).toBeCloseTo(value, 9);
+    });
+    Step("fällt die Aktie im Rückblick heraus", () => {
+      expect(world.historical).toEqual({ skipped: "unplausibel" });
     });
     portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
   },

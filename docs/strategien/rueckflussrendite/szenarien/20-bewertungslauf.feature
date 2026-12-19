@@ -1,6 +1,6 @@
 # language: de
 Funktionalität: Bewertung aus dem Datenbestand
-  Abschnitte: 3.8, 5.3, 7.5
+  Abschnitte: 3.4, 3.8, 5.3, 7.5, 10.3
   Der ganze Lauf einer Bewertung, wie ihn Rangliste, Aktienseite und Abgleich rechnen: Abschlüsse, Kurse, Splits, Wechselkurse,
   Inflationsprognosen und Eingaben von Hand kommen aus dem Datenbestand. Grundlage ist das ruhige Unternehmen aus der
   Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %). „Bewertet am“ heißt: An diesem Tag wurden alle offenen Eingaben
@@ -93,3 +93,44 @@ Funktionalität: Bewertung aus dem Datenbestand
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann beträgt der Inflationsabstand 0 %
       Und nennt ein Hinweis "Keine Inflationsprognose für USD"
+
+  Regel: Zahlen, die nicht zum Kurs passen, gelten als zweifelhaft, außer ein Mensch hat das Rückflussniveau gesetzt
+
+    Szenario: Der Rückfluss ist mehr als 30 % des Kurses
+      Rückflussniveau 2,00 bei einem Kurs von 6 sind 33 %, mehr als `plausibilitaet.rueckfluss` (10.3).
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 6
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft: "Rückfluss ist 33 % des Kurses."
+
+    Szenario: Der Kurs ist weniger als das Zweifache des Gewinnniveaus
+      Bei einem Kurs von 10 ist der Rückfluss 20 % des Kurses, aber das Gewinnniveau 5,90 steht für weniger als das
+      Zweifache (`plausibilitaet.kurs_gewinn`, 10.3).
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 10
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft: "Kurs ist nur das 1,7-Fache des Gewinnniveaus."
+
+    Szenario: Ein Rückflussniveau von Hand hebt die Grenzen auf
+      Wer das Rückflussniveau setzt, hat Kurs und Zahlen angesehen; ein sehr niedriger Kurs kann echt sein.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 6
+      Und es wird am 01.06.2026 mit einem Rückflussniveau von 2 bewertet
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen nicht als zweifelhaft
+
+  Regel: Aus der Dividendenhistorie zählen nur regelmäßige Dividenden
+
+    Szenario: Eine Sonderdividende hebt das Dividendenniveau nicht
+      Gezählt wird die regelmäßige Dividende je Geschäftsjahr (3.4). Mit der Sonderdividende von 5,00 wäre die letzte Dividende
+      7,00 und, weil nie gekürzt, das Dividendenniveau.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 50
+      Und das ruhige Unternehmen zahlte von 2016 bis 2025 jedes Jahr eine Dividende von 2
+      Und am 15.11.2025 zahlte es eine Sonderdividende von 5
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann beträgt das Dividendenniveau 2

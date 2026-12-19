@@ -59,7 +59,7 @@ describe("Markdown der Dokumente", () => {
   it("liest die Szenarien einer Strategie in der Reihenfolge der Dateien, ohne Ordner keine", () => {
     const root = join(import.meta.dirname, "..", "..");
     const files = readScenarios(DIVIDENDENRENDITE, root);
-    expect(files.map((f) => f.slug)).toEqual(["dividendenrendite", "sonderdividenden", "zielportfolio", "rangliste"]);
+    expect(files.map((f) => f.slug)).toEqual(["dividendenrendite", "sonderdividenden", "zielportfolio", "rangliste", "rueckblick"]);
     expect(files[1]!.feature.sections).toEqual(["2.3"]);
     expect(readScenarios({ ...DIVIDENDENRENDITE, id: "gibt-es-nicht" }, root)).toEqual([]);
   });

@@ -4,6 +4,7 @@
 import { join } from "node:path";
 import { expect, vi } from "vitest";
 import { BOND_KEY, type Stock as Company, Database, type FundamentalsYear } from "../../data/db.ts";
+import { type LoadedPortfolio, loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
@@ -50,6 +51,7 @@ import { assess, computeValuation, type InputUpdate, type StockValuation } from 
 import {
   doubtfulNumbers,
   evaluate,
+  evaluateFields,
   type InputKey,
   type InputValues,
   type Proposals,
@@ -97,6 +99,10 @@ let world: {
   db: Database | null;
   ranking: Ranking | null;
   run: StockValuation | null;
+  /** Fehler aus dem Formular der Aktienseite („im Formular eingetragen wird“). */
+  formError: string | null;
+  portfolio: LoadedPortfolio | null;
+  historical: ReturnType<typeof RUECKFLUSSRENDITE.scoreAt> | null;
 };
 
 /**
@@ -228,6 +234,9 @@ const reset = () => {
     db: null,
     ranking: null,
     run: null,
+    formError: null,
+    portfolio: null,
+    historical: null,
   };
 };
 
@@ -974,6 +983,107 @@ runScenarios(
     });
     Step("beträgt die vergleichbare innere Rendite etwa {prozent}", (_ctx, value: number) => {
       expect(Math.abs(run().valuation.returns!.base! - value)).toBeLessThan(ABOUT);
+    });
+
+    Step(
+      "das ruhige Unternehmen zahlte von {zahl} bis {zahl} jedes Jahr eine Dividende von {zahl}",
+      (_ctx, from: number, to: number, value: number) => {
+        const id = quietStock(world.company.id).id;
+        const years = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+        database().saveDividends(id, [
+          ...(database().dividends(id) ?? []),
+          ...years.map((year) => ({ date: `${year}-05-15`, value, currency: "EUR", period: "Annual" })),
+        ]);
+      },
+    );
+    Step("am {datum} zahlte es eine Sonderdividende von {zahl}", (_ctx, date: string, value: number) => {
+      const id = quietStock(world.company.id).id;
+      database().saveDividends(id, [...(database().dividends(id) ?? []), { date, value, currency: "EUR", period: "Special" }]);
+    });
+    Step("gelten die Zahlen als zweifelhaft: {string}", (_ctx, reason: string) => {
+      expect(doubtfulNumbers(run().valuation, run().proposals)).toBe(reason);
+    });
+
+    // Formular der Aktienseite (3.8, 10.3): dieselbe Prüfung wie Speichern und die Vorschau beim Tippen.
+    Step("im Formular eingetragen wird:", (_ctx, rows: Rows) => {
+      const p = proposed();
+      const fields = Object.fromEntries(rows.map((r) => [inputKey(r.Eingabe!), r.Wert ?? ""]));
+      const result = evaluateFields(
+        fields,
+        p.values,
+        world.price || null,
+        world.inflationGap,
+        p.details.earningsLevel,
+        p.details.payoutEarningsLevel ?? null,
+        p.standIns,
+      );
+      if ("error" in result) world.formError = result.error;
+      else world.valuation = result;
+    });
+    Step("wird die Eingabe abgelehnt: {string}", (_ctx, message: string) => {
+      expect(world.formError).toBe(message);
+    });
+
+    // Portfolio aus dem Datenbestand (7.1, 7.3, 7.4): dieselbe Rechnung wie die Portfolio-Seite.
+    let holding: { profile: string; shares: Map<string, number>; cash: number } | null = null;
+    Step(
+      "ein Portfolio im Profil {string} hält {zahl} Stück {titel} und {zahl} € bar",
+      (_ctx, profile: string, count: number, id: string, cash: number) => {
+        holding = { profile, shares: new Map([[id, count]]), cash };
+      },
+    );
+    Step("ein Portfolio im Profil {string} hält {zahl} € bar", (_ctx, profile: string, cash: number) => {
+      holding = { profile, shares: new Map(), cash };
+    });
+    Step("das Portfolio am {datum} gerechnet wird", (_ctx, date: string) => {
+      if (!holding) throw new Error("Erst ein Portfolio anlegen");
+      const db = database();
+      const id = db.createPortfolio("Szenario", holding.profile, "hand", {}, "rueckflussrendite", holding.cash);
+      db.replaceHoldings(id, { cashEur: holding.cash, otherEur: 0, shares: holding.shares });
+      world.portfolio = loadPortfolio(db, db.portfolio(id)!, date);
+    });
+    const loaded = () => {
+      if (!world.portfolio) throw new Error("Erst das Portfolio rechnen");
+      return world.portfolio;
+    };
+    Step("schlägt das Portfolio für {titel} {string} vor", (_ctx, id: string, action: string) => {
+      expect(loaded().view.rows.find((r) => r.id === id)?.action).toBe(action);
+    });
+    Step("rechnet das Portfolio nach dem Profil {string}", (_ctx, key: string) => {
+      expect(loaded().choice.profile.key).toBe(key);
+    });
+
+    // Rückblick (8.1): die Schnittstelle der Strategie für vergangene Stichtage, ohne Werte von Hand und ohne Urteil.
+    Step("der Rückblick es am {datum} zum Kurs {zahl} bewertet", (_ctx, date: string, price: number) => {
+      world.historical = RUECKFLUSSRENDITE.scoreAt({
+        stock: world.company,
+        month: date.slice(0, 7),
+        date,
+        years: world.years,
+        dividends: null,
+        splits: [],
+        price,
+        reportingPrice: price,
+        reportingFx: 1,
+        inflationGap: world.inflationGap,
+      });
+    });
+    const historical = () => {
+      if (!world.historical) throw new Error("Erst im Rückblick bewerten");
+      return world.historical;
+    };
+    Step("beträgt die Kennzahl im Rückblick etwa {prozent}", (_ctx, value: number) => {
+      const h = historical();
+      if (!("metric" in h)) throw new Error(`Im Rückblick übergangen: ${h.skipped}`);
+      expect(Math.abs(h.metric - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt der Risikowert im Rückblick {prozent}", (_ctx, value: number) => {
+      const h = historical();
+      if (!("metric" in h)) throw new Error(`Im Rückblick übergangen: ${h.skipped}`);
+      expect(h.riskScore).toBeCloseTo(value, 9);
+    });
+    Step("fällt der Titel im Rückblick als unplausibel heraus", () => {
+      expect(historical()).toEqual({ skipped: "unplausibel" });
     });
 
     portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
