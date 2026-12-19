@@ -19,8 +19,14 @@ import type { StockValuation } from "../strategies/rueckflussrendite/valuation/r
 import { CALC_VERSION, computeValuation, storedBaseline, valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { doubtfulNumbers } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 
-/** Einstellung mit der Version der Rechnung, mit der die gespeicherten Stände entstanden sind. */
+/** Einstellung mit den Versionen der Rechnung, mit denen die gespeicherten Stände entstanden sind. */
 const CALC_VERSION_KEY = "calc-version";
+
+/**
+ * Versionen der Rechnung aller Strategien in einer Marke, z. B. `rueckflussrendite:10,dividendenrendite:1`. Ändert sich eine,
+ * rechnet der Worker beim Start alles neu, auch die Kennzahlen der anderen Strategien im Datenvorrat.
+ */
+export const calcStamp = (): string => STRATEGIES.map((s) => `${s.id}:${s.calcVersion}`).join(",");
 export const RECOMPUTE_JOB = "recompute";
 
 export interface RecomputeReport {
@@ -112,9 +118,11 @@ export function recomputeAll(db: Database, date: string, { follow = false }: { f
   }
 
   const cache = valuationCache(valued.values());
-  // Die anderen Strategien reihen den Datenvorrat nach ihrer Kennzahl (`strategy_screening`); die Portfolios nutzen danach dieselbe
-  // Rechnung aus dem Zwischenspeicher.
-  for (const strategy of STRATEGIES.filter((s) => s.id !== RUECKFLUSSRENDITE.id)) {
+  // Die anderen Strategien reihen den Datenvorrat nach ihrer Kennzahl (`strategy_screening`). Das kostet je Strategie einen Blick
+  // auf jeden Titel; nötig nur, wenn neue Kurse und Dividenden da sind (Abgleich) oder sich eine Rechnung geändert hat. Ein
+  // Neurechnen zwischendurch (Urteil gesetzt, „Neu rechnen“) ändert ihre Kennzahlen nicht.
+  const screenOthers = follow || db.setting(CALC_VERSION_KEY) !== calcStamp();
+  for (const strategy of STRATEGIES.filter((s) => screenOthers && s.id !== RUECKFLUSSRENDITE.id)) {
     const rows: StrategyScreeningRow[] = [];
     for (const stock of db.stocks({ includeStockpile: true })) {
       try {
@@ -139,7 +147,7 @@ export function recomputeAll(db: Database, date: string, { follow = false }: { f
     }
   }
 
-  db.setSetting(CALC_VERSION_KEY, String(CALC_VERSION));
+  db.setSetting(CALC_VERSION_KEY, calcStamp());
   return report;
 }
 
@@ -215,9 +223,9 @@ function snapshotInTransaction(db: Database, id: number, date: string, cache: Sc
  * Eine leere Datenbank hat nichts zu rechnen und bekommt nur die Version. `true`, wenn ein Lauf eingestellt wurde.
  */
 export function enqueueRecomputeIfOutdated(db: Database): boolean {
-  if (db.setting(CALC_VERSION_KEY) === String(CALC_VERSION)) return false;
+  if (db.setting(CALC_VERSION_KEY) === calcStamp()) return false;
   if (db.stocks({ includeStockpile: true }).length === 0) {
-    db.setSetting(CALC_VERSION_KEY, String(CALC_VERSION));
+    db.setSetting(CALC_VERSION_KEY, calcStamp());
     return false;
   }
   db.enqueueJob(RECOMPUTE_JOB, {});

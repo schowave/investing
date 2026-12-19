@@ -93,6 +93,8 @@ export default async function Stockpile(props: {
     rendite: params.rendite ?? "",
     alle: params.alle ?? "",
     bewertung: assessed ?? "",
+    // Die Aktienseite blättert in derselben Liste (stockpileNeighbours); sie liest die Strategie aus der Rückkehradresse.
+    ...(own ? {} : { strategie: strategy.id }),
   };
   /** Adresse dieser Seite mit den Filtern; `extra` setzt Seite oder Lücke. */
   const here = (extra: Record<string, string> = {}) => `/vorrat?${new URLSearchParams({ ...base, ...extra })}`;
@@ -212,6 +214,11 @@ export default async function Stockpile(props: {
               <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen Zahlen
             </label>
           </>
+        )}
+        {!own && (
+          <label className="meta">
+            <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch zweifelhafte Werte
+          </label>
         )}
         <button type="submit">Anzeigen</button>
       </form>
@@ -416,7 +423,12 @@ export default async function Stockpile(props: {
       {others.length > 0 && (
         <section className="card">
           <div className="card-head">
-            <h2>Weitere Treffer ohne berechenbare Rendite</h2>
+            <h2>{own ? "Weitere Treffer ohne berechenbare Rendite" : `Weitere Treffer ohne ${strategy.metricLabel}`}</h2>
+            {!own && (
+              <span className="meta">
+                Titel der Suche ohne {strategy.metricLabel} über null{filter.includeImplausible ? "" : " oder mit zweifelhaftem Wert"}
+              </span>
+            )}
           </div>
           <div className="scroll">
             <table>
@@ -424,7 +436,7 @@ export default async function Stockpile(props: {
                 <tr>
                   <th>Aktie</th>
                   <th>Branche</th>
-                  <th className="num">Geschäftsjahre</th>
+                  {own && <th className="num">Geschäftsjahre</th>}
                   <th>Watchlist</th>
                 </tr>
               </thead>
@@ -440,7 +452,7 @@ export default async function Stockpile(props: {
                       </small>
                     </td>
                     <td>{stock.sector}</td>
-                    <td className="num">{fiscalYears < 10 ? <span className="tag warn">{fiscalYears}</span> : fiscalYears}</td>
+                    {own && <td className="num">{fiscalYears < 10 ? <span className="tag warn">{fiscalYears}</span> : fiscalYears}</td>}
                     <td>
                       <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
                         <button className="quiet small" type="submit">

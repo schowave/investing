@@ -24,7 +24,7 @@ export const ASSESSED_OPTIONS = [
   { value: "offen", label: "nur unbewertete" },
 ] as const;
 
-type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung", string>>;
+type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung" | "strategie", string>>;
 
 export function stockpileFilter(params: Params) {
   const query = (params.q ?? "").trim();
@@ -49,7 +49,8 @@ export function stockpileFilter(params: Params) {
 }
 
 /**
- * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert (auch über Seitengrenzen). Ohne
+ * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert (auch über Seitengrenzen). Nennt die
+ * Adresse eine andere Strategie als die Rückflussrendite (`strategie`), ist es deren Liste nach ihrer Kennzahl. Ohne
  * Nachbarn, wenn der Titel nicht in der Liste steht oder die Adresse eine Lücke zeigt (dort gibt es keine feste Reihenfolge).
  */
 export function stockpileNeighbours(db: Database, from: string, stockId: string): { previous?: Stock; following?: Stock } {
@@ -60,7 +61,10 @@ export function stockpileNeighbours(db: Database, from: string, stockId: string)
   const { filter } = stockpileFilter(params);
   const page = Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1);
   const start = Math.max(0, (page - 1) * LIMIT - 1);
-  const window = db.screening(filter, LIMIT + 2, start).map((r) => r.stock);
+  const other = params.strategie && params.strategie !== "rueckflussrendite" ? params.strategie : null;
+  const window = (other ? db.strategyScreening(other, filter, LIMIT + 2, start) : db.screening(filter, LIMIT + 2, start)).map(
+    (r) => r.stock,
+  );
   const index = window.findIndex((s) => s.id === stockId);
   if (index < 0) return {};
   return { previous: window[index - 1], following: window[index + 1] };

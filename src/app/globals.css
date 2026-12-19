@@ -244,6 +244,10 @@ ul {
   background: var(--raised);
   border-radius: var(--radius-card);
 }
+/* Die Knöpfe stehen am Telefon untereinander im Raster des Umschalters, am Rechner als Segmentschalter. */
+.strategy-switch .segments {
+  display: contents;
+}
 .strategy-switch .switch-label {
   padding: 0 4px 4px;
   color: var(--muted);
@@ -1675,7 +1679,8 @@ tr.current td:first-child a {
 }
 /* Am Rechner wie die App am Telefon. Oben eine durchscheinende Kopfleiste mit Strategie, Suche und Abgleich,
    die Hauptziele als schwebende Tab-Leiste unten in der Mitte. */
-@media (min-width: 821px) {
+/* `width > 820px` statt `min-width: 821px`: Mit Zoom gibt es Breiten wie 820,4 px, sonst fehlte dort jede Navigation. */
+@media (width > 820px) {
   .appbar {
     display: flex;
     align-items: center;
@@ -1691,9 +1696,11 @@ tr.current td:first-child a {
     border-bottom: 0.5px solid rgb(0 0 0 / 0.12);
   }
   .appbar .brand {
+    flex: none;
     padding: 0;
     margin-right: auto;
     font-size: 15px;
+    white-space: nowrap;
   }
   .appbar .brand > span {
     display: flex;
@@ -1708,16 +1715,34 @@ tr.current td:first-child a {
   /* Strategie als Segmentschalter wie in iOS. */
   .appbar .strategy-switch {
     display: flex;
+    align-items: center;
+    gap: 12px;
     margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .appbar .strategy-switch .segments {
+    display: flex;
+    flex: none;
     padding: 2px;
     border-radius: 9px;
     background: rgb(118 118 128 / 0.12);
   }
-  .appbar .strategy-switch .switch-label,
-  .appbar .strategy-switch .switch-note {
+  .appbar .strategy-switch .switch-label {
     display: none;
   }
+  /* Wo die Wahl nicht gilt, sagt es der Hinweis links neben dem Schalter (Spezifikation: Umschalten zwischen Strategien). */
+  .appbar .strategy-switch .switch-note {
+    order: -1;
+    flex: 0 1 240px;
+    min-width: 110px;
+    padding: 0;
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-align: right;
+  }
   .appbar .strategy-switch a {
+    white-space: nowrap;
     min-height: 30px;
     padding: 0 14px;
     border-radius: 7px;
@@ -1727,11 +1752,14 @@ tr.current td:first-child a {
     display: none;
   }
   .appbar .stock-search {
-    width: 260px;
+    flex: 0 1 260px;
+    min-width: 120px;
     margin: 0;
   }
   .appbar .nav.status {
+    flex: none;
     margin: 0;
+    white-space: nowrap;
   }
   .appbar .nav.status a {
     min-height: 36px;
@@ -1950,6 +1978,24 @@ details.guide dt {
 details.guide dd {
   margin: 0;
   color: var(--muted);
+}
+
+/* Schmales Fenster am Rechner: Abgleich nur als Symbol (mit Zähler), der Umfang unter dem Namen entfällt. */
+@media (820px < width < 1080px) {
+  .appbar {
+    gap: 14px;
+    padding: 0 20px;
+  }
+  .appbar .brand small {
+    display: none;
+  }
+  .appbar .nav.status .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* ---------- Druck: das Dokument ohne Navigation und Tageswerte, als PDF für Leser ohne Zugang.

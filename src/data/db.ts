@@ -2,7 +2,7 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, max, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { migrateDatabase } from "./migrate.ts";
 import * as t from "./schema.ts";
@@ -1234,14 +1234,17 @@ export class Database {
     return this.#screeningWhere(
       { region: filter.region, query: filter.query },
       eq(t.strategyScreening.strategy, strategy),
-      gt(t.strategyScreening.metric, 0),
-      filter.includeImplausible ? undefined : isNull(t.strategyScreening.doubtful),
+      // Zweifelhafte Werte (die Dividendenrendite speichert sie ohne Kennzahl) nur auf Wunsch, hinter allen anderen.
+      filter.includeImplausible
+        ? or(gt(t.strategyScreening.metric, 0), isNotNull(t.strategyScreening.doubtful))
+        : and(gt(t.strategyScreening.metric, 0), isNull(t.strategyScreening.doubtful)),
     );
   }
 
   /**
-   * Titel mit Kennzahl über null nach einer anderen Strategie als der Rückflussrendite, höchste zuerst. Es zählen nur Suche und
-   * Region des Filters und `includeImplausible` für zweifelhafte Werte; Risiko, Rendite und Bewertung sind die der Rückflussrendite.
+   * Titel mit Kennzahl über null nach einer anderen Strategie als der Rückflussrendite, höchste zuerst; mit `includeImplausible`
+   * dazu die zweifelhaften, auch ohne Kennzahl, am Ende. Es zählen nur Suche, Region und `includeImplausible` des Filters;
+   * Risiko, Rendite und Bewertung sind die der Rückflussrendite.
    */
   strategyScreening(
     strategy: string,
@@ -1254,7 +1257,7 @@ export class Database {
       .from(t.strategyScreening)
       .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
       .where(this.#strategyRated(strategy, filter))
-      .orderBy(desc(t.strategyScreening.metric), asc(t.stocks.id))
+      .orderBy(sql`${t.strategyScreening.metric} IS NULL`, desc(t.strategyScreening.metric), asc(t.stocks.id))
       .limit(limit)
       .offset(offset)
       .all()

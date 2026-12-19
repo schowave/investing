@@ -24,18 +24,20 @@ export function StrategySwitch({ strategies, remembered }: { strategies: { id: s
   const note = switchNote(pathname);
   const shown = strategies.some((s) => s.id === current) ? current : strategies[0]!.id;
   return (
-    <nav className="strategy-switch" aria-label="Strategie" title={note ?? undefined}>
+    <nav className="strategy-switch" aria-label="Strategie">
       <span className="switch-label">Strategie</span>
-      {strategies.map((strategy) => (
-        <Link
-          key={strategy.id}
-          href={switchHref(pathname, search.toString() ? `?${search.toString()}` : "", strategy.id)}
-          aria-current={strategy.id === shown ? "true" : undefined}
-          prefetch={false}
-        >
-          {strategy.name}
-        </Link>
-      ))}
+      <span className="segments">
+        {strategies.map((strategy) => (
+          <Link
+            key={strategy.id}
+            href={switchHref(pathname, search.toString() ? `?${search.toString()}` : "", strategy.id)}
+            aria-current={strategy.id === shown ? "true" : undefined}
+            prefetch={false}
+          >
+            {strategy.name}
+          </Link>
+        ))}
+      </span>
       {note && <small className="switch-note">{note}</small>}
     </nav>
   );

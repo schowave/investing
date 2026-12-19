@@ -236,8 +236,10 @@ Regeln:
   Notizen in den USA oder London. Welche Märkte tatsächlich abgedeckt sind, zeigt die Seite „Abgedeckte Märkte“ im
   Datenvorrat. Titel der Watchlist und gehaltene Titel bekommen einen Tagesstand mit Verlauf, der Datenvorrat nur eine
   Momentaufnahme für das Screening. Die Rückflussrendite hält dafür Eingaben, Risikowert und innere Rendite fest (`screening`),
-  jede andere Strategie beim Neurechnen ihre Kennzahl für alle Titel (`strategy_screening`, `recomputeAll`); danach reiht der
-  Datenvorrat, je nachdem, welche Strategie gewählt ist.
+  jede andere Strategie ihre Kennzahl für alle Titel (`strategy_screening`, `recomputeAll`), zweifelhafte Werte nur auf Wunsch
+  und ans Ende; danach reiht der Datenvorrat, je nachdem, welche Strategie gewählt ist, und die Aktienseite blättert in
+  derselben Liste. Diese Kennzahlen rechnet der tägliche Abgleich neu, außerdem der Worker beim Start, wenn sich die Version der
+  Rechnung irgendeiner Strategie geändert hat (`calcStamp`); ein Neurechnen zwischendurch lässt sie stehen.
 - **Screening des Datenvorrats:** nur Stammaktien. Ausländische Unternehmen in Buenos Aires notieren als CEDEAR, ein Zertifikat
   mit eigenem Bezugsverhältnis; der Anbieter führt sie als Stammaktie, die Anwendung markiert sie als CEDEAR und lässt sie aus.
 - **Einzelne Titel** außerhalb der Indizes werden über ihre ISIN geladen (`pnpm run import:isin`) und kommen auf die Watchlist.
@@ -357,7 +359,7 @@ zu prüfen.
   Kopfleiste, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
   lässt; `src/proxy.ts` merkt sie ein Jahr im Cookie `strategie`, ohne Parameter gilt das Cookie, sonst die erste Strategie
   (`chosenStrategy` in `src/app/server.ts`, `src/app/strategyChoice.ts`). Vorab geladene Seiten und unbekannte Kennungen (alter Link) setzen das Cookie nicht; mit unbekannter Kennung in der Adresse gilt die gemerkte Wahl. Der Proxy kennt die Kennungen aus `src/strategies/ids.ts`. Wo
-  die Wahl den Inhalt nicht ändert (Portfolio, Aktie, Märkte, Abgleich), sagt ein Hinweis unter dem Umschalter warum. Ein
+  die Wahl den Inhalt nicht ändert (Portfolio, Aktie, Märkte, Abgleich), sagt ein Hinweis beim Umschalter warum (am Rechner links daneben, am Telefon darunter). Ein
   Portfolio rechnet immer nach seinem eigenen Paar aus Strategie und Profil; die Karte „Strategien im Vergleich“ nennt für
   jedes Paar Titel und Baranteil im Ziel, die Kennzahl im Schnitt, Zahl der Aufträge und Umschichtung, und ein Klick zeigt Ist
   gegen Ziel nach diesem Paar als Vorschau (`?vorschau=<id>:<profil>`), ohne es zu speichern, mit einem Knopf zum Übernehmen. Teure Zwischenergebnisse (Bewertungen der Rückflussrendite) rechnet eine

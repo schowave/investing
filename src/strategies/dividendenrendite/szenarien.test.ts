@@ -30,9 +30,11 @@ let world: {
   orders: Proposal[];
   rows: Rows;
   ranking: StrategyRankingRow[];
+  db: Database | null;
 };
 
 const reset = () => {
+  world?.db?.close();
   world = {
     today: STICHTAG_ZIEL,
     currency: "EUR",
@@ -44,6 +46,7 @@ const reset = () => {
     orders: [],
     rows: [],
     ranking: [],
+    db: null,
   };
 };
 
@@ -138,6 +141,7 @@ runScenarios(
     // Rangliste der Seite „Rangliste“ (src/strategies/ranking.ts): dieselbe Watchlist, aber aus dem Datenbestand gelesen.
     Step("die Rangliste erstellt wird", () => {
       const db = new Database(":memory:");
+      world.db = db;
       for (const r of world.rows) {
         const id = r.Titel!;
         db.addStockIfMissing({

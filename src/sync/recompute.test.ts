@@ -4,7 +4,7 @@ import { runJob } from "../jobs/registry.ts";
 import { assess, CALC_VERSION, computeValuation, storedBaseline } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { fakeEodhd, testContext } from "../test/eodhd.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
-import { enqueueRecomputeIfOutdated, RECOMPUTE_JOB, recomputeAll, stalePrice } from "./recompute.ts";
+import { calcStamp, enqueueRecomputeIfOutdated, RECOMPUTE_JOB, recomputeAll, stalePrice } from "./recompute.ts";
 
 describe("Split nach dem letzten Abschluss", () => {
   it("meldet ihn, solange nicht erkennbar ist, ob die Zahlen bereinigt sind", () => {
@@ -67,7 +67,7 @@ describe("recomputeAll", () => {
         .sort(),
     ).toEqual(["GEHALTEN.US", "TEST.US", "VORRAT.US"]);
     expect(db.portfolioSnapshots(db.portfolios()[0]!.id, 5)).toHaveLength(1);
-    expect(db.setting("calc-version")).toBe(String(CALC_VERSION));
+    expect(db.setting("calc-version")).toBe(calcStamp());
     db.close();
   });
 
@@ -89,7 +89,7 @@ describe("recomputeAll", () => {
     const db = new Database(":memory:");
     expect(enqueueRecomputeIfOutdated(db)).toBe(false);
     expect(db.activeJobs()).toEqual([]);
-    expect(db.setting("calc-version")).toBe(String(CALC_VERSION));
+    expect(db.setting("calc-version")).toBe(calcStamp());
     db.close();
   });
 
@@ -126,7 +126,7 @@ describe("recomputeAll", () => {
     const report = recomputeAll(db, "2026-11-19");
     expect(report.valuationErrors).toEqual([{ id: "VORRAT.US", error: "kaputt" }]);
     expect(report.screened).toBe(2);
-    expect(db.setting("calc-version")).toBe(String(CALC_VERSION));
+    expect(db.setting("calc-version")).toBe(calcStamp());
     const job = await runJob(testContext(db, fakeEodhd({})).ctx, RECOMPUTE_JOB, {});
     expect(job).toMatchObject({ ok: false, summary: expect.stringMatching(/1 nicht bewertet$/) });
     db.close();
@@ -142,7 +142,7 @@ describe("recomputeAll", () => {
     const report = recomputeAll(db, "2026-11-19");
     expect(report.valuationErrors).toEqual([{ id: "GEHALTEN.US", error: "kaputt" }]);
     expect(report.portfolios).toBe(1);
-    expect(db.setting("calc-version")).toBe(String(CALC_VERSION));
+    expect(db.setting("calc-version")).toBe(calcStamp());
     const [snapshot] = db.portfolioSnapshots(1, 1);
     const row = (snapshot!.details as { rows: { id: string; action: string }[] }).rows.find((r) => r.id === "GEHALTEN.US");
     // Ein Datenfehler verkauft nichts: Der Titel wartet auf eine Bewertung.
@@ -172,6 +172,32 @@ describe("Datenvorrat nach anderen Strategien", () => {
     expect(db.strategyScreening("dividendenrendite", {}, 1, 1).map((r) => r.stock.id)).toEqual(["GEHALTEN.US"]);
     // Die Rückflussrendite reiht in `screening`, nicht hier.
     expect(db.countStrategyScreening("rueckflussrendite", {})).toBe(0);
+    // Über der Obergrenze: zweifelhaft und ohne Kennzahl, auf Wunsch am Ende.
+    expect(db.strategyScreening("dividendenrendite", { includeImplausible: true }, 10).map((r) => [r.stock.id, r.row.metric])).toEqual([
+      ["VORRAT.US", 0.05],
+      ["GEHALTEN.US", 0.03],
+      [stock.id, null],
+    ]);
+    expect(db.countStrategyScreening("dividendenrendite", { includeImplausible: true })).toBe(3);
+  });
+
+  it("rechnet die Kennzahlen nur mit dem Abgleich oder einer neuen Version der Rechnung neu", () => {
+    const db = prepared();
+    db.saveDividends("VORRAT.US", quarterly(0.5));
+    recomputeAll(db, "2026-11-19");
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
+    db.saveDividends("GEHALTEN.US", quarterly(0.3));
+    // Neu rechnen zwischendurch (Urteil gesetzt): Version unverändert, Kennzahlen bleiben.
+    recomputeAll(db, "2026-11-19");
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
+    // Der Abgleich rechnet sie neu.
+    recomputeAll(db, "2026-11-19", { follow: true });
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(2);
+    // Eine ältere Marke (etwa vor einer neuen Version der Dividendenrendite) ebenso.
+    db.saveDividends("GEHALTEN.US", []);
+    db.setSetting("calc-version", "rueckflussrendite:10");
+    recomputeAll(db, "2026-11-19");
+    expect(db.countStrategyScreening("dividendenrendite", {})).toBe(1);
   });
 
   it("ersetzt den Stand des letzten Laufs und zeigt zweifelhafte Werte nur auf Wunsch", () => {
@@ -180,10 +206,12 @@ describe("Datenvorrat nach anderen Strategien", () => {
     db.saveStrategyScreening("probe", "2026-11-19", [
       { stockId: "GEHALTEN.US", metric: 0.09, doubtful: "Zahlen prüfen" },
       { stockId: stock.id, metric: 0, doubtful: null },
+      { stockId: "VORRAT.US", metric: null, doubtful: "über der Obergrenze" },
     ]);
     expect(db.countStrategyScreening("probe", {})).toBe(0);
     expect(db.strategyScreening("probe", { includeImplausible: true }, 10).map((r) => [r.stock.id, r.row.doubtful])).toEqual([
       ["GEHALTEN.US", "Zahlen prüfen"],
+      ["VORRAT.US", "über der Obergrenze"],
     ]);
   });
 });

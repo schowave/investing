@@ -185,6 +185,8 @@ const parseDeduction = (value: string) => (value === "ohne Abzug" ? 0 : parsePer
 const parseMaybe = (value: string): number | null => (value === "–" ? null : parseNumber(value));
 
 const reset = () => {
+  // Der Datenbestand des vorigen Szenarios (Rangliste, Bewertungslauf) wird nicht mehr gebraucht.
+  world?.db?.close();
   world = {
     dividends: [],
     earnings: [],

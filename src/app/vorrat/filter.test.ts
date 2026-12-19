@@ -42,4 +42,27 @@ describe("Filter des Datenvorrats", () => {
     expect(stockpileNeighbours(db, "/portfolio/2", ids[1]!)).toEqual({});
     expect(stockpileNeighbours(db, "/vorrat", "GIBTSNICHT")).toEqual({});
   });
+
+  it("blättert bei einer anderen Strategie in deren Liste", () => {
+    const { db, ids } = withScreening();
+    // Umgekehrte Reihenfolge wie in der Liste der Rückflussrendite.
+    db.saveStrategyScreening(
+      "dividendenrendite",
+      "2026-11-18",
+      ids.map((stockId, index) => ({ stockId, metric: 0.02 + index * 0.01, doubtful: null })),
+    );
+    expect(stockpileNeighbours(db, "/vorrat?strategie=dividendenrendite", ids[2]!)).toEqual({
+      previous: undefined,
+      following: expect.objectContaining({ id: ids[1] }),
+    });
+    expect(stockpileNeighbours(db, "/vorrat?strategie=dividendenrendite", ids[1]!)).toMatchObject({
+      previous: { id: ids[2] },
+      following: { id: ids[0] },
+    });
+    expect(stockpileNeighbours(db, "/vorrat?strategie=rueckflussrendite", ids[1]!)).toMatchObject({
+      previous: { id: ids[0] },
+      following: { id: ids[2] },
+    });
+    db.close();
+  });
 });
