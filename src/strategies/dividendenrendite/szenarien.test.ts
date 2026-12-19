@@ -3,9 +3,11 @@
 
 import { join } from "node:path";
 import { expect } from "vitest";
+import { Database } from "../../data/db.ts";
 import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
+import { type StrategyRankingRow, strategyRanking } from "../ranking.ts";
 import { DIVIDENDENRENDITE, dividendYield, trailingDividends, type YieldResult } from "./index.ts";
 
 interface Payment {
@@ -26,10 +28,23 @@ let world: {
   stocks: Stock[];
   target: TargetPortfolio | null;
   orders: Proposal[];
+  rows: Rows;
+  ranking: StrategyRankingRow[];
 };
 
 const reset = () => {
-  world = { today: STICHTAG_ZIEL, currency: "EUR", price: null, payments: [], result: null, stocks: [], target: null, orders: [] };
+  world = {
+    today: STICHTAG_ZIEL,
+    currency: "EUR",
+    price: null,
+    payments: [],
+    result: null,
+    stocks: [],
+    target: null,
+    orders: [],
+    rows: [],
+    ranking: [],
+  };
 };
 
 /** Quartalszahltage ab `from` (Tag und Monat bleiben, je drei Monate weiter) bis einschließlich `until`. */
@@ -98,6 +113,7 @@ runScenarios(
     });
 
     Step("die Watchlist enthält:", (_ctx, rows: Rows) => {
+      world.rows = rows;
       world.stocks = rows.map((r) => {
         // Die Dividende der zwölf Monate als eine Zahlung einen Monat vor dem Stichtag.
         const dividend = parseNumber(r.Dividende!);
@@ -118,6 +134,42 @@ runScenarios(
       const profile = profileFor(DIVIDENDENRENDITE, DIVIDENDENRENDITE.profiles[0]!, null);
       world.target = targetPortfolio(world.stocks, profile);
       world.orders = proposals(world.stocks, world.target);
+    });
+    // Rangliste der Seite „Rangliste“ (src/strategies/ranking.ts): dieselbe Watchlist, aber aus dem Datenbestand gelesen.
+    Step("die Rangliste erstellt wird", () => {
+      const db = new Database(":memory:");
+      for (const r of world.rows) {
+        const id = r.Titel!;
+        db.addStockIfMissing({
+          id,
+          name: id,
+          sector: "Industrials",
+          region: "Europa",
+          country: "DE",
+          reportingCurrency: "EUR",
+          priceCurrency: "EUR",
+          priceDivisor: 1,
+          foundedYear: 1950,
+          isFinancial: false,
+          watched: true,
+        });
+        db.saveRawCloses(id, [{ date: "2026-12-14", close: parseNumber(r.Kurs!) }]);
+        // „–“: Die Dividenden wurden nie geladen; das ist etwas anderes als „zahlt keine“.
+        if (r.Dividende === "–") continue;
+        const dividend = parseNumber(r.Dividende!);
+        db.saveDividends(id, dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency: "EUR", period: "" }] : []);
+      }
+      world.ranking = strategyRanking(db, DIVIDENDENRENDITE, STICHTAG_ZIEL);
+    });
+    Step("steht die Rangliste in dieser Reihenfolge:", (_ctx, rows: Rows) => {
+      expect(world.ranking.map((r) => r.stock.id)).toEqual(rows.map((r) => r.Titel));
+      for (const [i, r] of rows.entries()) {
+        const row = world.ranking[i]!;
+        if (r.Rendite === "–") expect(row.score.metric).toBeNull();
+        else expect(row.score.metric).toBeCloseTo(parsePercent(r.Rendite!), 9);
+        expect(row.score.doubtful ? "ja" : "nein").toBe(r.zweifelhaft);
+        expect(row.targetWeight).toBeCloseTo(parsePercent(r.Zielgewicht!), 9);
+      }
     });
     portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
   },

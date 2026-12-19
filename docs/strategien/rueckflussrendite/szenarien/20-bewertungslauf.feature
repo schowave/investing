@@ -1,0 +1,95 @@
+# language: de
+Funktionalität: Bewertung aus dem Datenbestand
+  Abschnitte: 3.8, 5.3, 7.5
+  Der ganze Lauf einer Bewertung, wie ihn Rangliste, Aktienseite und Abgleich rechnen: Abschlüsse, Kurse, Splits, Wechselkurse,
+  Inflationsprognosen und Eingaben von Hand kommen aus dem Datenbestand. Grundlage ist das ruhige Unternehmen aus der
+  Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %). „Bewertet am“ heißt: An diesem Tag wurden alle offenen Eingaben
+  von Hand gesetzt, die Urteilsfaktoren mit 0 %, und die Vorschläge dieses Tages festgehalten.
+
+  Regel: Ein Betrag je Aktie von Hand folgt späteren Splits
+
+    Szenario: Rückflussniveau von Hand vor einem Split
+      Der Wert von Hand 3,00 wurde vor dem Split gesetzt; nach dem Split im Verhältnis 2 zu 1 passt zum Kurs nur noch die Hälfte.
+      Bis der nächste Abschluss zeigt, ob seine Zahlen schon bereinigt sind, gelten die Zahlen je Aktie als zweifelhaft.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 mit einem Rückflussniveau von 3 bewertet
+      Und am 01.09.2026 teilt es seine Aktien im Verhältnis 2 zu 1
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 25
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gilt für das Rückflussniveau 1,5
+      Und nennt ein Hinweis "Rückflussniveau vom 2026-06-01 um den Split vom 2026-09-01"
+      Und gelten die Zahlen als zweifelhaft
+
+    Szenario: Ohne Split bleibt der Wert von Hand
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 mit einem Rückflussniveau von 3 bewertet
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gilt für das Rückflussniveau 3
+      Und gelten die Zahlen nicht als zweifelhaft
+      Und ist die Bewertung nicht zu prüfen
+
+  Regel: Verglichen wird mit dem Tagesstand vom Tag der Bewertung
+
+    Szenario: Neue Abschlüsse verschieben das Rückflussniveau
+      Bewertet wurde mit einer Dividende von 2,00 je Aktie. Der Abgleich bringt danach Abschlüsse, in denen sie in jedem Jahr
+      1,00 beträgt: Das Rückflussniveau fällt um die Hälfte, weit über die Bandbreite von 10 %.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 bewertet
+      Und in den Geschäftsjahren gilt:
+        | Posten             | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+        | Dividende je Aktie | 1    | 1    | 1    | 1    | 1    | 1    | 1    | 1    | 1    | 1    |
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann ist die Bewertung zu prüfen
+      Und nennt die Prüfung diese Verschiebungen:
+        | Verschiebung                        |
+        | Rückflussniveau 2,00 → 1,00 (−50 %) |
+
+    Szenario: Der Kurs vom Tag der Bewertung wird um den Split bereinigt
+      Vor dem Split stand der Kurs bei 50, nach dem Split im Verhältnis 2 zu 1 entspricht das 25. Ein Kurs von 20 ist 20 %
+      darunter, weniger als die Schwelle von 25 %; ohne Bereinigung sähe der Split wie ein Sturz um 60 % aus.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 bewertet
+      Und am 01.09.2026 teilt es seine Aktien im Verhältnis 2 zu 1
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 20
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann ist die Bewertung nicht zu prüfen
+
+    Szenario: Ein Sturz nach dem Split löst die Prüfung aus
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 bewertet
+      Und am 01.09.2026 teilt es seine Aktien im Verhältnis 2 zu 1
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 15
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann ist die Bewertung zu prüfen
+      Und meldet die Prüfung einen Kursrückgang um etwa 40 %
+
+  Regel: Eine Fremdwährung braucht eine Inflationsprognose
+
+    Szenario: Bericht in US-Dollar mit Prognose
+      Die Prognose für den Euro ist 2 %, für den US-Dollar 3 %: Der Inflationsabstand von einem Punkt geht von der Rendite ab.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen berichtet in USD
+      Und die Inflationsprognose beträgt für EUR 2 %
+      Und die Inflationsprognose beträgt für USD 3 %
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 50
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann beträgt der Inflationsabstand 1 %
+      Und beträgt die innere Rendite in der Berichtswährung etwa 5,3 %
+      Und beträgt die vergleichbare innere Rendite etwa 4,3 %
+
+    Szenario: Bericht in US-Dollar ohne Prognose
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen berichtet in USD
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 50
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann beträgt der Inflationsabstand 0 %
+      Und nennt ein Hinweis "Keine Inflationsprognose für USD"

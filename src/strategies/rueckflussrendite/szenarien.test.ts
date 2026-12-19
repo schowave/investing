@@ -2,10 +2,10 @@
 // Rechenfunktionen wie die Bewertung (src/strategies/rueckflussrendite/calc) und das Profil wie der tägliche Lauf (`profileFor` mit Hürde).
 
 import { join } from "node:path";
-import { expect } from "vitest";
-import type { Stock as Company, FundamentalsYear } from "../../data/db.ts";
+import { expect, vi } from "vitest";
+import { BOND_KEY, type Stock as Company, Database, type FundamentalsYear } from "../../data/db.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
-import { parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
+import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
 import {
   assessRisk,
@@ -44,8 +44,18 @@ import {
 } from "./calc/index.ts";
 import { RUECKFLUSSRENDITE } from "./index.ts";
 import { FACTOR_QUESTIONS, type JudgedFactor, proposalFromScore } from "./judgement/factors.ts";
+import { type Ranking, rankWatchlist } from "./valuation/ranking.ts";
 import { type Basis, type EstimateRow, estimateShiftOf, needsReview, type Review, reviewOf } from "./valuation/review.ts";
-import { evaluate, type InputKey, type InputValues, type Proposals, proposeInputs, type Valuation } from "./valuation/valuation.ts";
+import { assess, computeValuation, type InputUpdate, type StockValuation } from "./valuation/run.ts";
+import {
+  doubtfulNumbers,
+  evaluate,
+  type InputKey,
+  type InputValues,
+  type Proposals,
+  proposeInputs,
+  type Valuation,
+} from "./valuation/valuation.ts";
 
 /** Toleranz für „etwa“: eine Nachkommastelle in Prozent. */
 const ABOUT = 0.0005;
@@ -83,6 +93,10 @@ let world: {
   review: { today: string; assessedOn: string | null; before: Basis; now: Basis; priceBefore: number | null; priceNow: number | null };
   reviewResult: Review | null;
   trend: EstimateRow[];
+  /** Datenbestand der Szenarien zu Rangliste und Bewertungslauf; erst beim ersten Gebrauch angelegt. */
+  db: Database | null;
+  ranking: Ranking | null;
+  run: StockValuation | null;
 };
 
 /**
@@ -209,8 +223,41 @@ const reset = () => {
     },
     reviewResult: null,
     trend: [],
+    db: null,
+    ranking: null,
+    run: null,
   };
 };
+
+const database = () => {
+  world.db ??= new Database(":memory:");
+  return world.db;
+};
+
+/** Legt das ruhige Unternehmen (mit den Geschäftsjahren des Szenarios) unter `id` in den Datenbestand, falls es fehlt. */
+function quietStock(id: string): Company {
+  const db = database();
+  const company = { ...world.company, id, name: id };
+  db.addStockIfMissing(company);
+  db.saveFundamentals(id, world.years, "eodhd");
+  return company;
+}
+
+/**
+ * Bewertet wie „Bewertung speichern“ auf der Aktienseite am Tag `date`: die Werte von Hand aus `updates`, alle übrigen offenen
+ * Eingaben mit 0. Die Uhr steht dabei auf `date`, weil die Eingaben von Hand ihr Datum aus der Uhr nehmen.
+ */
+function assessOn(stock: Company, date: string, updates: InputUpdate[] = []) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${date}T09:00:00Z`));
+  try {
+    const db = database();
+    const open = computeValuation(db, stock, date).valuation.missing.filter((key) => !updates.some((u) => u.key === key));
+    assess(db, stock, [...updates, ...open.map((key) => ({ key, value: 0 }))], date);
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 const profile = () => {
   const choice = RUECKFLUSSRENDITE.profiles.find((p) => p.key === world.profileKey);
@@ -831,6 +878,100 @@ runScenarios(
     Step("meldet die Prüfung eine Verschiebung der Schätzung um etwa {prozent} über {zahl} Tage", (_ctx, value: number, days: number) => {
       expect(Math.abs(reviewed().estimateShift!.shift - value)).toBeLessThan(ABOUT);
       expect(reviewed().estimateShift!.days).toBe(days);
+    });
+
+    // Rangliste und Bewertungslauf aus dem Datenbestand (7.1, 3.8, 5.3, 7.5): dieselben Funktionen wie Rangliste und Aktienseite.
+    Step("in der Watchlist stehen ruhige Unternehmen zu diesen Kursen:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const stock = quietStock(r.Titel!);
+        database().saveRawCloses(stock.id, [{ date: "2026-12-14", close: parseNumber(r.Kurs!) }]);
+        if (r["bewertet am"] !== "–") assessOn(stock, parseDate(r["bewertet am"]!));
+      }
+    });
+    Step("die Rangliste am {datum} erstellt wird", (_ctx, date: string) => {
+      if (world.bondYield !== null) database().setReferenceRate(BOND_KEY, world.bondYield, date);
+      world.ranking = rankWatchlist(database(), date);
+      world.candidates = world.ranking.candidates.map((r) => r.stock.id);
+    });
+    const ranked = () => {
+      if (!world.ranking) throw new Error("Erst die Rangliste erstellen");
+      return world.ranking;
+    };
+    Step("steht die Rangliste in dieser Reihenfolge:", (_ctx, rows: Rows) => {
+      expect(ranked().rows.map((r) => r.stock.id)).toEqual(rows.map((r) => r.Titel));
+      for (const [i, r] of rows.entries()) {
+        const row = ranked().rows[i]!;
+        expect(Math.abs(row.valuation.returns!.base! - parsePercent(r.Rendite!))).toBeLessThan(ABOUT);
+        expect(row.valuation.complete ? "ja" : "nein").toBe(r.vollständig);
+        expect(row.doubtful ? "ja" : "nein").toBe(r.zweifelhaft);
+      }
+    });
+    Step("liegt {titel} als erster Titel unter der Hürde von {prozent}", (_ctx, id: string, hurdle: number) => {
+      expect(ranked().hurdle).toBeCloseTo(hurdle, 9);
+      expect(ranked().rows[ranked().firstBelow]?.stock.id).toBe(id);
+    });
+    Step("liegt kein Titel unter der Hürde", () => {
+      expect(ranked().firstBelow).toBe(-1);
+    });
+    Step("ist als Nächstes {titel} zu bewerten", (_ctx, id: string) => {
+      expect(ranked().next?.stock.id).toBe(id);
+    });
+    Step("sind genau diese Titel zu prüfen:", (_ctx, rows: Rows) => {
+      expect(ranked().toReview.map((r) => r.stock.id)).toEqual(rows.map((r) => r.Titel));
+    });
+    Step("zählt die Navigation {zahl} offene Bewertungen", (_ctx, count: number) => {
+      expect(ranked().open).toBe(count);
+    });
+
+    Step("das ruhige Unternehmen berichtet in {titel}", (_ctx, currency: string) => {
+      world.company = { ...world.company, reportingCurrency: currency, priceCurrency: currency };
+      database().saveFxRates("2026-01-02", { [currency]: 1.1 });
+    });
+    Step("die Inflationsprognose beträgt für {titel} {prozent}", (_ctx, currency: string, value: number) => {
+      database().setReferenceRate(`inflation:${currency}`, value, "2026-10-01");
+    });
+    Step("das ruhige Unternehmen notiert am {datum} zu {zahl}", (_ctx, date: string, price: number) => {
+      database().saveRawCloses(quietStock(world.company.id).id, [{ date, close: price }]);
+    });
+    Step("es wird am {datum} bewertet", (_ctx, date: string) => {
+      assessOn(quietStock(world.company.id), date);
+    });
+    Step("es wird am {datum} mit einem Rückflussniveau von {zahl} bewertet", (_ctx, date: string, level: number) => {
+      assessOn(quietStock(world.company.id), date, [{ key: "payoutLevel", value: level }]);
+    });
+    Step("am {datum} teilt es seine Aktien im Verhältnis {zahl} zu 1", (_ctx, date: string, ratio: number) => {
+      database().saveSplits(quietStock(world.company.id).id, [{ date, ratio }]);
+    });
+    Step("die Bewertung am {datum} aus dem Datenbestand gerechnet wird", (_ctx, date: string) => {
+      // Neue Abschlüsse aus „in den Geschäftsjahren gilt“ ersetzen die gespeicherten, wie beim Abgleich.
+      const stock = quietStock(world.company.id);
+      database().saveFundamentals(stock.id, world.years, "eodhd");
+      world.run = computeValuation(database(), stock, date);
+      world.proposals = world.run.proposals;
+      world.valuation = world.run.valuation;
+      world.reviewResult = world.run.review;
+    });
+    const run = () => {
+      if (!world.run) throw new Error("Erst die Bewertung aus dem Datenbestand rechnen");
+      return world.run;
+    };
+    Step("nennt ein Hinweis {string}", (_ctx, text: string) => {
+      expect(run().proposals.notes.some((n) => n.includes(text))).toBe(true);
+    });
+    Step("gelten die Zahlen als zweifelhaft", () => {
+      expect(doubtfulNumbers(run().valuation, run().proposals)).not.toBeNull();
+    });
+    Step("gelten die Zahlen nicht als zweifelhaft", () => {
+      expect(doubtfulNumbers(run().valuation, run().proposals)).toBeNull();
+    });
+    Step("beträgt der Inflationsabstand {prozent}", (_ctx, value: number) => {
+      expect(run().valuation.inflationGap).toBeCloseTo(value, 9);
+    });
+    Step("beträgt die innere Rendite in der Berichtswährung etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(run().valuation.localReturn! - value)).toBeLessThan(ABOUT);
+    });
+    Step("beträgt die vergleichbare innere Rendite etwa {prozent}", (_ctx, value: number) => {
+      expect(Math.abs(run().valuation.returns!.base! - value)).toBeLessThan(ABOUT);
     });
 
     portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
