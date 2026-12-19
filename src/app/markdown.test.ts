@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { strategyHead } from "../valuation/strategyDocument.ts";
-import { readDocument } from "./documents.ts";
+import { readDocument, readScenarios } from "./documents.ts";
 import { headingId, renderMarkdown } from "./markdown.ts";
 
 describe("Markdown der Dokumente", () => {
@@ -53,5 +54,13 @@ describe("Markdown der Dokumente", () => {
     expect(doc.title).toContain("Rückflussrendite");
     expect(strategyHead(markdown)).not.toBeNull();
     expect(doc.headings.filter((h) => h.level === 2).map((h) => h.id)).toEqual(Array.from({ length: 11 }, (_, i) => `abschnitt-${i + 1}`));
+  });
+
+  it("liest die Szenarien einer Strategie in der Reihenfolge der Dateien, ohne Ordner keine", () => {
+    const root = join(import.meta.dirname, "..", "..");
+    const files = readScenarios(DIVIDENDENRENDITE, root);
+    expect(files.map((f) => f.slug)).toEqual(["dividendenrendite", "sonderdividenden", "zielportfolio"]);
+    expect(files[1]!.feature.sections).toEqual(["2.3"]);
+    expect(readScenarios({ ...DIVIDENDENRENDITE, id: "gibt-es-nicht" }, root)).toEqual([]);
   });
 });

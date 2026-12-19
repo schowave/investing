@@ -8,6 +8,14 @@ Bewertung von Dividendenaktien und Abgleich der eigenen Bestände mit dem Zielpo
 Eine eigenständige Methode, die aus dem gemeinsamen Datenstamm eine eigene Rangliste und ein eigenes Zielportfolio ableitet; sie hat ihr eigenes Strategiedokument, ihre eigene Version und ihre eigenen Profile. Die erste ist die _Rückflussrendite_.
 _Avoid_: Sicht, Modell, Ansatz
 
+**Szenario**:
+Ein Beispiel in Gherkin (Angenommen, Wenn, Dann), das eine Regel einer Strategie an festen Zahlen zeigt und als Test läuft; mehrere zu einem Thema bilden eine _Funktionalität_. Nicht zu verwechseln mit den drei _Fällen_ der Bandbreite (vorsichtig, Basis, optimistisch).
+_Avoid_: Testfall, Feature
+
+**Rückmeldung**:
+Das Urteil eines Lesers zu einem Szenario („passt“, „passt nicht“) oder zu einem Thema (ein Szenario fehlt), mit Begründung; sie bleibt offen, bis sie eingearbeitet und beantwortet ist (übernommen, abgelehnt, beantwortet).
+_Avoid_: Feedback, Kommentar, Ticket
+
 **Musterportfolio**:
 Ein Portfolio ohne echtes Geld, das ab seinem Anlegen den Vorschlägen seiner Strategie selbsttätig folgt, damit sich Strategien im Lauf nebeneinander zeigen; eine der Arten des Portfolios.
 _Avoid_: Simulation, Papierdepot, Testdepot

@@ -16,6 +16,7 @@
     "evaluate": "node scripts/evaluate.ts",
     "forward": "node scripts/forward.ts",
     "backtest": "node scripts/backtest.ts",
+    "rueckmeldungen": "node scripts/feedback.ts",
     "set": "node scripts/set-input.ts",
     "schedule": "node scripts/schedule.ts",
     "compact": "node scripts/compact.ts",
@@ -33,6 +34,7 @@
     "bewertung:vorfilter": "node --env-file-if-exists=.env.local scripts/prefilter.ts"
   },
   "devDependencies": {
+    "@amiceli/vitest-cucumber": "8.0.1",
     "@biomejs/biome": "2.6.9",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",

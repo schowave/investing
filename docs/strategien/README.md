@@ -34,8 +34,12 @@ Die Rückflussrendite ist älter als das Verzeichnis: Ihre Dokumente liegen dire
 5. **Änderungsprotokoll** `docs/strategien/<kennung>/AENDERUNGEN.md` mit dem Eintrag zur Einführung.
 6. **Tests** in `src/strategies/<kennung>/index.test.ts`: die Kennzahl an Beispielen, der Abgleich mit der Tabelle des
    Dokuments, ein Portfolio nach der Strategie.
-7. **Abdruck**: `mise run strategy:imprint` schreibt `src/strategies/<kennung>/imprints/strategie-1.0.json`.
-8. **Rückblick**: `pnpm run backtest --strategie <kennung> --name <kennung>`, zum Vergleich mit der Rückflussrendite
+7. **Szenarien** in `docs/strategien/<kennung>/szenarien/*.feature` (Gherkin auf Deutsch, `# language: de`, je Thema eine
+   Datei mit Nummer vorn, Zeile „Abschnitte:“ mit den belegten Abschnitten des Dokuments) und die Schritte dazu in
+   `src/strategies/<kennung>/szenarien.test.ts` mit `runScenarios` und `portfolioSteps` aus `src/test/scenarios.ts`. Die
+   Seite „Szenarien“ unter `/strategie` zeigt sie ohne weiteres Zutun. Vorlage: `src/strategies/dividendenrendite/`.
+8. **Abdruck**: `mise run strategy:imprint` schreibt `src/strategies/<kennung>/imprints/strategie-1.0.json`.
+9. **Rückblick**: `pnpm run backtest --strategie <kennung> --name <kennung>`, zum Vergleich mit der Rückflussrendite
    `--vergleich <lauf>`; die Kennzahlen gehören ins Änderungsprotokoll.
 
 `src/strategies/index.test.ts` prüft für jede Strategie im Verzeichnis, dass sie das alles mitbringt. Das Image kopiert
@@ -45,6 +49,7 @@ Die Rückflussrendite ist älter als das Verzeichnis: Ihre Dokumente liegen dire
 
 Wie bei der Rückflussrendite (`AGENTS.md`): Vermutung unter „Offene Fragen“ des Dokuments, mit dem Rückblick gegen den
 geltenden Stand prüfen, Ergebnis ins Änderungsprotokoll, bei Annahme Dokument, Code, Tests und `VERSION` in einem Commit und
-`mise run strategy:imprint`. Der Hook `commit-msg` verlangt bei Code im Ordner der Strategie ihr Dokument, bei neuer `VERSION`
+`mise run strategy:imprint`. Eine geänderte Regel bekommt ein Szenario, das vorher scheitert; der Hook verlangt eine geänderte
+`.feature` der Strategie. Rückmeldungen von Lesern der Seite „Szenarien“ arbeitet der Skill `szenario-rueckmeldungen` ein. Der Hook `commit-msg` verlangt bei Code im Ordner der Strategie ihr Dokument, bei neuer `VERSION`
 zusätzlich Protokoll, neuen Abdruck und die Kennzahlen des Rückblicks in der Nachricht; ohne Wirkung genügt die Zeile
 „Strategie: ohne Wirkung“.

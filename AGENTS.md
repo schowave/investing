@@ -53,6 +53,13 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
   Fassung). Median der Fenster, Anteil besserer Fenster, Güte (auch im schwachen Viertel), Umschlag und größten Rückgang in die
   Commit-Nachricht und ins Änderungsprotokoll, dazu die Grenzen aus Strategie 8.3. Ein Vorsprung nur im Mittel oder in einem
   Zeitraum trägt keine Änderung. Refactorings ohne Wirkung brauchen das nicht.
+- Jede Strategie hat Szenarien in Gherkin (`docs/strategien/<id>/szenarien/*.feature`, ausgeführt von
+  `src/strategies/<id>/szenarien.test.ts`, gezeigt unter `/strategie/szenarien`). Eine Regeländerung mit Wirkung und jede neue
+  Version bringt ein geändertes oder neues Szenario mit, das vorher _rot_ war; der Hook `commit-msg` verlangt eine geänderte
+  `.feature` der Strategie, außer mit `Strategie: ohne Wirkung`. Eine neue Strategie bringt ihre Szenarien mit
+  (`src/scenarios/gherkin.test.ts`). Schritte rufen die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im
+  Schritt statt Szenariogrundriss. Leser geben auf der Seite Rückmeldungen (Tabelle `scenario_feedback`); eingearbeitet und
+  beantwortet werden sie mit dem Skill `szenario-rueckmeldungen`.
 - Neue Logik bekommt Tests; `mise run check` bricht, wenn die Abdeckung unter die Schwellen in `vitest.config.ts` fällt.
 - `!` (Non-Null-Assertion) ist erlaubt: `noUncheckedIndexedAccess` ist an, `!` markiert geprüfte Stellen.
 

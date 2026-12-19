@@ -38,6 +38,8 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
             <span className="no-print">
               {" · "}
               <Link href="/strategie/aenderungen">Änderungsprotokoll</Link>
+              {" · "}
+              <Link href="/strategie/szenarien">Szenarien</Link>
             </span>
           </p>
         </div>
@@ -86,6 +88,8 @@ function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
             <span className="no-print">
               {" · "}
               <Link href={strategyHref("/strategie/aenderungen", strategy)}>Änderungsprotokoll</Link>
+              {" · "}
+              <Link href={strategyHref("/strategie/szenarien", strategy)}>Szenarien</Link>
             </span>
           </p>
         </div>

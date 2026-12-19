@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const cookieJar = new Map<string, string>();
+vi.mock("next/headers", () => ({ cookies: async () => ({ set: (name: string, value: string) => cookieJar.set(name, value) }) }));
 let db: Database;
 vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-19" }));
 // Jev und die Recherche laufen nicht wirklich; der Test entscheidet, ob die Einstufung gelingt.
@@ -37,6 +39,7 @@ const {
   startRefresh,
   startSync,
   startWikifolioSync,
+  submitScenarioFeedback,
   unwatchStocks,
 } = await import("./actions.ts");
 
@@ -353,5 +356,72 @@ describe("Server Actions", () => {
     );
     expect(db.job(4)!.args).toEqual({ indices: ["GSPC.INDX", "STOXX.INDX"], exchanges: ["IL"] });
     await expect(startIndexImport(form({ bestaetigt: "on", indizes: "GSPC" }))).rejects.toThrow(/fehler=/);
+  });
+});
+
+describe("Rückmeldungen zu Szenarien", () => {
+  const page = "/strategie/szenarien/sonderdividenden?strategie=dividendenrendite";
+  const base = { strategie: "dividendenrendite", thema: "sonderdividenden", name: "Kollege" };
+
+  beforeEach(() => {
+    db = new Database(":memory:");
+    cookieJar.clear();
+  });
+
+  it("speichert eine Rückmeldung zu einem Szenario mit Version und merkt sich den Namen", async () => {
+    await expect(
+      submitScenarioFeedback(form({ ...base, szenario: "Genau 15 % gilt noch", urteil: "passt-nicht", text: "Eher 12 %." })),
+    ).rejects.toThrow(`redirect:${page}&gespeichert=1#szenario-genau-15-gilt-noch`);
+    expect(db.scenarioFeedback()).toMatchObject([
+      {
+        strategy: "dividendenrendite",
+        feature: "sonderdividenden",
+        scenario: "Genau 15 % gilt noch",
+        version: "1.1",
+        author: "Kollege",
+        verdict: "passt-nicht",
+        status: "offen",
+      },
+    ]);
+    expect(cookieJar.get("rueckmeldung_name")).toBe("Kollege");
+  });
+
+  it("nimmt „passt“ ohne Text und ein fehlendes Szenario zum ganzen Thema", async () => {
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "Genau 15 % gilt noch", urteil: "passt", text: "" }))).rejects.toThrow(
+      /gespeichert=1/,
+    );
+    await expect(
+      submitScenarioFeedback(form({ ...base, szenario: "", urteil: "fehlt", text: "Was ist mit Aktienrückkäufen?" })),
+    ).rejects.toThrow(`redirect:${page}&gespeichert=1#rueckmeldung`);
+    expect(db.scenarioFeedback().map((f) => [f.scenario, f.verdict])).toEqual([
+      [null, "fehlt"],
+      ["Genau 15 % gilt noch", "passt"],
+    ]);
+  });
+
+  it("verlangt eine Begründung bei „passt nicht“ und einen Namen", async () => {
+    await expect(
+      submitScenarioFeedback(form({ ...base, szenario: "Genau 15 % gilt noch", urteil: "passt-nicht", text: " " })),
+    ).rejects.toThrow(/fehler=Bitte%20kurz%20beschreiben/);
+    await expect(submitScenarioFeedback(form({ ...base, name: " ", szenario: "", urteil: "fehlt", text: "x" }))).rejects.toThrow(
+      /fehler=Bitte%20Urteil%20und%20Namen.*#rueckmeldung$/,
+    );
+    expect(db.scenarioFeedback()).toEqual([]);
+  });
+
+  it("lehnt unbekannte Themen, Szenarien und Urteile ab", async () => {
+    await expect(
+      submitScenarioFeedback(form({ ...base, thema: "gibt-es-nicht", szenario: "", urteil: "fehlt", text: "x" })),
+    ).rejects.toThrow("redirect:/strategie/szenarien?strategie=dividendenrendite");
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "Erfunden", urteil: "passt", text: "" }))).rejects.toThrow(
+      `redirect:${page}`,
+    );
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "", urteil: "super", text: "x" }))).rejects.toThrow(
+      /fehler=Bitte%20Urteil/,
+    );
+    await expect(
+      submitScenarioFeedback(form({ ...base, strategie: "erfunden", szenario: "", urteil: "fehlt", text: "x" })),
+    ).rejects.toThrow("redirect:/strategie/szenarien?strategie=rueckflussrendite");
+    expect(db.scenarioFeedback()).toEqual([]);
   });
 });

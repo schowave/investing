@@ -347,6 +347,31 @@ function toPortfolio(r: PortfolioRow): Portfolio {
 const GZIP_MAGIC = [0x1f, 0x8b];
 const isGzip = (body: Uint8Array) => body[0] === GZIP_MAGIC[0] && body[1] === GZIP_MAGIC[1];
 
+/** Urteil einer Rückmeldung zu einem Szenario. */
+export const FEEDBACK_VERDICTS = ["passt", "passt-nicht", "fehlt"] as const;
+export type FeedbackVerdict = (typeof FEEDBACK_VERDICTS)[number];
+/** offen; übernommen (eingearbeitet), abgelehnt (mit Begründung) oder beantwortet (Frage geklärt, nichts zu ändern). */
+export const FEEDBACK_STATUSES = ["offen", "uebernommen", "abgelehnt", "beantwortet"] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export interface NewScenarioFeedback {
+  strategy: string;
+  feature: string;
+  scenario: string | null;
+  version: string;
+  author: string;
+  verdict: FeedbackVerdict;
+  text: string;
+}
+
+export interface ScenarioFeedback extends NewScenarioFeedback {
+  id: number;
+  createdAt: string;
+  status: FeedbackStatus;
+  answer: string | null;
+  answeredAt: string | null;
+}
+
 export class Database {
   readonly #client: DatabaseSync;
   readonly #db: NodeSQLiteDatabase<typeof t>;
@@ -1006,6 +1031,46 @@ export class Database {
 
   setAutoSync(on: boolean): void {
     this.setSetting(AUTO_SYNC, on ? "an" : "aus");
+  }
+
+  /** Neue Rückmeldung zu einem Szenario oder Thema (Seite „Szenarien“); Status „offen“. */
+  addScenarioFeedback(entry: NewScenarioFeedback, createdAt: string = new Date().toISOString()): number {
+    return this.#db
+      .insert(t.scenarioFeedback)
+      .values({ ...entry, createdAt, status: "offen" })
+      .returning({ id: t.scenarioFeedback.id })
+      .get().id;
+  }
+
+  /** Rückmeldungen, neueste zuerst; gefiltert nach Strategie, Thema oder Status. */
+  scenarioFeedback(filter: { strategy?: string; feature?: string; status?: FeedbackStatus } = {}): ScenarioFeedback[] {
+    const conditions = [
+      filter.strategy === undefined ? undefined : eq(t.scenarioFeedback.strategy, filter.strategy),
+      filter.feature === undefined ? undefined : eq(t.scenarioFeedback.feature, filter.feature),
+      filter.status === undefined ? undefined : eq(t.scenarioFeedback.status, filter.status),
+    ].filter((c) => c !== undefined);
+    return this.#db
+      .select()
+      .from(t.scenarioFeedback)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(t.scenarioFeedback.createdAt), desc(t.scenarioFeedback.id))
+      .all() as ScenarioFeedback[];
+  }
+
+  /** Schließt eine Rückmeldung mit Antwort ab; `false`, wenn es sie nicht gibt. */
+  answerScenarioFeedback(
+    id: number,
+    status: Exclude<FeedbackStatus, "offen">,
+    answer: string,
+    answeredAt: string = new Date().toISOString(),
+  ): boolean {
+    const result = this.#db
+      .update(t.scenarioFeedback)
+      .set({ status, answer, answeredAt })
+      .where(eq(t.scenarioFeedback.id, id))
+      .returning({ id: t.scenarioFeedback.id })
+      .all();
+    return result.length > 0;
   }
 
   /** Wert einer Einstellung; `null`, wenn sie nie gesetzt wurde. */

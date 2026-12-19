@@ -953,6 +953,206 @@ tr.group th {
   background: transparent;
 }
 
+/* ---------- Szenarien einer Strategie (/strategie/szenarien) ---------- */
+.feature-summary .card-head h2 a {
+  text-decoration: none;
+}
+.feature-summary .card-head h2 a:hover {
+  text-decoration: underline;
+}
+.rule-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rule-list li {
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+.rule-list li:first-child {
+  border-top: 0;
+}
+.rule-name {
+  display: block;
+  font-weight: 500;
+}
+.rule {
+  margin-top: 28px;
+}
+.rule > h2 {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.rule > h2 .meta {
+  display: block;
+  font-weight: 400;
+}
+.scenario {
+  padding: 16px var(--pad) 18px;
+}
+.scenario h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.gherkin {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gherkin li {
+  display: contents;
+}
+.gherkin .keyword {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 21px;
+  text-align: right;
+}
+/* Neue Rolle (Wenn, Dann) mit etwas Luft davor; Und und Aber hängen am Schritt davor. */
+.gherkin li.role-wenn:not(.role-wenn + .role-wenn) > *,
+.gherkin li.role-dann:not(.role-dann + .role-dann) > * {
+  margin-top: 8px;
+}
+.gherkin li.role-dann .text {
+  font-weight: 500;
+}
+.step-table {
+  margin: 6px 0 4px;
+  width: auto;
+}
+.step-table th,
+.step-table td {
+  padding: 3px 18px 3px 0;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+.step-table th {
+  color: var(--muted);
+}
+.step-table td:first-child {
+  color: var(--text);
+}
+.feature-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 28px 0 8px;
+  font-size: 13px;
+}
+.feature-pager a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.feature-pager a:hover {
+  color: var(--text);
+}
+
+.feedback-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.feedback-list li {
+  padding: 10px 0 2px;
+}
+.card-body > .feedback-list:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+.feedback-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.feedback-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.feedback-list p {
+  margin-top: 4px;
+  max-width: 78ch;
+}
+.feedback-answer {
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+}
+.feedback-form {
+  margin-top: 12px;
+}
+.feedback-form summary {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.feedback-form summary:hover {
+  color: var(--text);
+}
+.feedback-form form,
+.feedback-missing {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+.feedback-form form {
+  margin-top: 8px;
+}
+.verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.verdicts legend {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+}
+.feedback-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.feedback-submit input {
+  flex: 1 1 180px;
+}
+.feedback-missing h2,
+.coverage h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.coverage {
+  margin-top: 28px;
+}
+.coverage-list {
+  columns: 2 260px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.coverage-list li {
+  padding: 2px 0;
+  break-inside: avoid;
+}
+.coverage-list a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.coverage-list a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 /* ---------- Aktienseite: Reiter und Bestand ---------- */
 .tabs {
   display: flex;

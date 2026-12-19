@@ -1,20 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { PORTFOLIO_SOURCES } from "../data/db.ts";
+import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { judgeStock } from "../judgement/judge.ts";
-import { allChoices, choiceByKey, choiceLabel, STRATEGIES } from "../strategies/index.ts";
+import { allScenarios, scenarioAnchor } from "../scenarios/gherkin.ts";
+import { allChoices, choiceByKey, choiceLabel, STRATEGIES, strategyById } from "../strategies/index.ts";
 import { DEFAULT_START_EUR } from "../valuation/musterportfolio.ts";
 import { lazyValuations } from "../valuation/portfolioRun.ts";
 import { snapshotPortfolio } from "../valuation/recompute.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../valuation/run.ts";
 import { INPUT_KEYS, parseManualInput } from "../valuation/valuation.ts";
+import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
+import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
 import { database, today } from "./server.ts";
 
 /** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
@@ -362,4 +366,48 @@ export async function cancelJob(id: number): Promise<void> {
   database().requestJobCancel(id);
   revalidatePath("/abgleich");
   redirect("/abgleich");
+}
+
+// --- Rückmeldungen zu den Szenarien (Seite „Szenarien“) ---------------------------------------------------------
+
+const FeedbackForm = z.object({
+  szenario: z.string().max(200),
+  urteil: z.enum(FEEDBACK_VERDICTS),
+  name: z.string().trim().min(1).max(60),
+  text: z.string().trim().max(4000),
+});
+
+/**
+ * Speichert eine Rückmeldung zu einem Szenario oder (ohne Szenario) zum ganzen Thema. Thema und Szenario müssen in den Dateien
+ * der Strategie stehen; „passt nicht“ und „fehlt“ brauchen eine Begründung, „passt“ nicht.
+ */
+export async function submitScenarioFeedback(form: FormData): Promise<void> {
+  const field = (key: string) => form.get(key) ?? "";
+  const strategyId = z.string().max(64).safeParse(field("strategie"));
+  const strategy = strategyById(strategyId.success ? strategyId.data : undefined);
+  const file = readScenarios(strategy).find((f) => f.slug === field("thema"));
+  if (strategy.id !== field("strategie") || !file) redirect(`/strategie/szenarien?strategie=${strategy.id}`);
+  const page = `/strategie/szenarien/${file.slug}?strategie=${strategy.id}`;
+  const parsed = FeedbackForm.safeParse({ szenario: field("szenario"), urteil: field("urteil"), name: field("name"), text: field("text") });
+  const scenarioName = parsed.success ? parsed.data.szenario : "";
+  const scenario = scenarioName === "" ? null : (allScenarios(file.feature).find((s) => s.name === scenarioName)?.name ?? null);
+  if (scenarioName !== "" && scenario === null) redirect(page);
+  const back = (query: string): never => redirect(`${page}&${query}#${scenario ? scenarioAnchor(scenario) : "rueckmeldung"}`);
+  if (!parsed.success) back(`fehler=${encodeURIComponent("Bitte Urteil und Namen angeben.")}`);
+  const data = parsed.data!;
+  if (data.urteil !== "passt" && data.text === "")
+    back(`fehler=${encodeURIComponent("Bitte kurz beschreiben, was nicht passt oder fehlt.")}`);
+
+  database().addScenarioFeedback({
+    strategy: strategy.id,
+    feature: file.slug,
+    scenario,
+    version: strategy.version,
+    author: data.name,
+    verdict: data.urteil,
+    text: data.text,
+  });
+  (await cookies()).set(FEEDBACK_AUTHOR_COOKIE, data.name, { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/" });
+  revalidatePath("/strategie/szenarien", "layout");
+  back("gespeichert=1");
 }

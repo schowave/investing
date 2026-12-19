@@ -1,0 +1,125 @@
+// Schritte zu den Szenarien der Dividendenrendite (docs/strategien/dividendenrendite/szenarien/). Sie rufen dieselben
+// Funktionen wie die Anwendung: `dividendYield` für die Kennzahl, Profil und Zielportfolio wie im Lauf.
+
+import { join } from "node:path";
+import { expect } from "vitest";
+import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../calc/index.ts";
+import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
+import { profileFor } from "../index.ts";
+import { DIVIDENDENRENDITE, dividendYield, trailingDividends, type YieldResult } from "./index.ts";
+
+interface Payment {
+  date: string;
+  value: number;
+  currency: string;
+  period?: string;
+}
+
+const STICHTAG_ZIEL = "2026-12-15";
+
+let world: {
+  today: string;
+  currency: string;
+  price: number | null;
+  payments: Payment[];
+  result: YieldResult | null;
+  stocks: Stock[];
+  target: TargetPortfolio | null;
+  orders: Proposal[];
+};
+
+const reset = () => {
+  world = { today: STICHTAG_ZIEL, currency: "EUR", price: null, payments: [], result: null, stocks: [], target: null, orders: [] };
+};
+
+/** Quartalszahltage ab `from` (Tag und Monat bleiben, je drei Monate weiter) bis einschließlich `until`. */
+function quarterly(from: string, until: string): string[] {
+  const dates: string[] = [];
+  let [year, month] = [Number(from.slice(0, 4)), Number(from.slice(5, 7))];
+  const day = from.slice(8);
+  for (;;) {
+    const date = `${year}-${String(month).padStart(2, "0")}-${day}`;
+    if (date > until) return dates;
+    dates.push(date);
+    month += 3;
+    if (month > 12) [year, month] = [year + 1, month - 12];
+  }
+}
+
+runScenarios(
+  join(import.meta.dirname, "../../../docs/strategien/dividendenrendite/szenarien"),
+  (Step) => {
+    Step("der Stichtag ist der {datum}", (_ctx, date: string) => {
+      world.today = date;
+    });
+    Step("eine Aktie notiert zu {zahl} {titel}", (_ctx, price: number, currency: string) => {
+      world.price = price;
+      world.currency = currency;
+    });
+    Step("für eine Aktie in {titel} liegt kein Kurs vor", (_ctx, currency: string) => {
+      world.price = null;
+      world.currency = currency;
+    });
+    Step("sie hat diese Dividenden gezahlt:", (_ctx, rows: Rows) => {
+      world.payments.push(
+        ...rows.map((r) => ({
+          date: parseDate(r.Zahltag!),
+          value: parseNumber(r.Betrag!),
+          currency: r.Währung!,
+          ...(r.Art ? { period: r.Art } : {}),
+        })),
+      );
+    });
+    Step("sie hat seit dem {datum} jedes Quartal {zahl} {titel} gezahlt", (_ctx, from: string, value: number, currency: string) => {
+      world.payments.push(...quarterly(from, world.today).map((date) => ({ date, value, currency })));
+    });
+    Step("sie hat am {datum} einmalig {zahl} {titel} gezahlt", (_ctx, date: string, value: number, currency: string) => {
+      world.payments.push({ date, value, currency });
+    });
+    Step("sie hat nie eine Dividende gezahlt", () => {
+      world.payments = [];
+    });
+    Step("die Dividendenrendite berechnet wird", () => {
+      world.result = dividendYield(world.payments, world.currency, world.price, world.today);
+    });
+    Step("zählen Dividenden von {zahl} {titel}", (_ctx, value: number, currency: string) => {
+      expect(trailingDividends(world.payments, currency, world.today)).toBeCloseTo(value, 9);
+    });
+    const yieldIs = (_ctx: unknown, value: number) => {
+      expect(world.result?.yield).toBeCloseTo(value, 9);
+    };
+    Step("die Dividendenrendite beträgt {prozent}", yieldIs);
+    Step("beträgt die Dividendenrendite {prozent}", yieldIs);
+    Step("gibt es keine Dividendenrendite", () => {
+      expect(world.result?.yield).toBeNull();
+    });
+    Step("die Rendite gilt als zweifelhaft", () => {
+      expect(world.result?.doubtful).toMatch(/über der Obergrenze/);
+    });
+
+    Step("die Watchlist enthält:", (_ctx, rows: Rows) => {
+      world.stocks = rows.map((r) => {
+        // Die Dividende der zwölf Monate als eine Zahlung einen Monat vor dem Stichtag.
+        const dividend = parseNumber(r.Dividende!);
+        const payments = dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency: "EUR" }] : [];
+        const result = dividendYield(payments, "EUR", parseNumber(r.Kurs!), STICHTAG_ZIEL);
+        return {
+          id: r.Titel!,
+          innerReturn: result.yield,
+          riskScore: 0,
+          complete: true,
+          sector: "",
+          region: "",
+          heldWeight: r.gehalten ? parsePercent(r.gehalten) : 0,
+        };
+      });
+    });
+    Step("das Zielportfolio berechnet wird", () => {
+      const profile = profileFor(DIVIDENDENRENDITE, DIVIDENDENRENDITE.profiles[0]!, null);
+      world.target = targetPortfolio(world.stocks, profile);
+      world.orders = proposals(world.stocks, world.target);
+    });
+    portfolioSteps(Step, () => ({ target: world.target!, orders: world.orders }));
+  },
+  reset,
+);

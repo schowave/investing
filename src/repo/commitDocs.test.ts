@@ -14,6 +14,7 @@ const m = (path: string) => ({ path, status: "M" });
 const a = (path: string) => ({ path, status: "A" });
 const d = (path: string) => ({ path, status: "D" });
 const commit = (input: Partial<CommitInput>): string[] => commitProblems({ files: [], message: "Titel\n", newVersion: null, ...input });
+const rfScenario = m("docs/strategien/rueckflussrendite/szenarien/6-tausch.feature");
 const FIGURES = "Median der Fenster +70 %, in 72 % der Fenster besser, Güte 0,8, Umschlag 60 %, größter Rückgang −30 %";
 
 describe("Einordnung der Pfade", () => {
@@ -36,8 +37,8 @@ describe("commitProblems", () => {
 
   it("verlangt bei Regel-Code die Strategie, die Spezifikation allein genügt nicht", () => {
     expect(commit({ files: [m("src/calc/risk.ts")] })[0]).toContain("src/calc/risk.ts");
-    expect(commit({ files: [m("src/calc/risk.ts"), m("docs/SPEZIFIKATION.md")] })).toHaveLength(1);
-    expect(commit({ files: [m("src/calc/risk.ts"), m("docs/STRATEGIE.md")] })).toEqual([]);
+    expect(commit({ files: [m("src/calc/risk.ts"), m("docs/SPEZIFIKATION.md"), rfScenario] })).toHaveLength(1);
+    expect(commit({ files: [m("src/calc/risk.ts"), m("docs/STRATEGIE.md"), rfScenario] })).toEqual([]);
   });
 
   it("verlangt bei Werkzeugen eines der beiden Dokumente", () => {
@@ -47,7 +48,7 @@ describe("commitProblems", () => {
   });
 
   it("nimmt die Kennzeichnung ohne Wirkung an, aber nicht in einer Kommentarzeile", () => {
-    const files = [m("src/calc/risk.ts")];
+    const files = [m("src/calc/risk.ts"), m("docs/STRATEGIE.md")];
     expect(commit({ files, message: `Umbau\n\n${NO_EFFECT_TRAILER}: nur umbenannt\n` })).toEqual([]);
     expect(commit({ files, message: `Umbau\n# ${NO_EFFECT_TRAILER}\n` })).toHaveLength(1);
     expect(commit({ files, message: `Umbau\n; ${NO_EFFECT_TRAILER}\n`, commentChar: ";" })).toHaveLength(1);
@@ -56,7 +57,7 @@ describe("commitProblems", () => {
   });
 
   it("lässt Merges und fixup/squash durch, prüft aber Reverts", () => {
-    const files = [m("src/calc/risk.ts")];
+    const files = [m("src/calc/risk.ts"), rfScenario];
     expect(commit({ files, merge: true })).toEqual([]);
     for (const message of ["fixup! z", "squash! z"]) expect(commit({ files, message })).toEqual([]);
     expect(commit({ files, message: 'Revert "y"' })).toHaveLength(1);
@@ -77,6 +78,7 @@ describe("commitProblems", () => {
           m("docs/STRATEGIE.md"),
           m("docs/STRATEGIE-AENDERUNGEN.md"),
           a("src/valuation/imprints/strategie-1.1.json"),
+          rfScenario,
         ],
         message: `Neue Regel\n\n${FIGURES}\n`,
         newVersion: "1.1",
@@ -85,7 +87,7 @@ describe("commitProblems", () => {
   });
 
   it("verlangt für einen neu geschriebenen Abdruck ohne neue Version die Kennzeichnung", () => {
-    const files = [m("src/valuation/imprints/strategie-1.0.json"), m("src/valuation/valuation.ts"), m("docs/STRATEGIE.md")];
+    const files = [m("src/valuation/imprints/strategie-1.0.json"), m("src/valuation/valuation.ts"), m("docs/STRATEGIE.md"), rfScenario];
     expect(commit({ files })[0]).toContain("ohne dass die Version steigt");
     expect(commit({ files, message: `Fix\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
   });
@@ -110,6 +112,7 @@ describe("weitere Strategien in eigenen Ordnern", () => {
   const doc = "docs/strategien/dividendenrendite/STRATEGIE.md";
   const log = "docs/strategien/dividendenrendite/AENDERUNGEN.md";
   const imprint = (v: string) => `src/strategies/dividendenrendite/imprints/strategie-${v}.json`;
+  const scenario = m("docs/strategien/dividendenrendite/szenarien/2-sonderdividenden.feature");
 
   it("ordnet Pfade ihrer Strategie zu; Tests, Abdrücke, gemeinsame Dateien und die Rückflussrendite nicht", () => {
     expect(ownStrategyOf(code)).toBe("dividendenrendite");
@@ -126,8 +129,8 @@ describe("weitere Strategien in eigenen Ordnern", () => {
 
   it("verlangt bei Regel-Code das eigene Dokument, nicht STRATEGIE.md der Rückflussrendite", () => {
     expect(commit({ files: [m(code)] })[0]).toContain(doc);
-    expect(commit({ files: [m(code), m("docs/STRATEGIE.md")] })).toHaveLength(1);
-    expect(commit({ files: [m(code), m(doc)] })).toEqual([]);
+    expect(commit({ files: [m(code), m("docs/STRATEGIE.md"), scenario] })).toHaveLength(1);
+    expect(commit({ files: [m(code), m(doc), scenario] })).toEqual([]);
     expect(commit({ files: [m(code)], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
   });
 
@@ -138,7 +141,7 @@ describe("weitere Strategien in eigenen Ordnern", () => {
     expect(problems).toContain(imprint("1.2"));
     expect(problems).toContain("Kennzahlen");
     expect(
-      commit({ files: [m(code), m(doc), m(log), a(imprint("1.2"))], strategyVersions: versions, message: `Neu\n\n${FIGURES}\n` }),
+      commit({ files: [m(code), m(doc), m(log), a(imprint("1.2")), scenario], strategyVersions: versions, message: `Neu\n\n${FIGURES}\n` }),
     ).toEqual([]);
   });
 
@@ -146,6 +149,26 @@ describe("weitere Strategien in eigenen Ordnern", () => {
     expect(commit({ files: [d(imprint("1.0"))] })[0]).toContain("gelöscht");
     expect(commit({ files: [m(imprint("1.1"))] })[0]).toContain("ohne dass die Version steigt");
     expect(commit({ files: [m(imprint("1.1"))], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
+  });
+
+  it("verlangt bei Regeländerung mit Wirkung oder neuer Version ein Szenario der Strategie", () => {
+    const missing = (problems: string[]) => problems.filter((p) => p.includes("kein Szenario"));
+    expect(missing(commit({ files: [m(code), m(doc)] }))[0]).toContain("docs/strategien/dividendenrendite/szenarien/");
+    expect(missing(commit({ files: [m("src/calc/risk.ts"), m("docs/STRATEGIE.md")] }))[0]).toContain(
+      "docs/strategien/rueckflussrendite/szenarien/",
+    );
+    expect(missing(commit({ files: [m("src/valuation/run.ts")], newVersion: "1.1" }))).toHaveLength(1);
+    // Neue Version auch ohne Code im Ordner, und auch mit Kennzeichnung: Eine neue Version hat immer Wirkung.
+    expect(
+      missing(commit({ files: [m(log)], strategyVersions: { dividendenrendite: "1.2" }, message: `x\n\n${NO_EFFECT_TRAILER}\n` })),
+    ).toHaveLength(1);
+    // Ein Szenario einer anderen Strategie oder eine andere Datei im Ordner genügt nicht.
+    expect(missing(commit({ files: [m(code), m(doc), rfScenario] }))).toHaveLength(1);
+    expect(missing(commit({ files: [m(code), m(doc), m("docs/strategien/dividendenrendite/szenarien/LIESMICH.md")] }))).toHaveLength(1);
+    expect(commit({ files: [m(code), m(doc), a("docs/strategien/dividendenrendite/szenarien/4-neu.feature")] })).toEqual([]);
+    // Ohne Wirkung, nur Szenarien oder nur Schritte: kein Zwang.
+    expect(commit({ files: [m(code)], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
+    expect(commit({ files: [scenario, m("src/strategies/dividendenrendite/szenarien.test.ts")] })).toEqual([]);
   });
 
   it("liest neue Versionen je Strategie aus dem Diff, die Rückflussrendite nicht", () => {

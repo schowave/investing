@@ -6,6 +6,8 @@
 // Die Rückflussrendite hat ihre Dokumente unter docs/ (STRATEGIE.md, STRATEGIE-AENDERUNGEN.md) und ihre Version in
 // valuation/run.ts. Jede weitere Strategie hat einen Ordner `src/strategies/<id>/` (Code, `export const VERSION`, Abdrücke in
 // `imprints/`) und `docs/strategien/<id>/` (STRATEGIE.md, AENDERUNGEN.md); für sie gelten dieselben Regeln je Ordner.
+// Szenarien liegen für jede Strategie in `docs/strategien/<id>/szenarien/`: Eine Regeländerung mit Wirkung und jede neue Version
+// bringt ein geändertes oder neues Szenario mit, damit die Seite „Szenarien“ zeigt, was jetzt gilt.
 
 interface StagedFile {
   path: string;
@@ -56,6 +58,9 @@ const OWN_IMPRINT = /^src\/strategies\/([a-z0-9-]+)\/imprints\/strategie-.+\.jso
 const ownDocument = (id: string) => `docs/strategien/${id}/STRATEGIE.md`;
 const ownChangelog = (id: string) => `docs/strategien/${id}/AENDERUNGEN.md`;
 const ownImprintOf = (id: string, version: string) => `src/strategies/${id}/imprints/strategie-${version}.json`;
+/** Szenarien einer Strategie (Gherkin), auch der Rückflussrendite. */
+const scenarioDir = (id: string) => `docs/strategien/${id}/szenarien/`;
+const RUECKFLUSS = "rueckflussrendite";
 
 /** Kennung der weiteren Strategie, zu deren Regel-Code der Pfad gehört; `null` sonst. */
 export function ownStrategyOf(path: string): string | null {
@@ -126,6 +131,20 @@ export function commitProblems({
         `VERSION der Strategie ${id} ist jetzt ${version}, aber ${ownImprintOf(id, version)} ist nicht neu (\`mise run strategy:imprint\`).`,
       );
   }
+
+  // Regeländerung mit Wirkung oder neue Version: Die Szenarien der Strategie zeigen sie (AGENTS.md, Szenarien).
+  const scenariosChanged = (id: string) => files.some((f) => f.path.startsWith(scenarioDir(id)) && f.path.endsWith(".feature"));
+  const needScenarios = new Set<string>([
+    ...((strategyCode.length > 0 && !noEffect) || newVersion !== null ? [RUECKFLUSS] : []),
+    ...(noEffect ? [] : byStrategy.keys()),
+    ...Object.keys(strategyVersions),
+  ]);
+  for (const id of needScenarios)
+    if (!scenariosChanged(id))
+      problems.push(
+        `Regel der Strategie ${id} geändert, aber kein Szenario in ${scenarioDir(id)}. Ein Szenario ergänzen oder anpassen, das die ` +
+          `Änderung zeigt (vorher scheitern lassen), ${exemption}`,
+      );
 
   const removed = files.filter((f) => (IMPRINT.test(f.path) || OWN_IMPRINT.test(f.path)) && f.status.startsWith("D")).map((f) => f.path);
   if (removed.length > 0) problems.push(`Abdruck ${removed.join(", ")} gelöscht; alte Abdrücke bleiben liegen.`);

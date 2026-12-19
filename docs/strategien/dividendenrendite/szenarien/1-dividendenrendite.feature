@@ -1,0 +1,79 @@
+# language: de
+Funktionalität: Dividendenrendite der letzten zwölf Monate
+  Abschnitte: 2.1
+  Wie die Kennzahl entsteht, nach der die Strategie ihre Titel ordnet: regelmäßige Dividenden mit Zahltag in den letzten
+  zwölf Monaten, geteilt durch den letzten Kurs.
+
+  Regel: Es zählen die Zahlungen der letzten zwölf Monate in der Kurswährung
+
+    Szenario: Vier Quartalsdividenden geteilt durch den Kurs
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 50 EUR
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 15.03.2026 | 0,50   | EUR     |
+        | 15.06.2026 | 0,50   | EUR     |
+        | 15.09.2026 | 0,50   | EUR     |
+        | 15.12.2026 | 0,50   | EUR     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann zählen Dividenden von 2 EUR
+      Und die Dividendenrendite beträgt 4 %
+
+    Szenario: Eine Zahlung vor mehr als zwölf Monaten zählt nicht mehr
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 50 EUR
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 15.12.2025 | 1,00   | EUR     |
+        | 15.06.2026 | 1,00   | EUR     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann zählen Dividenden von 1 EUR
+      Und die Dividendenrendite beträgt 2 %
+
+    Szenario: Pence werden in Pfund umgerechnet
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 20 GBP
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 01.04.2026 | 40     | GBX     |
+        | 01.10.2026 | 40     | GBX     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann zählen Dividenden von 0,8 GBP
+      Und die Dividendenrendite beträgt 4 %
+
+    Szenario: Zahlungen in einer anderen Währung zählen nicht
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 40 EUR
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 01.05.2026 | 1,20   | EUR     |
+        | 01.06.2026 | 0,50   | USD     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann beträgt die Dividendenrendite 3 %
+
+  Regel: Ohne Kurs oder ohne Zahlung in der Kurswährung gibt es keine Dividendenrendite
+
+    Szenario: Nur Zahlungen in einer anderen Währung
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 40 EUR
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 01.06.2026 | 0,50   | USD     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann gibt es keine Dividendenrendite
+
+    Szenario: Kein Kurs
+      Angenommen der Stichtag ist der 15.12.2026
+      Und für eine Aktie in EUR liegt kein Kurs vor
+      Und sie hat diese Dividenden gezahlt:
+        | Zahltag    | Betrag | Währung |
+        | 01.06.2026 | 0,50   | EUR     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann gibt es keine Dividendenrendite
+
+    Szenario: Ein Titel ohne jede Zahlung hat die Dividendenrendite null
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 40 EUR
+      Und sie hat nie eine Dividende gezahlt
+      Wenn die Dividendenrendite berechnet wird
+      Dann beträgt die Dividendenrendite 0 %

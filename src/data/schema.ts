@@ -414,3 +414,30 @@ export const forwardRanking = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.date, t.arm, t.stockId] })],
 );
+
+/**
+ * Rückmeldungen zu den Szenarien einer Strategie (Seite „Szenarien“): ob ein Szenario so stimmt, wie es sich die Strategie
+ * vorstellt, oder ein Szenario fehlt. Der Skill `szenario-rueckmeldungen` arbeitet offene Rückmeldungen ein und beantwortet sie.
+ * `scenario` ist der Name des Szenarios, `null` für eine Rückmeldung zum ganzen Thema (etwa ein fehlendes Szenario).
+ * `verdict`: passt, passt-nicht, fehlt. `status`: offen, uebernommen, abgelehnt, beantwortet.
+ */
+export const scenarioFeedback = sqliteTable(
+  "scenario_feedback",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    strategy: text("strategy").notNull(),
+    feature: text("feature").notNull(),
+    scenario: text("scenario"),
+    /** Version der Strategie, die der Leser gesehen hat. */
+    version: text("version").notNull(),
+    author: text("author").notNull(),
+    verdict: text("verdict").notNull(),
+    text: text("text").notNull(),
+    createdAt: text("created_at").notNull(),
+    status: text("status").notNull().default("offen"),
+    /** Antwort beim Einarbeiten: was geändert wurde (mit Commit) oder warum nicht. */
+    answer: text("answer"),
+    answeredAt: text("answered_at"),
+  },
+  (t) => [index("scenario_feedback_strategy").on(t.strategy, t.feature), index("scenario_feedback_status").on(t.status)],
+);
