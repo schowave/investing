@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { BOND_KEY } from "../data/db.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
-import { strategyById } from "../strategies/index.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -12,8 +11,8 @@ import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
 import { SelectAll } from "./selectAll.tsx";
-import { database, watchlistRanking } from "./server.ts";
-import { StrategyRanking, StrategyTabs } from "./strategyRanking.tsx";
+import { chosenStrategy, database, watchlistRanking } from "./server.ts";
+import { StrategyLine, StrategyRanking } from "./strategyRanking.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,7 @@ function syncProblem(report: SyncReport): string {
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export default async function Ranking(props: { searchParams: Promise<{ strategie?: string }> }) {
-  const strategy = strategyById((await props.searchParams).strategie);
+  const strategy = await chosenStrategy((await props.searchParams).strategie);
   if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} />;
   const db = database();
   const bondYield = db.referenceRate(BOND_KEY);
@@ -61,6 +60,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
         <div>
           <h1>Rangliste</h1>
           <p className="finding">{finding}</p>
+          <StrategyLine strategy={strategy} />
         </div>
         <div className="title-actions">
           {next && (
@@ -77,8 +77,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
         </div>
       </div>
 
-      <StrategyTabs current={strategy} />
-      <dl className="card figures">
+      <dl className="card figures subs-wide">
         <div className="figure">
           <dt>Hürde (Anleiherendite)</dt>
           <dd>{percent(hurdle)}</dd>
@@ -123,15 +122,15 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
               <table className="ranking">
                 <thead>
                   <tr>
-                    <th className="select" scope="col">
+                    <th className="select wide-only" scope="col">
                       <SelectAll name="ids" label="Alle Titel auswählen" />
                     </th>
                     <th>Aktie</th>
                     <th className="num">Innere Rendite</th>
                     <th className="wide-only">Bandbreite, 0 bis {percent(scaleMax, 0)}</th>
                     <th className="num wide-only">Kurs</th>
-                    <th className="num wide-only">Rückfluss</th>
-                    <th className="num wide-only">Wachstum</th>
+                    <th className="num roomy-only">Rückfluss</th>
+                    <th className="num roomy-only">Wachstum</th>
                     <th className="num">Risiko</th>
                     <th className="num wide-only">Limit</th>
                     <th>Stand</th>
@@ -153,7 +152,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                         </tr>
                       ) : null,
                       <tr key={stock.id} className={base !== null && base >= hurdle && !suspect ? "" : "below"}>
-                        <td className="select">
+                        <td className="select wide-only">
                           <input type="checkbox" name="ids" value={stock.id} aria-label={`${stock.name} auswählen`} />
                         </td>
                         <td>
@@ -192,8 +191,8 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                             {kgv !== null && ` · KGV ${amount(kgv, 1)}`}
                           </small>
                         </td>
-                        <td className="num wide-only">{amount(v.inputs.payoutLevel)}</td>
-                        <td className="num wide-only">{percent(v.inputs.growth)}</td>
+                        <td className="num roomy-only">{amount(v.inputs.payoutLevel)}</td>
+                        <td className="num roomy-only">{percent(v.inputs.growth)}</td>
                         <td className="num">
                           {percent(v.riskScore, 0)}
                           <small>{v.riskClass}</small>

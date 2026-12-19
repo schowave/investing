@@ -1,16 +1,15 @@
-import Link from "next/link";
 import { BOND_KEY } from "../../data/db.ts";
 import { hurdleRate } from "../../portfolio/target.ts";
 import { strategyHead, withoutHead } from "../../strategies/document.ts";
-import { type Strategy as StrategyInfo, strategyById } from "../../strategies/index.ts";
+import type { Strategy as StrategyInfo } from "../../strategies/index.ts";
 import { PROFILE_FOCUSED } from "../../strategies/rueckflussrendite/calc/index.ts";
 import { VERSION } from "../../strategies/rueckflussrendite/index.ts";
 import { STRATEGY_CLAIM } from "../brand.ts";
 import { readDocument } from "../documents.ts";
 import { isoDate, percent } from "../format.ts";
 import { renderMarkdown } from "../markdown.ts";
-import { database } from "../server.ts";
-import { StrategyTabs, strategyHref } from "../strategyRanking.tsx";
+import { chosenStrategy, database } from "../server.ts";
+import { StrategySections } from "../strategyRanking.tsx";
 import { DocumentBody } from "./documentBody.tsx";
 import { PrintButton } from "./printButton.tsx";
 
@@ -19,7 +18,7 @@ export const dynamic = "force-dynamic";
 // Die Seite zeigt das maßgebliche Dokument der gewählten Strategie (`docs/strategien/rueckflussrendite/STRATEGIE.md` für die Rückflussrendite). Eigener Text
 // steht hier nur im Kasten mit den Tageswerten, die nicht ins Dokument gehören.
 export default async function Strategy(props: { searchParams: Promise<{ strategie?: string }> }) {
-  const strategy = strategyById((await props.searchParams).strategie);
+  const strategy = await chosenStrategy((await props.searchParams).strategie);
   if (strategy.id !== "rueckflussrendite") return <OtherStrategy strategy={strategy} />;
   const markdown = readDocument(strategy.document);
   // Version und Datum stehen in der Titelzeile (auch im Druck), deshalb nicht noch einmal im Text.
@@ -36,19 +35,13 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
           <p className="meta">
             Version {VERSION}
             {head ? ` vom ${isoDate(head.date)}` : ""}
-            <span className="no-print">
-              {" · "}
-              <Link href="/strategie/aenderungen">Änderungsprotokoll</Link>
-              {" · "}
-              <Link href="/strategie/szenarien">Szenarien</Link>
-            </span>
           </p>
         </div>
         <div className="title-actions no-print">
           <PrintButton />
         </div>
       </div>
-      <StrategyTabs current={strategy} path="/strategie" />
+      <StrategySections strategy={strategy} current="/strategie" />
       <section className="card card-body daily no-print" aria-label="Tageswerte">
         <h2>Tageswerte</h2>
         <p className="hint">Sie ändern sich täglich und gehören deshalb nicht ins Dokument.</p>
@@ -86,19 +79,13 @@ function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
           <p className="meta">
             Version {strategy.version}
             {head ? ` vom ${isoDate(head.date)}` : ""}
-            <span className="no-print">
-              {" · "}
-              <Link href={strategyHref("/strategie/aenderungen", strategy)}>Änderungsprotokoll</Link>
-              {" · "}
-              <Link href={strategyHref("/strategie/szenarien", strategy)}>Szenarien</Link>
-            </span>
           </p>
         </div>
         <div className="title-actions no-print">
           <PrintButton />
         </div>
       </div>
-      <StrategyTabs current={strategy} path="/strategie" />
+      <StrategySections strategy={strategy} current="/strategie" />
       <DocumentBody doc={doc} />
     </>
   );

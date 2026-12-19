@@ -4,7 +4,7 @@ import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
-import { database, today } from "../server.ts";
+import { chosenStrategy, database, today } from "../server.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 import { StrategySelect } from "./strategySelect.tsx";
 
@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
   const { fehler } = await props.searchParams;
   const db = database();
+  const strategy = await chosenStrategy();
+  const preselected = allChoices().find((choice) => choice.strategy.id === strategy.id) ?? allChoices()[0]!;
   const valued = new Map();
   const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
   const models = portfolios.filter((p) => p.portfolio.source === "muster");
@@ -100,9 +102,12 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
             selbst.
           </span>
         </div>
-        <form className="card-body row" action={createPortfolio}>
-          <input className="wide" type="text" name="name" placeholder="Name, z. B. Depot" aria-label="Name" autoComplete="off" required />
-          <StrategySelect value={choiceKey(allChoices()[0]!)} />
+        <form className="card-body new-portfolio" action={createPortfolio}>
+          <label className="field-label">
+            <span className="meta">Name</span>
+            <input className="wide" type="text" name="name" placeholder="z. B. Depot" autoComplete="off" required />
+          </label>
+          <StrategySelect value={choiceKey(preselected)} label />
           <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} withStart />
           <button type="submit">Anlegen</button>
         </form>

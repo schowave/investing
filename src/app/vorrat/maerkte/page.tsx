@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CoverageRow } from "../../../data/db.ts";
 import { database } from "../../server.ts";
+import { StockpileTabs } from "../stockpileTabs.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -116,8 +117,8 @@ export default function Markets() {
             Firmensitz, nicht nach der Börse: Ausländische Unternehmen mit Notiz in den USA oder London zählen zu ihrem Heimatland.
           </p>
         </div>
-        <Link href="/vorrat">← Zum Datenvorrat</Link>
       </div>
+      <StockpileTabs current="/vorrat/maerkte" />
 
       <section className="card">
         <div className="card-head">

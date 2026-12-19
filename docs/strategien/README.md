@@ -32,7 +32,7 @@ eine Strategie nur über das Verzeichnis zu.
      den Risikowert senken kann, 0 ohne Urteil.
    - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`.
    - `document` und `changelog`: `strategien/<kennung>/STRATEGIE.md` und `strategien/<kennung>/AENDERUNGEN.md`.
-3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts`. Die Reihenfolge ist die der Reiter; die erste ist der Standard.
+3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts`. Die Reihenfolge ist die des Umschalters in der Seitenleiste; die erste ist der Standard.
 4. **Dokument** `docs/strategien/<kennung>/STRATEGIE.md` mit der Kopfzeile `**Version 1.0** vom TT.MM.JJJJ` und je Regel den
    Rubriken Regel, Begründung, Herkunft, Schwächen (Vorlage: `docs/strategien/dividendenrendite/STRATEGIE.md`). Werte gehören
    in eine Tabelle mit den Spalten „Schlüssel“ und „Wert“, die ein eigener Test mit den Konstanten vergleicht.

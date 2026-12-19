@@ -324,6 +324,10 @@ describe("Server Actions", () => {
 
     await expect(setPortfolioSource(id, form({ art: "hand", wikifolio: "WF0SHYSEL" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
     expect(db.portfolio(id)).toMatchObject({ source: "hand", wikifolio: null });
+    // Ein ausgeblendetes Feld einer anderen Art zählt nicht, auch nicht mit ungültigem Inhalt.
+    await expect(setPortfolioSource(id, form({ art: "hand", wikifolio: "kein symbol", depot: "FREMD" }))).rejects.toThrow(
+      `redirect:${page}?gespeichert=1`,
+    );
     await expect(setPortfolioSource(999, form({ wikifolio: "" }))).rejects.toThrow("redirect:/portfolio");
   });
 

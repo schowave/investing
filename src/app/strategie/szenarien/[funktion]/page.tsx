@@ -1,10 +1,9 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { strategyById } from "../../../../strategies/index.ts";
 import { readScenarios } from "../../../documents.ts";
 import { FEEDBACK_AUTHOR_COOKIE } from "../../../scenarioFeedback.ts";
-import { database } from "../../../server.ts";
+import { chosenStrategy, database } from "../../../server.ts";
 import { strategyHref } from "../../../strategyRanking.tsx";
 import { PrintButton } from "../../printButton.tsx";
 import { FeedbackList, MissingScenarioForm, ScenarioFeedbackForm } from "../feedbackParts.tsx";
@@ -18,7 +17,7 @@ export default async function StrategyFeature(props: {
   searchParams: Promise<{ strategie?: string; gespeichert?: string; fehler?: string }>;
 }) {
   const query = await props.searchParams;
-  const strategy = strategyById(query.strategie);
+  const strategy = await chosenStrategy(query.strategie);
   const { funktion } = await props.params;
   const files = readScenarios(strategy);
   const index = files.findIndex((f) => f.slug === funktion);

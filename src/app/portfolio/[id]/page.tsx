@@ -240,6 +240,14 @@ export default async function PortfolioPage(props: {
                 ? ` · Basislimit ${percent(profile.baseLimit)} · Mindestposition ${percent(profile.minPosition, 0)} · Hürde ${percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle ${profile.swapThreshold * 100} Punkte`
                 : ` · je Titel ${percent(profile.baseLimit, 0)}`}{" "}
             · Auswahl {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
+            {preview ? (
+              ""
+            ) : (
+              <>
+                {" · "}
+                <a href="#vergleich">mit anderen Strategien vergleichen</a>
+              </>
+            )}
           </p>
         </div>
         <div className="title-actions">
@@ -264,18 +272,6 @@ export default async function PortfolioPage(props: {
         </div>
       </div>
 
-      <nav className="tabs" aria-label="Strategie">
-        {allChoices().map((c) => (
-          <Link
-            key={choiceKey(c)}
-            href={choiceKey(c) === choiceKey(own) ? here : `${here}?vorschau=${choiceKey(c)}`}
-            aria-current={choiceKey(c) === choiceKey(choice) ? "page" : undefined}
-          >
-            {choiceLabel(c)}
-            {choiceKey(c) === choiceKey(own) ? " (gilt)" : ""}
-          </Link>
-        ))}
-      </nav>
       {preview && (
         <form className="notice row" action={setPortfolioStrategy.bind(null, portfolio.id)}>
           <span>
@@ -427,10 +423,12 @@ export default async function PortfolioPage(props: {
         )}
       </section>
 
-      <section className="card">
+      <section className="card" id="vergleich">
         <div className="card-head">
           <h2>Strategien im Vergleich</h2>
-          <span className="meta">was jede Strategie heute aus diesem Bestand machen würde</span>
+          <span className="meta">
+            was jede Strategie heute aus diesem Bestand machen würde; ein Klick zeigt ihr Zielportfolio oben als Vorschau
+          </span>
         </div>
         <div className="scroll">
           <table>
@@ -448,7 +446,10 @@ export default async function PortfolioPage(props: {
               {comparison.map((c) => (
                 <tr key={choiceKey(c.choice)} className={choiceKey(c.choice) === choiceKey(choice) ? "current" : ""}>
                   <td>
-                    <Link href={choiceKey(c.choice) === choiceKey(own) ? here : `${here}?vorschau=${choiceKey(c.choice)}`}>
+                    <Link
+                      href={choiceKey(c.choice) === choiceKey(own) ? here : `${here}?vorschau=${choiceKey(c.choice)}`}
+                      aria-current={choiceKey(c.choice) === choiceKey(choice) ? "true" : undefined}
+                    >
                       {choiceLabel(c.choice)}
                     </Link>
                     <small>{choiceKey(c.choice) === choiceKey(own) ? "gilt für dieses Portfolio" : c.choice.strategy.summary}</small>
@@ -648,7 +649,7 @@ export default async function PortfolioPage(props: {
                 <form className="card-body stack" action={setPortfolioStrategy.bind(null, portfolio.id)}>
                   <p className="hint">
                     Nach welcher Strategie das Zielportfolio entsteht. Ein Wechsel gilt ab sofort; die Tagesstände davor bleiben, wie sie
-                    entstanden sind. Die Reiter unter dem Titel zeigen andere Strategien vorher als Vorschau.
+                    entstanden sind. Die Karte „Strategien im Vergleich“ zeigt andere Strategien vorher als Vorschau.
                   </p>
                   <div className="row">
                     <StrategySelect value={choiceKey(own)} />

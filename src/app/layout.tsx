@@ -1,22 +1,31 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { STRATEGY_NAME } from "./brand.ts";
+import { STRATEGIES } from "../strategies/index.ts";
+import { APP_NAME } from "./brand.ts";
 import { isoDate } from "./format.ts";
 import "./globals.css";
 import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
 import { StockSearch } from "./search.tsx";
-import { database, watchlistRanking } from "./server.ts";
+import { chosenStrategy, database, watchlistRanking } from "./server.ts";
+import { StrategySwitch } from "./strategySwitch.tsx";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["400", "500", "600", "700"] });
 
-export const metadata: Metadata = { title: STRATEGY_NAME, description: "Aktien nach innerer Rendite und Risiko ordnen" };
+export const metadata: Metadata = {
+  title: APP_NAME,
+  description: "Dividendenaktien bewerten und Portfolios gegen ihr Zielportfolio abgleichen",
+};
+// Die Leiste unten am Telefon braucht den Rand unter der Home-Leiste (env(safe-area-inset-bottom)).
+export const viewport: Viewport = { viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   const db = database();
+  const remembered = (await chosenStrategy()).id;
+  const strategies = STRATEGIES.map(({ id, name }) => ({ id, name }));
   const { open, rows: watchlist } = watchlistRanking();
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
@@ -42,18 +51,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <details className="topbar">
           <summary>
-            {STRATEGY_NAME} <span>Menü</span>
+            {APP_NAME} <span>Suche und Strategie</span>
           </summary>
           <StockSearch />
-          <Nav items={items} />
+          <StrategySwitch strategies={strategies} remembered={remembered} />
           <Nav items={status} label="Betrieb" className="nav status" />
         </details>
         <div className="shell">
           <aside className="sidebar">
             <Link href="/" className="brand">
-              {STRATEGY_NAME}
+              {APP_NAME}
             </Link>
             <span className="scope">{scope}</span>
+            <StrategySwitch strategies={strategies} remembered={remembered} />
             <StockSearch />
             <Nav items={items} />
             <Nav items={status} label="Betrieb" className="nav status" />
@@ -66,6 +76,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </p>
           </main>
         </div>
+        {/* Am Telefon die Hauptziele unten, mit Wortbeschriftung statt hinter einem Menü (NN/g, Apple HIG: höchstens fünf). */}
+        <Nav items={items} label="Hauptnavigation unten" className="tabbar" />
       </body>
     </html>
   );

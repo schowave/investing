@@ -1,0 +1,39 @@
+// Die gewählte Strategie gilt für die ganze Oberfläche (Rangliste, Strategie, Vorauswahl beim neuen Portfolio). Sie steht in
+// der Adresse (`?strategie=`), damit sich jede Ansicht teilen lässt, und wird im Cookie gemerkt, damit sie beim Wechsel der
+// Seite bleibt. Ohne Abhängigkeit vom Verzeichnis der Strategien, weil der Proxy (src/proxy.ts) dieses Modul lädt.
+
+export const STRATEGY_COOKIE = "strategie";
+/** Ein Jahr; die Wahl ist eine Vorliebe, kein Sitzungszustand. */
+export const STRATEGY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Kennung aus der Adresse, wenn sie wie eine Strategie aussieht; unbekannte fängt `strategyById` mit der Standardstrategie ab. */
+export function strategyParam(value: string | null | undefined): string | null {
+  return typeof value === "string" && /^[a-z]{1,40}$/.test(value) ? value : null;
+}
+
+/**
+ * Ziel des Umschalters: dieselbe Seite mit der anderen Strategie. Eine einzelne Funktionalität der Szenarien gibt es nur in
+ * ihrer Strategie, deshalb führt der Wechsel dort auf die Übersicht der Szenarien.
+ */
+export function switchHref(pathname: string, search: string, strategyId: string): string {
+  const path = pathname.startsWith("/strategie/szenarien/") ? "/strategie/szenarien" : pathname;
+  const params = new URLSearchParams(path === pathname ? search : "");
+  params.delete("vorschau");
+  params.set("strategie", strategyId);
+  return `${path}?${params.toString()}`;
+}
+
+/** Gemerkte Strategie aus `document.cookie`; der Umschalter liest sie bei jedem Seitenwechsel neu, das Layout nicht. */
+export function rememberedStrategy(cookie: string): string | null {
+  const entry = cookie.split("; ").find((part) => part.startsWith(`${STRATEGY_COOKIE}=`));
+  return strategyParam(entry?.slice(STRATEGY_COOKIE.length + 1));
+}
+
+/** Hinweis unter dem Umschalter auf Seiten, deren Inhalt die Wahl nicht ändert; `null`, wo sie gilt. */
+export function switchNote(pathname: string): string | null {
+  if (/^\/portfolio\/\d+/.test(pathname))
+    return "Dieses Portfolio rechnet nach seiner eigenen Strategie; die Wahl gilt für neue Portfolios.";
+  if (pathname.startsWith("/aktie/") || pathname.startsWith("/vorrat")) return "Diese Seite rechnet immer nach der Rückflussrendite.";
+  if (pathname.startsWith("/abgleich")) return "Der Abgleich lädt Daten für alle Strategien.";
+  return null;
+}

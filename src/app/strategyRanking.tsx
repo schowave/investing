@@ -7,21 +7,43 @@ import { percent } from "./format.ts";
 import { stockPath } from "./origin.ts";
 import { database, today } from "./server.ts";
 
-/** Adresse einer Seite für eine Strategie; die Standardstrategie ohne Parameter. */
+/** Adresse einer Seite für eine Strategie. Immer mit Parameter: ohne ihn gälte die gemerkte Strategie (strategyChoice.ts). */
 export function strategyHref(path: string, strategy: Strategy): string {
-  return strategy.id === STRATEGIES[0]!.id ? path : `${path}?strategie=${strategy.id}`;
+  return `${path}?strategie=${strategy.id}`;
 }
 
-/** Reiter je Strategie über Rangliste, Strategieseite und Änderungsprotokoll; die gewählte steht in der Adresse (`?strategie=`). */
-export function StrategyTabs({ current, path = "/" }: { current: Strategy; path?: string }) {
+const SECTIONS = [
+  { path: "/strategie", label: "Dokument" },
+  { path: "/strategie/szenarien", label: "Szenarien" },
+  { path: "/strategie/aenderungen", label: "Änderungen" },
+] as const;
+
+/** Unterseiten der Strategie: ihr Dokument, ihre Szenarien und ihr Änderungsprotokoll. Die Strategie selbst wählt die Seitenleiste. */
+export function StrategySections({ strategy, current }: { strategy: Strategy; current: (typeof SECTIONS)[number]["path"] }) {
   return (
-    <nav className="tabs no-print" aria-label="Strategie">
-      {STRATEGIES.map((strategy) => (
-        <Link key={strategy.id} href={strategyHref(path, strategy)} aria-current={strategy.id === current.id ? "page" : undefined}>
-          {strategy.name}
+    <nav className="tabs no-print" aria-label={`Teile der Strategie ${strategy.name}`}>
+      {SECTIONS.map((section) => (
+        <Link key={section.path} href={strategyHref(section.path, strategy)} aria-current={section.path === current ? "page" : undefined}>
+          {section.label}
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** Zeile unter dem Titel der Rangliste: nach welcher Strategie sie ordnet, mit Verweis auf deren Regeln. */
+export function StrategyLine({ strategy }: { strategy: Strategy }) {
+  return (
+    <p className="meta">
+      Nach der Strategie <Link href={strategyHref("/strategie", strategy)}>{strategy.name}</Link>, Version {strategy.version}
+      {STRATEGIES.length > 1 && (
+        <>
+          ; wechseln <span className="wide-only">in der Seitenleiste</span>
+          <span className="narrow-only">oben unter „Suche und Strategie“</span>
+        </>
+      )}
+      .
+    </p>
   );
 }
 
@@ -40,9 +62,9 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
         <div>
           <h1>Rangliste</h1>
           <p className="finding">{finding}</p>
+          <StrategyLine strategy={strategy} />
         </div>
       </div>
-      <StrategyTabs current={strategy} />
       <section className="card">
         <div className="card-head">
           <h2>Watchlist nach {strategy.metricLabel}</h2>
@@ -87,9 +109,6 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
           </div>
         )}
       </section>
-      <p className="meta" style={{ marginTop: 10 }}>
-        Regeln: <Link href={strategyHref("/strategie", strategy)}>{strategy.name}</Link>, Version {strategy.version}.
-      </p>
     </>
   );
 }

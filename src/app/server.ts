@@ -1,9 +1,12 @@
 // Datenbankzugriff der Oberfläche. Nur auf dem Server verwenden.
 
 import { join } from "node:path";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { Database } from "../data/db.ts";
+import { type Strategy, strategyById } from "../strategies/index.ts";
 import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
+import { STRATEGY_COOKIE } from "./strategyChoice.ts";
 
 const holder = globalThis as { investingDb?: Database };
 
@@ -25,6 +28,11 @@ export function database(): Database {
     );
   }
   return holder.investingDb;
+}
+
+/** Die gewählte Strategie: aus der Adresse, sonst die gemerkte (strategyChoice.ts), sonst die erste. */
+export async function chosenStrategy(param?: string): Promise<Strategy> {
+  return strategyById(param ?? (await cookies()).get(STRATEGY_COOKIE)?.value);
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);

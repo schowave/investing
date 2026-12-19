@@ -90,12 +90,16 @@ const SourceForm = z.object({
   wikifolio: z.union([z.literal(""), WikifolioSymbol]),
 });
 
-/** Liest Art, Depot und Symbol; ein Depot muss einer der bekannten sein. */
+/**
+ * Liest Art, Depot und Symbol; ein Depot muss einer der bekannten sein. Depot und Symbol zählen nur bei ihrer Art: Das Formular
+ * blendet die Felder der anderen Arten aus, sendet sie aber mit (sourceFields.tsx).
+ */
 function sourceOf(form: FormData, back: string) {
+  const chosen = form.get("art");
   const parsed = SourceForm.safeParse({
-    art: form.get("art"),
-    depot: field(form.get("depot")),
-    wikifolio: field(form.get("wikifolio")),
+    art: chosen,
+    depot: chosen === "comdirect" ? field(form.get("depot")) : "",
+    wikifolio: chosen === "wikifolio" ? field(form.get("wikifolio")) : "",
   });
   if (!parsed.success) redirect(`${back}?fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültige Angaben.")}`);
   const { art, depot, wikifolio } = parsed.data;

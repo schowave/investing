@@ -1,6 +1,7 @@
 // Felder für die Art eines Portfolios: von Hand, Depot bei der comdirect (mit einem der bekannten Depots), eigenes Wikifolio
 // (mit Symbol) oder Musterportfolio (mit Startkapital, nur beim Anlegen). Beim Anlegen und auf der Seite des Portfolios dieselben
-// Felder.
+// Felder. Sichtbar ist nur das Feld der gewählten Art (`data-art`, CSS mit `:has()`); ohne CSS stehen alle da und werden
+// nach der Art ausgewertet.
 
 import { PORTFOLIO_SOURCES, type PortfolioSource } from "../../data/db.ts";
 import { DEFAULT_START_EUR } from "../../portfolio/musterportfolio.ts";
@@ -33,8 +34,8 @@ export function SourceFields(props: {
           ))}
         </select>
       </label>
-      <label>
-        <span className="meta">Depot, nur comdirect</span>
+      <label data-art="comdirect">
+        <span className="meta">Depot</span>
         <select name="depot" defaultValue={depotId ?? ""}>
           <option value="">{depots.length === 0 ? "beim ersten Abruf wählen (noch keins bekannt)" : "beim ersten Abruf wählen"}</option>
           {depots.map((depot) => (
@@ -44,13 +45,13 @@ export function SourceFields(props: {
           ))}
         </select>
       </label>
-      <label>
-        <span className="meta">Symbol, nur Wikifolio</span>
+      <label data-art="wikifolio">
+        <span className="meta">Symbol des Wikifolios</span>
         <input type="text" name="wikifolio" placeholder="z. B. WF0SHYSEL" autoComplete="off" defaultValue={wikifolio ?? ""} />
       </label>
       {withStart && (
-        <label>
-          <span className="meta">Startkapital, nur Musterportfolio</span>
+        <label data-art="muster">
+          <span className="meta">Startkapital</span>
           <span className="field">
             <input
               type="number"

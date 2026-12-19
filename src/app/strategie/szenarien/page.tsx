@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { uncoveredRules } from "../../../scenarios/coverage.ts";
 import { allScenarios } from "../../../scenarios/gherkin.ts";
-import { strategyById } from "../../../strategies/index.ts";
 import { readDocument, readScenarios } from "../../documents.ts";
-import { database } from "../../server.ts";
-import { StrategyTabs, strategyHref } from "../../strategyRanking.tsx";
+import { chosenStrategy, database } from "../../server.ts";
+import { StrategySections, strategyHref } from "../../strategyRanking.tsx";
 import { SectionLinks } from "./scenarioParts.tsx";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Übersicht der Szenarien einer Strategie: je Funktionalität ihre Regeln und Beispiele, damit man sieht, worauf die Strategie
 // ihre Entscheidungen stützt. Die Szenarien liegen in docs/strategien/<id>/szenarien/ und laufen als Tests (SZENARIEN.md).
 export default async function StrategyScenarios(props: { searchParams: Promise<{ strategie?: string }> }) {
-  const strategy = strategyById((await props.searchParams).strategie);
+  const strategy = await chosenStrategy((await props.searchParams).strategie);
   const files = readScenarios(strategy);
   const count = files.reduce((sum, f) => sum + allScenarios(f.feature).length, 0);
   const open = database().scenarioFeedback({ strategy: strategy.id, status: "offen" });
@@ -23,9 +22,6 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
   );
   return (
     <>
-      <Link href={strategyHref("/strategie", strategy)} className="crumb no-print">
-        ← {strategy.name}
-      </Link>
       <div className="title-row">
         <div>
           <h1>Szenarien</h1>
@@ -33,10 +29,12 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
             {count} Beispiele in {files.length} Themen zeigen, wie die Strategie entscheidet: was gegeben ist, was gerechnet wird und was
             herauskommt.
           </p>
-          <p className="meta">Jedes Beispiel läuft bei jeder Änderung als Test; sie gelten für Version {strategy.version}.</p>
+          <p className="meta">
+            Jedes Beispiel läuft bei jeder Änderung als Test; sie gelten für {strategy.name}, Version {strategy.version}.
+          </p>
         </div>
       </div>
-      <StrategyTabs current={strategy} path="/strategie/szenarien" />
+      <StrategySections strategy={strategy} current="/strategie/szenarien" />
       {files.length === 0 ? (
         <section className="card card-body">
           <p className="empty">Für diese Strategie gibt es noch keine Szenarien.</p>

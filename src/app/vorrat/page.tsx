@@ -7,8 +7,9 @@ import { addStocks, setWatched } from "../actions.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
-import { database } from "../server.ts";
+import { chosenStrategy, database } from "../server.ts";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
+import { StockpileTabs } from "./stockpileTabs.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,7 @@ export default async function Stockpile(props: {
   }>;
 }) {
   const params = await props.searchParams;
+  const strategy = await chosenStrategy();
   const { query, region, filter, assessed } = stockpileFilter(params);
   const db = database();
   const gap = isGap(params.luecke) ? params.luecke : undefined;
@@ -131,14 +133,25 @@ export default async function Stockpile(props: {
         <div>
           <h1>Datenvorrat</h1>
           <p className="finding">
-            Alle gespeicherten Titel nach vorläufiger innerer Rendite, gerechnet allein aus den Vorschlägen. Dein Urteil fehlt noch, der
-            Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung, Kapitalrendite und EBIT-Marge gibt es dort
-            keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
-            {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
+            Alle gespeicherten Titel nach vorläufiger innerer Rendite der Rückflussrendite, gerechnet allein aus den Vorschlägen.
           </p>
+          <details className="explain">
+            <summary>Warum vorläufig?</summary>
+            <p>
+              Dein Urteil fehlt noch, der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung, Kapitalrendite
+              und EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
+              {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
+            </p>
+          </details>
         </div>
-        <Link href="/vorrat/maerkte">Abgedeckte Märkte →</Link>
       </div>
+      <StockpileTabs current="/vorrat" />
+      {strategy.id !== "rueckflussrendite" && (
+        <div className="notice">
+          Gewählt ist {strategy.name}. Der Datenvorrat ordnet heute nur nach der Rückflussrendite; was du aufnimmst, ordnet die Rangliste
+          dann nach {strategy.name}.
+        </div>
+      )}
       {params.fehler && <div className="notice error">{params.fehler}</div>}
       {params.lauf && (
         <div className="notice ok">

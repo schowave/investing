@@ -182,8 +182,74 @@ ul {
   color: var(--muted);
   font-size: 13px;
 }
-.topbar {
+.topbar,
+.tabbar,
+.narrow-only {
   display: none;
+}
+
+/* Strategie: gilt für die ganze Oberfläche, deshalb in der Seitenleiste und nicht als Reiter einer Seite. */
+.strategy-switch {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 12px;
+  padding: 8px;
+  background: var(--raised);
+  border-radius: var(--radius-card);
+}
+.strategy-switch .switch-label {
+  padding: 0 4px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.strategy-switch a {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.25;
+}
+.strategy-switch a:hover {
+  color: var(--text);
+}
+.strategy-switch a[aria-current="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.strategy-switch a[aria-current="true"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--data);
+}
+
+.strategy-switch .switch-note {
+  padding: 6px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Erklärung zum Aufklappen unter einer Feststellung */
+details.explain {
+  margin-top: 4px;
+  max-width: 720px;
+  color: var(--muted);
+}
+details.explain summary {
+  cursor: pointer;
+  width: fit-content;
+}
+details.explain p {
+  margin-top: 4px;
 }
 
 /* ---------- Titelzeile ---------- */
@@ -944,6 +1010,27 @@ details.more[open] > summary {
 .source-fields input {
   max-width: 100%;
 }
+/* Nur das Feld der gewählten Art zeigen (sourceFields.tsx). */
+.source-fields label[data-art] {
+  display: none;
+}
+.source-fields:has(select[name="art"] option[value="comdirect"]:checked) label[data-art="comdirect"],
+.source-fields:has(select[name="art"] option[value="wikifolio"]:checked) label[data-art="wikifolio"],
+.source-fields:has(select[name="art"] option[value="muster"]:checked) label[data-art="muster"] {
+  display: flex;
+}
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.new-portfolio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
 tr.group th {
   padding-top: 18px;
   color: var(--text);
@@ -1385,6 +1472,12 @@ tr.current td:first-child a {
 }
 
 /* ---------- Schmale Bildschirme ---------- */
+/* Rangliste: Rückfluss und Wachstum stehen auf der Aktienseite; ohne Platz zuerst weglassen, damit „Stand“ sichtbar bleibt. */
+@media (max-width: 1600px) {
+  .roomy-only {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .columns,
   .halves {
@@ -1455,15 +1548,103 @@ tr.current td:first-child a {
   :root {
     --pad: 16px;
   }
+  /* Kennzahlen zwei nebeneinander, damit die Liste darunter ohne langes Scrollen beginnt. */
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .figure {
-    border-left: 0;
+    padding: 12px var(--pad) 14px;
+    border-left: 1px solid var(--rule);
     border-top: 1px solid var(--rule);
   }
-  .figure:first-child {
+  .figure:nth-child(odd) {
+    border-left: 0;
+  }
+  .figure:nth-child(-n + 2) {
     border-top: 0;
   }
+  /* Bei ungerader Zahl nimmt die letzte Kennzahl die ganze Breite. */
+  .figure:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .figure dd {
-    font-size: 24px;
+    font-size: 22px;
+  }
+  .figure .sub {
+    font-size: 12px;
+  }
+  /* Auf der Rangliste sagt die Feststellung darüber dasselbe in einem Satz. */
+  .subs-wide .figure .sub {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
+  }
+  /* Tabellen scrollen seitlich; der Name bleibt links stehen (NN/g, mobile Tabellen). Zeilen über die ganze Breite (Schwelle,
+     Gruppen, Erklärungen) bleiben, wie sie sind. */
+  .scroll td:first-child:not([colspan]),
+  .scroll th:first-child:not([colspan]),
+  .ranking td.select + td,
+  .ranking th.select + th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: inset -1px 0 0 var(--rule);
+  }
+  tbody tr:hover td:first-child:not([colspan]),
+  .ranking tbody tr:hover td.select + td {
+    background: #fafbfc;
+  }
+  .ranking td.select + td {
+    min-width: 150px;
+    max-width: 180px;
+  }
+  /* Hauptziele unten; die Leiste oben hat Suche, Strategie und Abgleich. */
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .tabbar a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border-radius: var(--radius-control);
+    color: var(--muted);
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .tabbar a[aria-current="page"] {
+    color: var(--text);
+    font-weight: 600;
+    background: var(--raised);
+  }
+  .tabbar .count {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    font-size: 11px;
+    line-height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    color: var(--pill-warning-ink);
+    background: var(--pill-warning-bg);
+  }
+  .canvas {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .topbar .strategy-switch {
+    margin: 0 16px 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1661,6 +1842,7 @@ details.guide dd {
   }
   .sidebar,
   .topbar,
+  .tabbar,
   .no-print {
     display: none;
   }
