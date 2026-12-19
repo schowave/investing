@@ -1,21 +1,31 @@
 "use client";
 
-// Suche in der Kopfleiste: Beim Tippen erscheinen bis zu acht Titel (Watchlist zuerst); Enter oder Klick öffnet die
-// Aktienseite. Ohne Auswahl, und ohne JavaScript, geht die Suche an den Datenvorrat und filtert dort die Liste.
+// Suchfelder mit Vorschlägen: Beim Tippen erscheinen bis zu acht Titel (Watchlist zuerst); Enter auf einem Vorschlag oder ein
+// Klick öffnet die Aktienseite. Ohne Auswahl, und ohne JavaScript, schickt das Feld sein Formular ab: die Kopfleiste an den
+// Datenvorrat, der Datenvorrat an sich selbst (Filter der Liste).
 
 import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { stockPath } from "./origin.ts";
 import type { Suggestion } from "./suche/route.ts";
 
-export function StockSearch() {
+/** Ein Suchfeld mit Vorschlagsliste, für jedes Formular; `name` ist der Parameter, den das Formular ohne Auswahl abschickt. */
+export function SuggestField(props: {
+  name?: string;
+  defaultValue?: string;
+  placeholder: string;
+  label: string;
+  /** Nach dem Öffnen eines Vorschlags leeren (Kopfleiste) oder den Begriff stehen lassen (Datenvorrat). */
+  clearOnPick?: boolean;
+  className?: string;
+}) {
   const router = useRouter();
   const listId = useId();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(props.defaultValue ?? "");
   const [hits, setHits] = useState<Suggestion[]>([]);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const term = query.trim();
@@ -42,7 +52,7 @@ export function StockSearch() {
   const target = (hit: Suggestion) => stockPath(hit.id, `/vorrat?${new URLSearchParams({ q: query.trim() })}`);
   const go = (hit: Suggestion) => {
     setOpen(false);
-    setQuery("");
+    if (props.clearOnPick) setQuery("");
     router.push(target(hit));
   };
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -61,26 +71,23 @@ export function StockSearch() {
   const shown = open && hits.length > 0;
 
   return (
-    <form
-      ref={box}
-      className="stock-search"
-      action="/vorrat"
-      onBlur={(event) => {
-        if (!box.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
+    <div ref={box} className={`suggest-field${props.className ? ` ${props.className}` : ""}`}>
       <input
         type="search"
-        name="q"
+        name={props.name ?? "q"}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
+        // Zu bleibt die Liste, solange der Fokus in ihr bleibt (Pfeiltasten, Klick auf einen Vorschlag).
+        onBlur={(event) => {
+          if (!box.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+        }}
         onKeyDown={onKey}
-        placeholder="Aktie suchen"
-        aria-label="Aktie suchen: Name, Symbol oder ISIN"
+        placeholder={props.placeholder}
+        aria-label={props.label}
         role="combobox"
         aria-expanded={shown}
         aria-controls={listId}
@@ -103,6 +110,7 @@ export function StockSearch() {
                 <span>{hit.name}</span>
                 <small>
                   {hit.id}
+                  {hit.isin ? ` · ${hit.isin}` : ""}
                   {hit.watched ? " · Watchlist" : ""}
                 </small>
               </a>
@@ -110,6 +118,15 @@ export function StockSearch() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Suche in der Kopfleiste; ohne Auswahl filtert sie den Datenvorrat. */
+export function StockSearch() {
+  return (
+    <form className="stock-search" action="/vorrat">
+      <SuggestField placeholder="Aktie suchen" label="Aktie suchen: Name, Symbol oder ISIN" clearOnPick />
     </form>
   );
 }

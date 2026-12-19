@@ -15,6 +15,7 @@ import {
 import { amount, isoDate, percent } from "../../format.ts";
 import { stockPath } from "../../origin.ts";
 import { database, today } from "../../server.ts";
+import { HoldingFinder } from "../holdingFinder.tsx";
 import { SourceFields } from "../sourceFields.tsx";
 import { StrategySelect } from "../strategySelect.tsx";
 import { todoRows } from "../todo.ts";
@@ -561,6 +562,9 @@ export default async function PortfolioPage(props: {
             <div className="card-head">
               <h2>Bestand pflegen</h2>
               <span className="meta">ein leeres Feld bedeutet 0</span>
+            </div>
+            <div className="card-body">
+              <HoldingFinder options={stocks.map((stock) => ({ id: stock.id, name: stock.name }))} />
             </div>
             <div className="scroll">
               <table>

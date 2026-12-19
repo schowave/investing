@@ -147,8 +147,12 @@ ul {
   position: relative;
   margin: 20px 0 0;
 }
-.stock-search input {
+.stock-search input,
+.suggest-field input {
   width: 100%;
+}
+.suggest-field {
+  position: relative;
 }
 .suggestions {
   position: absolute;
@@ -168,6 +172,9 @@ ul {
 .suggestions a {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  /* Am Telefon mit dem Finger treffbar (44 px, Apple HIG). */
+  min-height: 44px;
   padding: 6px 8px;
   border-radius: 4px;
   text-decoration: none;
@@ -897,7 +904,7 @@ button:disabled:hover {
   gap: 10px;
   padding-top: 16px;
 }
-.filter-form input[type="search"] {
+.filter-form .suggest-field {
   flex: 1 1 240px;
   max-width: 420px;
 }

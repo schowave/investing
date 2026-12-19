@@ -7,6 +7,7 @@ import { addStocks, setWatched } from "../actions.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
+import { SuggestField } from "../search.tsx";
 import { chosenStrategy, database } from "../server.ts";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 import { StockpileTabs } from "./stockpileTabs.tsx";
@@ -186,7 +187,12 @@ export default async function Stockpile(props: {
       </details>
       <form className="card card-body filter-form" action="/vorrat">
         <div className="row">
-          <input type="search" name="q" defaultValue={query} placeholder="Name, Symbol oder ISIN" aria-label="Suche" />
+          <SuggestField
+            key={query}
+            defaultValue={query}
+            placeholder="Name, Symbol oder ISIN"
+            label="Datenvorrat durchsuchen: Name, Symbol oder ISIN"
+          />
           <button type="submit">Anzeigen</button>
         </div>
         {/* Die Suche reicht meist; die übrigen Filter aufklappbar, offen, sobald einer gesetzt ist. */}
