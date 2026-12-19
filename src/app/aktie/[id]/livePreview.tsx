@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { InputKey, InputValues } from "../../../valuation/valuation.ts";
-import { evaluateFields, INPUT_KEYS } from "../../../valuation/valuation.ts";
+import type { InputKey, InputValues } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
+import { evaluateFields, INPUT_KEYS } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { percent } from "../../format.ts";
 
 /** Was die Vorschau zeigt: innere Rendite im Basisfall, Risikowert, offene Eingaben. */

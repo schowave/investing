@@ -2,7 +2,7 @@
 
 **Version 1.1** vom 19.12.2026
 
-Eine bewusst einfache zweite Strategie neben der Rückflussrendite (`docs/STRATEGIE.md`). Sie dient als Messlatte: Bringt die
+Eine bewusst einfache zweite Strategie neben der Rückflussrendite (`docs/strategien/rueckflussrendite/STRATEGIE.md`). Sie dient als Messlatte: Bringt die
 aufwendige Rechnung der Rückflussrendite mit Rückfluss, Wachstum, Risikoraster und Urteil mehr als die schlichte Regel, die
 Titel mit der höchsten Dividendenrendite zu kaufen?
 

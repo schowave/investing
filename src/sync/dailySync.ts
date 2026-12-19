@@ -13,7 +13,7 @@ import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
-import { recomputeAll } from "../valuation/recompute.ts";
+import { recomputeAll } from "./recompute.ts";
 
 /** Der kostenlose Tarif liefert höchstens ein Jahr Kurshistorie. */
 const MAX_LOOKBACK_DAYS = 360;

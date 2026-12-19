@@ -17,5 +17,5 @@ Entscheidungen so getroffen wurden. Der Code ist dabei nicht das Ziel.
 - Fachliche Grundlage: `docs/SPEZIFIKATION.md` und `docs/Recherche-Bewertungsansatz.md` im Repo.
 
 ## Out of scope
-- Der TypeScript-Code (`src/calc/`) als Programmierthema.
+- Der TypeScript-Code (`src/strategies/rueckflussrendite/calc/`) als Programmierthema.
 - Portfolio-Bau und Positionsgrößen, bis die Rendite einer einzelnen Aktie sitzt.

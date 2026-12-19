@@ -5,7 +5,7 @@ unten, in das Verzeichnis, das dir genannt wird, unter dem Namen aus dem Auftrag
 
 ## Grundlage (zuerst lesen)
 
-`docs/STRATEGIE.md`, Abschnitte 2 (Begriffe), 3 (Rückfluss, besonders 3.4–3.8), 4 (Wachstum, Zykliker 11.5/11.6/11.11),
+`docs/strategien/rueckflussrendite/STRATEGIE.md`, Abschnitte 2 (Begriffe), 3 (Rückfluss, besonders 3.4–3.8), 4 (Wachstum, Zykliker 11.5/11.6/11.11),
 6.1 (Raster), 6.3 (Stufen der Urteilsfaktoren – maßgeblich), 6.4 (Finanzwerte: dort sind auch Faktoren 2, 8, 9 Urteil),
 10.1 (Parameter).
 

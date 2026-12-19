@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FACTOR_QUESTIONS, JUDGED_FACTORS } from "../../../judgement/factors.ts";
+import { FACTOR_QUESTIONS, JUDGED_FACTORS } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
 import { guideFor } from "./guide.ts";
 
 describe("guideFor", () => {

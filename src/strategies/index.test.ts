@@ -1,15 +1,15 @@
 // Was jede Strategie im Verzeichnis mitbringen muss (docs/strategien/README.md), und ihr Abdruck je Version: feste Beispieltitel
 // laufen durch `scoreAt` und das Zielportfolio jedes Profils; das Ergebnis liegt in `src/strategies/<id>/imprints/`. Ändert sich
 // die Rechnung, ohne dass die Version steigt, bricht der Test. Neue Version oder bewusst ohne Wirkung: `mise run strategy:imprint`.
-// Die Rückflussrendite hat ihren älteren, ausführlicheren Abdruck in valuation/imprints (strategyImprint.test.ts).
+// Die Rückflussrendite hat ihren ausführlicheren Abdruck in rueckflussrendite/valuation/strategyImprint.test.ts (gleicher Ordner imprints/).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { targetPortfolio } from "../calc/index.ts";
 import type { FundamentalsYear } from "../data/db.ts";
+import { targetPortfolio } from "../portfolio/target.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
-import { strategyHead } from "../valuation/strategyDocument.ts";
+import { strategyHead } from "./document.ts";
 import {
   allChoices,
   choiceByKey,
@@ -75,12 +75,11 @@ describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Strategie %s bringt 
     expect(existsSync(join(ROOT, "docs", strategy.changelog))).toBe(true);
   });
 
-  if (strategy.id !== "rueckflussrendite")
-    it("eigener Ordner: Code, Dokument unter docs/strategien/<id>/ und VERSION für den Hook", () => {
-      expect(strategy.document).toBe(`strategien/${strategy.id}/STRATEGIE.md`);
-      expect(strategy.changelog).toBe(`strategien/${strategy.id}/AENDERUNGEN.md`);
-      expect(read(`src/strategies/${strategy.id}/index.ts`)).toMatch(new RegExp(`^export const VERSION = "${strategy.version}";$`, "m"));
-    });
+  it("eigener Ordner: Code, Dokument unter docs/strategien/<id>/ und VERSION für den Hook", () => {
+    expect(strategy.document).toBe(`strategien/${strategy.id}/STRATEGIE.md`);
+    expect(strategy.changelog).toBe(`strategien/${strategy.id}/AENDERUNGEN.md`);
+    expect(read(`src/strategies/${strategy.id}/index.ts`)).toMatch(new RegExp(`^export const VERSION = "${strategy.version}";$`, "m"));
+  });
 });
 
 /** Beispieltitel für den Abdruck: je eine Dividendenreihe, die eine Regel berührt. */

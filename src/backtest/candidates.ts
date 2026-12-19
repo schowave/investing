@@ -5,10 +5,10 @@
 // Grenzen: Die Abschlüsse stehen in der heutigen Fassung. Der Risikowert der Rückflussrendite kommt nur aus den Zahlenfaktoren
 // (mit Ersatzabzügen), ohne Urteile. Heute geführte Titel sind überrepräsentiert (Survivorship).
 
+import { priceInReportingCurrency, splitBasis } from "../data/basis.ts";
 import type { FundamentalsYear, Stock } from "../data/db.ts";
+import { delistedArtefact, fingerprint, isCommonShare } from "../portfolio/universe.ts";
 import type { Strategy } from "../strategies/strategy.ts";
-import { delistedArtefact, fingerprint, isCommonShare } from "../valuation/universe.ts";
-import { priceInReportingCurrency, splitBasis } from "../valuation/valuation.ts";
 import { lastKnownFiscalYear, monthEnd } from "./calendar.ts";
 import type { FxHistory } from "./fx.ts";
 import { fxPerEur } from "./fx.ts";

@@ -9,25 +9,26 @@ inneren Rendite, stuft ihr Risiko ein, leitet daraus ein Zielportfolio ab und ze
 Die Anwendung führt keine Orders aus und gibt keine öffentlichen Empfehlungen. Sie ist keine Anlageberatung; alle
 Bewertungen beruhen auf den Annahmen der Nutzer.
 
-Was die Strategie tut und warum, steht in [`docs/STRATEGIE.md`](STRATEGIE.md); verwiesen wird darauf als „Strategie 4.5“.
+Was die Strategie tut und warum, steht in [`docs/strategien/rueckflussrendite/STRATEGIE.md`](strategien/rueckflussrendite/STRATEGIE.md); verwiesen wird darauf als „Strategie 4.5“.
 Weitere Strategien (heute „Höchste Dividendenrendite“) hängen über das Verzeichnis `src/strategies` an, jede mit eigenem Ordner,
 eigenem Dokument und Änderungsprotokoll unter `docs/strategien/<id>/`, eigener Version und eigenem Abdruck; wie eine dazukommt,
-steht in [`docs/strategien/README.md`](strategien/README.md). Die Regeln dieses Abschnitts gelten für sie sinngemäß (letzter
-Punkt der Liste).
+steht in [`docs/strategien/README.md`](strategien/README.md). Alle Strategien, auch die Rückflussrendite, haben denselben
+Aufbau; die Regeln dieses Abschnitts gelten für jede mit ihrem eigenen Dokument (Punkt „Weitere Strategien“).
 Dieses Dokument beschreibt, wie die Anwendung die Strategie umsetzt: Daten und Anbieter, Vorschlag und Übersteuerung in der
 Oberfläche, Vorschläge für die Urteilsfaktoren, Arbeitsablauf, Prüfungen, Betrieb und Werkzeuge. Es wiederholt die Regeln
 der Strategie nicht.
 
 - **Maßgeblich:** Für Regeln und Werte gilt `STRATEGIE.md`; der Code folgt. Keine Regeländerung ohne Änderung an
-  `STRATEGIE.md` im selben Commit, mit Eintrag in [`docs/STRATEGIE-AENDERUNGEN.md`](STRATEGIE-AENDERUNGEN.md).
-- **Parameter je Version fest:** Die Werte aus Strategie 10 sind Konstanten im Rechenmodul (`src/calc`, `src/valuation`), nicht
+  `STRATEGIE.md` im selben Commit, mit Eintrag in [`docs/strategien/rueckflussrendite/AENDERUNGEN.md`](strategien/rueckflussrendite/AENDERUNGEN.md).
+- **Parameter je Version fest:** Die Werte aus Strategie 10 sind Konstanten im Rechenmodul (`src/strategies/rueckflussrendite/calc`,
+  `src/strategies/rueckflussrendite/valuation`), nicht
   je Nutzer einstellbar. Die Tabelle `settings` hält nur Betriebszustand (nächtlicher Abgleich an oder aus, erledigte Einträge
   des Vorwärtsprotokolls). Übersteuerbar sind nur die Eingaben je Aktie (Abschnitt 2).
-- **Zwei Versionsnummern:** `STRATEGY_VERSION` (`src/valuation/run.ts`) ist die Version im Kopf von `STRATEGIE.md`; sie steigt
-  bei jeder Änderung mit Wirkung auf das Zielportfolio und steht auf der Seite „Strategie“ und im Vorwärtsprotokoll.
-  `CALC_VERSION` daneben ist der technische Auslöser fürs Neurechnen gespeicherter Tagesstände; sie steigt auch bei Änderungen
+- **Zwei Versionsnummern:** `VERSION` (`src/strategies/rueckflussrendite/index.ts`) ist die Version im Kopf von `STRATEGIE.md`; sie steigt bei
+  jeder Änderung mit Wirkung auf das Zielportfolio und steht auf der Seite „Strategie“ und im Vorwärtsprotokoll.
+  `CALC_VERSION` (`valuation/run.ts`) daneben ist der technische Auslöser fürs Neurechnen gespeicherter Tagesstände; sie steigt auch bei Änderungen
   ohne Wirkung auf das Zielportfolio.
-- **Abgleich von Dokument und Code:** `src/valuation/strategyDocument.test.ts` liest alle Tabellen mit den Spalten
+- **Abgleich von Dokument und Code:** `src/strategies/rueckflussrendite/valuation/strategyDocument.test.ts` liest alle Tabellen mit den Spalten
   „Schlüssel“ und „Wert“ (Strategie 6.2, 10.1, 10.3), das Risikoraster (6.1), die Stufen der Urteilsfaktoren (6.3), die Profile
   (7.3), die Faktoren der Bandbreite (5.2), die Zahlen der Kurzfassung (1) und die Version und vergleicht sie mit den Konstanten
   und dem Verhalten des Rechenmoduls; der jüngste Eintrag im Änderungsprotokoll muss zur Version gehören. Je Schlüssel ist die
@@ -41,27 +42,29 @@ der Strategie nicht.
   Abschnitte 8, 9 und 11 sowie Stützpunkte, die im Code nur als Teil einer Formel stehen (Hochrechnung um die halbe Reihe, die
   Kontrolle über fünf Jahre und die Obergrenze aus drei Jahren beim Gewinnniveau).
 - **Abdruck je Version:** Was der Abgleich nicht sieht (geänderte Logik ohne neuen Wert, geänderte Werte ohne neue Version),
-  fängt `src/valuation/strategyImprint.test.ts`. Er rechnet elf Beispielaktien (ruhig, wachsend, schrumpfend, gedeckelt,
+  fängt `src/strategies/rueckflussrendite/valuation/strategyImprint.test.ts`. Er rechnet elf Beispielaktien (ruhig, wachsend, schrumpfend, gedeckelt,
   verschuldet, zyklisch in Fremdwährung, Bank, jung, Dividendenkürzung, ohne Ausschüttung) durch Vorschlag, Bewertung und das
   Zielportfolio beider Profile mit und ohne bindende Hürde und vergleicht Ergebnis und alle Parameter auf zwölf Stellen mit
-  `src/valuation/imprints/strategie-<Version>.json`. Eine neue Version schreibt ihren Abdruck mit `mise run strategy:imprint`;
+  `src/strategies/rueckflussrendite/imprints/strategie-<Version>.json`. Eine neue Version schreibt ihren Abdruck mit `mise run strategy:imprint`;
   ändert sich der Abdruck einer bestehenden Version, ist das eine Änderung ohne Wirkung auf das Zielportfolio und wird im Commit
   so gekennzeichnet (nächster Punkt).
 - **Prüfung beim Commit:** Der Hook `commit-msg` (`scripts/check-commit.ts`, Regeln in `src/repo/commitDocs.ts`) lehnt einen
-  Commit ab, der Regel-Code ändert (`src/calc`, `src/judgement/factors.ts`, die Regel-Dateien in `src/valuation` bis zum Abgleich
-  von Bestand und Ziel), ohne `STRATEGIE.md` mitzuändern, oder Werkzeuge (`src/backtest`, Vorwärtsprotokoll, `scripts/backtest.ts`,
-  `scripts/forward.ts`) ohne `STRATEGIE.md` oder diese Spezifikation – es sei denn, die Nachricht enthält eine Zeile „Strategie:
-  ohne Wirkung“. Steigt `STRATEGY_VERSION`, verlangt er außerdem das Änderungsprotokoll, den Abdruck genau dieser Version und
-  die Kennzahlen des Rückblicks (Median, Anteil besserer Fenster, Güte, Umschlag, größter Rückgang) in der Nachricht. Gelöschte
-  Abdrücke lehnt er ab. Bei `--amend` prüft er den ganzen neuen Commit; Merges und `fixup!`/`squash!` lässt er durch.
-  Ob der Inhalt der Dokumente stimmt, prüft der Hook nicht; er erinnert nur.
-- **Weitere Strategien:** Für jede Strategie außer der Rückflussrendite gilt dasselbe je Ordner. `src/strategies/index.test.ts`
-  prüft, dass sie ein Dokument mit derselben Version im Kopf wie ihr `VERSION` und ein Änderungsprotokoll mitbringt, und
-  vergleicht ihren Abdruck (zehn Beispieltitel durch `scoreAt` und das Zielportfolio jedes Profils mit und ohne Anleiherendite)
-  mit `src/strategies/<id>/imprints/strategie-<Version>.json`. Den Abgleich der Werte mit der Tabelle des Dokuments schreibt
-  jede Strategie in ihren eigenen Test (Dividendenrendite: Tabelle 2.3). Der Hook verlangt bei Code im Ordner der Strategie
-  (ohne Tests und Abdrücke) ihr Dokument, bei neuer `VERSION` zusätzlich ihr Änderungsprotokoll, den neuen Abdruck und die
-  Kennzahlen des Rückblicks; `src/strategies/rueckflussrendite/` zählt zum Regel-Code der Rückflussrendite.
+  Commit ab, der Code im Ordner einer Strategie (`src/strategies/<id>/`, ohne Tests und Abdrücke) ändert, ohne ihr `STRATEGIE.md`
+  und ein Szenario mitzuändern; gemeinsamen Code der Strategien (`src/strategies/index.ts`, `strategy.ts`, `ranking.ts`,
+  `src/portfolio/target.ts`, `portfolioRun.ts`, `portfolioView.ts`) ohne irgendein Strategie-Dokument und Szenario; Werkzeuge
+  (`src/backtest`, `scripts/backtest.ts`, `scripts/forward.ts`, bei der Rückflussrendite Vorwärtsprotokoll, Urteilsvorschläge außer
+  den Stufen in `judgement/factors.ts`, Dossiers und Prüfhinweise) ohne ein Strategie-Dokument oder diese Spezifikation – es sei
+  denn, die Nachricht enthält eine Zeile „Strategie: ohne Wirkung“. Steigt die `VERSION` einer Strategie, verlangt er außerdem
+  ihr Änderungsprotokoll, den Abdruck genau dieser Version und die Kennzahlen des Rückblicks (Median, Anteil besserer Fenster,
+  Güte, Umschlag, größter Rückgang) in der Nachricht. Gelöschte Abdrücke lehnt er ab, einen neu geschriebenen ohne neue Version
+  nur mit der Kennzeichnung. Bei `--amend` prüft er den ganzen neuen Commit; Merges und `fixup!`/`squash!` lässt er durch. Ob der
+  Inhalt der Dokumente stimmt, prüft der Hook nicht; er erinnert nur.
+- **Weitere Strategien:** Für jede Strategie gilt dasselbe in ihrem Ordner. `src/strategies/index.test.ts` prüft, dass sie ein
+  Dokument mit derselben Version im Kopf wie ihr `VERSION` und ein Änderungsprotokoll mitbringt, und vergleicht ihren Abdruck
+  (zehn Beispieltitel durch `scoreAt` und das Zielportfolio jedes Profils mit und ohne Anleiherendite) mit
+  `src/strategies/<id>/imprints/strategie-<Version>.json`; die Rückflussrendite hat dafür ihren ausführlicheren Abdruck (oben).
+  Den Abgleich der Werte mit der Tabelle des Dokuments schreibt jede Strategie in ihren eigenen Test (Dividendenrendite:
+  Tabelle 2.3).
 - **Szenarien:** Jede Strategie beschreibt ihre Entscheidungen zusätzlich an Beispielen in Gherkin auf Deutsch
   (`docs/strategien/<id>/szenarien/*.feature`: Funktionalität, Regel, Szenario, Angenommen/Wenn/Dann, Beispiele als Tabelle im
   Schritt). Jede Datei nennt in der Zeile „Abschnitte:“ die Abschnitte des Strategie-Dokuments, die sie belegt. Ausgeführt
@@ -128,18 +131,18 @@ einen Wert von Hand.
   wird nur für Titel mit einer Bewertung von Hand gelesen.
 - **Unvollständig bewertete gehaltene Titel:** bekommen keinen Verkaufsvorschlag, sondern den Hinweis „erst bewerten“, außer
   der Risikowert aus den gesetzten Faktoren erreicht auch nach Abzug der größtmöglichen Urteilsboni noch den Ausschluss
-  (`MAX_JUDGEMENT_BONUS` in `src/valuation/portfolioView.ts`; Strategie 7.4).
+  (`judgementBonus` der Strategie, bei der Rückflussrendite die Boni der Urteilsfaktoren zusammen; Strategie 7.4).
 
 ## 3. Urteilsfaktoren: Vorschläge von Jev
 
 Für die Faktoren 5, 7, 10, 11, 13 und 15 kann auf der Aktienseite oder mit `pnpm run judge` ein Vorschlag geholt werden. Die
-Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/judgement/factors.ts`, weil Jev und
+Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil Jev und
 die Unterlagen englisch sind.
 
 1. **Recherche (optional):** Claude (`claude-opus-5-5` mit Websuche) sammelt datierte Belege zu den sechs Faktoren, ohne sie
    zu bewerten. Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl
    (`--ohne-recherche`).
-2. **Mitteilungen an die SEC:** Bei Titeln mit CIK (US-Werte, aus den Rohdaten von EODHD) holt `src/judgement/edgar.ts` die
+2. **Mitteilungen an die SEC:** Bei Titeln mit CIK (US-Werte, aus den Rohdaten von EODHD) holt `src/strategies/rueckflussrendite/judgement/edgar.ts` die
    Mitteilungen der letzten zwölf Monate von EDGAR, kostenlos und ohne Sprachmodell (User-Agent `SEC_USER_AGENT`). Genommen
    werden 8-Ks mit ausgeschriebenen Punkten und Formulare mit außergewöhnlichem Inhalt (Berichtigungen, verspätete Abschlüsse,
    13D, Übernahmeangebote, Delisting). Von bis zu acht 8-Ks mit gewichtigen Punkten (z. B. 1.02, 4.02, 5.02, 8.01) geht der
@@ -158,18 +161,18 @@ Regeln:
   wird. Ein unverändert übernommener Vorschlag wird in der Notiz vermerkt.
 - Die Stufen haben eine Fassung (`LEVELS_VERSION`). Nach einer Änderung gelten gespeicherte Vorschläge der alten Fassung nicht
   mehr; die Aktienseite bittet um eine neue Einstufung, `pnpm run judge --offen` holt sie nach. Eine Änderung der Stufen ist
-  eine Änderung der Strategie (Strategie 6.3) und erhöht auch `STRATEGY_VERSION`.
+  eine Änderung der Strategie (Strategie 6.3) und erhöht auch ihre `VERSION`.
 - Ob der Nutzer die Branche versteht (Faktor 5), beurteilt Jev nicht.
 - Je Aktie gilt die jüngste Einstufung; Recherche und Quellen bleiben gespeichert.
 - Für die Faktoren 2, 8 und 9 bei Finanzwerten gibt es keinen Jev-Vorschlag.
 - Die Aktienseite rät, die Lage selbst zu prüfen, wenn der Kurs mindestens 40 % unter dem 52-Wochen-Hoch liegt, zwei der letzten
   vier Quartale mehr als 15 % unter der Gewinnschätzung lagen oder der Umsatz des letzten Quartals mindestens 15 % unter dem
   Vorjahresquartal liegt (nicht bei Finanzwerten). Das ist nur ein Hinweis, kein Abzug und nicht Teil der Strategie
-  (`src/judgement/situation.ts`).
+  (`src/strategies/rueckflussrendite/judgement/situation.ts`).
 - Bewertungen von außen, etwa durch ein Modell wie Opus: `pnpm run bewertung:dossier` schreibt je Aktie alles, was zur
   Bewertung gehört, als JSON; `pnpm run bewertung:setzen` übernimmt Ergebnisdateien als Werte von Hand (Notiz
   „Opus-Einschätzung“; ändert ein Mensch den Wert, fällt die Notiz weg), mit derselben Prüfung wie die Aktienseite und passender Berichtswährung, und rechnet danach Datenvorrat
-  und Portfolios neu (`src/valuation/assessmentFile.ts`; Ablauf im Skill `.claude/skills/bewertung`). Davor kann ein billigeres
+  und Portfolios neu (`src/strategies/rueckflussrendite/valuation/assessmentFile.ts`; Ablauf im Skill `.claude/skills/bewertung`). Davor kann ein billigeres
   Modell vorfiltern: `pnpm run bewertung:vorfilter` setzt dessen Ergebnisdateien als Werte von Hand (Notiz
   „Haiku-Einschätzung“), nur wo kein anderer Wert von Hand steht und nicht bei Titeln mit Opus-Einschätzung, und verwirft Titel,
   deren Risikowert ohne Ersatzabzüge den Ausschluss plus 10 Punkte erreicht; nur der Rest wird mit Opus bewertet. Eine
@@ -258,7 +261,7 @@ Regeln:
 
 ### 4.1 Plausibilitätsprüfung
 
-Eine grobe Prüfung, ob Kurs und Fundamentaldaten zusammenpassen (`doubtfulNumbers` in `src/valuation/valuation.ts`). Sie fängt
+Eine grobe Prüfung, ob Kurs und Fundamentaldaten zusammenpassen (`doubtfulNumbers` in `src/strategies/rueckflussrendite/valuation/valuation.ts`). Sie fängt
 vor allem Hinterlegungsscheine, deren Zahlen sich auf eine andere Stückelung oder Währung beziehen, trifft aber auch echte
 Sonderfälle. Als unplausibel gelten ein Rückflussniveau über 30 % des Kurses, ein Kurs unter dem Doppelten des Gewinnniveaus
 und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
@@ -276,7 +279,7 @@ und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
   Im Datenvorrat gilt zusätzlich ein Kurs als unbrauchbar, der mehr als 30 Tage hinter dem jüngsten Kurs seiner Börse liegt
   (`plausibilitaet.kursalter`); meist gehört er zu einem umbenannten oder eingestellten Kürzel (ASGN → EFOR). Veralten alle
   Kurse einer Börse gemeinsam (Abgleich ausgesetzt, ältere Kopie der Datenbank), gilt das nicht.
-- Hinweise „Daten prüfen“ auf der Aktienseite (`src/valuation/dataChecks.ts`, nur Anwendung, ohne Wirkung auf die Rechnung):
+- Hinweise „Daten prüfen“ auf der Aktienseite (`src/strategies/rueckflussrendite/valuation/dataChecks.ts`, nur Anwendung, ohne Wirkung auf die Rechnung):
   Berichtswährung passt weder zum Sitzland noch ist sie USD, EUR oder GBP (HDFC in TWD); Finanzwert nach GICS oder ohne Sektor,
   aber nicht als Finanzwert geführt (Kaspi, Bank of Cyprus); Dividendenhistorie endet mehr als ein Jahr vor dem letzten
   Abschluss, obwohl die letzten beiden Abschlüsse gezahlte Dividenden ausweisen (fehlende Zahlungen wie bei Acsion oder ein
@@ -351,13 +354,13 @@ zu prüfen.
   (`?strategie=<id>`, die Standardstrategie ohne Parameter). Auf der Portfolioseite stehen unter dem Titel Reiter je Paar aus
   Strategie und Profil; ein anderes Paar zeigt Ist gegen Ziel als Vorschau (`?vorschau=<id>:<profil>`), ohne es zu speichern,
   mit einem Knopf zum Übernehmen. Die Karte „Strategien im Vergleich“ nennt für jedes Paar Titel und Baranteil im Ziel, die
-  Kennzahl im Schnitt, Zahl der Aufträge und Umschichtung. Bewertungen der Rückflussrendite rechnet eine Seite dafür je Titel
-  nur einmal (`lazyValuations`).
+  Kennzahl im Schnitt, Zahl der Aufträge und Umschichtung. Teure Zwischenergebnisse (Bewertungen der Rückflussrendite) rechnet eine
+  Seite dafür je Titel nur einmal (`ScoreCache`, `src/strategies/strategy.ts`).
 - **Musterportfolio** (GLOSSARY): vierte Art eines Portfolios neben von Hand, comdirect und wikifolio, angelegt mit Strategie,
   Profil und Startkapital (Standard 100 000 €). Beim Anlegen und nach jedem Tagesstand (`snapshotPortfolio` im Neurechnen nach
   dem Abgleich) setzt es die Vorschläge um: erst die Verkäufe ganz, dann die Käufe aus dem Bargeld, zum letzten Kurs in Euro,
   ohne Kosten, mit Bruchstücken; reicht das Bargeld nicht, werden alle Käufe gekürzt; Titel ohne Kurs bleiben stehen
-  (`src/valuation/musterportfolio.ts`). Vor den Vorschlägen bucht es seit dem letzten Tagesstand Splits (Stückzahl mal Verhältnis) und
+  (`src/portfolio/musterportfolio.ts`). Vor den Vorschlägen bucht es seit dem letzten Tagesstand Splits (Stückzahl mal Verhältnis) und
   Dividenden (Stückzahl nach Split mal Zahlung, in Euro, auch Sonderzahlungen, ohne Quellensteuer) ins Bargeld
   (`settleCorporateActions`). Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge und Buchungen fest; mehrere Läufe
   am selben Tag führen ihre Aufträge zusammen. Startkapital und Starttag stehen am Portfolio (`start_eur`, `started_on`), die
@@ -365,10 +368,11 @@ zu prüfen.
   Server Actions lehnen das ab. Ein Knopf auf der Übersicht
   legt für jedes Paar ohne Musterportfolio eines an.
 - Technik: Next.js und TypeScript, SQLite, ein Container; Betrieb im LXC auf dem Proxmox (`deploy/`).
-- Das Rechenmodul (innere Rendite, Vorschläge, Risikowert, Zielportfolio; `src/calc`, rein rechnende Teile von
-  `src/valuation`) ist ein eigenes Modul ohne Datenbank- und Netzwerkzugriff.
+- Das Rechenmodul (innere Rendite, Vorschläge, Risikowert; `src/strategies/rueckflussrendite/calc`, rein rechnende Teile von `src/strategies/rueckflussrendite/valuation`)
+  und das gemeinsame Verfahren zum Zielportfolio (`src/portfolio/target.ts`) sind eigene Module ohne Datenbank- und
+  Netzwerkzugriff.
 - Die Oberfläche tritt als eigene Strategie „Rückflussrendite“ auf (Name in `src/app/brand.ts`). Die Seite „Strategie“ zeigt
-  `docs/STRATEGIE.md` unverändert, mit Inhaltsverzeichnis und Version, dazu in einem eigenen Kasten die Tageswerte
+  `docs/strategien/rueckflussrendite/STRATEGIE.md` unverändert, mit Inhaltsverzeichnis und Version, dazu in einem eigenen Kasten die Tageswerte
   (Anleiherendite, Hürde), die nicht ins Dokument gehören. Eine zweite Ansicht zeigt das Änderungsprotokoll. Die Druckansicht
   blendet Navigation und Tageswerte aus und ist die PDF-Fassung für Leser ohne Zugang. Das Markdown wird mit `markdown-it`
   gerendert; rohes HTML im Dokument wird als Text ausgegeben (`src/app/markdown.ts`). Im Image liegen beide Dokumente unter
@@ -504,7 +508,7 @@ Verfahren:
    Anleihen, die der Anbieter als Stammaktie führt (Namen mit „Series“, „Notes“, „Preferred“); von mehreren Notierungen mit
    gleichen Zahlen alle bis auf die mit dem größten Marktwert; Währungen ohne EZB-Kurs; Titel, deren Zahlen die
    Plausibilitätsprüfung (4.1) verwirft. Die Auswahl (Stammaktie, Anleihen, Marktwert, Doppelnotierung) steht in
-   `src/valuation/universe.ts` und gilt ebenso für das Vorwärtsprotokoll.
+   `src/portfolio/universe.ts` und gilt ebenso für das Vorwärtsprotokoll.
 5. Das Zielportfolio entsteht mit `targetPortfolio` des Profils; gehaltene Titel erhalten den Aufschlag der Tauschschwelle.
    Gehandelt wird zum Monatsschlusskurs des Stichtags. Kosten 0,25 % je Handelsumsatz, Bargeld und Hürde folgen
    der Zinsstrukturkurve der EZB (AAA-Staatsanleihen, Dreimonatszins für das Bargeld, Zehnjahreszins für die Hürde) am jeweiligen
@@ -567,7 +571,7 @@ vorgeschlagen hätte, mit dem Euro-Kurs von damals, der Rechenversion (`calc_ver
 Änderungsprotokoll). Je Profil gibt es zwei Arme:
 
 - **zahlen:** der ganze Datenvorrat, nur Zahlenfaktoren, ohne Eingaben von Hand (Titel mit Handeingaben werden ohne sie neu
-  gerechnet), mit denselben Filtern wie der Rückblick (`src/valuation/universe.ts`: Marktwert, Anleihen, Mehrfachnotierungen)
+  gerechnet), mit denselben Filtern wie der Rückblick (`src/portfolio/universe.ts`: Marktwert, Anleihen, Mehrfachnotierungen)
   und ohne unplausible Titel; die Zahlen kommen zum heutigen Kurs, nicht zu einem Stichtag. Offene Faktoren zählen wie im
   Rückblick mit den Ersatzabzügen beziehungsweise als 0.
 - **urteil:** die Watchlist mit allen Risikofaktoren, nur vollständige Bewertungen, so wie die Anwendung vorschlägt.

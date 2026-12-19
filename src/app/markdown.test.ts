@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
-import { strategyHead } from "../valuation/strategyDocument.ts";
+import { strategyHead } from "../strategies/document.ts";
 import { readDocument, readScenarios } from "./documents.ts";
 import { headingId, renderMarkdown } from "./markdown.ts";
 
@@ -49,7 +49,7 @@ describe("Markdown der Dokumente", () => {
   });
 
   it("liest die Strategie aus docs/ und rendert sie mit Titel, Version und Inhaltsverzeichnis", () => {
-    const markdown = readDocument("STRATEGIE.md", join(import.meta.dirname, "..", ".."));
+    const markdown = readDocument("strategien/rueckflussrendite/STRATEGIE.md", join(import.meta.dirname, "..", ".."));
     const doc = renderMarkdown(markdown);
     expect(doc.title).toContain("Rückflussrendite");
     expect(strategyHead(markdown)).not.toBeNull();

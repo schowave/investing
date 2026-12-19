@@ -84,9 +84,9 @@ Bereits gehaltene Titel bekommen in der Sortierung einen kleinen Aufschlag. So w
 Zehntelprozentpunkt umgeschichtet. Es gibt keine Stop-Loss-Marken: Ein gefallener Kurs erhöht die innere
 Rendite und führt eher zu einem Nachkaufvorschlag. Alle Änderungen sind Vorschläge.
 
-Die vollständigen Regeln, Formeln und eigenen Setzungen stehen in [`docs/STRATEGIE.md`](docs/STRATEGIE.md), maßgeblich und
+Die vollständigen Regeln, Formeln und eigenen Setzungen stehen in [`docs/strategien/rueckflussrendite/STRATEGIE.md`](docs/strategien/rueckflussrendite/STRATEGIE.md), maßgeblich und
 für Leser ohne Code geschrieben; die Anwendung zeigt dasselbe Dokument auf der Seite „Strategie“ (als PDF über die
-Druckansicht). Geprüfte Änderungen stehen in [`docs/STRATEGIE-AENDERUNGEN.md`](docs/STRATEGIE-AENDERUNGEN.md), wie die
+Druckansicht). Geprüfte Änderungen stehen in [`docs/strategien/rueckflussrendite/AENDERUNGEN.md`](docs/strategien/rueckflussrendite/AENDERUNGEN.md), wie die
 Anwendung die Strategie umsetzt in [`docs/SPEZIFIKATION.md`](docs/SPEZIFIKATION.md).
 
 ## Was die Anwendung kann

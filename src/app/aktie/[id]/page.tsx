@@ -1,28 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import type { RiskFactorId } from "../../../calc/index.ts";
+import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
+import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
+import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
+import { EXCLUSION_SCORE, positionLimit } from "../../../portfolio/target.ts";
+import type { RiskFactorId } from "../../../strategies/rueckflussrendite/calc/index.ts";
 import {
-  EXCLUSION_SCORE,
   MANUAL_FOR_FINANCIALS,
   PROFILE_FOCUSED,
   PROFILE_GLOBAL,
-  positionLimit,
   RISK_FACTOR_IDS,
   RISK_FACTORS,
   returnParamsFor,
-} from "../../../calc/index.ts";
-import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
-import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
-import { currentProposals, LEVELS_VERSION } from "../../../judgement/factors.ts";
-import { RESEARCH_MAX_AGE_DAYS, reusableResearchDate } from "../../../judgement/judge.ts";
-import { researchAvailable, researchKeyName } from "../../../judgement/research.ts";
-import { situationSignals } from "../../../judgement/situation.ts";
-import { loadPortfolio } from "../../../valuation/portfolioRun.ts";
-import { rankingHurdle } from "../../../valuation/ranking.ts";
-import { needsReview, REVIEW_MONTHS } from "../../../valuation/review.ts";
-import { computeValuation } from "../../../valuation/run.ts";
-import type { InputKey } from "../../../valuation/valuation.ts";
+} from "../../../strategies/rueckflussrendite/calc/index.ts";
+import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
+import { currentProposals, LEVELS_VERSION } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
+import { RESEARCH_MAX_AGE_DAYS, reusableResearchDate } from "../../../strategies/rueckflussrendite/judgement/judge.ts";
+import { researchAvailable, researchKeyName } from "../../../strategies/rueckflussrendite/judgement/research.ts";
+import { situationSignals } from "../../../strategies/rueckflussrendite/judgement/situation.ts";
+import { rankingHurdle } from "../../../strategies/rueckflussrendite/valuation/ranking.ts";
+import { needsReview, REVIEW_MONTHS } from "../../../strategies/rueckflussrendite/valuation/review.ts";
+import { computeValuation } from "../../../strategies/rueckflussrendite/valuation/run.ts";
+import type { InputKey } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 import {
   doubtfulNumbers,
   growthInputBounds,
@@ -31,7 +31,7 @@ import {
   priceSensitivity,
   priceToEarnings,
   withSuggestions,
-} from "../../../valuation/valuation.ts";
+} from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
@@ -241,10 +241,10 @@ export default async function StockPage(props: {
       : priceForReturn((p) => priceSensitivity(v, [p / v.price! - 1])[0]?.innerReturn ?? null, v.price, hurdle);
   const reference = hurdlePrice === null || v.price === null || market.price === null ? null : hurdlePrice * (market.price / v.price);
   // In welchen Portfolios der Titel liegt oder liegen soll; die Bewertungen der Watchlist sind schon gerechnet.
-  const valued = new Map(watchlistRanking().rows.map((row) => [row.stock.id, row]));
+  const cache = valuationCache(watchlistRanking().rows);
   const held = db
     .portfolios()
-    .map((portfolio) => ({ portfolio, row: loadPortfolio(db, portfolio, today(), valued).view.rows.find((r) => r.id === stock.id) }))
+    .map((portfolio) => ({ portfolio, row: loadPortfolio(db, portfolio, today(), cache).view.rows.find((r) => r.id === stock.id) }))
     .filter(
       (h): h is { portfolio: (typeof h)["portfolio"]; row: NonNullable<(typeof h)["row"]> } =>
         h.row !== undefined && (h.row.shares > 0 || h.row.targetWeight > 0),

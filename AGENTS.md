@@ -1,13 +1,17 @@
 # investing
 
 Bewertung und Watchlist für Dividendenaktien: Next.js-Oberfläche, Skripte für Abgleich und Import, SQLite in `data/`.
-Fachliche Grundlage: `docs/STRATEGIE.md` (was die Strategie tut und warum; maßgeblich für Regeln und Werte) und
+Fachliche Grundlage: je Strategie ein Dokument (was sie tut und warum; maßgeblich für Regeln und Werte), heute
+`docs/strategien/rueckflussrendite/STRATEGIE.md` und `docs/strategien/dividendenrendite/STRATEGIE.md`, dazu
 `docs/SPEZIFIKATION.md` (wie die Anwendung sie umsetzt). Ermessensregeln fürs Review: `CODING_STANDARDS.md`.
-Weitere Strategien hängen über `src/strategies` an (Verzeichnis, Schnittstelle `Strategy`, je Strategie ein Ordner); heute
-zusätzlich „Höchste Dividendenrendite“ mit Dokument und Änderungsprotokoll in `docs/strategien/dividendenrendite/`. Anleitung für
-eine neue: `docs/strategien/README.md`. Die Regeln unten zu `STRATEGIE.md`, Abdruck, Kreislauf und Rückblick gelten für jede
-weitere Strategie sinngemäß mit ihrem eigenen Dokument, ihrem `VERSION` in `src/strategies/<id>/index.ts` und ihrem Abdruck in
-`src/strategies/<id>/imprints/`; der Hook prüft das je Ordner.
+
+Aufbau: Jede Strategie hat denselben Ordner `src/strategies/<id>/` (Code, `export const VERSION` in `index.ts`, Abdrücke in
+`imprints/`, Szenario-Schritte in `szenarien.test.ts`) und `docs/strategien/<id>/` (`STRATEGIE.md`, `AENDERUNGEN.md`,
+`szenarien/`). Gemeinsam sind das Verzeichnis und die Schnittstelle `Strategy` (`src/strategies/index.ts`, `strategy.ts`) und
+das Verfahren vom Score zum Zielportfolio mit Bestand, Musterportfolio und Vergleich (`src/portfolio/`). Gemeinsamer Code
+importiert nichts aus dem Ordner einer Strategie außer über das Verzeichnis. Anleitung für eine neue: `docs/strategien/README.md`.
+Die Regeln unten gelten für jede Strategie mit ihrem eigenen Dokument, ihrer `VERSION` und ihrem Abdruck; der Hook prüft das je
+Ordner.
 
 ## Befehle
 
@@ -29,24 +33,28 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
 - Versionen sind exakt festgelegt (`package.json`, `mise.toml`, Actions per Digest); Renovate hebt sie an.
   pnpm lehnt Pakete ab, die jünger als einen Tag sind – dann eine ältere Version nehmen, die Sperre nicht lockern.
 - Daten von außen (EODHD, EZB, IWF, Formulare der Server Actions) mit zod prüfen, bevor sie weiterverarbeitet werden.
-- `docs/STRATEGIE.md` ist für Regeln und Werte maßgeblich, der Code folgt. Keine Regeländerung ohne Änderung an `STRATEGIE.md` im
-  selben Commit. `src/valuation/strategyDocument.test.ts` vergleicht die Tabellen mit Schlüsseln (6.2, 10.1, 10.3), Raster, Stufen,
-  Profile, Bandbreite, Kurzfassung und Version mit dem Code; Zahlen in Formeln, Beispielen und Begründungen prüft er nicht
-  (Liste in Spezifikation 1). Neue Werte gehören in eine dieser Tabellen, nicht in den Regeltext.
-- `src/valuation/strategyImprint.test.ts` rechnet feste Beispielaktien bis zum Zielportfolio und vergleicht mit
-  `src/valuation/imprints/strategie-<Version>.json`. Bricht er, hat sich die Rechnung geändert: Regeländerung → Version erhöhen
-  (Kreislauf unten), dann `mise run strategy:imprint`; bewusst ohne Wirkung → `mise run strategy:imprint` und im Commit eine
-  Zeile `Strategie: ohne Wirkung`. Alte Abdrücke bleiben liegen.
-- Der Hook `commit-msg` (`scripts/check-commit.ts`) lehnt Commits ab, die Regel-Code (`src/calc`, `src/judgement/factors.ts`,
-  Regel-Dateien in `src/valuation`) ohne `STRATEGIE.md` ändern oder Werkzeuge (`src/backtest`, Vorwärtsprotokoll,
-  `scripts/backtest.ts`, `scripts/forward.ts`) ohne `STRATEGIE.md` oder `SPEZIFIKATION.md`, außer mit `Strategie: ohne Wirkung`;
-  bei neuer `STRATEGY_VERSION` verlangt er Änderungsprotokoll, den neuen Abdruck und die Kennzahlen des Rückblicks (Median,
-  Anteil besserer Fenster, Güte, Umschlag, größter Rückgang) in der Nachricht. Nicht mit `--no-verify` umgehen.
-- Kreislauf für Änderungen an der Strategie: (1) Anregung als prüfbare Vermutung unter „Offene Fragen“ (Strategie 11) eintragen;
-  (2) mit dem Rückblick gegen `main` prüfen (nächster Punkt); (3) Ergebnis in `docs/STRATEGIE-AENDERUNGEN.md` festhalten (Datum,
-  Version, betroffene Regel, vorher/nachher, Kennzahlen, Entscheidung), auch verworfene Versuche; (4) bei Annahme `STRATEGIE.md`,
-  Code und Tests in einem Commit, `STRATEGY_VERSION` (`src/valuation/run.ts`) und die Version im Kopf des Dokuments erhöhen.
-  Reine Textänderungen erhöhen die Version nicht. Der Stufenplan dazu steht in `docs/Selbstlernende-Strategie.md`.
+- Das Dokument der Strategie ist für Regeln und Werte maßgeblich, der Code folgt. Keine Regeländerung ohne Änderung an ihrem
+  `STRATEGIE.md` im selben Commit. Bei der Rückflussrendite vergleicht `src/strategies/rueckflussrendite/valuation/strategyDocument.test.ts`
+  die Tabellen mit Schlüsseln (6.2, 10.1, 10.3), Raster, Stufen, Profile, Bandbreite, Kurzfassung und Version mit dem Code; Zahlen
+  in Formeln, Beispielen und Begründungen prüft er nicht (Liste in Spezifikation 1). Neue Werte gehören in eine dieser Tabellen,
+  nicht in den Regeltext. Die Dividendenrendite prüft ihre Tabelle 2.3 in `src/strategies/dividendenrendite/index.test.ts`.
+- Der Abdruck rechnet feste Beispielaktien bis zum Zielportfolio und vergleicht mit `src/strategies/<id>/imprints/strategie-<Version>.json`
+  (Rückflussrendite: `valuation/strategyImprint.test.ts`, die anderen: `src/strategies/index.test.ts`). Bricht er, hat sich die
+  Rechnung geändert: Regeländerung → Version erhöhen (Kreislauf unten), dann `mise run strategy:imprint`; bewusst ohne Wirkung →
+  `mise run strategy:imprint` und im Commit eine Zeile `Strategie: ohne Wirkung`. Alte Abdrücke bleiben liegen.
+- Der Hook `commit-msg` (`scripts/check-commit.ts`, Regeln in `src/repo/commitDocs.ts`) lehnt ohne `Strategie: ohne Wirkung` ab:
+  Code im Ordner einer Strategie ohne ihr `STRATEGIE.md` und ohne geändertes Szenario; gemeinsamen Code (`src/strategies/index.ts`,
+  `strategy.ts`, `ranking.ts`, `src/portfolio/target.ts`, `portfolioRun.ts`, `portfolioView.ts`) ohne irgendein Strategie-Dokument und
+  Szenario; Werkzeuge (`src/backtest`, `scripts/backtest.ts`, `scripts/forward.ts`, Vorwärtsprotokoll, Urteilsvorschläge, Dossiers
+  und Prüfhinweise der Rückflussrendite) ohne Strategie-Dokument oder `SPEZIFIKATION.md`. Bei neuer `VERSION` verlangt er
+  Änderungsprotokoll, den neuen Abdruck und die Kennzahlen des Rückblicks (Median, Anteil besserer Fenster, Güte, Umschlag,
+  größter Rückgang) in der Nachricht. Nicht mit `--no-verify` umgehen.
+- Kreislauf für Änderungen an einer Strategie: (1) Anregung als prüfbare Vermutung unter „Offene Fragen“ ihres Dokuments eintragen
+  (Rückflussrendite: Strategie 11); (2) mit dem Rückblick gegen `main` prüfen (nächster Punkt); (3) Ergebnis in ihrem
+  `AENDERUNGEN.md` festhalten (Datum, Version, betroffene Regel, vorher/nachher, Kennzahlen, Entscheidung), auch verworfene
+  Versuche; (4) bei Annahme Dokument, Code, Szenario und Tests in einem Commit, `VERSION` in `src/strategies/<id>/index.ts` und die
+  Version im Kopf des Dokuments erhöhen. Reine Textänderungen erhöhen die Version nicht. Der Stufenplan dazu steht in
+  `docs/Selbstlernende-Strategie.md`.
 - Änderungen, die das Zielportfolio ändern sollen (Rechenmodell, Profile, Auswahl), vor dem Commit mit dem Rückblick prüfen: auf `main`
   `pnpm run backtest --name main`, auf dem Zweig `pnpm run backtest --name aenderung --vergleich main` (derselbe Checkout, dieselbe
   Datenbank, derselbe Tag; mehrere Minuten, beim ersten Mal mit Netz für EZB und Yahoo; `--zufall 0 --ohne-index` ist die schnelle
@@ -57,8 +65,8 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
   `src/strategies/<id>/szenarien.test.ts`, gezeigt unter `/strategie/szenarien`). Eine Regeländerung mit Wirkung und jede neue
   Version bringt ein geändertes oder neues Szenario mit, das vorher _rot_ war; der Hook `commit-msg` verlangt eine geänderte
   `.feature` der Strategie, außer mit `Strategie: ohne Wirkung`. Eine neue Strategie bringt ihre Szenarien mit
-  (`src/scenarios/gherkin.test.ts`). Regeln ohne Szenario stehen dort in `KNOWN_GAPS`; die Liste schrumpft nur. Schritte rufen die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im
-  Schritt statt Szenariogrundriss. Leser geben auf der Seite Rückmeldungen (Tabelle `scenario_feedback`); eingearbeitet und
+  (`src/scenarios/gherkin.test.ts`). Regeln ohne Szenario stehen dort in `KNOWN_GAPS`; die Liste schrumpft nur. Schritte rufen
+  die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im Schritt statt Szenariogrundriss. Leser geben auf der Seite Rückmeldungen (Tabelle `scenario_feedback`); eingearbeitet und
   beantwortet werden sie mit dem Skill `szenario-rueckmeldungen`.
 - Neue Logik bekommt Tests; `mise run check` bricht, wenn die Abdeckung unter die Schwellen in `vitest.config.ts` fällt.
 - `!` (Non-Null-Assertion) ist erlaubt: `noUncheckedIndexedAccess` ist an, `!` markiert geprüfte Stellen.

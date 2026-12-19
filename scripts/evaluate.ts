@@ -2,11 +2,11 @@
 // Aufruf: pnpm run evaluate              Rangliste der Watchlist
 //         pnpm run evaluate IMB.LSE   dazu alle Eingaben dieser Aktie
 
-import type { RiskFactorId } from "../src/calc/index.ts";
-import { RISK_FACTORS } from "../src/calc/index.ts";
 import { Database } from "../src/data/db.ts";
-import { valueStock } from "../src/valuation/run.ts";
-import { INPUT_KEYS } from "../src/valuation/valuation.ts";
+import type { RiskFactorId } from "../src/strategies/rueckflussrendite/calc/index.ts";
+import { RISK_FACTORS } from "../src/strategies/rueckflussrendite/calc/index.ts";
+import { valueStock } from "../src/strategies/rueckflussrendite/valuation/run.ts";
+import { INPUT_KEYS } from "../src/strategies/rueckflussrendite/valuation/valuation.ts";
 
 const percent = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "–" : `${(value * 100).toFixed(digits)} %`;

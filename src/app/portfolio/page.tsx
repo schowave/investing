@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { DEFAULT_START_EUR } from "../../portfolio/musterportfolio.ts";
+import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
-import { DEFAULT_START_EUR } from "../../valuation/musterportfolio.ts";
-import { lazyValuations, loadPortfolio } from "../../valuation/portfolioRun.ts";
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
 import { database, today } from "../server.ts";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
   const { fehler } = await props.searchParams;
   const db = database();
-  const valued = lazyValuations(db, today());
+  const valued = new Map();
   const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
   const models = portfolios.filter((p) => p.portfolio.source === "muster");
   const missingModels = allChoices().filter(

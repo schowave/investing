@@ -1,8 +1,8 @@
 // Das Portfolio über die Zeit: je Stichtag das Zielportfolio der Anwendung, dazwischen Kursentwicklung.
 // Vereinfachungen: Handel zum Monatsschlusskurs des Stichtags, Kosten je Handelsumsatz, Bargeld mit fester Verzinsung.
 
-import type { Profile } from "../calc/index.ts";
-import { targetPortfolio } from "../calc/index.ts";
+import type { Profile } from "../portfolio/target.ts";
+import { targetPortfolio } from "../portfolio/target.ts";
 import { shiftMonth } from "./calendar.ts";
 import type { Bar, Candidate } from "./candidates.ts";
 import type { FxHistory } from "./fx.ts";

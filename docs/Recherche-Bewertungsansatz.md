@@ -1,7 +1,7 @@
 # Recherche: Bewertungsansatz im Spiegel der Primärquellen
 
-Stand: 20.11.2026. Grundlage: `docs/SPEZIFIKATION.md` vom selben Tag, Rechnung in `src/calc/`. Abschnittsnummern der
-Spezifikation beziehen sich auf diese Fassung. Seit dem 22.11.2026 stehen die Regeln in `docs/STRATEGIE.md`, die Umsetzung in
+Stand: 20.11.2026. Grundlage: `docs/SPEZIFIKATION.md` vom selben Tag, Rechnung in `src/strategies/rueckflussrendite/calc/`. Abschnittsnummern der
+Spezifikation beziehen sich auf diese Fassung. Seit dem 22.11.2026 stehen die Regeln in `docs/strategien/rueckflussrendite/STRATEGIE.md`, die Umsetzung in
 der neu nummerierten Spezifikation. Umrechnung alt → neu: 2 → Strategie 9.1, 10; 3 → Strategie 2; 4 → Strategie 5.1;
 4.1 → Strategie 5.2; 4.2 → Spezifikation 2; 4.3 → Strategie 4.5; 4.4 → Strategie 4.6; 5 → Strategie 3.1 bis 3.8 und 4.1 bis
 4.3 (Datenbehandlung: Spezifikation 4); 6.1 → Strategie 6.1, 6.4; 6.2 → Strategie 6.2; 6.3 → Strategie 6.5; 6.4 → Strategie
@@ -1048,7 +1048,7 @@ Nicht im Original gesehen und in dieser Datei entsprechend gekennzeichnet oder w
 ## 4. Vorschläge
 
 Abgeleitet aus Abschnitt 2 und einer Gegenrechnung am lokalen Datenvorrat (Stand 19.11.2026, 4.642 Titel mit
-Rendite). Reihenfolge nach Wirkung auf die Rangfolge. Zahlen ohne Quellenangabe sind mit `src/calc/innerReturn.ts`
+Rendite). Reihenfolge nach Wirkung auf die Rangfolge. Zahlen ohne Quellenangabe sind mit `src/strategies/rueckflussrendite/calc/innerReturn.ts`
 gerechnet.
 
 ### 4.1 Wachstumsgrenzen in Fremdwährung (Fehler im Modell)

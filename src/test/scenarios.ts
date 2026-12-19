@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineParameterExpression, describeFeature, loadFeatureFromText } from "@amiceli/vitest-cucumber";
 import { expect } from "vitest";
-import type { Proposal, TargetPortfolio } from "../calc/index.ts";
+import type { Proposal, TargetPortfolio } from "../portfolio/target.ts";
 import { parseFeature } from "../scenarios/gherkin.ts";
 
 export type StepFn = (name: string, fn: (ctx: unknown, ...params: never[]) => void) => void;

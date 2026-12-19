@@ -8,14 +8,13 @@ import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
-import { judgeStock } from "../judgement/judge.ts";
+import { DEFAULT_START_EUR } from "../portfolio/musterportfolio.ts";
 import { allScenarios, scenarioAnchor } from "../scenarios/gherkin.ts";
 import { allChoices, choiceByKey, choiceLabel, STRATEGIES, strategyById } from "../strategies/index.ts";
-import { DEFAULT_START_EUR } from "../valuation/musterportfolio.ts";
-import { lazyValuations } from "../valuation/portfolioRun.ts";
-import { snapshotPortfolio } from "../valuation/recompute.ts";
-import { assess, type InputUpdate, inflationGapOf } from "../valuation/run.ts";
-import { INPUT_KEYS, parseManualInput } from "../valuation/valuation.ts";
+import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
+import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflussrendite/valuation/run.ts";
+import { INPUT_KEYS, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
+import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
 import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
@@ -159,7 +158,7 @@ export async function createPortfolio(form: FormData): Promise<void> {
   const db = database();
   const id = db.createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy, start, art === "muster" ? today() : null);
   // Ein Musterportfolio legt sein Startkapital gleich an.
-  if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), lazyValuations(db, today()));
+  if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), new Map());
   redirect(`/portfolio/${id}`);
 }
 
@@ -173,7 +172,7 @@ export async function createModelPortfolios(): Promise<void> {
       .map((p) => `${p.strategy}:${p.profile}`),
   );
   // Eine Rechnung je Titel für alle neuen Musterportfolios.
-  const valued = lazyValuations(db, today());
+  const valued = new Map();
   for (const choice of allChoices()) {
     if (existing.has(`${choice.strategy.id}:${choice.profile.key}`)) continue;
     const name = `Muster ${choiceLabel(choice)}`;

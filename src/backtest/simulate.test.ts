@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROFILE_FOCUSED } from "../calc/index.ts";
+import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
 import { monthEnd } from "./calendar.ts";
 import type { Bar, Candidate } from "./candidates.ts";
 import { parseEcbHistory } from "./fx.ts";

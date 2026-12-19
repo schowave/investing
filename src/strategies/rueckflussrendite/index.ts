@@ -1,20 +1,48 @@
-// Die Strategie „Rückflussrendite“ (docs/STRATEGIE.md) hinter der gemeinsamen Schnittstelle. Die Rechnung selbst steht in
-// `src/calc` und `src/valuation`; hier wird sie nur angeschlossen. Ihre Version führt `STRATEGY_VERSION` in valuation/run.ts,
-// ihr Abdruck liegt in valuation/imprints (beides älter als das Verzeichnis der Strategien).
+// Die Strategie „Rückflussrendite“ (docs/strategien/rueckflussrendite/STRATEGIE.md) hinter der gemeinsamen Schnittstelle.
+// Ihre Rechnung liegt in diesem Ordner: `calc/` (Rückfluss, Wachstum, innere Rendite, Risiko, Profile), `valuation/` (Bewertung
+// einer Aktie aus der Datenbank, Rangliste, Prüfung, Vorwärtsprotokoll), `judgement/` (Vorschläge für die Urteilsfaktoren) und
+// `imprints/` (Abdrücke je Version, `valuation/strategyImprint.test.ts`).
 
 import { percent } from "../../app/format.ts";
-import { EXCLUSION_SCORE, PROFILE_FOCUSED, PROFILE_GLOBAL } from "../../calc/index.ts";
-import { computeValuation, STRATEGY_VERSION } from "../../valuation/run.ts";
-import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "../../valuation/valuation.ts";
-import type { Strategy } from "../strategy.ts";
+import type { Database, Stock } from "../../data/db.ts";
+import { EXCLUSION_SCORE } from "../../portfolio/target.ts";
+import type { ScoreCache, Strategy } from "../strategy.ts";
+import { PROFILE_FOCUSED, PROFILE_GLOBAL, RISK_FACTOR_IDS, RISK_FACTORS } from "./calc/index.ts";
+import { computeValuation, type StockValuation } from "./valuation/run.ts";
+import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./valuation/valuation.ts";
+
+const cacheKey = (stockId: string) => `rueckflussrendite:${stockId}`;
+
+/** Bewertung eines Titels aus dem Zwischenspeicher; fehlt sie, wird sie gerechnet und abgelegt. */
+function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreCache = new Map()): StockValuation {
+  const key = cacheKey(stock.id);
+  const known = cache.get(key) as StockValuation | undefined;
+  if (known) return known;
+  const valued = computeValuation(db, stock, date);
+  cache.set(key, valued);
+  return valued;
+}
+
+/** Schon gerechnete Bewertungen (Abgleich, Rangliste) in einen Zwischenspeicher legen. */
+export function valuationCache(valuations: Iterable<StockValuation>, cache: ScoreCache = new Map()): ScoreCache {
+  for (const valued of valuations) cache.set(cacheKey(valued.stock.id), valued);
+  return cache;
+}
+
+/**
+ * Version der Strategie, wie sie im Kopf ihres Dokuments steht (ein Test vergleicht beide). Steigt bei jeder Änderung, die das
+ * Zielportfolio verändern kann, im selben Commit wie das Dokument und der Eintrag in `AENDERUNGEN.md`; reine Textänderungen
+ * lassen sie stehen. `CALC_VERSION` (valuation/run.ts) bleibt der technische Auslöser fürs Neurechnen.
+ */
+export const VERSION = "1.0";
 
 export const RUECKFLUSSRENDITE: Strategy = {
   id: "rueckflussrendite",
   name: "Rückflussrendite",
   summary: "Titel mit der höchsten inneren Rendite aus Dividende, Rückkauf und Wachstum, nach Risiko gewichtet",
-  version: STRATEGY_VERSION,
-  document: "STRATEGIE.md",
-  changelog: "STRATEGIE-AENDERUNGEN.md",
+  version: VERSION,
+  document: "strategien/rueckflussrendite/STRATEGIE.md",
+  changelog: "strategien/rueckflussrendite/AENDERUNGEN.md",
   metricLabel: "innere Rendite",
   metricNote: "Rückfluss aus Dividende und Rückkauf plus Wachstum, bezogen auf den Kurs",
   candidateRule: (profile) =>
@@ -22,12 +50,14 @@ export const RUECKFLUSSRENDITE: Strategy = {
     `${percent(profile.minReturn)} innerer Rendite (Hürde); aufgenommen werden die besten zuerst`,
   belowMinimum: "bringt weniger als die Anleihe",
   hurdle: true,
+  // Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert senken.
+  judgementBonus: RISK_FACTOR_IDS.filter((id) => RISK_FACTORS[id].manual).reduce((sum, id) => sum + RISK_FACTORS[id].bonus, 0),
   profiles: [
     { key: "fokussiert", label: "fokussiert", values: PROFILE_FOCUSED },
     { key: "global", label: "global", values: PROFILE_GLOBAL },
   ],
-  score(db, stock, date, valued) {
-    const { valuation, proposals } = valued?.get(stock.id) ?? computeValuation(db, stock, date);
+  score(db, stock, date, cache) {
+    const { valuation, proposals } = cachedValuation(db, stock, date, cache);
     return {
       metric: valuation.returns?.base ?? null,
       // Ohne Ersatzabzüge: Ein Urteil kann sie wieder senken. Bei vollständiger Bewertung (Zielportfolio) derselbe Wert.

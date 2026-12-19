@@ -2,7 +2,7 @@
 // Läuft als eigener Prozess (scripts/worker.ts), damit lange Läufe die Oberfläche nicht ausbremsen.
 
 import type { Database } from "../data/db.ts";
-import { enqueueRecomputeIfOutdated } from "../valuation/recompute.ts";
+import { enqueueRecomputeIfOutdated } from "../sync/recompute.ts";
 import { type JobContext, reason } from "./context.ts";
 import { isJobKind, JOB_KINDS, runJob } from "./registry.ts";
 

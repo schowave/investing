@@ -6,9 +6,15 @@
 // und Änderungsprotokoll unter `docs/strategien/<kennung>/`, Eintrag in `STRATEGIES` (index.ts). Anleitung:
 // `docs/strategien/README.md`.
 
-import type { Profile } from "../calc/index.ts";
 import type { Database, FundamentalsYear, Stock } from "../data/db.ts";
-import type { StockValuation } from "../valuation/run.ts";
+import type { Profile } from "../portfolio/target.ts";
+
+/**
+ * Zwischenspeicher für einen Lauf oder eine Seite: Eine Strategie legt darin ab, was sie je Titel teuer rechnet, unter einem
+ * Schlüssel mit ihrer Kennung vorn (`<strategie>:<Aktie>`). Mehrere Portfolios und Strategien auf einer Seite teilen sich so
+ * eine Rechnung je Titel; der Abgleich legt die Bewertungen seines Laufs vorab hinein.
+ */
+export type ScoreCache = Map<string, unknown>;
 
 export interface StockScore {
   /** Kennzahl, nach der die Strategie reiht (Anteil, 0.05 = 5 %); `null`, wenn nicht berechenbar. */
@@ -90,11 +96,12 @@ export interface Strategy {
   /** Profile der Strategie; das erste gilt, wenn ein Portfolio keines von ihnen nennt. */
   profiles: readonly StrategyProfile[];
   /**
-   * Kennzahl eines Titels heute.
-   * @param valued Schon gerechnete Bewertungen der Rückflussrendite; der Abgleich reicht sie weiter, damit sie nicht je
-   *   Portfolio neu gerechnet werden. Andere Strategien brauchen sie nicht.
+   * So weit kann ein Urteil den Risikowert eines unvollständig bewerteten Titels höchstens senken; 0 bei Strategien ohne
+   * Urteil. Das Portfolio entscheidet damit, ob ein gehaltener Titel noch ein Urteil braucht oder schon ausgeschlossen ist.
    */
-  score(db: Database, stock: Stock, date: string, valued?: ReadonlyMap<string, StockValuation>): StockScore;
+  judgementBonus: number;
+  /** Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). */
+  score(db: Database, stock: Stock, date: string, cache?: ScoreCache): StockScore;
   /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */
   scoreAt(input: PointInTime): HistoricalScore;
 }

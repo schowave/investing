@@ -6,9 +6,9 @@
 // Die Vorschläge gelten erst, wenn du sie auf der Aktienseite speicherst.
 
 import { Database } from "../src/data/db.ts";
-import { LEVELS_VERSION } from "../src/judgement/factors.ts";
-import { judgeStock } from "../src/judgement/judge.ts";
-import { researchAvailable, researchKeyName } from "../src/judgement/research.ts";
+import { LEVELS_VERSION } from "../src/strategies/rueckflussrendite/judgement/factors.ts";
+import { judgeStock } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
+import { researchAvailable, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
 const args = process.argv.slice(2);
 const research = !args.includes("--ohne-recherche");

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { wikifolioCredentials } from "../data/wikifolio.ts";
-import { RECOMPUTE_JOB, recomputeAll } from "../valuation/recompute.ts";
+import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
 import type { JobContext, JobResult } from "./context.ts";
 import { refreshStock } from "./fundamentals.ts";
 import { type HistoryOptions, historyTodo, loadHistory } from "./history.ts";

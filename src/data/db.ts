@@ -196,7 +196,7 @@ export interface ForwardLogEntry extends ForwardLogRow {
   arm: string;
   profile: string;
   calcVersion: number;
-  /** Version der Strategie (`docs/STRATEGIE.md`), nach der der Eintrag entstand. */
+  /** Version der Strategie (`docs/strategien/rueckflussrendite/STRATEGIE.md`), nach der der Eintrag entstand. */
   strategyVersion: string;
 }
 
@@ -265,7 +265,7 @@ export interface StoredJudgement {
   sources: { url: string; title: string; pageAge: string | null; kind?: "sec" }[];
   /** Je Faktor (z. B. "moat"): Abzug, Sicherheit und Wahrscheinlichkeit je Stufe. */
   proposals: Record<string, { value: number; confidence: number; probabilities: Record<string, number> }>;
-  /** Fassung der Stufen, nach der eingestuft wurde (`LEVELS_VERSION` in `src/judgement/factors.ts`). */
+  /** Fassung der Stufen, nach der eingestuft wurde (`LEVELS_VERSION` in `src/strategies/rueckflussrendite/judgement/factors.ts`). */
   levelsVersion: number;
 }
 

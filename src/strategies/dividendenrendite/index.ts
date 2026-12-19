@@ -2,8 +2,8 @@
 // der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet. Kein Urteil, keine Eingabe von Hand.
 
 import { percent } from "../../app/format.ts";
-import type { Profile } from "../../calc/index.ts";
-import { MINOR_UNIT } from "../../valuation/valuation.ts";
+import { MINOR_UNIT } from "../../data/currency.ts";
+import type { Profile } from "../../portfolio/target.ts";
 import type { Strategy } from "../strategy.ts";
 
 /** Eine Dividendenzahlung; `period` ist die Art laut Datenquelle („Quarterly“, „Special“ …), oft leer. */
@@ -121,6 +121,7 @@ export const DIVIDENDENRENDITE: Strategy = {
     "Kandidat wird jeder Titel mit regelmäßiger Dividende in den letzten zwölf Monaten; aufgenommen werden die mit der höchsten Dividendenrendite zuerst",
   belowMinimum: "zahlt keine Dividende",
   hurdle: false,
+  judgementBonus: 0,
   profiles: [{ key: "top10", label: "Top 10", values: PROFILE_TOP10 }],
   score(db, stock, date) {
     const price = db.latestPrice(stock.id)?.close ?? null;

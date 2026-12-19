@@ -59,9 +59,8 @@ COPY package.json next.config.ts tsconfig.json ./
 COPY src ./src
 COPY scripts ./scripts
 COPY db ./db
-# Die Seite „Strategie“ liest das maßgebliche Dokument und sein Änderungsprotokoll zur Laufzeit (src/app/documents.ts).
-# Weitere Strategien bringen Dokument und Protokoll in docs/strategien/<id>/ mit; der ganze Ordner kommt mit.
-COPY docs/STRATEGIE.md docs/STRATEGIE-AENDERUNGEN.md ./docs/
+# Die Seiten „Strategie“ und „Szenarien“ lesen Dokument, Änderungsprotokoll und Szenarien jeder Strategie zur Laufzeit
+# (src/app/documents.ts); sie liegen in docs/strategien/<id>/.
 COPY docs/strategien ./docs/strategien
 # Betriebsdateien für den LXC; investing-update.sh übernimmt sie von hier.
 COPY deploy/lxc ./deploy/lxc

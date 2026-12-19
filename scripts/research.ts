@@ -3,7 +3,7 @@
 //         RESEARCH_LLM=gemini pnpm run research IMXI.US   mit Gemini
 
 import { Database } from "../src/data/db.ts";
-import { researchAvailable, researchCompany, researchKeyName } from "../src/judgement/research.ts";
+import { researchAvailable, researchCompany, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
 /** Listenpreise in US-Dollar: je Million Tokens Eingabe und Ausgabe, je Suche (Stand November 2026). */
 const PRICES: { prefix: string; input: number; output: number; search: number; note?: string }[] = [

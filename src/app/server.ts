@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { cache } from "react";
 import { Database } from "../data/db.ts";
-import { type Ranking, rankWatchlist } from "../valuation/ranking.ts";
+import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
 
 const holder = globalThis as { investingDb?: Database };
 

@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Database } from "../src/data/db.ts";
-import { dossier } from "../src/valuation/assessmentFile.ts";
+import { dossier } from "../src/strategies/rueckflussrendite/valuation/assessmentFile.ts";
 
 const [dir, ...ids] = process.argv.slice(2);
 if (!dir || ids.length === 0) {

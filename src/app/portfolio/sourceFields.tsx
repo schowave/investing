@@ -3,7 +3,7 @@
 // Felder.
 
 import { PORTFOLIO_SOURCES, type PortfolioSource } from "../../data/db.ts";
-import { DEFAULT_START_EUR } from "../../valuation/musterportfolio.ts";
+import { DEFAULT_START_EUR } from "../../portfolio/musterportfolio.ts";
 
 export const SOURCE_LABELS: Record<PortfolioSource, string> = {
   comdirect: "Depot bei der comdirect",

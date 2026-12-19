@@ -2,9 +2,9 @@
 // Lage bedeutet. Die Stufen der Urteilsfaktoren kommen mit ihren Werten aus `FACTOR_QUESTIONS`, damit Hilfe und
 // Jev denselben Maßstab haben; hier stehen nur die deutschen Kurzfassungen.
 
-import type { RiskFactorId } from "../../../calc/index.ts";
-import { FACTOR_QUESTIONS, type JudgedFactor } from "../../../judgement/factors.ts";
-import type { InputKey } from "../../../valuation/valuation.ts";
+import type { RiskFactorId } from "../../../strategies/rueckflussrendite/calc/index.ts";
+import { FACTOR_QUESTIONS, type JudgedFactor } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
+import type { InputKey } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 
 export interface Guide {
   /** Wo die Angabe steht, kurz und in der Reihenfolge, in der man nachsieht. */

@@ -2,7 +2,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { commitProblems, newVersionFromDiff, strategyVersionsFromDiff } from "../src/repo/commitDocs.ts";
+import { commitProblems, newStrategyVersions, strategyVersionsFromDiff } from "../src/repo/commitDocs.ts";
 
 const messageFile = process.argv[2];
 if (!messageFile) {
@@ -34,12 +34,20 @@ const files = git("diff", "--cached", "--name-status", "--no-renames", ...base)
     const [status, path] = line.split("\t");
     return { status: status!, path: path! };
   });
-const newVersion = newVersionFromDiff(git("diff", "--cached", "-U0", ...base, "--", "src/valuation/run.ts"));
-const strategyVersions = strategyVersionsFromDiff(git("diff", "--cached", "-U0", ...base, "--", "src/strategies/*/index.ts"));
+// Eine Version ist neu, wenn es ihren Abdruck vorher nirgends gab (derselbe Inhalt im Vorgänger zählt, auch unter anderem Pfad).
+const previousBlobs = new Set((tryGit("ls-tree", "-r", amend ? "HEAD^" : "HEAD") ?? "").split("\n").map((line) => line.split(/\s+/)[2]));
+const imprintExisted = (path: string) => {
+  const staged = tryGit("rev-parse", "-q", "--verify", `:${path}`);
+  return staged !== null && previousBlobs.has(staged);
+};
+const strategyVersions = newStrategyVersions(
+  strategyVersionsFromDiff(git("diff", "--cached", "-U0", ...base, "--", "src/strategies/*/index.ts")),
+  imprintExisted,
+);
 const commentChar = tryGit("config", "core.commentChar") || "#";
 const merge = existsSync(git("rev-parse", "--git-path", "MERGE_HEAD"));
 
-const problems = commitProblems({ files, message, newVersion, strategyVersions, commentChar, merge });
+const problems = commitProblems({ files, message, strategyVersions, commentChar, merge });
 if (problems.length > 0) {
   console.error("Commit abgelehnt (Strategie und Spezifikation, siehe AGENTS.md):");
   for (const problem of problems) console.error(`- ${problem}`);

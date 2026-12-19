@@ -1,8 +1,11 @@
 // Schritte zu den Szenarien der Rückflussrendite (docs/strategien/rueckflussrendite/szenarien/). Sie rufen dieselben
-// Rechenfunktionen wie die Bewertung (src/calc) und das Profil wie der tägliche Lauf (`profileFor` mit Hürde).
+// Rechenfunktionen wie die Bewertung (src/strategies/rueckflussrendite/calc) und das Profil wie der tägliche Lauf (`profileFor` mit Hürde).
 
 import { join } from "node:path";
 import { expect } from "vitest";
+import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
+import { parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
+import { profileFor } from "../index.ts";
 import {
   assessRisk,
   comparableReturn,
@@ -12,21 +15,13 @@ import {
   earningsLevel,
   historicalGrowth,
   innerReturn,
-  isCandidate,
   levelFromAverage,
-  type Proposal,
-  proposals,
   RISK_FACTOR_IDS,
   RISK_FACTORS,
   type RiskAssessment,
   type RiskRatings,
   riskClass,
-  type Stock,
-  type TargetPortfolio,
-  targetPortfolio,
-} from "../../calc/index.ts";
-import { parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
-import { profileFor } from "../index.ts";
+} from "./calc/index.ts";
 import { RUECKFLUSSRENDITE } from "./index.ts";
 
 /** Toleranz für „etwa“: eine Nachkommastelle in Prozent. */

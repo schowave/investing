@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { hurdleRate, PROFILE_FOCUSED } from "../../calc/index.ts";
 import { BOND_KEY } from "../../data/db.ts";
+import { hurdleRate } from "../../portfolio/target.ts";
+import { strategyHead, withoutHead } from "../../strategies/document.ts";
 import { type Strategy as StrategyInfo, strategyById } from "../../strategies/index.ts";
-import { STRATEGY_VERSION } from "../../valuation/run.ts";
-import { strategyHead, withoutHead } from "../../valuation/strategyDocument.ts";
+import { PROFILE_FOCUSED } from "../../strategies/rueckflussrendite/calc/index.ts";
+import { VERSION } from "../../strategies/rueckflussrendite/index.ts";
 import { STRATEGY_CLAIM } from "../brand.ts";
 import { readDocument } from "../documents.ts";
 import { isoDate, percent } from "../format.ts";
@@ -15,7 +16,7 @@ import { PrintButton } from "./printButton.tsx";
 
 export const dynamic = "force-dynamic";
 
-// Die Seite zeigt das maßgebliche Dokument der gewählten Strategie (`docs/STRATEGIE.md` für die Rückflussrendite). Eigener Text
+// Die Seite zeigt das maßgebliche Dokument der gewählten Strategie (`docs/strategien/rueckflussrendite/STRATEGIE.md` für die Rückflussrendite). Eigener Text
 // steht hier nur im Kasten mit den Tageswerten, die nicht ins Dokument gehören.
 export default async function Strategy(props: { searchParams: Promise<{ strategie?: string }> }) {
   const strategy = strategyById((await props.searchParams).strategie);
@@ -33,7 +34,7 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
           <h1>{doc.title}</h1>
           <p className="finding">{STRATEGY_CLAIM}</p>
           <p className="meta">
-            Version {STRATEGY_VERSION}
+            Version {VERSION}
             {head ? ` vom ${isoDate(head.date)}` : ""}
             <span className="no-print">
               {" · "}

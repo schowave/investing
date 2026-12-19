@@ -1,6 +1,6 @@
 // Zeigt das Vorwärtsprotokoll: Was die Anwendung zum Monatsanfang vorgeschlagen hätte und was daraus bis heute wurde.
 // Aufruf: pnpm run forward [--ohne-index]
-// Der Abgleich schreibt je Arm ("zahlen", "urteil") und Profil einmal im Monat einen Eintrag (src/valuation/forwardLog.ts) und je
+// Der Abgleich schreibt je Arm ("zahlen", "urteil") und Profil einmal im Monat einen Eintrag (src/strategies/rueckflussrendite/valuation/forwardLog.ts) und je
 // Arm die Rangliste der besten Kandidaten. Der Vergleichsindex kommt von Yahoo (wie im Rückblick); ohne Netz läuft die Ausgabe ohne ihn.
 
 import type { PriceSeries } from "../src/backtest/benchmark.ts";
@@ -14,7 +14,7 @@ import {
   rankingResult,
   snapshotResult,
   splitFactorSince,
-} from "../src/valuation/forwardReport.ts";
+} from "../src/strategies/rueckflussrendite/valuation/forwardReport.ts";
 
 const db = new Database(process.env.INVESTING_DB ?? "data/investing.sqlite");
 const snapshots = groupSnapshots(db.forwardLog());

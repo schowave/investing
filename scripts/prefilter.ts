@@ -8,8 +8,8 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Database, MODEL_NOTE } from "../src/data/db.ts";
-import { prefilterStock } from "../src/valuation/assessmentFile.ts";
-import { recomputeAll } from "../src/valuation/recompute.ts";
+import { prefilterStock } from "../src/strategies/rueckflussrendite/valuation/assessmentFile.ts";
+import { recomputeAll } from "../src/sync/recompute.ts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {

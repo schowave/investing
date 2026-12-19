@@ -1,7 +1,7 @@
 # Änderungsprotokoll der Strategie „Höchste Dividendenrendite“
 
 Hier steht jede geprüfte Änderung an der Strategie (`STRATEGIE.md` in diesem Ordner), angenommen oder verworfen, die jüngste
-zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/STRATEGIE-AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
+zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
 (Spezifikation 8.1, `pnpm run backtest --strategie dividendenrendite`).
 
 ## 19.12.2026 · verworfen · Jährlich statt vierteljährlich umschichten

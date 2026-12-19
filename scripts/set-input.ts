@@ -5,9 +5,9 @@
 //         pnpm run set IMB.LSE risk.moat -        manuellen Wert löschen, es gilt wieder der Vorschlag
 
 import { Database } from "../src/data/db.ts";
-import { assess, inflationGapOf } from "../src/valuation/run.ts";
-import type { InputKey } from "../src/valuation/valuation.ts";
-import { INPUT_KEYS, parseManualInput } from "../src/valuation/valuation.ts";
+import { assess, inflationGapOf } from "../src/strategies/rueckflussrendite/valuation/run.ts";
+import type { InputKey } from "../src/strategies/rueckflussrendite/valuation/valuation.ts";
+import { INPUT_KEYS, parseManualInput } from "../src/strategies/rueckflussrendite/valuation/valuation.ts";
 
 const [stockId, key, rawValue, ...noteParts] = process.argv.slice(2);
 const fail = (message: string): never => {

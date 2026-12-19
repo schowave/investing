@@ -6,7 +6,7 @@ import type { EodhdFundamentals } from "../data/eodhdFundamentals.ts";
 import { fetchEodhdFundamentalsRaw, parseEodhdFundamentals, stockFromEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchDividends, fetchMonthlyCloses, fetchSplits } from "../data/eodhdHistory.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
-import { valueStock } from "../valuation/run.ts";
+import { valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
 
 /** Die Antwort enthält keine Jahresabschlüsse (Fonds, Hinterlegungsscheine ohne Abschlüsse, falsche Notiz). */

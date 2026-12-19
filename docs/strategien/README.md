@@ -4,14 +4,17 @@ Die Anwendung kann mehrere Strategien nebeneinander fahren (GLOSSARY: Strategie)
 eine Kennzahl je Titel ab; mit einem ihrer Profile wird daraus das Zielportfolio. Rangliste, Portfolios, Vorschau und Vergleich
 auf der Portfolioseite, Musterportfolios und Rückblick finden eine neue Strategie von selbst.
 
-| Strategie                 | Kennung             | Dokument                                             |
-| ------------------------- | ------------------- | ---------------------------------------------------- |
-| Rückflussrendite          | `rueckflussrendite` | `docs/STRATEGIE.md`, `docs/STRATEGIE-AENDERUNGEN.md` |
-| Höchste Dividendenrendite | `dividendenrendite` | `docs/strategien/dividendenrendite/`                 |
+| Strategie                 | Kennung             | Code                                | Dokument, Protokoll, Szenarien       |
+| ------------------------- | ------------------- | ----------------------------------- | ------------------------------------ |
+| Rückflussrendite          | `rueckflussrendite` | `src/strategies/rueckflussrendite/` | `docs/strategien/rueckflussrendite/` |
+| Höchste Dividendenrendite | `dividendenrendite` | `src/strategies/dividendenrendite/` | `docs/strategien/dividendenrendite/` |
 
-Die Rückflussrendite ist älter als das Verzeichnis: Ihre Dokumente liegen direkt unter `docs/`, ihre Version ist
-`STRATEGY_VERSION` in `src/valuation/run.ts`, ihr Abdruck liegt in `src/valuation/imprints/`, ihre Rechnung in `src/calc` und
-`src/valuation`. `src/strategies/rueckflussrendite/` schließt sie nur an.
+Alle Strategien haben denselben Aufbau. Die Rückflussrendite gliedert ihren größeren Ordner in `calc/` (Rückfluss, Wachstum,
+innere Rendite, Risiko, Profile), `valuation/` (Bewertung aus der Datenbank, Rangliste, Prüfung, Vorwärtsprotokoll),
+`judgement/` (Vorschläge für die Urteilsfaktoren) und `imprints/`. Gemeinsam für alle sind `src/strategies/index.ts`
+(Verzeichnis), `strategy.ts` (Schnittstelle), `ranking.ts` (Rangliste anderer Strategien), `document.ts` (Dokumente lesen) und
+`src/portfolio/` (Verfahren zum Zielportfolio, Bestand gegen Ziel, Musterportfolio, Vergleich). Gemeinsamer Code greift auf
+eine Strategie nur über das Verzeichnis zu.
 
 ## Eine neue Strategie anlegen
 
@@ -19,12 +22,14 @@ Die Rückflussrendite ist älter als das Verzeichnis: Ihre Dokumente liegen dire
    steht später in Adressen und in der Datenbank; sie ändert sich nicht mehr.
 2. **`index.ts`** exportiert `export const VERSION = "1.0";` (genau diese Zeile liest der Hook) und ein Objekt mit der
    Schnittstelle `Strategy` aus `src/strategies/strategy.ts`:
-   - `score(db, stock, date)`: die Kennzahl heute aus der Datenbank; `doubtful` mit Grund, wenn der Wert nicht ernst zu nehmen
-     ist (der Titel wird dann kein Kandidat).
+   - `score(db, stock, date, cache)`: die Kennzahl heute aus der Datenbank; `doubtful` mit Grund, wenn der Wert nicht ernst zu
+     nehmen ist (der Titel wird dann kein Kandidat). Wer teuer rechnet, legt Zwischenergebnisse in `cache` unter
+     `<kennung>:<Aktie>` ab.
    - `scoreAt(input)`: dieselbe Kennzahl zu einem früheren Stichtag aus dem, was damals bekannt war (Rückblick). Am besten
      teilen sich beide eine reine Funktion.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze
-     der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll.
+     der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll; `judgementBonus`: wie weit ein Urteil
+     den Risikowert senken kann, 0 ohne Urteil.
    - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`.
    - `document` und `changelog`: `strategien/<kennung>/STRATEGIE.md` und `strategien/<kennung>/AENDERUNGEN.md`.
 3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts`. Die Reihenfolge ist die der Reiter; die erste ist der Standard.
@@ -47,9 +52,9 @@ Die Rückflussrendite ist älter als das Verzeichnis: Ihre Dokumente liegen dire
 
 ## Eine Strategie ändern
 
-Wie bei der Rückflussrendite (`AGENTS.md`): Vermutung unter „Offene Fragen“ des Dokuments, mit dem Rückblick gegen den
+Für jede Strategie gleich (`AGENTS.md`): Vermutung unter „Offene Fragen“ des Dokuments, mit dem Rückblick gegen den
 geltenden Stand prüfen, Ergebnis ins Änderungsprotokoll, bei Annahme Dokument, Code, Tests und `VERSION` in einem Commit und
 `mise run strategy:imprint`. Eine geänderte Regel bekommt ein Szenario, das vorher scheitert; der Hook verlangt eine geänderte
-`.feature` der Strategie. Rückmeldungen von Lesern der Seite „Szenarien“ arbeitet der Skill `szenario-rueckmeldungen` ein. Der Hook `commit-msg` verlangt bei Code im Ordner der Strategie ihr Dokument, bei neuer `VERSION`
-zusätzlich Protokoll, neuen Abdruck und die Kennzahlen des Rückblicks in der Nachricht; ohne Wirkung genügt die Zeile
+`.feature` der Strategie. Rückmeldungen von Lesern der Seite „Szenarien“ arbeitet der Skill `szenario-rueckmeldungen` ein. Der Hook
+`commit-msg` verlangt bei Code im Ordner der Strategie ihr Dokument, bei neuer `VERSION` zusätzlich Protokoll, neuen Abdruck und die Kennzahlen des Rückblicks in der Nachricht; ohne Wirkung genügt die Zeile
 „Strategie: ohne Wirkung“.

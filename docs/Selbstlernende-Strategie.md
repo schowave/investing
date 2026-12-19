@@ -2,9 +2,9 @@
 
 Stand: 20.11.2026. Status: Entwurf zum Verproben.
 
-Ziel ist, die Strategie „Rückflussrendite" (`docs/STRATEGIE.md`) kontrolliert zu verbessern, ohne sie an Zufall und
+Ziel ist, die Strategie „Rückflussrendite" (`docs/strategien/rueckflussrendite/STRATEGIE.md`) kontrolliert zu verbessern, ohne sie an Zufall und
 Rückschaufehler anzupassen. Die Anwendung schlägt weiter nur vor; jede Änderung geht durch `STRATEGIE.md`, das
-Änderungsprotokoll (`docs/STRATEGIE-AENDERUNGEN.md`) und die Tests, nach dem Kreislauf in `AGENTS.md`.
+Änderungsprotokoll (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`) und die Tests, nach dem Kreislauf in `AGENTS.md`.
 
 Grundsatz: Erst die Messung vertrauenswürdig machen, dann Parameter suchen, erst zuletzt maschinell lernen. Mit den heutigen
 Daten (rund zehn Jahre Abschlüsse, nur etwa drei unabhängige Dreijahreszeiträume) würde ein Lernverfahren vor allem Zufall und
@@ -156,7 +156,7 @@ nächste beginnt.
     sie zeigt, dass der Effekt groß sein kann, nicht wie groß. Einstellungsabschläge gab es keine (die Strategie verkaufte vor dem
     Ende der Reihe), `--einstellung 0` und `1` liefern daher dasselbe.
   - **Bereinigt (23.11.2026):** Der Rückblick schließt bei eingestellten Titeln drei Muster aus (`delistedArtefact` in
-    `src/valuation/universe.ts`, im Bericht als „ausgeschlossen“; gezählt über den Zeitraum des Rückblicks ab Oktober 2015):
+    `src/portfolio/universe.ts`, im Bericht als „ausgeschlossen“; gezählt über den Zeitraum des Rückblicks ab Oktober 2015):
     Schuld- und Vorzugstitel (22 von 2.440; Namen wie „JR SUB NT“, Kürzel „-PB“, ein Kurs über Jahre in einem Band von 20 % um
     20 bis 30 USD), Umbenennungen mit weiterlaufenden Abschlüssen (37) und Kursfehler (88: bereinigter Kurs springt auf mehr als das
     Neunfache, meist ein nicht angepasster Reverse Split; Sprung oder Absturz nur im bereinigten, nicht im rohen Kurs; roher und

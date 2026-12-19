@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { FINANCIAL_STAND_INS } from "../../calc/risk.ts";
 import type { RatingGap } from "../../data/db.ts";
-import { LEVELS_VERSION } from "../../judgement/factors.ts";
-import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../valuation/valuation.ts";
+import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/risk.ts";
+import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
+import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { addStocks, setWatched } from "../actions.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { stockPath } from "../origin.ts";

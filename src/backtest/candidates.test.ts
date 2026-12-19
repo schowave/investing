@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { splitBasis } from "../data/basis.ts";
 import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { RUECKFLUSSRENDITE } from "../strategies/rueckflussrendite/index.ts";
 import { monthBars, scaledYears, stockData } from "../test/backtest.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
-import { splitBasis } from "../valuation/valuation.ts";
 import type { CandidateContext } from "./candidates.ts";
 import { buildCandidates, candidateAt } from "./candidates.ts";
 import { parseEcbHistory } from "./fx.ts";

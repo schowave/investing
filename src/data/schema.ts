@@ -383,8 +383,8 @@ export const forwardLog = sqliteTable(
     priceEur: real("price_eur").notNull(),
     calcVersion: integer("calc_version").notNull(),
     /**
-     * Version der Strategie (`docs/STRATEGIE.md`), nach der das Zielportfolio entstand. Einträge aus der Zeit vor dieser Spalte
-     * tragen "1.0" (Vorbehalt in `docs/STRATEGIE-AENDERUNGEN.md`).
+     * Version der Strategie (`docs/strategien/rueckflussrendite/STRATEGIE.md`), nach der das Zielportfolio entstand. Einträge aus der Zeit vor dieser Spalte
+     * tragen "1.0" (Vorbehalt in `docs/strategien/rueckflussrendite/AENDERUNGEN.md`).
      */
     strategyVersion: text("strategy_version").notNull().default("1.0"),
   },

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FundamentalsYear, Stock } from "../data/db.ts";
 import { Database } from "../data/db.ts";
-import { computeValuation } from "../valuation/run.ts";
-import { looksImplausible } from "../valuation/valuation.ts";
+import { computeValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
+import { looksImplausible } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import { planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
 
 const ECB = `<Cube><Cube time="2026-11-19"><Cube currency="USD" rate="1.25"/><Cube currency="GBP" rate="0.8"/></Cube></Cube>`;

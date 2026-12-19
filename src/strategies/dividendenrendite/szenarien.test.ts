@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { expect } from "vitest";
-import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../calc/index.ts";
+import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
 import { DIVIDENDENRENDITE, dividendYield, trailingDividends, type YieldResult } from "./index.ts";

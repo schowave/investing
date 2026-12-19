@@ -7,9 +7,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Database, MODEL_NOTE } from "../src/data/db.ts";
-import { assessmentUpdates, parseAssessment } from "../src/valuation/assessmentFile.ts";
-import { recomputeAll } from "../src/valuation/recompute.ts";
-import { assess, inflationGapOf } from "../src/valuation/run.ts";
+import { assessmentUpdates, parseAssessment } from "../src/strategies/rueckflussrendite/valuation/assessmentFile.ts";
+import { assess, inflationGapOf } from "../src/strategies/rueckflussrendite/valuation/run.ts";
+import { recomputeAll } from "../src/sync/recompute.ts";
 
 const [dir, ...args] = process.argv.slice(2);
 if (!dir || args.length === 0) {

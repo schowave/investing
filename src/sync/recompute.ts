@@ -1,0 +1,181 @@
+// Rechnet alles neu, was aus den Daten abgeleitet gespeichert ist: Tagesstände der beobachteten Titel, das Screening
+// des Datenvorrats und die Tagesstände der Portfolios. Braucht nur die Datenbank, keinen Abruf. Bewertung, Screening und
+// Vorwärtsprotokoll sind die der Rückflussrendite; die Portfolios rechnet jedes nach seiner Strategie.
+//
+// Der Abgleich ruft es nach dem Laden der Kurse auf; der Worker stellt es beim Start ein, wenn die gespeicherten
+// Stände mit einer anderen Version der Rechnung entstanden sind (`CALC_VERSION`). So zeigt der Datenvorrat nach einem
+// Deployment nicht bis zum nächsten Abgleich die alte Rechnung.
+
+import type { Database, Portfolio, ScreeningRow } from "../data/db.ts";
+import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "../portfolio/musterportfolio.ts";
+import { loadPortfolio } from "../portfolio/portfolioRun.ts";
+import type { ScoreCache } from "../strategies/index.ts";
+import { valuationCache } from "../strategies/rueckflussrendite/index.ts";
+import { logForward } from "../strategies/rueckflussrendite/valuation/forwardLog.ts";
+import type { StockValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
+import { CALC_VERSION, computeValuation, storedBaseline, valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
+import { doubtfulNumbers } from "../strategies/rueckflussrendite/valuation/valuation.ts";
+
+/** Einstellung mit der Version der Rechnung, mit der die gespeicherten Stände entstanden sind. */
+const CALC_VERSION_KEY = "calc-version";
+export const RECOMPUTE_JOB = "recompute";
+
+export interface RecomputeReport {
+  /** Tagesstände mit Verlauf (Watchlist und gehaltene Titel). */
+  valuations: number;
+  /** Titel im Screening mit innerer Rendite. */
+  screened: number;
+  portfolios: number;
+  /** Titel, deren Bewertung scheiterte (etwa unbrauchbare gespeicherte Zahlen); der Lauf geht weiter. */
+  valuationErrors: { id: string; error: string }[];
+}
+
+/**
+ * Der Tagesstand von heute stammt aus einer älteren Rechnung. Er bleibt stehen: Wurde heute bewertet, ist er der
+ * Prüfstand, und „Bewertung prüfen“ soll die Verschiebung durch die neue Rechnung zeigen. Morgen gilt ein neuer Tag.
+ */
+function olderCalcToday(db: Database, stockId: string, date: string): boolean {
+  if (db.valuationHistory(stockId, 1)[0]?.date !== date) return false;
+  const baseline = storedBaseline(db.valuationDetailsAsOf(stockId, date));
+  return baseline !== null && baseline.calcVersion !== CALC_VERSION;
+}
+
+/** Älter als so viele Tage gilt ein Kurs im Datenvorrat als veraltet (`plausibilitaet.kursalter`, Strategie 10.3). */
+export const MAX_PRICE_AGE_DAYS = 30;
+
+/**
+ * Kurs fehlt nicht, liegt aber mehr als `MAX_PRICE_AGE_DAYS` hinter dem jüngsten Kurs derselben Börse. Gemessen an der Börse,
+ * nicht am Kalender: Lädt der Abgleich den Datenvorrat eine Weile nicht (Budget) oder ist die Datenbank eine ältere Kopie,
+ * veralten alle Kurse einer Börse gemeinsam und gelten nicht als Datenfehler.
+ */
+export function stalePrice(priceDate: string | null, newestOnExchange: string | undefined): boolean {
+  if (priceDate === null || newestOnExchange === undefined) return false;
+  return (Date.parse(newestOnExchange) - Date.parse(priceDate)) / 86_400_000 > MAX_PRICE_AGE_DAYS;
+}
+
+const exchangeOf = (stockId: string) => stockId.slice(stockId.lastIndexOf(".") + 1);
+
+/** @param date ISO-Datum der Tagesstände, z. B. 2026-11-19. */
+export function recomputeAll(db: Database, date: string): RecomputeReport {
+  const held = new Set<string>();
+  for (const portfolio of db.portfolios()) for (const id of db.holdings(portfolio.id).keys()) held.add(id);
+  const report: RecomputeReport = { valuations: 0, screened: 0, portfolios: 0, valuationErrors: [] };
+
+  // Mit Verlauf für beobachtete Titel, als Momentaufnahme für den Datenvorrat.
+  const screening: ScreeningRow[] = [];
+  const valued = new Map<string, StockValuation>();
+  for (const stock of db.stocks({ includeStockpile: true })) {
+    const tracked = stock.watched || held.has(stock.id);
+    const keep = tracked && olderCalcToday(db, stock.id, date);
+    let result: StockValuation;
+    try {
+      result = tracked && !keep ? valueStock(db, stock, date) : computeValuation(db, stock, date);
+    } catch (error) {
+      report.valuationErrors.push({ id: stock.id, error: error instanceof Error ? error.message : String(error) });
+      continue;
+    }
+    valued.set(stock.id, result);
+    const { valuation, priceDate, proposals } = result;
+    if (tracked && !keep) report.valuations++;
+    screening.push({
+      stockId: stock.id,
+      date,
+      priceDate,
+      price: valuation.price,
+      payoutLevel: valuation.inputs.payoutLevel ?? null,
+      growth: valuation.inputs.growth ?? null,
+      riskScore: valuation.riskScore,
+      innerReturn: valuation.returns?.base ?? null,
+      implausible: doubtfulNumbers(valuation, proposals) !== null,
+    });
+  }
+  // Ein Kurs, der seit Wochen nicht kommt, gehört oft zu einem umbenannten oder eingestellten Kürzel (ASGN → EFOR 2026).
+  const newest = new Map<string, string>();
+  for (const row of screening) {
+    const exchange = exchangeOf(row.stockId);
+    if (row.priceDate && row.priceDate > (newest.get(exchange) ?? "")) newest.set(exchange, row.priceDate);
+  }
+  for (const row of screening) if (stalePrice(row.priceDate, newest.get(exchangeOf(row.stockId)))) row.implausible = true;
+  db.saveScreening(screening);
+  report.screened = screening.filter((r) => r.innerReturn !== null).length;
+  try {
+    logForward(db, date, valued);
+  } catch (error) {
+    // Das Protokoll ist ein Nebenprodukt; die Tagesstände der Portfolios und die Version sollen trotzdem stehen.
+    report.valuationErrors.push({ id: "Vorwärtsprotokoll", error: error instanceof Error ? error.message : String(error) });
+  }
+
+  const cache = valuationCache(valued.values());
+  for (const portfolio of db.portfolios()) {
+    snapshotPortfolio(db, portfolio, date, cache);
+    report.portfolios++;
+  }
+
+  db.setSetting(CALC_VERSION_KEY, String(CALC_VERSION));
+  return report;
+}
+
+/** Zahl oder Liste, die ein früherer Lauf desselben Tages im Tagesstand festgehalten hat. */
+function numberOf(details: unknown, key: string): number {
+  const value = (details as Record<string, unknown> | null)?.[key];
+  return typeof value === "number" ? value : 0;
+}
+function listOf<T>(details: unknown, key: string): T[] {
+  const value = (details as Record<string, unknown> | null)?.[key];
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+/** Aufträge, die ein früherer Lauf desselben Tages schon im Tagesstand festgehalten hat. */
+function tradesOf(details: unknown): FollowedTrade[] {
+  const trades = (details as { trades?: unknown } | null)?.trades;
+  return Array.isArray(trades) ? (trades as FollowedTrade[]) : [];
+}
+
+/**
+ * Speichert den Tagesstand eines Portfolios (Ist, Ziel, Vorschläge). Ein Musterportfolio bucht vorher Splits und Dividenden
+ * seit dem letzten Tagesstand und setzt danach die Vorschläge um; der Tagesstand zeigt so, was es vor dem Handel hielt und
+ * warum es handelt. Läuft das Neurechnen mehrmals am Tag, kommen die Aufträge zu denen des Tages hinzu.
+ */
+export function snapshotPortfolio(db: Database, portfolio: Portfolio, date: string, cache: ScoreCache = new Map()): FollowedTrade[] {
+  const model = portfolio.source === "muster";
+  const previous = db.portfolioSnapshots(portfolio.id, 1)[0];
+  const sameDay = previous?.date === date ? previous.details : null;
+  // Alle Tagesstände: Stückzahlen vor jedem Ereignis und die gebuchten Schlüssel (ein zweiter Lauf am selben Tag sieht die des ersten).
+  const actions = model ? settleCorporateActions(db, portfolio, bookingStates(db.portfolioSnapshots(portfolio.id, 100_000)), date) : null;
+  const current = actions && (actions.dividendsEur > 0 || actions.splits.length > 0) ? db.portfolio(portfolio.id)! : portfolio;
+  const { strategy, choice, view } = loadPortfolio(db, current, date, cache);
+  const trades = followProposals(db, current, view);
+  db.savePortfolioSnapshot(portfolio.id, date, view.totalEur, {
+    strategy: strategy.id,
+    strategyVersion: strategy.version,
+    profile: choice.profile.key,
+    cashEur: current.cashEur,
+    targetCashWeight: view.targetCashWeight,
+    rows: view.rows,
+    ...(model && actions
+      ? {
+          trades: [...tradesOf(sameDay), ...trades],
+          // Buchungen eines früheren Laufs am selben Tag bleiben stehen.
+          dividendsEur: numberOf(sameDay, "dividendsEur") + actions.dividendsEur,
+          splits: [...listOf(sameDay, "splits"), ...actions.splits],
+          booked: actions.booked,
+          sharesAfter: Object.fromEntries(db.holdings(portfolio.id)),
+        }
+      : {}),
+  });
+  return trades;
+}
+
+/**
+ * Stellt das Neurechnen ein, wenn die gespeicherten Stände aus einer anderen Version der Rechnung stammen.
+ * Eine leere Datenbank hat nichts zu rechnen und bekommt nur die Version. `true`, wenn ein Lauf eingestellt wurde.
+ */
+export function enqueueRecomputeIfOutdated(db: Database): boolean {
+  if (db.setting(CALC_VERSION_KEY) === String(CALC_VERSION)) return false;
+  if (db.stocks({ includeStockpile: true }).length === 0) {
+    db.setSetting(CALC_VERSION_KEY, String(CALC_VERSION));
+    return false;
+  }
+  db.enqueueJob(RECOMPUTE_JOB, {});
+  return true;
+}

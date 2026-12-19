@@ -2,14 +2,14 @@
 // einer Zeile in `STRATEGIES` dazu (Anleitung: docs/strategien/README.md); Rangliste, Portfolios, Musterportfolios, Vergleich
 // und Rückblick finden sie dann von selbst.
 
-import type { Profile } from "../calc/index.ts";
-import { withHurdle } from "../calc/index.ts";
 import { BOND_KEY, type Database } from "../data/db.ts";
+import type { Profile } from "../portfolio/target.ts";
+import { withHurdle } from "../portfolio/target.ts";
 import { DIVIDENDENRENDITE } from "./dividendenrendite/index.ts";
 import { RUECKFLUSSRENDITE } from "./rueckflussrendite/index.ts";
 import type { Strategy, StrategyProfile } from "./strategy.ts";
 
-export type { Strategy, StrategyProfile } from "./strategy.ts";
+export type { ScoreCache, Strategy, StrategyProfile } from "./strategy.ts";
 
 export const STRATEGIES: readonly Strategy[] = [RUECKFLUSSRENDITE, DIVIDENDENRENDITE];
 

@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Database } from "../../data/db.ts";
+import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { stock } from "../../test/fixtures.ts";
-import { loadPortfolio } from "../../valuation/portfolioRun.ts";
-import { keyedValues, markdownTables, parseValue } from "../../valuation/strategyDocument.ts";
+import { keyedValues, markdownTables, parseValue } from "../document.ts";
 import { strategyRanking } from "../ranking.ts";
 import { DIVIDENDENRENDITE, dividendYield, PROFILE_TOP10, RULES, trailingDividends } from "./index.ts";
 

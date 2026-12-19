@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
-import { LEVELS_VERSION } from "../judgement/factors.ts";
+import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { stock } from "../test/fixtures.ts";
 
 // redirect() beendet eine Server Action in Next.js mit einer Ausnahme; hier ebenso, mit dem Ziel als Text.
@@ -16,7 +16,7 @@ let db: Database;
 vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-19" }));
 // Jev und die Recherche laufen nicht wirklich; der Test entscheidet, ob die Einstufung gelingt.
 const judgeStock = vi.fn();
-vi.mock("../judgement/judge.ts", () => ({ judgeStock: (...args: unknown[]) => judgeStock(...args) }));
+vi.mock("../strategies/rueckflussrendite/judgement/judge.ts", () => ({ judgeStock: (...args: unknown[]) => judgeStock(...args) }));
 
 const {
   addStocks,

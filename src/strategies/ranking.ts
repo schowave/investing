@@ -1,8 +1,8 @@
 // Rangliste einer Strategie ohne eigene Seite: die Watchlist nach der Kennzahl der Strategie und das Gewicht, das ein leeres
 // Portfolio mit ihrem ersten Profil jedem Titel gäbe. Die Rückflussrendite hat ihre eigene Rangliste (valuation/ranking.ts).
 
-import { targetPortfolio } from "../calc/index.ts";
 import type { Database, Stock } from "../data/db.ts";
+import { targetPortfolio } from "../portfolio/target.ts";
 import { dailyProfile } from "./index.ts";
 import type { StockScore, Strategy } from "./strategy.ts";
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { EXCLUSION_SCORE, PROFILE_FOCUSED, positionLimit } from "../calc/index.ts";
 import { BOND_KEY } from "../data/db.ts";
+import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
 import { strategyById } from "../strategies/index.ts";
+import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
+import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
+import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
-import { needsReview } from "../valuation/review.ts";
-import { priceToEarnings } from "../valuation/valuation.ts";
 import { startSync, unwatchStocks } from "./actions.ts";
 import { amount, isoDate, percent } from "./format.ts";
 import { stockPath } from "./origin.ts";

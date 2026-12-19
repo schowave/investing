@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio, wikifolioCredentials } from "../../../data/wikifolio.ts";
+import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
+import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, strategyOf } from "../../../strategies/index.ts";
-import { compareStrategies, lazyValuations, loadPortfolio } from "../../../valuation/portfolioRun.ts";
-import type { Share } from "../../../valuation/portfolioView.ts";
 import {
   deletePortfolio,
   saveHoldings,
@@ -91,7 +91,7 @@ export default async function PortfolioPage(props: {
   const own = strategyOf(portfolio);
   const wanted = choiceByKey(query.vorschau);
   const preview = wanted && choiceKey(wanted) !== choiceKey(own) ? wanted : null;
-  const valued = lazyValuations(db, today());
+  const valued = new Map();
   const { strategy, choice, profile, holdings, stocks, view, doubtful } = loadPortfolio(db, portfolio, today(), valued, preview ?? own);
   const comparison = compareStrategies(db, portfolio, today(), allChoices(), valued);
   const metricTitle = strategy.metricLabel[0]!.toUpperCase() + strategy.metricLabel.slice(1);

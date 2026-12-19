@@ -2,6 +2,7 @@
 // Die Werte sind um Aktiensplits bereinigt; Beträge kommen als Zeichenketten.
 
 import { z } from "zod";
+import { MINOR_UNIT } from "./currency.ts";
 import type { FundamentalsYear, Stock } from "./db.ts";
 import { EodhdError } from "./eodhd.ts";
 
@@ -193,13 +194,6 @@ export function foundedYearFrom(description: string | null): number | null {
   return years.length > 0 ? Math.min(...years) : null;
 }
 
-/** Notiz in einer Unterwährung: Hauptwährung und Teiler. */
-const MINOR_UNITS: Record<string, { currency: string; divisor: number }> = {
-  GBX: { currency: "GBP", divisor: 100 },
-  ILA: { currency: "ILS", divisor: 100 },
-  ZAC: { currency: "ZAR", divisor: 100 },
-};
-
 const REGION_BY_COUNTRY: Record<string, string> = {
   US: "Nordamerika",
   CA: "Nordamerika",
@@ -251,7 +245,7 @@ seats("Ozeanien", "Australia=AU;New Zealand=NZ;Papua New Guinea=PG");
  */
 export function stockFromEodhd(symbol: string, parsed: EodhdFundamentals): Stock {
   const quote = (parsed.quoteCurrency ?? parsed.reportingCurrency ?? "").toUpperCase();
-  const minor = MINOR_UNITS[quote];
+  const minor = MINOR_UNIT[quote];
   const seat = parsed.seatCountry === null ? undefined : SEATS[parsed.seatCountry];
   const country = seat?.[0] ?? parsed.country ?? "";
   return {

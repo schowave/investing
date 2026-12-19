@@ -2,9 +2,9 @@
 // Zufallsgegenprobe und den Vergleich mit dem Index. Das Ergebnis ist reines JSON und lässt sich später vergleichen.
 
 import type { Database, Stock } from "../data/db.ts";
+import { MIN_MARKET_CAP_EUR } from "../portfolio/universe.ts";
 import { strategyById } from "../strategies/index.ts";
-import { CALC_VERSION } from "../valuation/run.ts";
-import { MIN_MARKET_CAP_EUR } from "../valuation/universe.ts";
+import { CALC_VERSION } from "../strategies/rueckflussrendite/valuation/run.ts";
 import type { PriceSeries } from "./benchmark.ts";
 import { closeAtOrBefore } from "./benchmark.ts";
 import { monthEnd, monthRange, shiftMonth } from "./calendar.ts";
