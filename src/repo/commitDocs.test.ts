@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { type CommitInput, commitProblems, isStrategyCode, isToolCode, NO_EFFECT_TRAILER, newVersionFromDiff } from "./commitDocs.ts";
+import {
+  type CommitInput,
+  commitProblems,
+  isStrategyCode,
+  isToolCode,
+  NO_EFFECT_TRAILER,
+  newVersionFromDiff,
+  ownStrategyOf,
+  strategyVersionsFromDiff,
+} from "./commitDocs.ts";
 
 const m = (path: string) => ({ path, status: "M" });
 const a = (path: string) => ({ path, status: "A" });
@@ -93,5 +102,63 @@ describe("newVersionFromDiff", () => {
     expect(newVersionFromDiff('-export const STRATEGY_VERSION = "1.0";\n+export const STRATEGY_VERSION = "1.1";\n')).toBe("1.1");
     expect(newVersionFromDiff("+export const CALC_VERSION = 10;\n")).toBeNull();
     expect(newVersionFromDiff("")).toBeNull();
+  });
+});
+
+describe("weitere Strategien in eigenen Ordnern", () => {
+  const code = "src/strategies/dividendenrendite/index.ts";
+  const doc = "docs/strategien/dividendenrendite/STRATEGIE.md";
+  const log = "docs/strategien/dividendenrendite/AENDERUNGEN.md";
+  const imprint = (v: string) => `src/strategies/dividendenrendite/imprints/strategie-${v}.json`;
+
+  it("ordnet Pfade ihrer Strategie zu; Tests, Abdrücke, gemeinsame Dateien und die Rückflussrendite nicht", () => {
+    expect(ownStrategyOf(code)).toBe("dividendenrendite");
+    expect(ownStrategyOf("src/strategies/momentum/rules/score.ts")).toBe("momentum");
+    for (const path of [
+      "src/strategies/dividendenrendite/index.test.ts",
+      imprint("1.1"),
+      "src/strategies/index.ts",
+      "src/strategies/rueckflussrendite/index.ts",
+    ])
+      expect(ownStrategyOf(path), path).toBeNull();
+    expect(isStrategyCode("src/strategies/rueckflussrendite/index.ts")).toBe(true);
+  });
+
+  it("verlangt bei Regel-Code das eigene Dokument, nicht STRATEGIE.md der Rückflussrendite", () => {
+    expect(commit({ files: [m(code)] })[0]).toContain(doc);
+    expect(commit({ files: [m(code), m("docs/STRATEGIE.md")] })).toHaveLength(1);
+    expect(commit({ files: [m(code), m(doc)] })).toEqual([]);
+    expect(commit({ files: [m(code)], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
+  });
+
+  it("verlangt bei neuer VERSION Dokument, Protokoll, den neuen Abdruck und die Kennzahlen", () => {
+    const versions = { dividendenrendite: "1.2" };
+    const problems = commit({ files: [m(code), m(doc)], strategyVersions: versions }).join(" ");
+    expect(problems).toContain(log);
+    expect(problems).toContain(imprint("1.2"));
+    expect(problems).toContain("Kennzahlen");
+    expect(
+      commit({ files: [m(code), m(doc), m(log), a(imprint("1.2"))], strategyVersions: versions, message: `Neu\n\n${FIGURES}\n` }),
+    ).toEqual([]);
+  });
+
+  it("lehnt gelöschte Abdrücke ab und verlangt bei neu geschriebenem Abdruck eine neue Version oder die Kennzeichnung", () => {
+    expect(commit({ files: [d(imprint("1.0"))] })[0]).toContain("gelöscht");
+    expect(commit({ files: [m(imprint("1.1"))] })[0]).toContain("ohne dass die Version steigt");
+    expect(commit({ files: [m(imprint("1.1"))], message: `Umbau\n\n${NO_EFFECT_TRAILER}\n` })).toEqual([]);
+  });
+
+  it("liest neue Versionen je Strategie aus dem Diff, die Rückflussrendite nicht", () => {
+    const diff = [
+      "diff --git a/src/strategies/dividendenrendite/index.ts b/src/strategies/dividendenrendite/index.ts",
+      '-export const VERSION = "1.1";',
+      '+export const VERSION = "1.2";',
+      "diff --git a/src/strategies/momentum/index.ts b/src/strategies/momentum/index.ts",
+      "+// nur ein Kommentar",
+      "diff --git a/src/strategies/rueckflussrendite/index.ts b/src/strategies/rueckflussrendite/index.ts",
+      '+export const VERSION = "9.9";',
+    ].join("\n");
+    expect(strategyVersionsFromDiff(diff)).toEqual({ dividendenrendite: "1.2" });
+    expect(strategyVersionsFromDiff("")).toEqual({});
   });
 });

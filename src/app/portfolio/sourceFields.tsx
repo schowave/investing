@@ -1,12 +1,15 @@
-// Felder für die Art eines Portfolios: von Hand, Depot bei der comdirect (mit einem der bekannten Depots) oder eigenes
-// Wikifolio (mit Symbol). Beim Anlegen und auf der Seite des Portfolios dieselben Felder.
+// Felder für die Art eines Portfolios: von Hand, Depot bei der comdirect (mit einem der bekannten Depots), eigenes Wikifolio
+// (mit Symbol) oder Musterportfolio (mit Startkapital, nur beim Anlegen). Beim Anlegen und auf der Seite des Portfolios dieselben
+// Felder.
 
-import type { PortfolioSource } from "../../data/db.ts";
+import { PORTFOLIO_SOURCES, type PortfolioSource } from "../../data/db.ts";
+import { DEFAULT_START_EUR } from "../../valuation/musterportfolio.ts";
 
 export const SOURCE_LABELS: Record<PortfolioSource, string> = {
   comdirect: "Depot bei der comdirect",
   wikifolio: "Eigenes Wikifolio",
   hand: "Von Hand",
+  muster: "Musterportfolio",
 };
 
 export function SourceFields(props: {
@@ -14,14 +17,16 @@ export function SourceFields(props: {
   depots: readonly { id: string; displayId: string }[];
   depotId: string | null;
   wikifolio: string | null;
+  /** Feld für das Startkapital eines Musterportfolios (nur beim Anlegen). */
+  withStart?: boolean;
 }) {
-  const { source, depots, depotId, wikifolio } = props;
+  const { source, depots, depotId, wikifolio, withStart = false } = props;
   return (
     <div className="source-fields">
       <label>
         <span className="meta">Art</span>
         <select name="art" defaultValue={source}>
-          {(["comdirect", "wikifolio", "hand"] as const).map((key) => (
+          {PORTFOLIO_SOURCES.filter((key) => withStart || key !== "muster" || source === "muster").map((key) => (
             <option key={key} value={key}>
               {SOURCE_LABELS[key]}
             </option>
@@ -43,6 +48,23 @@ export function SourceFields(props: {
         <span className="meta">Symbol, nur Wikifolio</span>
         <input type="text" name="wikifolio" placeholder="z. B. WF0SHYSEL" autoComplete="off" defaultValue={wikifolio ?? ""} />
       </label>
+      {withStart && (
+        <label>
+          <span className="meta">Startkapital, nur Musterportfolio</span>
+          <span className="field">
+            <input
+              type="number"
+              name="start"
+              min={1}
+              step="any"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={String(DEFAULT_START_EUR)}
+            />
+            <span className="unit">€</span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }

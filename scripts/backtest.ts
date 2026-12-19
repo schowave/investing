@@ -1,10 +1,12 @@
-// Rückblick auf die Strategie: was das Zielportfolio der Anwendung in den letzten Jahren gebracht hätte, und der Vergleich
-// zweier Stände, um eine Änderung an der Strategie zu prüfen (Spezifikation Abschnitt 8.1, Ergebnisse in Strategie 8).
+// Rückblick auf eine Strategie: was das Zielportfolio der Anwendung in den letzten Jahren gebracht hätte, und der Vergleich
+// zweier Stände, um eine Änderung an der Strategie zu prüfen oder zwei Strategien nebeneinanderzustellen (Spezifikation
+// Abschnitt 8.1, Ergebnisse in Strategie 8).
 //
 // Aufruf: pnpm run backtest [Optionen]
 //           --name <name>        Name des Laufs und der Datei (Standard: lauf), liegt neben der Datenbank in backtest/
 //           --start JJJJ-MM      erster Stichtag (Standard: 2016-10)
-//           --profil fokussiert|global
+//           --strategie <id>     Strategie aus src/strategies (Standard: rueckflussrendite), z. B. dividendenrendite
+//           --profil <name>      Profil der Strategie (Standard: ihr erstes; Rückflussrendite fokussiert|global)
 //           --tausch 0.03        Tauschschwelle als Anteil (Standard: die des Profils)
 //           --jaehrlich          nur einmal im Jahr umschichten
 //           --zufall 200         Läufe der Zufallsgegenprobe (0 schaltet sie ab)
@@ -20,6 +22,8 @@
 // `pnpm run backtest --name aenderung --vergleich main`. Beide Läufe müssen im selben Checkout mit derselben Datenbank und am selben
 // Tag entstehen (die Läufe liegen in backtest/ neben der Datenbank); der Vergleich bricht ab, wenn Zeitraum oder Enddatum abweichen.
 // Schnell (ohne Zufallsgegenprobe und ohne Index): --zufall 0 --ohne-index
+// Zwei Strategien vergleichen: `pnpm run backtest --name rueckfluss`, dann
+// `pnpm run backtest --strategie dividendenrendite --name dividende --vergleich rueckfluss`.
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -34,6 +38,7 @@ import { compareResults, describeResult } from "../src/backtest/report.ts";
 import { DEFAULT_OPTIONS, runBacktest } from "../src/backtest/run.ts";
 import { parseSaved } from "../src/backtest/saved.ts";
 import { BOND_KEY, Database } from "../src/data/db.ts";
+import { STRATEGIES } from "../src/strategies/index.ts";
 
 const dbPath = process.env.INVESTING_DB ?? "data/investing.sqlite";
 const outDir = join(dirname(dbPath), "backtest");
@@ -45,7 +50,7 @@ function fail(message: string): never {
 }
 
 // Unbekannte Optionen und fehlende Werte laut ablehnen: ein Tippfehler darf keinen Lauf mit Standardwerten ergeben.
-const VALUE_FLAGS = ["name", "start", "profil", "tausch", "zufall", "fenster", "vergleich", "einstellung"];
+const VALUE_FLAGS = ["name", "start", "strategie", "profil", "tausch", "zufall", "fenster", "vergleich", "einstellung"];
 const SWITCHES = ["jaehrlich", "ohne-index", "neu-laden", "feste-zinsen"];
 if (args[0] !== "vergleich") {
   for (let i = 0; i < args.length; i++) {
@@ -91,7 +96,8 @@ const Options = z.object({
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
     .default("2016-10"),
-  profil: z.enum(["fokussiert", "global"]).default("fokussiert"),
+  strategie: z.enum(STRATEGIES.map((s) => s.id) as [string, ...string[]]).default(STRATEGIES[0]!.id),
+  profil: z.string().optional(),
   tausch: z.coerce.number().min(0).max(0.2).optional(),
   zufall: z.coerce.number().int().min(0).max(5000).default(DEFAULT_OPTIONS.randomRuns),
   fenster: z.coerce.number().int().min(12).max(120).default(DEFAULT_OPTIONS.windowMonths),
@@ -100,6 +106,7 @@ const Options = z.object({
 const parsed = Options.safeParse({
   name: value("name"),
   start: value("start"),
+  strategie: value("strategie"),
   profil: value("profil"),
   tausch: value("tausch"),
   zufall: value("zufall"),
@@ -108,6 +115,10 @@ const parsed = Options.safeParse({
 });
 if (!parsed.success) fail(`Ungültige Option: ${parsed.error.issues.map((i) => `--${String(i.path[0])}: ${i.message}`).join("; ")}`);
 const cli = parsed.data;
+const strategy = STRATEGIES.find((s) => s.id === cli.strategie)!;
+const profile = cli.profil ?? strategy.profiles[0]!.key;
+if (!strategy.profiles.some((p) => p.key === profile))
+  fail(`Unbekanntes Profil „${profile}“ für ${strategy.name}; möglich: ${strategy.profiles.map((p) => p.key).join(", ")}.`);
 
 mkdirSync(join(outDir, "cache"), { recursive: true });
 
@@ -197,7 +208,8 @@ const result = runBacktest(
     start: cli.start,
     end: latest.slice(0, 7),
     endDate: latest,
-    profile: cli.profil,
+    strategy: strategy.id,
+    profile,
     swap: cli.tausch,
     every: flag("jaehrlich") ? 4 : 1,
     randomRuns: cli.zufall,

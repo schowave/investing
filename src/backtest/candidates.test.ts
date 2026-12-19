@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
+import { RUECKFLUSSRENDITE } from "../strategies/rueckflussrendite/index.ts";
 import { monthBars, scaledYears, stockData } from "../test/backtest.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
 import { splitBasis } from "../valuation/valuation.ts";
@@ -12,6 +14,7 @@ const ctx: CandidateContext = {
   inflationGap: () => 0,
   minCapEur: 300e6,
   last: { month: "2026-11", date: "2026-11-20" },
+  strategy: RUECKFLUSSRENDITE,
 };
 
 describe("candidateAt", () => {
@@ -222,5 +225,36 @@ describe("buildCandidates", () => {
     expect(set.byMonth.get(MONTH)!.map((c) => c.id)).toEqual(["A.US"]);
     expect(set.skipped.marktwert).toBe(1);
     expect([...set.bars.keys()]).toEqual(["A.US"]);
+  });
+});
+
+describe("candidateAt mit der Dividendenrendite", () => {
+  const dividend = { ...ctx, strategy: DIVIDENDENRENDITE };
+  const pay = (date: string, value: number, period = "Quarterly") => ({ date, value, currency: "EUR", period });
+
+  it("teilt die Dividenden der zwölf Monate bis zum Stichtag durch den Kurs; spätere Zahlungen kannte damals niemand", () => {
+    const data = stockData("D.XETRA", [MONTH], {
+      dividends: [pay("2025-09-15", 5), pay("2026-01-15", 0.5), pay("2026-04-15", 0.5), pay("2026-07-15", 0.5), pay("2026-11-05", 0.5)],
+    });
+    const result = candidateAt(data, MONTH, dividend);
+    if (!("candidate" in result)) throw new Error(`übersprungen: ${result.skipped}`);
+    expect(result.candidate.innerReturn).toBeCloseTo(1.5 / 40);
+    expect(result.candidate.riskScore).toBe(0);
+  });
+
+  it("rechnet den Kurs auf die heutige Aktienzahl um, passend zu den Dividenden in heutiger Fassung", () => {
+    // Ein kleiner Split, den die Prüfung auf bereinigte Abschlüsse nicht betrifft (große prüft sie für alle Strategien gleich).
+    const data = stockData("D.XETRA", [MONTH], { dividends: [pay("2026-06-15", 1)], splits: [{ date: "2026-11-10", ratio: 1.1 }] });
+    const result = candidateAt(data, MONTH, dividend);
+    if (!("candidate" in result)) throw new Error(`übersprungen: ${result.skipped}`);
+    expect(result.candidate.innerReturn).toBeCloseTo(1.1 / 40);
+  });
+
+  it("übergeht Titel ohne geladene Dividenden, mit Dividende nur in fremder Währung und mit Rendite über der Obergrenze", () => {
+    expect(candidateAt(stockData("D.XETRA", [MONTH]), MONTH, dividend)).toEqual({ skipped: "unplausibel" });
+    const foreign = stockData("D.XETRA", [MONTH], { dividends: [{ ...pay("2026-06-15", 1), currency: "USD" }] });
+    expect(candidateAt(foreign, MONTH, dividend)).toEqual({ skipped: "unplausibel" });
+    const extreme = stockData("D.XETRA", [MONTH], { dividends: [pay("2026-06-15", 10)] });
+    expect(candidateAt(extreme, MONTH, dividend)).toEqual({ skipped: "unplausibel" });
   });
 });

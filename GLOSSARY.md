@@ -9,7 +9,7 @@ Eine eigenständige Methode, die aus dem gemeinsamen Datenstamm eine eigene Rang
 _Avoid_: Sicht, Modell, Ansatz
 
 **Musterportfolio**:
-Ein Portfolio ohne echtes Geld, das ab seinem Anlegen den Vorschlägen seiner Strategie selbsttätig folgt, damit sich Strategien im Lauf nebeneinander zeigen.
+Ein Portfolio ohne echtes Geld, das ab seinem Anlegen den Vorschlägen seiner Strategie selbsttätig folgt, damit sich Strategien im Lauf nebeneinander zeigen; eine der Arten des Portfolios.
 _Avoid_: Simulation, Papierdepot, Testdepot
 
 ## Aktien
@@ -46,7 +46,7 @@ Die Wikifolios des Buchautors, die nur als Referenz für Profile und Strategie d
 _Avoid_: Wikifolio (ohne Zusatz)
 
 **Art des Portfolios**:
-Woher ein Portfolio seine Ist-Positionen bezieht, gewählt beim Anlegen: _Depot bei der comdirect_ (Übernahme auf Knopfdruck), _eigenes Wikifolio_ (Abgleich, sobald Symbol und Schlüssel da sind) oder _von Hand_.
+Woher ein Portfolio seine Ist-Positionen bezieht, gewählt beim Anlegen: _Depot bei der comdirect_ (Übernahme auf Knopfdruck), _eigenes Wikifolio_ (Abgleich, sobald Symbol und Schlüssel da sind), _von Hand_ oder _Musterportfolio_ (folgt den Vorschlägen selbst).
 _Avoid_: Bestandsquelle, Typ
 
 **Profil**:

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Database, Stock } from "../../../data/db.ts";
-import { trailingDividends } from "../../../strategies/dividendenrendite.ts";
+import { trailingDividends } from "../../../strategies/dividendenrendite/index.ts";
 import { isoDate, percent } from "../../format.ts";
 import {
   dividendCurrency,

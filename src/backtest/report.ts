@@ -203,6 +203,7 @@ export function describeResult(r: BacktestSummary): string[] {
   const f = r.full;
   const o = (r.meta.optionen ?? {}) as Record<string, unknown>;
   const setting = [
+    typeof o.strategy === "string" ? `Strategie ${o.strategy}` : null,
     o.profile ? `Profil ${o.profile}` : null,
     typeof o.swap === "number" ? `Tauschschwelle ${plain(o.swap)}` : null,
     typeof o.hurdle === "number" ? `Hürde ${o.ratesHistory ? "im Mittel " : ""}${plain(o.hurdle, 1)}` : null,
@@ -300,7 +301,10 @@ function comparability(a: BacktestSummary, b: BacktestSummary): { abort: string 
       notes: [],
     };
   const notes: string[] = [];
-  const environment = ["cost", "cashRate", "hurdle", "ratesHistory", "minCapEur", "delistLoss", "randomRuns"].filter(differs);
+  // Zwei Strategien, von denen nur eine eine Hürde kennt, unterscheiden sich darin zwangsläufig.
+  const environment = ["cost", "cashRate", "hurdle", "ratesHistory", "minCapEur", "delistLoss", "randomRuns"]
+    .filter(differs)
+    .filter((key) => key !== "hurdle" || !differs("strategy"));
   if (environment.length > 0)
     notes.push(
       `ACHTUNG: Einstellungen unterscheiden sich (${environment.join(", ")}); ein Teil des Unterschieds kommt nicht von der Änderung.`,
@@ -312,7 +316,7 @@ function comparability(a: BacktestSummary, b: BacktestSummary): { abort: string 
     notes.push(
       `ACHTUNG: In ${unrated.map((r) => `„${r.name}“`).join(" und ")} fehlen Bargeldzins oder Fensterlänge; die Güte rechnet dann mit 0 % und 36 Monaten.`,
     );
-  const changed = ["profile", "swap", "every"].filter(differs);
+  const changed = ["strategy", "profile", "swap", "every"].filter(differs);
   if (changed.length > 0)
     notes.push(
       `Geänderte Strategieoptionen: ${changed.map((k) => `${k} ${JSON.stringify(oa[k] ?? null)} → ${JSON.stringify(ob[k] ?? null)}`).join(", ")}.`,

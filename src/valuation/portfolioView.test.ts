@@ -169,6 +169,8 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
       wikifolio: null,
       syncedAt: null,
       selection: "watchlist",
+      startEur: null,
+      startedOn: null,
     });
     expect([...db.holdings(id)]).toEqual([["IMB.LSE", 100]]);
     db.deletePortfolio(id);

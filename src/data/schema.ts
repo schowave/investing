@@ -118,12 +118,15 @@ export const valuations = sqliteTable(
 export const portfolios = sqliteTable("portfolios", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
-  /** Strategie des Portfolios (`STRATEGY_IDS` in db.ts). */
+  /** Kennung der Strategie des Portfolios (`STRATEGIES` in src/strategies). */
   strategy: text("strategy").notNull().default("rueckflussrendite"),
   profile: text("profile").notNull(),
   cashEur: real("cash_eur").notNull().default(0),
   otherEur: real("other_eur").notNull().default(0),
-  /** Art des Portfolios: "hand" (Bestand von Hand), "comdirect" (Depot bei der comdirect) oder "wikifolio" (eigenes Wikifolio). */
+  /**
+   * Art des Portfolios: "hand" (Bestand von Hand), "comdirect" (Depot bei der comdirect), "wikifolio" (eigenes Wikifolio) oder
+   * "muster" (Musterportfolio, folgt den Vorschlägen selbst; `PORTFOLIO_SOURCES` in db.ts).
+   */
   source: text("source").notNull().default("hand"),
   /** Depot bei der comdirect (`depotId` der Bank), aus dem der Bestand übernommen wird; `null`, solange keines gewählt ist. */
   comdirectDepotId: text("comdirect_depot_id"),
@@ -131,6 +134,9 @@ export const portfolios = sqliteTable("portfolios", {
   wikifolio: text("wikifolio"),
   /** Zeitpunkt des letzten erfolgreichen Abgleichs mit wikifolio (ISO). */
   syncedAt: text("synced_at"),
+  /** Musterportfolio: Startkapital in Euro und Tag des Starts; bei anderen Arten `null`. */
+  startEur: real("start_eur"),
+  startedOn: text("started_on"),
   /** Kandidaten des Zielportfolios: "watchlist" (Strategie 7.1) oder "bestand" (nur gehaltene Titel, z. B. ein Wikifolio). */
   selection: text("selection").notNull().default("watchlist"),
 });

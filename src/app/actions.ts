@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { PORTFOLIO_SOURCES } from "../data/db.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { judgeStock } from "../judgement/judge.ts";
-import { STRATEGIES } from "../strategies/index.ts";
+import { allChoices, choiceByKey, choiceLabel, STRATEGIES } from "../strategies/index.ts";
+import { DEFAULT_START_EUR } from "../valuation/musterportfolio.ts";
+import { lazyValuations } from "../valuation/portfolioRun.ts";
+import { snapshotPortfolio } from "../valuation/recompute.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../valuation/run.ts";
 import { INPUT_KEYS, parseManualInput } from "../valuation/valuation.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
@@ -73,15 +77,12 @@ const PortfolioForm = z.object({ name: z.string().trim().min(1) });
 function strategyChoice(value: FormDataEntryValue | null) {
   if (value === null) return { strategy: STRATEGIES[0]!.id, profile: STRATEGIES[0]!.profiles[0]!.key };
   const parsed = z.string().max(64).safeParse(value);
-  if (!parsed.success) return null;
-  const [id, key] = parsed.data.split(":");
-  const strategy = STRATEGIES.find((s) => s.id === id);
-  const profile = strategy?.profiles.find((p) => p.key === key);
-  return strategy && profile ? { strategy: strategy.id, profile: profile.key } : null;
+  const choice = parsed.success ? choiceByKey(parsed.data) : null;
+  return choice ? { strategy: choice.strategy.id, profile: choice.profile.key } : null;
 }
 /** Art eines Portfolios mit seiner Verbindung: Depot bei der comdirect (leer: beim ersten Abruf wählen), Symbol des Wikifolios. */
 const SourceForm = z.object({
-  art: z.enum(["hand", "comdirect", "wikifolio"]).catch("hand"),
+  art: z.enum(PORTFOLIO_SOURCES).catch("hand"),
   depot: z.string().trim().max(64),
   wikifolio: z.union([z.literal(""), WikifolioSymbol]),
 });
@@ -144,14 +145,48 @@ export async function createPortfolio(form: FormData): Promise<void> {
   const choice = strategyChoice(form.get("strategie"));
   if (!choice) redirect(`/portfolio?fehler=${encodeURIComponent("Unbekannte Strategie.")}`);
   const { art, link } = sourceOf(form, "/portfolio");
-  const id = database().createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy);
+  let start = 0;
+  if (art === "muster") {
+    const text = field(form.get("start"));
+    const capital = text === "" ? { success: true as const, data: DEFAULT_START_EUR } : Price.safeParse(text);
+    if (!capital.success) redirect(`/portfolio?fehler=${encodeURIComponent("Startkapital: bitte einen Betrag über 0 eintragen.")}`);
+    start = capital.data;
+  }
+  const db = database();
+  const id = db.createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy, start, art === "muster" ? today() : null);
+  // Ein Musterportfolio legt sein Startkapital gleich an.
+  if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), lazyValuations(db, today()));
   redirect(`/portfolio/${id}`);
 }
 
-/** Wechselt Strategie und Profil eines Portfolios. */
+/** Legt für jedes Paar aus Strategie und Profil ohne Musterportfolio eines mit dem Standard-Startkapital an. */
+export async function createModelPortfolios(): Promise<void> {
+  const db = database();
+  const existing = new Set(
+    db
+      .portfolios()
+      .filter((p) => p.source === "muster")
+      .map((p) => `${p.strategy}:${p.profile}`),
+  );
+  // Eine Rechnung je Titel für alle neuen Musterportfolios.
+  const valued = lazyValuations(db, today());
+  for (const choice of allChoices()) {
+    if (existing.has(`${choice.strategy.id}:${choice.profile.key}`)) continue;
+    const name = `Muster ${choiceLabel(choice)}`;
+    const id = db.createPortfolio(name, choice.profile.key, "muster", {}, choice.strategy.id, DEFAULT_START_EUR, today());
+    snapshotPortfolio(db, db.portfolio(id)!, today(), valued);
+  }
+  revalidatePath("/portfolio");
+  redirect("/portfolio");
+}
+
+/** Wechselt Strategie und Profil eines Portfolios; ein Musterportfolio behält seine, sonst mischte „seit Start“ zwei Strategien. */
 export async function setPortfolioStrategy(id: number, form: FormData): Promise<void> {
   const page = `/portfolio/${id}`;
-  if (!database().portfolio(id)) redirect("/portfolio");
+  const portfolio = database().portfolio(id);
+  if (!portfolio) redirect("/portfolio");
+  if (portfolio.source === "muster")
+    redirect(`${page}?fehler=${encodeURIComponent("Ein Musterportfolio behält seine Strategie; leg für eine andere ein neues an.")}`);
   const choice = strategyChoice(form.get("strategie"));
   if (!choice) redirect(`${page}?fehler=${encodeURIComponent("Unbekannte Strategie.")}`);
   database().setPortfolioStrategy(id, choice.strategy, choice.profile);
@@ -188,6 +223,10 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   // Beim Wikifolio ist wikifolio die Quelle; von Hand geänderte Stückzahlen überschriebe der nächste Abgleich.
   if (syncsFromWikifolio(portfolio, process.env))
     redirect(`${page}?fehler=${encodeURIComponent("Der Bestand kommt aus wikifolio und lässt sich hier nicht ändern.")}`);
+  if (portfolio.source === "muster")
+    redirect(
+      `${page}?fehler=${encodeURIComponent("Ein Musterportfolio folgt den Vorschlägen selbst; sein Bestand lässt sich nicht ändern.")}`,
+    );
 
   const read = (name: string, label: string): number => {
     const text = field(form.get(name));
@@ -214,8 +253,13 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
 export async function setPortfolioSource(id: number, form: FormData): Promise<void> {
   const page = `/portfolio/${id}`;
   const db = database();
-  if (!db.portfolio(id)) redirect("/portfolio");
+  const before = db.portfolio(id);
+  if (!before) redirect("/portfolio");
   const { art, link } = sourceOf(form, page);
+  // Ein Musterportfolio entsteht nur beim Anlegen (mit Startkapital), und es bleibt eines: Sonst überschriebe sein Handel einen
+  // echten Bestand, oder ein echter Bestand liefe unter „seit Start“.
+  if ((art === "muster") !== (before.source === "muster"))
+    redirect(`${page}?fehler=${encodeURIComponent("Ein Musterportfolio wird beim Anlegen gewählt und lässt sich nicht umstellen.")}`);
   db.setPortfolioSource(id, art, link);
   revalidatePath(page);
   revalidatePath("/portfolio");

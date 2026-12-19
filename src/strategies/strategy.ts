@@ -1,9 +1,13 @@
 // Was eine Strategie der Anwendung liefert (GLOSSARY: Strategie). Aus dem gemeinsamen Datenstamm leitet jede Strategie je Titel
-// eine Kennzahl ab; mit einem ihrer Profile wird daraus das Zielportfolio (`targetPortfolio`). Vorschläge und Orderzettel
-// danach sind für alle Strategien gleich.
+// eine Kennzahl ab; mit einem ihrer Profile wird daraus das Zielportfolio (`targetPortfolio`). Vorschläge, Orderzettel,
+// Musterportfolio und Rückblick danach sind für alle Strategien gleich.
+//
+// Eine neue Strategie: Ordner `src/strategies/<kennung>/` mit `index.ts` (diese Schnittstelle, `export const VERSION`), Dokument
+// und Änderungsprotokoll unter `docs/strategien/<kennung>/`, Eintrag in `STRATEGIES` (index.ts). Anleitung:
+// `docs/strategien/README.md`.
 
 import type { Profile } from "../calc/index.ts";
-import type { Database, ProfileName, Stock, StrategyId } from "../data/db.ts";
+import type { Database, FundamentalsYear, Stock } from "../data/db.ts";
 import type { StockValuation } from "../valuation/run.ts";
 
 export interface StockScore {
@@ -13,28 +17,84 @@ export interface StockScore {
   riskScore: number;
   /** Alle Eingaben gesetzt; ohne Vollständigkeit wird ein Titel weder Kandidat noch verkauft. */
   complete: boolean;
-  /** Warum die Kennzahl nicht ernst zu nehmen ist; `null`, wenn sie es ist. */
+  /**
+   * Warum die Kennzahl nicht ernst zu nehmen ist; `null`, wenn sie es ist. Die Rangliste reiht einen zweifelhaften Titel nicht;
+   * im Portfolio wird er nur markiert („Zahlen prüfen“), die Kennzahl zählt dort weiter. Wer ihn auch dort ausschließen will,
+   * liefert `metric: null` (so die Dividendenrendite über ihrer Obergrenze).
+   */
   doubtful: string | null;
 }
 
+interface Payment {
+  date: string;
+  value: number;
+  currency: string;
+  /** Art der Zahlung laut Datenquelle („Quarterly“, „Special“ …), oft leer. */
+  period: string;
+}
+
+/**
+ * Was zu einem früheren Stichtag über einen Titel bekannt war (Rückblick, Spezifikation 8.1). Kurse sind auf die heutige
+ * Aktienzahl umgerechnet (spätere Splits herausgerechnet), passend zu Abschlüssen und Dividenden in heutiger Fassung.
+ */
+export interface PointInTime {
+  stock: Stock;
+  /** Stichtag "JJJJ-MM" und sein Kurstag. */
+  month: string;
+  date: string;
+  /** Abschlüsse bis zum letzten am Stichtag veröffentlichten Jahr. */
+  years: readonly FundamentalsYear[];
+  dividends: readonly Payment[] | null;
+  splits: readonly { date: string; ratio: number }[];
+  /** Schlusskurs des Stichtags in Kurswährung (Hauptwährung, nicht Pence). */
+  price: number;
+  /** Derselbe Kurs in Berichtswährung. */
+  reportingPrice: number;
+  /** Einheiten der Berichtswährung je Euro am Stichtag. */
+  reportingFx: number;
+  /** Inflationsabstand der Berichtswährung zum Euro. */
+  inflationGap: number;
+}
+
+/** Kennzahl zu einem Stichtag; ohne belastbare Kennzahl kein Kandidat. */
+type HistoricalScore = { metric: number; riskScore: number } | { skipped: "unplausibel" };
+
+export interface StrategyProfile {
+  key: string;
+  label: string;
+  /** Werte des Profils; die Untergrenze der Kennzahl setzt bei `hurdle` die Anleiherendite des Tages. */
+  values: Profile;
+}
+
 export interface Strategy {
-  id: StrategyId;
+  /** Kennung in Adressen, Datenbank und Ordnernamen, z. B. "dividendenrendite". */
+  id: string;
   name: string;
+  /** Ein Satz, was die Strategie auswählt; erscheint beim Wählen und Vergleichen. */
+  summary: string;
   /** Version des Strategiedokuments. */
   version: string;
-  /** Datei unter `docs/`, die die Strategie beschreibt. */
-  document: "STRATEGIE.md" | "STRATEGIE-DIVIDENDENRENDITE.md";
+  /** Dokument und Änderungsprotokoll, Pfad unter `docs/`. */
+  document: string;
+  changelog: string;
   /** Bezeichnung der Kennzahl im Satz, z. B. „innere Rendite“ oder „Dividendenrendite“. */
   metricLabel: string;
+  /** Wie die Kennzahl entsteht, als kurzer Satz über der Rangliste. */
+  metricNote: string;
+  /** Regel für Kandidaten als Satz (Portfolioseite), mit den Werten des Profils. */
+  candidateRule(profile: Profile): string;
   /** Grund im Portfolio, wenn die Kennzahl unter der Untergrenze des Profils liegt. */
   belowMinimum: string;
+  /** Die Untergrenze der Kennzahl folgt der Anleiherendite (Hürde, `withHurdle`); sonst gilt der Wert des Profils. */
+  hurdle: boolean;
   /** Profile der Strategie; das erste gilt, wenn ein Portfolio keines von ihnen nennt. */
-  profiles: readonly { key: ProfileName; label: string }[];
-  /** Profil mit den Werten des Tages (etwa der Hürde aus der Anleiherendite). */
-  profile(db: Database, key: ProfileName): Profile;
+  profiles: readonly StrategyProfile[];
   /**
+   * Kennzahl eines Titels heute.
    * @param valued Schon gerechnete Bewertungen der Rückflussrendite; der Abgleich reicht sie weiter, damit sie nicht je
    *   Portfolio neu gerechnet werden. Andere Strategien brauchen sie nicht.
    */
   score(db: Database, stock: Stock, date: string, valued?: ReadonlyMap<string, StockValuation>): StockScore;
+  /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */
+  scoreAt(input: PointInTime): HistoricalScore;
 }

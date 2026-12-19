@@ -54,8 +54,8 @@ description = "Unit-Tests mit Abdeckung; bricht unter den Schwellen in vitest.co
 run = "pnpm exec vitest run --coverage"
 
 [tasks."strategy:imprint"]
-description = "Abdruck der Strategie (src/valuation/imprints) neu schreiben: bei neuer STRATEGY_VERSION oder bewusst ohne Wirkung"
-run = "STRATEGY_IMPRINT=schreiben pnpm exec vitest run src/valuation/strategyImprint.test.ts"
+description = "Abdrücke der Strategien neu schreiben (src/valuation/imprints, src/strategies/<id>/imprints): bei neuer Version oder bewusst ohne Wirkung"
+run = "STRATEGY_IMPRINT=schreiben pnpm exec vitest run src/valuation/strategyImprint.test.ts src/strategies/index.test.ts && pnpm exec biome format --write src/valuation/imprints src/strategies/*/imprints"
 
 [tasks.knip]
 description = "Ungenutzte Dateien, Exporte und Abhängigkeiten (knip)"

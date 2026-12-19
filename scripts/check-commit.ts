@@ -2,7 +2,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { commitProblems, newVersionFromDiff } from "../src/repo/commitDocs.ts";
+import { commitProblems, newVersionFromDiff, strategyVersionsFromDiff } from "../src/repo/commitDocs.ts";
 
 const messageFile = process.argv[2];
 if (!messageFile) {
@@ -35,10 +35,11 @@ const files = git("diff", "--cached", "--name-status", "--no-renames", ...base)
     return { status: status!, path: path! };
   });
 const newVersion = newVersionFromDiff(git("diff", "--cached", "-U0", ...base, "--", "src/valuation/run.ts"));
+const strategyVersions = strategyVersionsFromDiff(git("diff", "--cached", "-U0", ...base, "--", "src/strategies/*/index.ts"));
 const commentChar = tryGit("config", "core.commentChar") || "#";
 const merge = existsSync(git("rev-parse", "--git-path", "MERGE_HEAD"));
 
-const problems = commitProblems({ files, message, newVersion, commentChar, merge });
+const problems = commitProblems({ files, message, newVersion, strategyVersions, commentChar, merge });
 if (problems.length > 0) {
   console.error("Commit abgelehnt (Strategie und Spezifikation, siehe AGENTS.md):");
   for (const problem of problems) console.error(`- ${problem}`);

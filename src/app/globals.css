@@ -576,6 +576,10 @@ table.plain td.num {
   background: var(--pill-positive-bg);
   color: var(--pill-positive-ink);
 }
+/* Vorschau einer anderen Strategie auf der Portfolioseite: Text links, Knöpfe rechts daneben. */
+.notice.row span {
+  flex: 1 1 320px;
+}
 .notice.error {
   background: var(--pill-negative-bg);
   color: var(--pill-negative-ink);
@@ -967,6 +971,10 @@ tr.group th {
 }
 .tabs a:hover {
   color: var(--text);
+}
+/* Vergleich der Strategien: die gezeigte Strategie hervorheben. */
+tr.current td:first-child a {
+  font-weight: 600;
 }
 .tabs a[aria-current="page"] {
   color: var(--text);

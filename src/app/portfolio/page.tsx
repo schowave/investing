@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { strategyOf } from "../../strategies/index.ts";
-import { loadPortfolio } from "../../valuation/portfolioRun.ts";
-import { createPortfolio } from "../actions.ts";
-import { amount } from "../format.ts";
+import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
+import { DEFAULT_START_EUR } from "../../valuation/musterportfolio.ts";
+import { lazyValuations, loadPortfolio } from "../../valuation/portfolioRun.ts";
+import { createModelPortfolios, createPortfolio } from "../actions.ts";
+import { amount, isoDate, percent } from "../format.ts";
 import { database, today } from "../server.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 import { StrategySelect } from "./strategySelect.tsx";
@@ -12,7 +13,18 @@ export const dynamic = "force-dynamic";
 export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
   const { fehler } = await props.searchParams;
   const db = database();
-  const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today()) }));
+  const valued = lazyValuations(db, today());
+  const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
+  const models = portfolios.filter((p) => p.portfolio.source === "muster");
+  const missingModels = allChoices().filter(
+    (choice) =>
+      !models.some(
+        ({ portfolio }) => portfolio.strategy === choice.strategy.id && strategyOf(portfolio).profile.key === choice.profile.key,
+      ),
+  );
+  /** Entwicklung eines Musterportfolios seit seinem Start; `null` ohne Start. */
+  const sinceStart = (portfolio: (typeof portfolios)[number]["portfolio"], totalEur: number) =>
+    portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, change: totalEur / portfolio.startEur - 1 } : null;
 
   return (
     <>
@@ -22,7 +34,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
           <p className="finding">
             {portfolios.length === 0
               ? "Noch kein Portfolio angelegt. Ein Portfolio stellt deinen Bestand dem Zielportfolio der Strategie gegenüber."
-              : "Jedes Portfolio stellt deinen Bestand dem Zielportfolio seines Profils gegenüber."}
+              : "Jedes Portfolio stellt seinen Bestand dem Zielportfolio seiner Strategie gegenüber; Musterportfolios folgen den Vorschlägen selbst."}
           </p>
         </div>
       </div>
@@ -40,10 +52,11 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                   <th className="num">Wert</th>
                   <th className="num">Positionen</th>
                   <th className="num">Vorschläge</th>
+                  <th className="num">seit Start</th>
                 </tr>
               </thead>
               <tbody>
-                {portfolios.map(({ portfolio, strategy, holdings, view }) => {
+                {portfolios.map(({ portfolio, holdings, view }) => {
                   const actions = view.rows.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
                   return (
                     <tr key={portfolio.id}>
@@ -53,12 +66,23 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                         </Link>
                       </td>
                       <td>{SOURCE_LABELS[portfolio.source]}</td>
-                      <td>
-                        {strategy.name} · {strategyOf(portfolio).profile.label}
-                      </td>
+                      <td>{choiceLabel(strategyOf(portfolio))}</td>
                       <td className="num">{amount(view.totalEur, 0)} €</td>
                       <td className="num">{holdings.size}</td>
                       <td className="num">{actions === 0 ? <span className="meta">keine</span> : actions}</td>
+                      <td className="num">
+                        {(() => {
+                          const start = portfolio.source === "muster" ? sinceStart(portfolio, view.totalEur) : null;
+                          return start ? (
+                            <>
+                              {Math.abs(start.change) < 0.0005 ? percent(0) : `${start.change > 0 ? "+" : ""}${percent(start.change)}`}
+                              <small>seit {isoDate(start.date)}</small>
+                            </>
+                          ) : (
+                            <span className="meta">–</span>
+                          );
+                        })()}
+                      </td>
                     </tr>
                   );
                 })}
@@ -72,17 +96,37 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
         <div className="card-head">
           <h2>Neues Portfolio</h2>
           <span className="meta">
-            Rückflussrendite fokussiert: wenige große Positionen · global: viele kleine mit Grenzen je Branche und Region · Höchste
-            Dividendenrendite: die zehn Titel mit der höchsten Dividendenrendite, gleich gewichtet
+            {STRATEGIES.map((s) => `${s.name}: ${s.summary}`).join(" · ")}. Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen
+            selbst.
           </span>
         </div>
         <form className="card-body row" action={createPortfolio}>
           <input className="wide" type="text" name="name" placeholder="Name, z. B. Depot" aria-label="Name" autoComplete="off" required />
-          <StrategySelect value="rueckflussrendite:fokussiert" />
-          <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} />
+          <StrategySelect value={choiceKey(allChoices()[0]!)} />
+          <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} withStart />
           <button type="submit">Anlegen</button>
         </form>
       </section>
+
+      {missingModels.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Strategien im Lauf vergleichen</h2>
+          </div>
+          <form className="card-body stack" action={createModelPortfolios}>
+            <p className="hint">
+              Je ein Musterportfolio mit {amount(DEFAULT_START_EUR, 0)} € Startkapital für {missingModels.map(choiceLabel).join(", ")}. Es
+              kauft gleich das Zielportfolio und setzt danach mit jedem Abgleich die Vorschläge um, ohne Kosten; „seit Start“ zeigt dann,
+              wie sich die Strategien nebeneinander schlagen.
+            </p>
+            <div>
+              <button className="quiet" type="submit">
+                {missingModels.length === 1 ? "Musterportfolio anlegen" : `${missingModels.length} Musterportfolios anlegen`}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
     </>
   );
 }

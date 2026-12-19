@@ -29,6 +29,8 @@ interface PortfolioRow {
   shares: number;
   /** Wert in Euro; `null`, wenn gehalten, aber ohne Kurs. */
   valueEur: number | null;
+  /** Kurs je Aktie in Euro; `null` ohne Kurs oder Wechselkurs. */
+  priceEur: number | null;
   heldWeight: number;
   targetWeight: number;
   /** "bewerten": gehalten, aber unvollständig bewertet; ohne Urteil gibt es keinen Verkaufsvorschlag. */
@@ -158,6 +160,7 @@ export function buildPortfolioView(
         id: item.id,
         shares: item.shares,
         valueEur: item.shares > 0 && item.priceEur === null ? null : value(item),
+        priceEur: item.priceEur,
         heldWeight: weight(item),
         targetWeight: targetWeight.get(item.id) ?? 0,
         action: needsRating ? "bewerten" : (suggested?.action ?? (inTarget ? "halten" : null)),

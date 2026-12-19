@@ -70,26 +70,23 @@ export interface Price {
 /** Schlüssel der Anleiherendite in den Bezugsgrößen. */
 export const BOND_KEY = "bond:EUR10Y";
 
-/** Strategien der Anwendung (GLOSSARY: Strategie); `src/strategies` beschreibt sie. */
-const STRATEGY_IDS = ["rueckflussrendite", "dividendenrendite"] as const;
-export type StrategyId = (typeof STRATEGY_IDS)[number];
-
-/** Profile aller Strategien; welche zu welcher Strategie gehören, steht in `src/strategies`. */
-const PROFILE_NAMES = ["fokussiert", "global", "top10"] as const;
-export type ProfileName = (typeof PROFILE_NAMES)[number];
-
-/** Art eines Portfolios und damit Herkunft seines Bestands. */
-export type PortfolioSource = "hand" | "comdirect" | "wikifolio";
+/** Art eines Portfolios und damit Herkunft seines Bestands; ein Musterportfolio folgt den Vorschlägen selbst (GLOSSARY). */
+export const PORTFOLIO_SOURCES = ["hand", "comdirect", "wikifolio", "muster"] as const;
+export type PortfolioSource = (typeof PORTFOLIO_SOURCES)[number];
 
 export interface Portfolio {
   id: number;
   name: string;
-  strategy: StrategyId;
+  /** Kennung der Strategie (`src/strategies`); eine unbekannte ergibt dort die Standardstrategie. */
+  strategy: string;
   /** Profil der Strategie; passt es nicht zu ihr, gilt ihr erstes. */
-  profile: ProfileName;
+  profile: string;
   source: PortfolioSource;
   /** Barbestand in Euro. */
   cashEur: number;
+  /** Musterportfolio: Startkapital in Euro und Tag des Starts; sonst `null`. */
+  startEur: number | null;
+  startedOn: string | null;
   /** Wert der Anlagen, die die Strategie nicht bewertet (Fonds, Anleihen, ETF), in Euro. */
   otherEur: number;
   /** Depot bei der comdirect, aus dem der Bestand übernommen wird. */
@@ -333,10 +330,12 @@ function toPortfolio(r: PortfolioRow): Portfolio {
   return {
     id: r.id,
     name: r.name,
-    strategy: STRATEGY_IDS.find((id) => id === r.strategy) ?? "rueckflussrendite",
-    profile: PROFILE_NAMES.find((name) => name === r.profile) ?? "fokussiert",
-    source: r.source === "comdirect" || r.source === "wikifolio" ? r.source : "hand",
+    strategy: r.strategy,
+    profile: r.profile,
+    source: PORTFOLIO_SOURCES.find((source) => source === r.source) ?? "hand",
     cashEur: r.cashEur,
+    startEur: r.startEur,
+    startedOn: r.startedOn,
     otherEur: r.otherEur,
     comdirectDepotId: r.comdirectDepotId,
     selection: r.selection === "bestand" ? "bestand" : "watchlist",
@@ -438,14 +437,20 @@ export class Database {
       .map((r) => ({ stock: toStock(r.stock), fiscalYears: Number(r.fiscalYears) }));
   }
 
-  /** Legt ein Portfolio an; bei der comdirect optional mit Depot, bei wikifolio optional mit Symbol. */
+  /**
+   * Legt ein Portfolio an; bei der comdirect optional mit Depot, bei wikifolio optional mit Symbol, ein Musterportfolio mit
+   * seinem Startkapital als Barbestand und dem Tag des Starts.
+   */
   createPortfolio(
     name: string,
-    profile: ProfileName,
+    profile: string,
     source: PortfolioSource = "hand",
     link: { comdirectDepotId?: string | null; wikifolio?: string | null } = {},
-    strategy: StrategyId = "rueckflussrendite",
+    strategy = "rueckflussrendite",
+    cashEur = 0,
+    startedOn: string | null = null,
   ): number {
+    const model = source === "muster";
     return this.#db
       .insert(t.portfolios)
       .values({
@@ -453,6 +458,9 @@ export class Database {
         strategy,
         profile,
         source,
+        cashEur,
+        startEur: model ? cashEur : null,
+        startedOn: model ? startedOn : null,
         comdirectDepotId: source === "comdirect" ? (link.comdirectDepotId ?? null) : null,
         wikifolio: source === "wikifolio" ? (link.wikifolio ?? null) : null,
       })
@@ -1439,7 +1447,7 @@ export class Database {
   }
 
   /** Wechselt Strategie und Profil; ab dem nächsten Lauf gilt das neue Zielportfolio, die Tagesstände davor bleiben. */
-  setPortfolioStrategy(portfolioId: number, strategy: StrategyId, profile: ProfileName): void {
+  setPortfolioStrategy(portfolioId: number, strategy: string, profile: string): void {
     this.#db.update(t.portfolios).set({ strategy, profile }).where(eq(t.portfolios.id, portfolioId)).run();
   }
 

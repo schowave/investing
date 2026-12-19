@@ -1,12 +1,14 @@
-// Kandidaten zu einem früheren Stichtag: dieselbe Rechnung wie in der Anwendung (`proposeInputs`, `evaluate`), aber nur mit
-// dem, was damals bekannt war (Abschlüsse bis zum letzten veröffentlichten Jahr, Kurs und Wechselkurs des Monatsschlusses).
+// Kandidaten zu einem früheren Stichtag: die Kennzahl der gewählten Strategie (`Strategy.scoreAt`), aber nur mit dem, was damals
+// bekannt war (Abschlüsse bis zum letzten veröffentlichten Jahr, Dividenden bis zum Stichtag, Kurs und Wechselkurs des
+// Monatsschlusses). Kurs, Splits, Wechselkurs und Marktwert prüft dieses Modul für alle Strategien gleich.
 //
-// Grenzen: Die Abschlüsse stehen in der heutigen Fassung. Der Risikowert kommt nur aus den Zahlenfaktoren (mit Ersatzabzügen),
-// ohne Urteile. Heute geführte Titel sind überrepräsentiert (Survivorship).
+// Grenzen: Die Abschlüsse stehen in der heutigen Fassung. Der Risikowert der Rückflussrendite kommt nur aus den Zahlenfaktoren
+// (mit Ersatzabzügen), ohne Urteile. Heute geführte Titel sind überrepräsentiert (Survivorship).
 
 import type { FundamentalsYear, Stock } from "../data/db.ts";
+import type { Strategy } from "../strategies/strategy.ts";
 import { delistedArtefact, fingerprint, isCommonShare } from "../valuation/universe.ts";
-import { dividendsByYear, doubtfulNumbers, evaluate, priceInReportingCurrency, proposeInputs, splitBasis } from "../valuation/valuation.ts";
+import { priceInReportingCurrency, splitBasis } from "../valuation/valuation.ts";
 import { lastKnownFiscalYear, monthEnd } from "./calendar.ts";
 import type { FxHistory } from "./fx.ts";
 import { fxPerEur } from "./fx.ts";
@@ -32,6 +34,7 @@ export interface Candidate {
   country: string;
   sector: string;
   region: string;
+  /** Kennzahl der Strategie (bei der Rückflussrendite die innere Rendite, daher der Name). */
   innerReturn: number;
   riskScore: number;
   complete: true;
@@ -50,6 +53,8 @@ export interface CandidateContext {
   minCapEur: number;
   /** Letzter Monat der Reihe und der Tag seines Kurses. */
   last: { month: string; date: string };
+  /** Strategie, deren Kennzahl die Kandidaten reiht. */
+  strategy: Strategy;
 }
 
 export function candidateAt(data: StockData, month: string, ctx: CandidateContext): { candidate: Candidate } | { skipped: SkipReason } {
@@ -69,31 +74,25 @@ export function candidateAt(data: StockData, month: string, ctx: CandidateContex
   const reportingFx = fxPerEur(ctx.fx, stock.reportingCurrency, date);
   if (quoteFx === null || reportingFx === null) return { skipped: "wechselkurs" };
   const afterSplits = data.splits.filter((s) => s.date > date && s.ratio > 0).reduce((product, s) => product * s.ratio, 1);
-  const price = priceInReportingCurrency(bar.close / stock.priceDivisor / afterSplits, quoteFx, reportingFx);
+  const quotePrice = bar.close / stock.priceDivisor / afterSplits;
+  const price = priceInReportingCurrency(quotePrice, quoteFx, reportingFx);
   if (price === null) return { skipped: "wechselkurs" };
 
   try {
-    const gap = ctx.inflationGap(stock.reportingCurrency);
-    const paid = data.dividends === null ? null : dividendsByYear(data.dividends, stock.reportingCurrency, date);
-    const proposals = proposeInputs(
+    const score = ctx.strategy.scoreAt({
       stock,
+      month,
+      date,
       years,
+      // Nur, was am Stichtag gezahlt war; angekündigte Zahlungen danach kannte damals niemand.
+      dividends: data.dividends === null ? null : data.dividends.filter((p) => p.date <= date),
+      splits: data.splits,
+      price: quotePrice,
+      reportingPrice: price,
       reportingFx,
-      Number(month.slice(0, 4)),
-      { dividendsByYear: paid, splits: data.splits },
-      gap,
-    );
-    const valuation = evaluate(
-      proposals.values,
-      {},
-      price,
-      gap,
-      proposals.details.earningsLevel,
-      proposals.details.payoutEarningsLevel ?? null,
-      proposals.standIns,
-    );
-    const base = valuation.returns?.base;
-    if (base == null || doubtfulNumbers(valuation, proposals) !== null) return { skipped: "unplausibel" };
+      inflationGap: ctx.inflationGap(stock.reportingCurrency),
+    });
+    if ("skipped" in score) return score;
     const last = years.at(-1);
     const shares = last?.shares ?? 0;
     const capEur = shares > 0 ? (shares * price) / reportingFx : 0;
@@ -105,8 +104,8 @@ export function candidateAt(data: StockData, month: string, ctx: CandidateContex
         country: stock.country,
         sector: stock.sector,
         region: stock.region,
-        innerReturn: base,
-        riskScore: valuation.riskScore,
+        innerReturn: score.metric,
+        riskScore: score.riskScore,
         complete: true,
         heldWeight: 0,
         capEur,

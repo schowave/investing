@@ -19,6 +19,7 @@ vi.mock("../judgement/judge.ts", () => ({ judgeStock: (...args: unknown[]) => ju
 const {
   addStocks,
   cancelJob,
+  createModelPortfolios,
   createPortfolio,
   deletePortfolio,
   refreshStockData,
@@ -110,6 +111,48 @@ describe("Server Actions", () => {
     await expect(saveHoldings(id, form({}))).rejects.toThrow(/gespeichert=1/);
     expect(db.holdings(id).size).toBe(0);
     await expect(saveHoldings(999, form({}))).rejects.toThrow("redirect:/portfolio");
+  });
+
+  it("legt ein Musterportfolio mit Startkapital an und lässt seinen Bestand nicht von Hand ändern", async () => {
+    const fields = { name: "Probe", strategie: "dividendenrendite:top10", art: "muster", depot: "", wikifolio: "" };
+    await expect(createPortfolio(form({ ...fields, start: "0" }))).rejects.toThrow(/fehler=Startkapital/);
+    await expect(createPortfolio(form({ ...fields, start: "viel" }))).rejects.toThrow(/fehler=Startkapital/);
+    await expect(createPortfolio(form({ ...fields, start: "5000,50" }))).rejects.toThrow("redirect:/portfolio/1");
+    // Ohne Kandidaten bleibt alles Bargeld; der Start steht trotzdem fest.
+    expect(db.portfolio(1)).toMatchObject({
+      source: "muster",
+      strategy: "dividendenrendite",
+      cashEur: 5000.5,
+      startEur: 5000.5,
+      startedOn: "2026-11-19",
+    });
+    expect(db.portfolioSnapshots(1, 5)).toHaveLength(1);
+    await expect(createPortfolio(form({ ...fields, start: "" }))).rejects.toThrow("redirect:/portfolio/2");
+    expect(db.portfolio(2)!.cashEur).toBe(100_000);
+    await expect(saveHoldings(1, form({ cash: "1" }))).rejects.toThrow(/fehler=Ein%20Musterportfolio/);
+    expect(db.portfolio(1)!.cashEur).toBe(5000.5);
+    // Strategie und Art bleiben, und kein echtes Portfolio wird nachträglich zum Musterportfolio.
+    await expect(setPortfolioStrategy(1, form({ strategie: "rueckflussrendite:global" }))).rejects.toThrow(/fehler=Ein%20Musterportfolio/);
+    const hand = { art: "hand", depot: "", wikifolio: "" };
+    await expect(setPortfolioSource(1, form(hand))).rejects.toThrow(/fehler=Ein%20Musterportfolio/);
+    const own = db.createPortfolio("Depot", "fokussiert");
+    await expect(setPortfolioSource(own, form({ ...hand, art: "muster" }))).rejects.toThrow(/fehler=Ein%20Musterportfolio/);
+    expect(db.portfolio(1)).toMatchObject({ source: "muster", strategy: "dividendenrendite" });
+    expect(db.portfolio(own)!.source).toBe("hand");
+  });
+
+  it("legt fehlende Musterportfolios für jedes Paar aus Strategie und Profil an, vorhandene nicht noch einmal", async () => {
+    db.createPortfolio("Eigenes Muster", "top10", "muster", {}, "dividendenrendite", 1);
+    await expect(createModelPortfolios()).rejects.toThrow("redirect:/portfolio");
+    const models = db.portfolios().filter((p) => p.source === "muster");
+    expect(models.map((p) => `${p.strategy}:${p.profile}`).sort()).toEqual([
+      "dividendenrendite:top10",
+      "rueckflussrendite:fokussiert",
+      "rueckflussrendite:global",
+    ]);
+    expect(models.find((p) => p.name === "Muster Rückflussrendite · global")!.cashEur).toBe(100_000);
+    await expect(createModelPortfolios()).rejects.toThrow("redirect:/portfolio");
+    expect(db.portfolios()).toHaveLength(3);
   });
 
   it("nimmt ausgewählte Titel aus der Watchlist und übergeht unbekannte", async () => {

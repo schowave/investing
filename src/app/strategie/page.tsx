@@ -9,17 +9,18 @@ import { readDocument } from "../documents.ts";
 import { isoDate, percent } from "../format.ts";
 import { renderMarkdown } from "../markdown.ts";
 import { database } from "../server.ts";
+import { StrategyTabs, strategyHref } from "../strategyRanking.tsx";
 import { DocumentBody } from "./documentBody.tsx";
 import { PrintButton } from "./printButton.tsx";
 
 export const dynamic = "force-dynamic";
 
-// Die Seite zeigt `docs/STRATEGIE.md`, die maßgebliche Beschreibung der Strategie. Eigener Text steht hier nur im Kasten mit den
-// Tageswerten, die nicht ins Dokument gehören.
+// Die Seite zeigt das maßgebliche Dokument der gewählten Strategie (`docs/STRATEGIE.md` für die Rückflussrendite). Eigener Text
+// steht hier nur im Kasten mit den Tageswerten, die nicht ins Dokument gehören.
 export default async function Strategy(props: { searchParams: Promise<{ strategie?: string }> }) {
   const strategy = strategyById((await props.searchParams).strategie);
   if (strategy.id !== "rueckflussrendite") return <OtherStrategy strategy={strategy} />;
-  const markdown = readDocument("STRATEGIE.md");
+  const markdown = readDocument(strategy.document);
   // Version und Datum stehen in der Titelzeile (auch im Druck), deshalb nicht noch einmal im Text.
   const doc = renderMarkdown(withoutHead(markdown));
   const head = strategyHead(markdown);
@@ -44,6 +45,7 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
           <PrintButton />
         </div>
       </div>
+      <StrategyTabs current={strategy} path="/strategie" />
       <section className="card card-body daily no-print" aria-label="Tageswerte">
         <h2>Tageswerte</h2>
         <p className="hint">Sie ändern sich täglich und gehören deshalb nicht ins Dokument.</p>
@@ -67,19 +69,23 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
   );
 }
 
-/** Strategien außer der Rückflussrendite: nur ihr Dokument, ohne Tageswerte und Änderungsprotokoll. */
+/** Strategien außer der Rückflussrendite: ihr Dokument mit Version und Änderungsprotokoll, ohne Tageswerte. */
 function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
-  const doc = renderMarkdown(withoutHead(readDocument(strategy.document)));
+  const markdown = readDocument(strategy.document);
+  const doc = renderMarkdown(withoutHead(markdown));
+  const head = strategyHead(markdown);
   return (
     <>
       <div className="title-row">
         <div>
           <h1>{doc.title}</h1>
+          <p className="finding">{strategy.summary[0]!.toUpperCase() + strategy.summary.slice(1)}.</p>
           <p className="meta">
             Version {strategy.version}
+            {head ? ` vom ${isoDate(head.date)}` : ""}
             <span className="no-print">
               {" · "}
-              <Link href="/strategie">Rückflussrendite</Link>
+              <Link href={strategyHref("/strategie/aenderungen", strategy)}>Änderungsprotokoll</Link>
             </span>
           </p>
         </div>
@@ -87,6 +93,7 @@ function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
           <PrintButton />
         </div>
       </div>
+      <StrategyTabs current={strategy} path="/strategie" />
       <DocumentBody doc={doc} />
     </>
   );

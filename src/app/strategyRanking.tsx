@@ -7,16 +7,17 @@ import { percent } from "./format.ts";
 import { stockPath } from "./origin.ts";
 import { database, today } from "./server.ts";
 
-/** Reiter über der Rangliste; die gewählte Strategie steht in der Adresse (`?strategie=`). */
-export function StrategyTabs({ current }: { current: Strategy }) {
+/** Adresse einer Seite für eine Strategie; die Standardstrategie ohne Parameter. */
+export function strategyHref(path: string, strategy: Strategy): string {
+  return strategy.id === STRATEGIES[0]!.id ? path : `${path}?strategie=${strategy.id}`;
+}
+
+/** Reiter je Strategie über Rangliste, Strategieseite und Änderungsprotokoll; die gewählte steht in der Adresse (`?strategie=`). */
+export function StrategyTabs({ current, path = "/" }: { current: Strategy; path?: string }) {
   return (
-    <nav className="tabs" aria-label="Strategie">
-      {STRATEGIES.map((strategy, index) => (
-        <Link
-          key={strategy.id}
-          href={index === 0 ? "/" : `/?strategie=${strategy.id}`}
-          aria-current={strategy.id === current.id ? "page" : undefined}
-        >
+    <nav className="tabs no-print" aria-label="Strategie">
+      {STRATEGIES.map((strategy) => (
+        <Link key={strategy.id} href={strategyHref(path, strategy)} aria-current={strategy.id === current.id ? "page" : undefined}>
           {strategy.name}
         </Link>
       ))}
@@ -31,7 +32,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
   const finding =
     rows.length === 0
       ? "Die Watchlist ist leer. Im Datenvorrat findest du Titel zum Aufnehmen."
-      : `${chosen.length} von ${rows.length} Titeln kämen ins Zielportfolio: die mit der höchsten ${strategy.metricLabel}, gleich gewichtet.`;
+      : `${chosen.length} von ${rows.length} Titeln kämen ins Zielportfolio: ${strategy.summary}.`;
 
   return (
     <>
@@ -45,7 +46,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
       <section className="card">
         <div className="card-head">
           <h2>Watchlist nach {strategy.metricLabel}</h2>
-          <span className="meta">Dividenden der letzten zwölf Monate in Kurswährung geteilt durch den letzten Kurs</span>
+          <span className="meta">{strategy.metricNote}</span>
         </div>
         {rows.length === 0 ? (
           <p className="empty">Noch keine Titel auf der Watchlist.</p>
@@ -71,8 +72,12 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
                       </small>
                     </td>
                     <td className="num">
-                      <span className="return">{score.metric === null ? "–" : percent(score.metric)}</span>
-                      {score.metric === null && <small>keine Dividende in Kurswährung oder kein Kurs</small>}
+                      <span className="return">{score.metric === null || score.doubtful ? "–" : percent(score.metric)}</span>
+                      {score.doubtful ? (
+                        <small className="unsure">{score.doubtful}</small>
+                      ) : (
+                        score.metric === null && <small>{strategy.metricLabel} nicht berechenbar</small>
+                      )}
                     </td>
                     <td className="num">{targetWeight > 0 ? percent(targetWeight, 0) : <span className="meta">–</span>}</td>
                   </tr>
@@ -83,7 +88,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
         )}
       </section>
       <p className="meta" style={{ marginTop: 10 }}>
-        Regeln: <Link href={`/strategie?strategie=${strategy.id}`}>{strategy.name}</Link>, Version {strategy.version}.
+        Regeln: <Link href={strategyHref("/strategie", strategy)}>{strategy.name}</Link>, Version {strategy.version}.
       </p>
     </>
   );

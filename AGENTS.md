@@ -3,9 +3,11 @@
 Bewertung und Watchlist für Dividendenaktien: Next.js-Oberfläche, Skripte für Abgleich und Import, SQLite in `data/`.
 Fachliche Grundlage: `docs/STRATEGIE.md` (was die Strategie tut und warum; maßgeblich für Regeln und Werte) und
 `docs/SPEZIFIKATION.md` (wie die Anwendung sie umsetzt). Ermessensregeln fürs Review: `CODING_STANDARDS.md`.
-Weitere Strategien hängen über `src/strategies` an (Verzeichnis, Schnittstelle `Strategy`); heute zusätzlich „Höchste
-Dividendenrendite“ mit eigenem Dokument `docs/STRATEGIE-DIVIDENDENRENDITE.md`. Die Regeln unten zu `STRATEGIE.md`, Abdruck und
-Rückblick gelten bisher nur für die Rückflussrendite.
+Weitere Strategien hängen über `src/strategies` an (Verzeichnis, Schnittstelle `Strategy`, je Strategie ein Ordner); heute
+zusätzlich „Höchste Dividendenrendite“ mit Dokument und Änderungsprotokoll in `docs/strategien/dividendenrendite/`. Anleitung für
+eine neue: `docs/strategien/README.md`. Die Regeln unten zu `STRATEGIE.md`, Abdruck, Kreislauf und Rückblick gelten für jede
+weitere Strategie sinngemäß mit ihrem eigenen Dokument, ihrem `VERSION` in `src/strategies/<id>/index.ts` und ihrem Abdruck in
+`src/strategies/<id>/imprints/`; der Hook prüft das je Ordner.
 
 ## Befehle
 
@@ -18,7 +20,7 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
 | `mise run fmt`                  | Formatieren und sichere Lint-Korrekturen (Biome)                                                      |
 | `mise run dev`                  | Oberfläche auf http://localhost:3000 und Worker für Läufe; lädt `.env.local` vorher in der Shell      |
 | `mise run sync`                 | Täglicher Abgleich, vorher Sicherung nach `data/backups` (braucht `.env.local` mit `EODHD_API_TOKEN`) |
-| `pnpm run backtest`             | Rückblick auf die Strategie, auch zum Vergleich zweier Stände (`--vergleich`); Spezifikation 8.1      |
+| `pnpm run backtest`             | Rückblick auf eine Strategie (`--strategie`), Vergleich zweier Stände (`--vergleich`); Spez. 8.1      |
 | `pnpm run forward`              | Vorwärtsprotokoll: was die Anwendung vorgeschlagen hätte und was daraus wurde; Spezifikation 8.2      |
 | `pnpm run <skript> <argumente>` | Einzelne Skripte aus `package.json`; Argumente **ohne** `--`, pnpm reicht es sonst ans Skript weiter  |
 

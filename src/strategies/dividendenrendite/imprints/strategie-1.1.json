@@ -1,0 +1,112 @@
+{
+  "version": "1.1",
+  "profiles": {
+    "top10": {
+      "baseLimit": 0.1,
+      "minPosition": 0,
+      "maxPerSectorAndRegion": null,
+      "maxSectorShare": null,
+      "maxRegionShare": null,
+      "swapThreshold": 0,
+      "minReturn": 5e-324
+    }
+  },
+  "examples": {
+    "RUHIG": {
+      "metric": 0.05,
+      "riskScore": 0
+    },
+    "WACHSTUM": {
+      "metric": 0.034625965,
+      "riskScore": 0
+    },
+    "SONDER.MARKIERT": {
+      "metric": 0.048,
+      "riskScore": 0
+    },
+    "SONDER.HOCH": {
+      "metric": 0.008,
+      "riskScore": 0
+    },
+    "KUERZUNG": {
+      "metric": 0.0466666666667,
+      "riskScore": 0
+    },
+    "PENCE": {
+      "metric": 0.05,
+      "riskScore": 0
+    },
+    "FREMD": {
+      "skipped": "unplausibel"
+    },
+    "EXTREM": {
+      "skipped": "unplausibel"
+    },
+    "OHNE": {
+      "skipped": "unplausibel"
+    },
+    "EINGESTELLT": {
+      "skipped": "unplausibel"
+    }
+  },
+  "portfolios": {
+    "top10 bei Anleiherendite unbekannt": {
+      "positions": [
+        {
+          "id": "RUHIG",
+          "weight": 0.1
+        },
+        {
+          "id": "PENCE",
+          "weight": 0.1
+        },
+        {
+          "id": "SONDER.MARKIERT",
+          "weight": 0.1
+        },
+        {
+          "id": "KUERZUNG",
+          "weight": 0.1
+        },
+        {
+          "id": "WACHSTUM",
+          "weight": 0.1
+        },
+        {
+          "id": "SONDER.HOCH",
+          "weight": 0.1
+        }
+      ],
+      "cash": 0.4
+    },
+    "top10 bei Anleiherendite 0.05": {
+      "positions": [
+        {
+          "id": "RUHIG",
+          "weight": 0.1
+        },
+        {
+          "id": "PENCE",
+          "weight": 0.1
+        },
+        {
+          "id": "SONDER.MARKIERT",
+          "weight": 0.1
+        },
+        {
+          "id": "KUERZUNG",
+          "weight": 0.1
+        },
+        {
+          "id": "WACHSTUM",
+          "weight": 0.1
+        },
+        {
+          "id": "SONDER.HOCH",
+          "weight": 0.1
+        }
+      ],
+      "cash": 0.4
+    }
+  }
+}

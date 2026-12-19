@@ -1,8 +1,8 @@
-// Rückblick auf die Strategie: baut die Kandidaten zu jedem Stichtag, simuliert das Portfolio, rechnet rollende Fenster, die
+// Rückblick auf eine Strategie: baut die Kandidaten zu jedem Stichtag, simuliert das Portfolio, rechnet rollende Fenster, die
 // Zufallsgegenprobe und den Vergleich mit dem Index. Das Ergebnis ist reines JSON und lässt sich später vergleichen.
 
-import { PROFILE_FOCUSED, PROFILE_GLOBAL } from "../calc/index.ts";
 import type { Database, Stock } from "../data/db.ts";
+import { strategyById } from "../strategies/index.ts";
 import { CALC_VERSION } from "../valuation/run.ts";
 import { MIN_MARKET_CAP_EUR } from "../valuation/universe.ts";
 import type { PriceSeries } from "./benchmark.ts";
@@ -24,7 +24,10 @@ export interface BacktestOptions {
   /** Letzter Monat der Reihe und Tag seines Kurses. */
   end: string;
   endDate: string;
-  profile: "fokussiert" | "global";
+  /** Strategie (Kennung aus `src/strategies`); ohne Angabe die Rückflussrendite. */
+  strategy?: string;
+  /** Profil der Strategie; ein unbekanntes ergibt ihr erstes. */
+  profile: string;
   /** Tauschschwelle als Anteil (0.03 = 3 Punkte); ohne Angabe die des Profils. */
   swap?: number;
   /** Nur jeden n-ten Quartalsstichtag umschichten. */
@@ -35,7 +38,7 @@ export interface BacktestOptions {
   cost: number;
   /** Verzinsung des Bargelds. */
   cashRate: number;
-  /** Untergrenze der inneren Rendite (Anleiherendite). */
+  /** Untergrenze der Kennzahl (Anleiherendite), nur bei Strategien mit Hürde. */
   hurdle: number;
   minCapEur: number;
   /** Annahme: Verlust, wenn die Kursreihe endet, bevor der Zeitraum zu Ende ist. */
@@ -99,8 +102,10 @@ export function runBacktest(
     };
   };
 
+  const strategy = strategyById(options.strategy);
+  const chosen = strategy.profiles.find((p) => p.key === options.profile) ?? strategy.profiles[0]!;
   const stocks = db.stocks({ includeStockpile: true, includeDelisted: true });
-  const set = buildCandidates(stocks, load, rebalanceMonths, { fx: deps.fx, inflationGap, minCapEur: options.minCapEur, last });
+  const set = buildCandidates(stocks, load, rebalanceMonths, { fx: deps.fx, inflationGap, minCapEur: options.minCapEur, last, strategy });
   const quoteCurrency = new Map(stocks.map((s) => [s.id, s.priceCurrency]));
   // Als eingestellt gilt nur, wessen Tageskurse auch aufhören; läuft nur die Monatsreihe nicht weiter, ist der Titel nicht tot.
   const lastDaily = db.latestPriceDates();
@@ -118,12 +123,26 @@ export function runBacktest(
   const ratesFallback = deps.rates
     ? months.filter((m) => rateAt(deps.rates!.cash, dateOf(m)) === null || rateAt(deps.rates!.bond, dateOf(m)) === null).length
     : 0;
-  const used: BacktestOptions = deps.rates
-    ? { ...options, ratesHistory: true, cashRate: mean(cashAt, months.slice(0, -1)), hurdle: mean(hurdleAt) }
-    : options;
+  // Die Rückflussrendite steht ohne Kennung in den Optionen, damit ihre Läufe mit älteren vergleichbar bleiben; eine Hürde nur bei
+  // Strategien, die sie kennen.
+  const { hurdle, strategy: _id, ...rest } = options;
+  const named = {
+    ...rest,
+    ...(strategy.hurdle ? { hurdle } : {}),
+    profile: chosen.key,
+    ...(strategy.id === "rueckflussrendite" ? {} : { strategy: strategy.id }),
+  };
+  const used = deps.rates
+    ? { ...named, ratesHistory: true, cashRate: mean(cashAt, months.slice(0, -1)), ...(strategy.hurdle ? { hurdle: mean(hurdleAt) } : {}) }
+    : named;
 
-  const base = options.profile === "global" ? PROFILE_GLOBAL : PROFILE_FOCUSED;
-  const profile = { ...base, minReturn: options.hurdle, swapThreshold: options.swap ?? base.swapThreshold };
+  // Die Hürde gilt nur für Strategien, deren Untergrenze der Anleiherendite folgt; die anderen behalten die ihres Profils.
+  const base = chosen.values;
+  const profile = {
+    ...base,
+    minReturn: strategy.hurdle ? options.hurdle : base.minReturn,
+    swapThreshold: options.swap ?? base.swapThreshold,
+  };
   const common = {
     months,
     candidates: set.byMonth,
@@ -131,7 +150,7 @@ export function runBacktest(
     profile,
     cost: options.cost,
     cashRate: options.cashRate,
-    ...(deps.rates ? { cashRateAt: cashAt, minReturnAt: hurdleAt } : {}),
+    ...(deps.rates ? { cashRateAt: cashAt, ...(strategy.hurdle ? { minReturnAt: hurdleAt } : {}) } : {}),
     every: options.every,
   };
   const years = yearsBetween(dateOf(months[0]!), options.endDate);

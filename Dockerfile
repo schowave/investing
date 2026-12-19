@@ -60,7 +60,9 @@ COPY src ./src
 COPY scripts ./scripts
 COPY db ./db
 # Die Seite „Strategie“ liest das maßgebliche Dokument und sein Änderungsprotokoll zur Laufzeit (src/app/documents.ts).
-COPY docs/STRATEGIE.md docs/STRATEGIE-DIVIDENDENRENDITE.md docs/STRATEGIE-AENDERUNGEN.md ./docs/
+# Weitere Strategien bringen Dokument und Protokoll in docs/strategien/<id>/ mit; der ganze Ordner kommt mit.
+COPY docs/STRATEGIE.md docs/STRATEGIE-AENDERUNGEN.md ./docs/
+COPY docs/strategien ./docs/strategien
 # Betriebsdateien für den LXC; investing-update.sh übernimmt sie von hier.
 COPY deploy/lxc ./deploy/lxc
 ENV PATH="/opt/node/bin:$PATH" \

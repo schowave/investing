@@ -3,6 +3,7 @@
 
 import { targetPortfolio } from "../calc/index.ts";
 import type { Database, Stock } from "../data/db.ts";
+import { dailyProfile } from "./index.ts";
 import type { StockScore, Strategy } from "./strategy.ts";
 
 export interface StrategyRankingRow {
@@ -12,14 +13,15 @@ export interface StrategyRankingRow {
   targetWeight: number;
 }
 
-/** Höchste Kennzahl zuerst, Titel ohne Kennzahl am Ende. */
+/** Höchste Kennzahl zuerst, zweifelhafte und Titel ohne Kennzahl am Ende. */
 export function strategyRanking(db: Database, strategy: Strategy, date: string): StrategyRankingRow[] {
-  const profile = strategy.profile(db, strategy.profiles[0]!.key);
+  const profile = dailyProfile(db, { strategy, profile: strategy.profiles[0]! });
   const scored = db.stocks().map((stock) => ({ stock, score: strategy.score(db, stock, date) }));
+  const usable = (score: StockScore) => (score.doubtful ? null : score.metric);
   const target = targetPortfolio(
     scored.map(({ stock, score }) => ({
       id: stock.id,
-      innerReturn: score.doubtful ? null : score.metric,
+      innerReturn: usable(score),
       riskScore: score.riskScore,
       complete: score.complete,
       sector: stock.sector,
@@ -31,5 +33,5 @@ export function strategyRanking(db: Database, strategy: Strategy, date: string):
   const weights = new Map(target.positions.map((p) => [p.id, p.weight]));
   return scored
     .map((row) => ({ ...row, targetWeight: weights.get(row.stock.id) ?? 0 }))
-    .sort((a, b) => (b.score.metric ?? -Infinity) - (a.score.metric ?? -Infinity) || a.stock.name.localeCompare(b.stock.name));
+    .sort((a, b) => (usable(b.score) ?? -Infinity) - (usable(a.score) ?? -Infinity) || a.stock.name.localeCompare(b.stock.name));
 }
