@@ -815,7 +815,7 @@ export default async function StockPage(props: {
                         : `Eingestuft von ${judgement.jevModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
                       : "Jev stuft die sechs Urteilsfaktoren ein. Vorher sucht Claude im Netz nach Belegen zu Management, Prognosen und aktueller Lage."}
                     {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
-                    {!canResearch && ` Für die Recherche fehlt ${researchKeyName()} in .env.local.`}
+                    {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
                     {canResearch &&
                       reusableResearch &&
                       ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}

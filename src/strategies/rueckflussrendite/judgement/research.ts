@@ -1,6 +1,9 @@
 // Recherche im Netz mit Claude: sammelt datierte Belege zu den Urteilsfaktoren, vergibt aber keine Werte.
 // Die Einstufung übernimmt Jev; die Recherche liefert ihm, was nicht in den Zahlen von EODHD steht.
 
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { researchWithGemini } from "./researchGemini.ts";
 
@@ -138,11 +141,25 @@ export async function researchCompany(subject: ResearchSubject): Promise<Researc
   }
 }
 
-/** Recherche ist möglich, wenn ein Schlüssel für das gewählte Modell gesetzt ist. */
+/**
+ * Anmeldung per `ant auth login`: ein Profil mit Zugangsdaten unter `$ANTHROPIC_CONFIG_DIR/credentials/` (sonst
+ * `~/.config/anthropic`, unter Windows `%APPDATA%\Anthropic`). Das SDK findet es selbst, ohne Umgebungsvariable.
+ */
+function signedInWithAnt(): boolean {
+  const configDir =
+    process.env.ANTHROPIC_CONFIG_DIR ||
+    (process.platform === "win32" && process.env.APPDATA
+      ? join(process.env.APPDATA, "Anthropic")
+      : join(homedir(), ".config", "anthropic"));
+  const credentials = join(configDir, "credentials");
+  return existsSync(credentials) && readdirSync(credentials).some((file) => file.endsWith(".json"));
+}
+
+/** Recherche ist möglich, wenn ein Schlüssel für das gewählte Modell gesetzt ist oder (bei Claude) `ant auth login` lief. */
 export const researchAvailable = () =>
   geminiChosen()
     ? Boolean(process.env.GEMINI_API_KEY)
-    : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE);
+    : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) || signedInWithAnt();
 
 /** Name des Schlüssels, den die Recherche mit dem gewählten Modell braucht. */
-export const researchKeyName = () => (geminiChosen() ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY");
+export const researchKeyName = () => (geminiChosen() ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY (oder ant auth login)");

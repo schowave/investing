@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Attrappe des SDK: jede Anfrage liefert die nächste vorbereitete Antwort und merkt sich die Parameter.
@@ -71,10 +74,18 @@ describe("researchCompany", () => {
   });
 
   it("ist nur mit Zugangsdaten für Claude verfügbar", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "anthropic-"));
+    vi.stubEnv("ANTHROPIC_CONFIG_DIR", configDir);
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "");
     vi.stubEnv("ANTHROPIC_PROFILE", "");
     expect(researchAvailable()).toBe(false);
+    // Ein Profil ohne Zugangsdaten reicht nicht, eins nach ant auth login schon.
+    mkdirSync(join(configDir, "credentials"));
+    expect(researchAvailable()).toBe(false);
+    writeFileSync(join(configDir, "credentials", "default.json"), "{}");
+    expect(researchAvailable()).toBe(true);
+    rmSync(configDir, { recursive: true });
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
     expect(researchAvailable()).toBe(true);
   });
