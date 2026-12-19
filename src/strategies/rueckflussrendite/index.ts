@@ -13,12 +13,20 @@ import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./val
 
 const cacheKey = (stockId: string) => `rueckflussrendite:${stockId}`;
 
-/** Bewertung eines Titels aus dem Zwischenspeicher; fehlt sie, wird sie gerechnet und abgelegt. */
-function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreCache = new Map()): StockValuation {
+/**
+ * Bewertung eines Titels aus dem Zwischenspeicher; fehlt sie, wird sie gerechnet und abgelegt. Scheitert sie (etwa an
+ * unbrauchbaren gespeicherten Zahlen), liegt der Fehler im Zwischenspeicher, damit sie nicht für jedes Portfolio neu scheitert.
+ */
+function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreCache = new Map()): StockValuation | Error {
   const key = cacheKey(stock.id);
-  const known = cache.get(key) as StockValuation | undefined;
+  const known = cache.get(key) as StockValuation | Error | undefined;
   if (known) return known;
-  const valued = computeValuation(db, stock, date);
+  let valued: StockValuation | Error;
+  try {
+    valued = computeValuation(db, stock, date);
+  } catch (error) {
+    valued = error instanceof Error ? error : new Error(String(error));
+  }
   cache.set(key, valued);
   return valued;
 }
@@ -58,7 +66,10 @@ export const RUECKFLUSSRENDITE: Strategy = {
     { key: "global", label: "global", values: PROFILE_GLOBAL },
   ],
   score(db, stock, date, cache) {
-    const { valuation, proposals } = cachedValuation(db, stock, date, cache);
+    const valued = cachedValuation(db, stock, date, cache);
+    // Nicht bewertbar: weder Kandidat noch verkauft, sondern „erst bewerten“ mit dem Grund.
+    if (valued instanceof Error) return { metric: null, riskScore: 0, complete: false, doubtful: `nicht bewertbar: ${valued.message}` };
+    const { valuation, proposals } = valued;
     return {
       metric: valuation.returns?.base ?? null,
       // Ohne Ersatzabzüge: Ein Urteil kann sie wieder senken. Bei vollständiger Bewertung (Zielportfolio) derselbe Wert.

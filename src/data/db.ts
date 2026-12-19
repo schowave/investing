@@ -425,7 +425,7 @@ export class Database {
   }
 
   /**
-   * Einheiten der Währung je Euro am letzten Tag bis `date` (Kurs des Zahltags); ohne Kurs bis dahin der früheste danach,
+   * Einheiten der Währung je Euro am letzten Tag bis `date` (Kurs des Ex-Tags); ohne Kurs bis dahin der früheste danach,
    * ohne jeden Kurs `null`.
    */
   fxRateOn(currency: string, date: string): number | null {

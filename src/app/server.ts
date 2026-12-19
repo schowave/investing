@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { Database } from "../data/db.ts";
-import { type Strategy, strategyById } from "../strategies/index.ts";
+import { STRATEGIES, type Strategy, strategyById } from "../strategies/index.ts";
 import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
 import { STRATEGY_COOKIE } from "./strategyChoice.ts";
 
@@ -30,9 +30,9 @@ export function database(): Database {
   return holder.investingDb;
 }
 
-/** Die gewählte Strategie: aus der Adresse, sonst die gemerkte (strategyChoice.ts), sonst die erste. */
+/** Die gewählte Strategie: aus der Adresse, wenn es sie gibt, sonst die gemerkte (strategyChoice.ts), sonst die erste. */
 export async function chosenStrategy(param?: string): Promise<Strategy> {
-  return strategyById(param ?? (await cookies()).get(STRATEGY_COOKIE)?.value);
+  return STRATEGIES.find((s) => s.id === param) ?? strategyById((await cookies()).get(STRATEGY_COOKIE)?.value);
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);

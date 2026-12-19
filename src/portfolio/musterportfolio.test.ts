@@ -6,6 +6,9 @@ import { stock } from "../test/fixtures.ts";
 import { DEFAULT_START_EUR, proposedTrades } from "./musterportfolio.ts";
 import { compareStrategies } from "./portfolioRun.ts";
 
+/** Wie der tägliche Abgleich und das Anlegen: das Musterportfolio setzt die Vorschläge um. */
+const FOLLOW = { follow: true };
+
 const TODAY = "2026-12-07";
 
 type Row = Parameters<typeof proposedTrades>[0]["rows"][number];
@@ -67,7 +70,7 @@ describe("Musterportfolio", () => {
   it("kauft beim ersten Tagesstand das Zielportfolio, hält danach still und zeigt den Start", () => {
     const db = prepared();
     const id = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", DEFAULT_START_EUR, TODAY);
-    const trades = snapshotPortfolio(db, db.portfolio(id)!, TODAY);
+    const trades = snapshotPortfolio(db, db.portfolio(id)!, TODAY, new Map(), FOLLOW);
 
     expect(trades).toHaveLength(10);
     expect(trades.every((t) => t.action === "kaufen")).toBe(true);
@@ -81,7 +84,7 @@ describe("Musterportfolio", () => {
     expect(snapshot!.details).toMatchObject({ strategy: "dividendenrendite", strategyVersion: "1.1", profile: "top10" });
 
     // Am nächsten Tag stimmt das Ziel: keine Aufträge.
-    expect(snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08")).toEqual([]);
+    expect(snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map(), FOLLOW)).toEqual([]);
   });
 
   it("tauscht, wenn ein Titel aus den zehn fällt, und lässt andere Portfolios unberührt", () => {
@@ -98,7 +101,7 @@ describe("Musterportfolio", () => {
     expect(db.portfolio(own)!.cashEur).toBe(1000);
 
     db.saveDividends("D01.XETRA", [{ date: "2026-11-01", value: 10, currency: "EUR", period: "" }]);
-    const trades = snapshotPortfolio(db, db.portfolio(model)!, "2026-12-08");
+    const trades = snapshotPortfolio(db, db.portfolio(model)!, "2026-12-08", new Map(), FOLLOW);
     expect(trades.map((t) => `${t.action} ${t.id}`).sort()).toEqual(["kaufen D01.XETRA", "verkaufen D03.XETRA"]);
     expect(db.holdings(model).has("D03.XETRA")).toBe(false);
   });
@@ -108,10 +111,10 @@ describe("Musterportfolio", () => {
     const id = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", 1000, TODAY);
     // Der nächtliche Abgleich hat die Liste gelesen, dann hat ein anderer Lauf schon gekauft.
     const readBefore = db.portfolio(id)!;
-    expect(snapshotPortfolio(db, db.portfolio(id)!, TODAY)).toHaveLength(10);
+    expect(snapshotPortfolio(db, db.portfolio(id)!, TODAY, new Map(), FOLLOW)).toHaveLength(10);
     const held = db.holdings(id);
 
-    expect(snapshotPortfolio(db, readBefore, TODAY)).toEqual([]);
+    expect(snapshotPortfolio(db, readBefore, TODAY, new Map(), FOLLOW)).toEqual([]);
     expect(db.portfolio(id)!.cashEur).toBeCloseTo(0);
     expect(db.holdings(id)).toEqual(held);
   });
@@ -133,7 +136,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     ]);
     db.saveDividends("PENCE.LSE", [{ date: "2026-12-08", value: 40, currency: "GBX", period: "" }]);
 
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map(), FOLLOW);
     const [snapshot] = db.portfolioSnapshots(id, 1);
     // 20 Aktien nach dem Split × 0,50 € plus 100 × 0,40 £ / 0,8 = 10 € + 50 €.
     expect(snapshot!.details).toMatchObject({ dividendsEur: 60, splits: [{ id: "D12.XETRA", date: "2026-12-08", ratio: 2 }] });
@@ -141,7 +144,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
 
     // Ein zweiter Lauf am selben Tag bucht nichts noch einmal und behält die Aufträge des ersten.
     const before = (snapshot!.details as { trades: unknown[] }).trades;
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map(), FOLLOW);
     const [again] = db.portfolioSnapshots(id, 1);
     expect(again!.details).toMatchObject({ dividendsEur: 60, splits: [{ id: "D12.XETRA", date: "2026-12-08", ratio: 2 }] });
     expect((again!.details as { trades: unknown[] }).trades).toEqual(before);
@@ -149,6 +152,19 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     expect((again!.details as { booked: string[] }).booked).toEqual(
       expect.arrayContaining(["split:D12.XETRA:2026-12-08", "div:D12.XETRA:2026-12-08", "div:PENCE.LSE:2026-12-08"]),
     );
+  });
+
+  it("bucht eine Dividende ohne Währung in der Kurswährung der Aktie, statt sie nie zu buchen", () => {
+    const db = prepared();
+    db.addStockIfMissing({ ...stock, id: "OHNE.LSE", name: "Ohne Währung", priceCurrency: "GBP", priceDivisor: 100 });
+    db.saveFxRates("2026-12-04", { GBP: 0.8 });
+    const id = db.createPortfolio("Muster", "top10", "muster", {}, "dividendenrendite", 0, TODAY);
+    db.setHolding(id, "OHNE.LSE", 100);
+    db.savePortfolioSnapshot(id, TODAY, 1000, {});
+    db.saveDividends("OHNE.LSE", [{ date: "2026-12-08", value: 0.4, currency: "", period: "" }]);
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map(), { follow: false });
+    // 100 × 0,40 £ / 0,8 = 50 €.
+    expect(db.portfolioSnapshots(id, 1)[0]!.details).toMatchObject({ dividendsEur: 50, booked: ["div:OHNE.LSE:2026-12-08"] });
   });
 
   it("bucht Dividenden und Splits nach, die erst später geladen werden, mit der damals gehaltenen Stückzahl", () => {
@@ -163,7 +179,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 1, currency: "EUR", period: "" }]);
     db.saveSplits("D12.XETRA", [{ date: "2026-12-15", ratio: 3 }]);
 
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20", new Map(), FOLLOW);
     const [snapshot] = db.portfolioSnapshots(id, 1);
     // Dividende je heutiger Aktie: 10 damals gehaltene Stück × 3 (Split danach) × 1 € = 30 €; Split: 4 + 4 × (3 − 1) = 12 Stück.
     expect(snapshot!.details).toMatchObject({ dividendsEur: 30, splits: [{ id: "D12.XETRA", date: "2026-12-15", ratio: 3 }] });
@@ -172,7 +188,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     expect(rows.find((r) => r.id === "D12.XETRA")?.shares).toBeCloseTo(12, 9);
 
     // Ein späterer Lauf bucht nichts davon noch einmal.
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-21");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-21", new Map(), FOLLOW);
     expect(db.portfolioSnapshots(id, 1)[0]!.details).toMatchObject({ dividendsEur: 0, splits: [] });
   });
 });
@@ -190,28 +206,28 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
     const db = prepared();
     const id = muster(db);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 1, currency: "EUR", period: "" }]);
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10", new Map(), FOLLOW);
     expect(dividends(db, id).dividendsEur).toBeCloseTo(10, 9);
     // Split 1:2 am 15.12.; der Abgleich lädt die Dividende je heutiger Aktie neu: 0,50 €.
     db.saveSplits("D12.XETRA", [{ date: "2026-12-15", ratio: 2 }]);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 0.5, currency: "EUR", period: "" }]);
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-16");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-16", new Map(), FOLLOW);
     // Bis dahin hat das Portfolio D12 verkauft; der Split zählt als gebucht, die Dividende nicht noch einmal.
     const later = db.portfolioSnapshots(id, 1)[0]!.details as { dividendsEur: number; booked: string[] };
     expect(later.dividendsEur).toBe(0);
     expect(later.booked).toEqual(expect.arrayContaining(["div:D12.XETRA:2026-12-08", "split:D12.XETRA:2026-12-15"]));
   });
 
-  it("lässt eine Dividende ohne Wechselkurs ungebucht und bucht sie zum Kurs des Zahltags, sobald er vorliegt", () => {
+  it("lässt eine Dividende ohne Wechselkurs ungebucht und bucht sie zum Kurs des Ex-Tags, sobald er vorliegt", () => {
     const db = prepared();
     const id = muster(db);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 2, currency: "USD", period: "" }]);
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-09");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-09", new Map(), FOLLOW);
     expect(dividends(db, id).dividendsEur).toBe(0);
-    // Kurse: bis zum Zahltag 1,0 USD je Euro, danach 2,0; gebucht wird zum Kurs des Zahltags.
+    // Kurse: bis zum Ex-Tag 1,0 USD je Euro, danach 2,0; gebucht wird zum Kurs des Ex-Tags.
     db.saveFxRates("2026-12-01", { USD: 1 });
     db.saveFxRates("2026-12-15", { USD: 2 });
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-16");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-16", new Map(), FOLLOW);
     expect(dividends(db, id).dividendsEur).toBeCloseTo(20, 9);
   });
 
@@ -222,7 +238,7 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
     db.savePortfolioSnapshot(id, "2026-12-09", 1000, { sharesAfter: { "D12.XETRA": 10 }, booked: [] });
     db.saveSplits("D12.XETRA", [{ date: "2026-12-08", ratio: 2 }]);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-10", value: 1, currency: "EUR", period: "" }]);
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20", new Map(), FOLLOW);
     // Am 10.12. gehalten: 10 × 2 = 20 Stück, je 1 €; der Bestand wächst um 10 auf 20.
     expect(dividends(db, id).dividendsEur).toBeCloseTo(20, 9);
     const rows = (db.portfolioSnapshots(id, 1)[0]!.details as { rows: { id: string; shares: number }[] }).rows;
@@ -238,11 +254,11 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
     const failing = vi.spyOn(db, "savePortfolioSnapshot").mockImplementationOnce(() => {
       throw new Error("Abbruch");
     });
-    expect(() => snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10")).toThrow("Abbruch");
+    expect(() => snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10", new Map(), FOLLOW)).toThrow("Abbruch");
     expect(state()).toEqual(before);
     failing.mockRestore();
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10");
-    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-11");
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-10", new Map(), FOLLOW);
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-11", new Map(), FOLLOW);
     const all = db.portfolioSnapshots(id, 10).map((snap) => (snap.details as { dividendsEur?: number }).dividendsEur ?? 0);
     expect(all.reduce((sum, v) => sum + v, 0)).toBeCloseTo(10, 9);
   });

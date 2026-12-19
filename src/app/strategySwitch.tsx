@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { rememberedStrategy, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
+import { knownStrategy, rememberedStrategy, switchHref, switchNote } from "./strategyChoice.ts";
 
 // Das Cookie ändert sich nur mit einem Seitenwechsel, und der rendert den Umschalter ohnehin neu; abonnieren muss er nichts.
 const subscribe = () => () => {};
@@ -20,7 +20,7 @@ export function StrategySwitch({ strategies, remembered }: { strategies: { id: s
     () => rememberedStrategy(document.cookie),
     () => remembered,
   );
-  const current = strategyParam(search.get("strategie")) ?? cookie ?? remembered;
+  const current = knownStrategy(search.get("strategie")) ?? cookie ?? remembered;
   const note = switchNote(pathname);
   const shown = strategies.some((s) => s.id === current) ? current : strategies[0]!.id;
   return (

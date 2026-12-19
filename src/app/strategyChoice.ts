@@ -1,6 +1,9 @@
 // Die gewählte Strategie gilt für die ganze Oberfläche (Rangliste, Strategie, Vorauswahl beim neuen Portfolio). Sie steht in
 // der Adresse (`?strategie=`), damit sich jede Ansicht teilen lässt, und wird im Cookie gemerkt, damit sie beim Wechsel der
-// Seite bleibt. Ohne Abhängigkeit vom Verzeichnis der Strategien, weil der Proxy (src/proxy.ts) dieses Modul lädt.
+// Seite bleibt. Ohne Abhängigkeit vom Verzeichnis der Strategien, weil der Proxy (src/proxy.ts) dieses Modul lädt; bekannt
+// sind die Kennungen aus `src/strategies/ids.ts`.
+
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 
 export const STRATEGY_COOKIE = "strategie";
 /** Ein Jahr; die Wahl ist eine Vorliebe, kein Sitzungszustand. */
@@ -24,6 +27,12 @@ export function switchHref(pathname: string, search: string, strategyId: string)
   params.delete("vorschau");
   params.set("strategie", strategyId);
   return `${path}?${params.toString()}`;
+}
+
+/** Kennung einer bekannten Strategie aus der Adresse; eine unbekannte (alter Link, Tippfehler) zählt nicht. */
+export function knownStrategy(value: string | null | undefined): string | null {
+  const id = strategyParam(value);
+  return id !== null && STRATEGY_IDS.includes(id) ? id : null;
 }
 
 /** Gemerkte Strategie aus `document.cookie`; der Umschalter liest sie bei jedem Seitenwechsel neu, das Layout nicht. */

@@ -10,6 +10,7 @@ import type { FundamentalsYear } from "../data/db.ts";
 import { targetPortfolio } from "../portfolio/target.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
 import { strategyHead } from "./document.ts";
+import { STRATEGY_IDS } from "./ids.ts";
 import {
   allChoices,
   choiceByKey,
@@ -27,6 +28,10 @@ const ROOT = join(import.meta.dirname, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 describe("Verzeichnis der Strategien", () => {
+  it("nennt dem Proxy dieselben Kennungen in derselben Reihenfolge (ids.ts)", () => {
+    expect(STRATEGY_IDS).toEqual(STRATEGIES.map((s) => s.id));
+  });
+
   it("fällt bei unbekannter Strategie oder fremdem Profil auf das erste zurück", () => {
     expect(STRATEGIES[0]!.id).toBe("rueckflussrendite");
     expect(strategyById("erfunden").id).toBe("rueckflussrendite");

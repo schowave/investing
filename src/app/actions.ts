@@ -162,7 +162,7 @@ export async function createPortfolio(form: FormData): Promise<void> {
   const db = database();
   const id = db.createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy, start, art === "muster" ? today() : null);
   // Ein Musterportfolio legt sein Startkapital gleich an.
-  if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), new Map());
+  if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), new Map(), { follow: true });
   redirect(`/portfolio/${id}`);
 }
 
@@ -182,7 +182,7 @@ export async function createModelPortfolios(): Promise<void> {
     if (existing.has(choiceKey(choice))) continue;
     const name = `Muster ${choiceLabel(choice)}`;
     const id = db.createPortfolio(name, choice.profile.key, "muster", {}, choice.strategy.id, DEFAULT_START_EUR, today());
-    snapshotPortfolio(db, db.portfolio(id)!, today(), valued);
+    snapshotPortfolio(db, db.portfolio(id)!, today(), valued, { follow: true });
   }
   revalidatePath("/portfolio");
   redirect("/portfolio");

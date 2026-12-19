@@ -111,9 +111,17 @@ export function recomputeAll(db: Database, date: string, { follow = false }: { f
   }
 
   const cache = valuationCache(valued.values());
+  // Ein Portfolio, das scheitert, hält die anderen und die Version nicht auf.
   for (const portfolio of db.portfolios()) {
-    snapshotPortfolio(db, portfolio, date, cache, { follow });
-    report.portfolios++;
+    try {
+      snapshotPortfolio(db, portfolio, date, cache, { follow });
+      report.portfolios++;
+    } catch (error) {
+      report.valuationErrors.push({
+        id: `Portfolio ${portfolio.name}`,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   db.setSetting(CALC_VERSION_KEY, String(CALC_VERSION));
@@ -149,7 +157,7 @@ export function snapshotPortfolio(
   portfolio: Portfolio,
   date: string,
   cache: ScoreCache = new Map(),
-  { follow = true }: { follow?: boolean } = {},
+  { follow = false }: { follow?: boolean } = {},
 ): FollowedTrade[] {
   loadPortfolio(db, portfolio, date, cache);
   return db.atomic(() => snapshotInTransaction(db, portfolio.id, date, cache, follow));

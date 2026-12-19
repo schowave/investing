@@ -63,7 +63,7 @@ runScenarios(
     Step("sie hat diese Dividenden gezahlt:", (_ctx, rows: Rows) => {
       world.payments.push(
         ...rows.map((r) => ({
-          date: parseDate(r.Zahltag!),
+          date: parseDate(r["Ex-Tag"]!),
           value: parseNumber(r.Betrag!),
           currency: r.Währung!,
           ...(r.Art ? { period: r.Art } : {}),

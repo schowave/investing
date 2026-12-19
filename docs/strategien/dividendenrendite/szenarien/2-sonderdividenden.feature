@@ -10,7 +10,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 50 USD
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung | Art       |
+        | Ex-Tag     | Betrag | Währung | Art       |
         | 15.06.2026 | 1,00   | USD     | Quarterly |
         | 15.09.2026 | 1,00   | USD     | Quarterly |
         | 01.10.2026 | 1,00   | USD     | Special   |
@@ -42,7 +42,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 100 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.06.2025 | 1,00   | EUR     |
         | 01.12.2025 | 1,00   | EUR     |
         | 01.06.2026 | 5,00   | EUR     |
@@ -56,7 +56,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 10 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.06.2026 | 2,00   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann gibt es keine Dividendenrendite
@@ -66,7 +66,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 10 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.06.2026 | 1,50   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann beträgt die Dividendenrendite 15 %

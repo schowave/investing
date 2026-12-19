@@ -90,8 +90,8 @@ export function bookingStates(snapshots: readonly { date: string; details: unkno
  * Splits kommen oft erst Wochen später in die Datenbank (mit den Abschlüssen); deshalb zählt nicht der Zeitraum seit dem letzten
  * Tagesstand, sondern was gebucht ist. Maßgeblich ist die Stückzahl am Ende des letzten Tagesstands vor dem Ereignis, umgerechnet
  * um die Splits vor dem Ereignis, die dieser Tagesstand noch nicht gebucht hatte (auch verspätet geladene); ohne diese Angabe der
- * Bestand vor dieser Buchung. Dividenden gibt die Datenquelle je heutiger Aktie an, deshalb zählen alle Splits ab dem Zahltag mit;
- * sie gehen (auch Sonderzahlungen) zum Wechselkurs des Zahltags in den Barbestand. Eine Dividende ohne Wechselkurs bleibt
+ * Bestand vor dieser Buchung. Dividenden gibt die Datenquelle je heutiger Aktie an, deshalb zählen alle Splits ab dem Ex-Tag mit;
+ * sie gehen (auch Sonderzahlungen) zum Wechselkurs des Ex-Tags in den Barbestand. Eine Dividende ohne Wechselkurs bleibt
  * ungebucht und kommt beim nächsten Lauf wieder dran. Ein Split erhöht die heutige Stückzahl um die damals gehaltenen Aktien mal
  * (Verhältnis − 1). Andere Portfolios bleiben unberührt.
  */
@@ -111,6 +111,8 @@ export function settleCorporateActions(
   const ids = new Set([...shares.keys(), ...history.flatMap((h) => Object.keys(h.sharesAfter ?? {}))]);
   const lastBooked = new Set(history.at(-1)?.booked ?? []);
   for (const id of ids) {
+    // Ohne Währung in der Datenquelle (bei wenigen Zahlungen aus Bangkok, São Paulo, London) gilt die Kurswährung der Aktie.
+    const priceCurrency = db.stock(id)?.priceCurrency ?? "EUR";
     const splits = db.splits(id).filter((s) => s.ratio > 0 && s.ratio !== 1 && s.date > start && s.date <= until);
     const splitKey = (split: { date: string }) => `split:${id}:${split.date}`;
     /** Splits vor `date`, die in Stückzahlen mit diesem Buchungsstand noch nicht stecken. */
@@ -135,14 +137,15 @@ export function settleCorporateActions(
     for (const payment of db.dividends(id) ?? []) {
       const key = `div:${id}:${payment.date}`;
       if (payment.date <= start || payment.date > until || booked.has(key)) continue;
-      // In heutigen Aktien: damals gehalten mal alle Splits ab dem Zahltag.
+      // In heutigen Aktien: damals gehalten mal alle Splits ab dem Ex-Tag.
       const count = heldAt(payment.date) * splits.filter((s) => s.date >= payment.date).reduce((f, s) => f * s.ratio, 1);
       if (count <= 0) {
         booked.add(key);
         continue;
       }
-      const minor = MINOR_UNIT[payment.currency.toUpperCase()];
-      const perEur = db.fxRateOn(minor?.currency ?? payment.currency.toUpperCase(), payment.date);
+      const currency = (payment.currency || priceCurrency).toUpperCase();
+      const minor = MINOR_UNIT[currency];
+      const perEur = db.fxRateOn(minor?.currency ?? currency, payment.date);
       if (!perEur) continue;
       booked.add(key);
       result.dividendsEur += (count * payment.value) / (minor?.divisor ?? 1) / perEur;

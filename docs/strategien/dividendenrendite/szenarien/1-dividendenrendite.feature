@@ -1,7 +1,7 @@
 # language: de
 Funktionalität: Dividendenrendite der letzten zwölf Monate
   Abschnitte: 2.1
-  Wie die Kennzahl entsteht, nach der die Strategie ihre Titel ordnet: regelmäßige Dividenden mit Zahltag in den letzten
+  Wie die Kennzahl entsteht, nach der die Strategie ihre Titel ordnet: regelmäßige Dividenden mit Ex-Tag in den letzten
   zwölf Monaten, geteilt durch den letzten Kurs.
 
   Regel: Es zählen die Zahlungen der letzten zwölf Monate in der Kurswährung
@@ -10,7 +10,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 50 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 15.03.2026 | 0,50   | EUR     |
         | 15.06.2026 | 0,50   | EUR     |
         | 15.09.2026 | 0,50   | EUR     |
@@ -23,7 +23,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 50 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 15.12.2025 | 1,00   | EUR     |
         | 15.06.2026 | 1,00   | EUR     |
       Wenn die Dividendenrendite berechnet wird
@@ -34,7 +34,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 20 GBP
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.04.2026 | 40     | GBX     |
         | 01.10.2026 | 40     | GBX     |
       Wenn die Dividendenrendite berechnet wird
@@ -45,7 +45,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 40 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.05.2026 | 1,20   | EUR     |
         | 01.06.2026 | 0,50   | USD     |
       Wenn die Dividendenrendite berechnet wird
@@ -57,7 +57,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 40 EUR
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.06.2026 | 0,50   | USD     |
       Wenn die Dividendenrendite berechnet wird
       Dann gibt es keine Dividendenrendite
@@ -66,7 +66,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Angenommen der Stichtag ist der 15.12.2026
       Und für eine Aktie in EUR liegt kein Kurs vor
       Und sie hat diese Dividenden gezahlt:
-        | Zahltag    | Betrag | Währung |
+        | Ex-Tag     | Betrag | Währung |
         | 01.06.2026 | 0,50   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann gibt es keine Dividendenrendite

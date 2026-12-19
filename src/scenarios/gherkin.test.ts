@@ -116,6 +116,12 @@ describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strate
       expect(allScenarios(feature).map((s) => [s.name, s.steps.map((st) => st.text)])).toEqual(
         executedScenarios.map((s) => [s.description, s.steps.map((st) => st.details)]),
       );
+      // Rückmeldungen und Anker hängen am Namen eines Szenarios: Er muss in seiner Funktionalität eindeutig sein.
+      const names = allScenarios(feature).map((s) => s.name);
+      expect(
+        names.filter((name, i) => names.indexOf(name) !== i),
+        "doppelte Namen von Szenarien",
+      ).toEqual([]);
     },
   );
 });

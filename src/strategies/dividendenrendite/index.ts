@@ -4,7 +4,7 @@
 import { percent } from "../../app/format.ts";
 import { MINOR_UNIT } from "../../data/currency.ts";
 import type { Profile } from "../../portfolio/target.ts";
-import type { Strategy } from "../strategy.ts";
+import type { StockScore, Strategy } from "../strategy.ts";
 
 /** Eine Dividendenzahlung; `period` ist die Art laut Datenquelle („Quarterly“, „Special“ …), oft leer. */
 interface Payment {
@@ -80,7 +80,7 @@ export type YieldResult = { yield: number; doubtful: null } | { yield: null; dou
 
 /**
  * Dividenden der letzten zwölf Monate geteilt durch den Kurs (Dokument 2.1). Gezählt werden nur regelmäßige Zahlungen in der
- * Kurswährung, denn andere lassen sich nicht ohne Wechselkurs zum Zahltag vergleichen. Ohne Kurs oder mit Zahlungen nur in anderen
+ * Kurswährung, denn andere lassen sich nicht ohne Wechselkurs zum Ex-Tag vergleichen. Ohne Kurs oder mit Zahlungen nur in anderen
  * Währungen gibt es keine Rendite, ohne jede Zahlung ist sie 0; über `RULES.maxYield` gilt sie als zweifelhaft (Dokument 2.3).
  */
 export function dividendYield(payments: readonly Payment[], priceCurrency: string, price: number | null, today: string): YieldResult {
@@ -125,13 +125,19 @@ export const DIVIDENDENRENDITE: Strategy = {
   hurdle: false,
   judgementBonus: 0,
   profiles: [{ key: "top10", label: "Top 10", values: PROFILE_TOP10 }],
-  score(db, stock, date) {
+  // Mit Zwischenspeicher je Titel und Tag: Der Tagesstand eines Musterportfolios rechnet die Watchlist vor seiner Transaktion
+  // und darin noch einmal; das zweite Mal soll die Schreibsperre nicht auf Kurse und Dividenden warten.
+  score(db, stock, date, cache) {
+    const key = `dividendenrendite:${stock.id}:${date}`;
+    const known = cache?.get(key) as StockScore | undefined;
+    if (known) return known;
     const price = db.latestPrice(stock.id)?.close ?? null;
     const payments = db.dividends(stock.id);
     // Nie geladene Dividenden heißen „unbekannt“, nicht „zahlt keine“.
-    if (payments === null) return { metric: null, riskScore: 0, complete: true, doubtful: null };
-    const result = dividendYield(payments, stock.priceCurrency, price, date);
-    return { metric: result.yield, riskScore: 0, complete: true, doubtful: result.doubtful };
+    const result = payments === null ? null : dividendYield(payments, stock.priceCurrency, price, date);
+    const score: StockScore = { metric: result?.yield ?? null, riskScore: 0, complete: true, doubtful: result?.doubtful ?? null };
+    cache?.set(key, score);
+    return score;
   },
   scoreAt(input) {
     // Ohne geladene Dividenden ist nichts bekannt, nicht „zahlt keine“.

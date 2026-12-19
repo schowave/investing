@@ -131,4 +131,22 @@ describe("recomputeAll", () => {
     expect(job).toMatchObject({ ok: false, summary: expect.stringMatching(/1 nicht bewertet$/) });
     db.close();
   });
+
+  it("hält die Portfolios fest, auch wenn ein gehaltener oder beobachteter Titel nicht bewertbar ist", () => {
+    const db = prepared();
+    const fundamentals = db.fundamentals.bind(db);
+    db.fundamentals = (id: string) => {
+      if (id === "GEHALTEN.US") throw new Error("kaputt");
+      return fundamentals(id);
+    };
+    const report = recomputeAll(db, "2026-11-19");
+    expect(report.valuationErrors).toEqual([{ id: "GEHALTEN.US", error: "kaputt" }]);
+    expect(report.portfolios).toBe(1);
+    expect(db.setting("calc-version")).toBe(String(CALC_VERSION));
+    const [snapshot] = db.portfolioSnapshots(1, 1);
+    const row = (snapshot!.details as { rows: { id: string; action: string }[] }).rows.find((r) => r.id === "GEHALTEN.US");
+    // Ein Datenfehler verkauft nichts: Der Titel wartet auf eine Bewertung.
+    expect(row).toMatchObject({ action: "bewerten" });
+    db.close();
+  });
 });

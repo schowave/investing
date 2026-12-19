@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { proxy } from "../proxy.ts";
-import { rememberedStrategy, STRATEGY_COOKIE, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
+import { knownStrategy, rememberedStrategy, STRATEGY_COOKIE, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
 
 describe("strategyParam", () => {
   it("nimmt nur Kennungen aus Kleinbuchstaben, Ziffern und Bindestrich", () => {
@@ -68,6 +68,12 @@ describe("proxy", () => {
   it("lässt das Cookie, wenn es schon stimmt oder der Wert nicht passt", () => {
     expect(cookieOf("http://localhost/?strategie=dividendenrendite", "dividendenrendite")).toBeUndefined();
     expect(cookieOf("http://localhost/?strategie=%3Cb%3E")).toBeUndefined();
+  });
+
+  it("merkt sich keine unbekannte Strategie und lässt die gemerkte stehen", () => {
+    expect(cookieOf("http://localhost/?strategie=rueckfluss", "dividendenrendite")).toBeUndefined();
+    expect(knownStrategy("rueckfluss")).toBeNull();
+    expect(knownStrategy("dividendenrendite")).toBe("dividendenrendite");
   });
 
   it("übergeht vorab geladene Seiten, die der Nutzer nicht gewählt hat", () => {

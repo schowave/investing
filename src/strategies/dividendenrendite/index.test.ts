@@ -100,6 +100,17 @@ describe("Höchste Dividendenrendite", () => {
     expect(DIVIDENDENRENDITE.score(db, db.stock("NULL.XETRA")!, TODAY).metric).toBe(0);
   });
 
+  it("rechnet einen Titel je Tag nur einmal, wenn ein Zwischenspeicher mitkommt", () => {
+    const db = prepared();
+    const cache = new Map();
+    const first = DIVIDENDENRENDITE.score(db, db.stock("D12.XETRA")!, TODAY, cache);
+    db.dividends = () => {
+      throw new Error("nicht noch einmal laden");
+    };
+    expect(DIVIDENDENRENDITE.score(db, db.stock("D12.XETRA")!, TODAY, cache)).toBe(first);
+    expect(() => DIVIDENDENRENDITE.score(db, db.stock("D12.XETRA")!, "2026-12-08", cache)).toThrow("nicht noch einmal");
+  });
+
   it("rechnet ein Portfolio nach seiner Strategie und verkauft, was nicht mehr dazugehört", () => {
     const db = prepared();
     const id = db.createPortfolio("Hochzins", "top10", "hand", {}, "dividendenrendite");

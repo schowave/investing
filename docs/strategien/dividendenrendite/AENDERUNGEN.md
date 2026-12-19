@@ -4,6 +4,11 @@ Hier steht jede geprüfte Änderung an der Strategie (`STRATEGIE.md` in diesem O
 zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
 (Spezifikation 8.1, `pnpm run backtest --strategie dividendenrendite`).
 
+## 19.12.2026 · Textänderung · Ex-Tag statt Zahltag
+
+- **Anlass:** Code-Review: 2.1 sprach vom Zahltag, gerechnet wird seit Version 1.0 mit dem Datum der Datenquelle, dem Ex-Tag.
+- **Regel:** Abschnitt 2.1 und die Szenarien nennen jetzt den Ex-Tag. Die Rechnung bleibt, deshalb keine neue Version.
+
 ## 19.12.2026 · verworfen · Jährlich statt vierteljährlich umschichten
 
 - **Anlass:** offene Frage aus Version 1.0; ohne Tauschschwelle schlägt jede Verschiebung um Platz zehn durch.

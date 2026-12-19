@@ -19,13 +19,14 @@ Bewertung, kein Urteil, keine Eingabe von Hand, keine Grenzen je Branche oder Re
 
 ### 2.1 Dividendenrendite
 
-**Regel.** Dividendenrendite = Summe der regelmäßigen Dividenden (2.3) mit Zahltag in den letzten zwölf Monaten / letzter
+**Regel.** Dividendenrendite = Summe der regelmäßigen Dividenden (2.3) mit Ex-Tag in den letzten zwölf Monaten / letzter
 Kurs. Es zählen nur Zahlungen in der Kurswährung; Zahlungen in Pence oder Cent (GBX, ZAC, ILA) werden in die Hauptwährung
 umgerechnet. Ohne Kurs oder mit Zahlungen nur in anderen Währungen gibt es keine Dividendenrendite; ein Titel ohne jede
-Zahlung hat die Dividendenrendite null.
+Zahlung hat die Dividendenrendite null. Maßgeblich ist der Ex-Tag (ab ihm wird die Aktie ohne Anspruch auf die Zahlung
+gehandelt), denn nur ihn nennt die Datenquelle verlässlich; der Zahltag liegt meist wenige Wochen danach.
 
 **Begründung.** Die einfachste Kennzahl, die jeder nachrechnen kann. Zahlungen in anderen Währungen bräuchten den Wechselkurs
-zum Zahltag; sie wegzulassen ist einfacher als sie falsch umzurechnen.
+zum Ex-Tag; sie wegzulassen ist einfacher als sie falsch umzurechnen.
 
 **Herkunft.** Eigene Setzung, angelehnt an „Dogs of the Dow“.
 

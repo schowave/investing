@@ -354,7 +354,7 @@ zu prüfen.
   Szenarien und Änderungsprotokoll, Vorauswahl beim neuen Portfolio). Der Umschalter steht in der Seitenleiste unter dem Namen
   der Anwendung, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
   lässt; `src/proxy.ts` merkt sie ein Jahr im Cookie `strategie`, ohne Parameter gilt das Cookie, sonst die erste Strategie
-  (`chosenStrategy` in `src/app/server.ts`, `src/app/strategyChoice.ts`). Vorab geladene Seiten setzen das Cookie nicht. Wo
+  (`chosenStrategy` in `src/app/server.ts`, `src/app/strategyChoice.ts`). Vorab geladene Seiten und unbekannte Kennungen (alter Link) setzen das Cookie nicht; mit unbekannter Kennung in der Adresse gilt die gemerkte Wahl. Der Proxy kennt die Kennungen aus `src/strategies/ids.ts`. Wo
   die Wahl den Inhalt nicht ändert (Portfolio, Aktie, Datenvorrat, Abgleich), sagt ein Hinweis unter dem Umschalter warum. Ein
   Portfolio rechnet immer nach seinem eigenen Paar aus Strategie und Profil; die Karte „Strategien im Vergleich“ nennt für
   jedes Paar Titel und Baranteil im Ziel, die Kennzahl im Schnitt, Zahl der Aufträge und Umschichtung, und ein Klick zeigt Ist
@@ -366,10 +366,10 @@ zu prüfen.
   „Neu rechnen“) bucht nur Splits und Dividenden und hält den Tagesstand fest: erst die Verkäufe ganz, dann die Käufe aus dem Bargeld, zum letzten Kurs in Euro,
   ohne Kosten, mit Bruchstücken; reicht das Bargeld nicht, werden alle Käufe gekürzt; Titel ohne Kurs bleiben stehen
   (`src/portfolio/musterportfolio.ts`). Vor den Vorschlägen bucht es alle Splits (Stückzahl mal Verhältnis) und Dividenden
-  (damals gehaltene Stückzahl, auf heutige Aktien umgerechnet, mal Zahlung, zum Wechselkurs des Zahltags in Euro, auch
+  (damals gehaltene Stückzahl, auf heutige Aktien umgerechnet, mal Zahlung, zum Wechselkurs des Ex-Tags in Euro, auch
   Sonderzahlungen, ohne Quellensteuer) seit dem Start, die noch nicht gebucht sind (`settleCorporateActions`); so kommen auch
   Ereignisse an, die der Abgleich erst Wochen später lädt. Gebucht ist ein Ereignis je Aktie und Tag, unabhängig vom Betrag, den
-  ein Split neu lädt; eine Dividende ohne Wechselkurs bleibt bis zum nächsten Lauf offen. Buchung, Aufträge und Tagesstand sind
+  ein Split neu lädt; eine Dividende ohne Wechselkurs bleibt bis zum nächsten Lauf offen, eine ohne Währung in der Datenquelle gilt in der Kurswährung der Aktie. Buchung, Aufträge und Tagesstand sind
   eine Transaktion; sie liest das Portfolio selbst neu und hält die Schreibsperre vom Anfang an (`BEGIN IMMEDIATE`), die
   Bewertungen rechnet sie vorher außerhalb. Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge, Buchungen und die Stückzahlen danach fest;
   mehrere Läufe am selben Tag führen ihre Aufträge und Buchungen zusammen. Startkapital und Starttag stehen am Portfolio (`start_eur`, `started_on`), die

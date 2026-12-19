@@ -230,7 +230,7 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
         <section className="card">
           <div className="card-head">
             <h2>Dividende je Jahr</h2>
-            <span className="meta">in {market.divCurrency}, nach Zahltag</span>
+            <span className="meta">in {market.divCurrency}, nach Ex-Tag</span>
           </div>
           <div className="card-body">
             {shownDiv.length > 0 ? (
@@ -257,7 +257,7 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
           <section className="card">
             <div className="card-head">
               <h2>Dividende je Jahr</h2>
-              <span className="meta">in {market.divCurrency}, nach Zahltag</span>
+              <span className="meta">in {market.divCurrency}, nach Ex-Tag</span>
             </div>
             <div className="card-body">
               {shownDiv.length > 0 ? (
