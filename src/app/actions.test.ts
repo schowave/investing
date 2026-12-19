@@ -202,6 +202,17 @@ describe("Server Actions", () => {
     expect(db.manualInputs("IMB.LSE")).toEqual([]);
   });
 
+  it("öffnet mit „Speichern und weiter“ die nächste Bewertung und nennt dort den gespeicherten Titel", async () => {
+    db.addStockIfMissing({ ...stock, id: "B.US", watched: true });
+    await expect(saveInputs("IMB.LSE", form({ growth: "2", weiter: "B.US" }))).rejects.toThrow(
+      "redirect:/aktie/B.US?ansicht=bewertung&gespeichert=IMB.LSE#urteil",
+    );
+    expect(db.manualInputs("IMB.LSE").map((i) => i.key)).toEqual(["growth"]);
+    // Ein unbekannter oder derselbe Titel bleibt beim gewohnten Speichern.
+    await expect(saveInputs("IMB.LSE", form({ weiter: "FEHLT.US" }))).rejects.toThrow(/IMB\.LSE\?ansicht=bewertung&gespeichert=1$/);
+    await expect(saveInputs("IMB.LSE", form({ weiter: "IMB.LSE" }))).rejects.toThrow(/IMB\.LSE\?ansicht=bewertung&gespeichert=1$/);
+  });
+
   it("holt Jev-Vorschläge und meldet Fehler auf der Aktienseite", async () => {
     await expect(requestJudgement("UNBEKANNT", form({}))).rejects.toThrow(/^redirect:\/$/);
     judgeStock.mockResolvedValueOnce({});

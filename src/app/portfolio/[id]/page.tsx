@@ -17,6 +17,7 @@ import { stockPath } from "../../origin.ts";
 import { database, today } from "../../server.ts";
 import { SourceFields } from "../sourceFields.tsx";
 import { StrategySelect } from "../strategySelect.tsx";
+import { todoRows } from "../todo.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,8 @@ export default async function PortfolioPage(props: {
         ? `Musterportfolio${start ? ` seit ${isoDate(start.date)} mit ${euro(start.totalEur)}` : ""}, folgt den Vorschlägen mit jedem Abgleich`
         : "Bestand von Hand";
   const heldRows = view.rows.filter((r) => r.shares > 0);
+  // Was jetzt zu tun ist, zuerst und geordnet (Szenario P1 der Portfolio-Seite).
+  const todo = todoRows(view.rows);
   const newRows = view.rows.filter((r) => r.shares === 0);
 
   let finding: string;
@@ -322,6 +325,47 @@ export default async function PortfolioPage(props: {
       )}
       {view.unpriced.length > 0 && (
         <div className="notice">Ohne Kurs und deshalb nicht im Wert enthalten: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
+      )}
+
+      {todo.length > 0 && !isModel && (
+        <section className="card" aria-labelledby="zu-tun">
+          <div className="card-head">
+            <h2 id="zu-tun">Zu tun</h2>
+            <span className="meta">erst verkaufen, dann kaufen; Stückzahl zum letzten Kurs gerundet</span>
+          </div>
+          <ol className="todo">
+            {todo.map((row) => {
+              const pieces = row.priceEur ? Math.abs(row.changeEur) / row.priceEur : null;
+              return (
+                <li key={row.id}>
+                  {row.action === "bewerten" ? (
+                    <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
+                      erst bewerten
+                    </Link>
+                  ) : (
+                    <span className={row.action === "kaufen" ? "buy" : "sell"}>
+                      {row.action === "kaufen" ? "Kaufen" : "Verkaufen"} {euro(Math.abs(row.changeEur))}
+                      {row.action === "verkaufen" && row.targetWeight === 0 ? (
+                        <small>alle {amount(row.shares, 0)} St.</small>
+                      ) : (
+                        pieces !== null && pieces >= 0.5 && <small>ca. {amount(pieces, 0)} St.</small>
+                      )}
+                    </span>
+                  )}
+                  <span>
+                    <Link className="name" href={stockPath(row.id, here)}>
+                      {names.get(row.id)}
+                    </Link>
+                    <small>
+                      {percent(row.heldWeight)} → {percent(row.targetWeight)}
+                      {row.reason ? ` · ${row.reason}` : ""}
+                    </small>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       )}
 
       <dl className="card figures">

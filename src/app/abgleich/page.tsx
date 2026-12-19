@@ -91,9 +91,9 @@ function nextScheduledRun(now: Date): Date {
 }
 
 /** Eine Zeile im Plan: was die Daten leisten, wie der Stand ist, was ein Abruf kostet. */
-function Step(props: { title: string; purpose: string; state: ReactNode; recommended?: boolean; children: ReactNode }) {
+function Step(props: { id?: string; title: string; purpose: string; state: ReactNode; recommended?: boolean; children: ReactNode }) {
   return (
-    <div className={`step${props.recommended ? " recommended" : ""}`}>
+    <div id={props.id ? `schritt-${props.id}` : undefined} className={`step${props.recommended ? " recommended" : ""}`}>
       <div>
         <h3>
           {props.title}
@@ -145,6 +145,8 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
     ratedHistory: ratedHistory > trackedHistory,
     staleFundamentals: stale.size > trackedStale,
   };
+  // Nur der erste offene Schritt ist empfohlen und hat den dunklen Knopf; die Seite hat so genau eine Hauptaktion.
+  const first = (Object.keys(steps) as (keyof typeof steps)[]).find((key) => steps[key]) ?? null;
   const next = steps.prices
     ? "den nächtlichen Abgleich einschalten"
     : steps.trackedFundamentals
@@ -164,13 +166,17 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
         <div>
           <h1>Abgleich</h1>
           <p className="finding">
-            {running
-              ? `Läuft gerade: ${label(running)}${running.progressTotal ? ` (${running.progressDone ?? 0} von ${running.progressTotal})` : ""}.`
-              : next
-                ? `Als Nächstes: ${next}.`
-                : auto
-                  ? "Alles auf dem Stand. Kurse kommen jede Nacht um 1:15 Uhr (im Sommer 2:15 Uhr)."
-                  : "Alles auf dem Stand."}
+            {running ? (
+              `Läuft gerade: ${label(running)}${running.progressTotal ? ` (${running.progressDone ?? 0} von ${running.progressTotal})` : ""}.`
+            ) : next ? (
+              <>
+                Als Nächstes: <a href={`#schritt-${first === "ratedHistory" ? "trackedHistory" : first}`}>{next}</a>.
+              </>
+            ) : auto ? (
+              "Alles auf dem Stand. Kurse kommen jede Nacht um 1:15 Uhr (im Sommer 2:15 Uhr)."
+            ) : (
+              "Alles auf dem Stand."
+            )}
           </p>
         </div>
         <div className="title-actions">
@@ -178,7 +184,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
             <PendingButton className="quiet" label="Neu rechnen" pendingLabel="Wird eingestellt …" />
           </form>
           <form action={startSync.bind(null, self)}>
-            <PendingButton label="Jetzt abgleichen" pendingLabel="Wird eingestellt …" />
+            <PendingButton className={first ? "quiet" : ""} label="Jetzt abgleichen" pendingLabel="Wird eingestellt …" />
           </form>
         </div>
       </div>
@@ -260,9 +266,10 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
         </div>
 
         <Step
+          id="prices"
           title="Kurse"
           purpose="Ohne Kurs keine Rendite. Jede Nacht, nachdem EODHD das Tageslimit zurückgesetzt hat."
-          recommended={steps.prices}
+          recommended={first === "prices"}
           state={
             <>
               {n(prices.current)} aktuell, {n(prices.stale)} veraltet
@@ -276,7 +283,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
           <form action={setAutoSync}>
             <input type="hidden" name="automatisch" value={auto ? "aus" : "an"} />
             <PendingButton
-              className={auto ? "quiet" : ""}
+              className={first === "prices" ? "" : "quiet"}
               label={auto ? "Nachts ausschalten" : "Nachts einschalten"}
               pendingLabel="Wird gespeichert …"
             />
@@ -284,9 +291,10 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
         </Step>
 
         <Step
+          id="trackedFundamentals"
           title="Abschlüsse von Watchlist und Bestand"
           purpose="Rückfluss, Wachstum und Risiko kommen aus den Jahresabschlüssen. Einmal nach der Berichtssaison (März bis Mai) auffrischen."
-          recommended={steps.trackedFundamentals}
+          recommended={first === "trackedFundamentals"}
           state={
             trackedStale > 0
               ? `${n(trackedStale)} von ${n(trackedCount)} Titeln mit wahrscheinlich fehlendem Geschäftsjahr ${expectedFiscalYear(date)}.`
@@ -298,14 +306,15 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
             fields={{ umfang: "watchlist" }}
             cost={tracked.length * FUNDAMENTALS_CALLS}
             label="Auffrischen"
-            primary={steps.trackedFundamentals}
+            primary={first === "trackedFundamentals"}
           />
         </Step>
 
         <Step
+          id="trackedHistory"
           title="Dividenden und Splits"
           purpose="Prüfen, ob die Zahlen je Aktie zum Kurs passen. Titel mit unbereinigtem Split fallen aus dem Screening, statt mit falscher Rendite oben zu stehen."
-          recommended={steps.trackedHistory || steps.ratedHistory}
+          recommended={first === "trackedHistory" || first === "ratedHistory"}
           state={`Fehlen für Watchlist und Bestand: ${calls(trackedHistory)}; für alle ${n(rated)} Titel mit berechenbarer Rendite: ${calls(ratedHistory)}.`}
         >
           <Run
@@ -313,21 +322,22 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
             fields={{ umfang: "watchlist" }}
             cost={trackedHistory}
             label="Für die Watchlist"
-            primary={steps.trackedHistory}
+            primary={first === "trackedHistory"}
           />
           <Run
             action={startHistory}
             fields={{ umfang: "rechenbar" }}
             cost={ratedHistory}
             label="Für alle rechenbaren"
-            primary={!steps.trackedHistory && steps.ratedHistory}
+            primary={first === "ratedHistory"}
           />
         </Step>
 
         <Step
+          id="staleFundamentals"
           title="Veraltete Abschlüsse im Datenvorrat"
           purpose="Ein Titel, dem das letzte Geschäftsjahr fehlt, rechnet mit alten Zahlen. Nur die, deren letzter Abruf älter als 90 Tage ist."
-          recommended={steps.staleFundamentals}
+          recommended={first === "staleFundamentals"}
           state={
             stale.size > 0
               ? `${n(stale.size)} von ${n(withFundamentals)} Titeln wahrscheinlich veraltet.`
@@ -339,7 +349,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
             fields={{ umfang: "veraltet" }}
             cost={stale.size * FUNDAMENTALS_CALLS}
             label="Auffrischen"
-            primary={steps.staleFundamentals}
+            primary={first === "staleFundamentals"}
           />
         </Step>
       </section>

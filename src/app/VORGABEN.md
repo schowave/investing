@@ -1,6 +1,10 @@
 # Vorgaben: Rahmen der Anwendung (Navigation, Kopfleiste)
 
-Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`), neueste zuerst.
+Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
+
+- **19.12.2026 · Durchsicht der ganzen Anwendung.** Rangliste: „Jetzt abgleichen“ weg (steht in der Kopfleiste); am Telefon die
+  Kennzahlen als eine Zeile, damit die Liste beim Öffnen sichtbar ist; am Rechner bleiben die Karten. „Titel aufnehmen“ öffnet
+  das Eingabefeld im Datenvorrat direkt. Leisten am unteren Rand liegen über der Tab-Leiste, nicht darunter.
 
 - **19.12.2026 · iPhone-Entwurf.** Im Browser soll die Anwendung aussehen wie auf dem iPhone, mit Symbolen. Von zwei Entwürfen
   (A: Seitenleiste wie auf dem iPad, B: wie am Telefon) gewählt: B. Am Rechner eine durchscheinende Kopfleiste mit App-Symbol,

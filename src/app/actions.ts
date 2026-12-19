@@ -42,6 +42,11 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
   assess(db, stock, updates, today());
   revalidatePath("/");
   revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
+  // „Speichern und weiter“ öffnet gleich die nächste offene Bewertung; die Seite nennt dort, was gespeichert wurde.
+  const following = db.stock(field(form.get("weiter")));
+  if (following && following.id !== stockId) {
+    redirect(stockPath(following.id, von, { ansicht: "bewertung", gespeichert: stockId }, "#urteil"));
+  }
   redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 

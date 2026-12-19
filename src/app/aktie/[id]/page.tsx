@@ -33,6 +33,7 @@ import {
   withSuggestions,
 } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
+import { nextToAssess } from "../../assessQueue.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
@@ -144,6 +145,11 @@ export default async function StockPage(props: {
       ? { previous: position > 0 ? ranked[position - 1] : undefined, following: position >= 0 ? ranked[position + 1] : undefined }
       : stockpileNeighbours(db, von, stock.id);
   const listName = von === "/" ? "in der Rangliste" : "im Datenvorrat";
+  // Wer offene Bewertungen abarbeitet, springt nach dem Speichern gleich zur nächsten (Szenario B2 der Aktienseite).
+  const work = watchlistRanking();
+  const isOpen = [...work.incomplete, ...work.toReview].some((row) => row.stock.id === stock.id);
+  const nextOpen = isOpen ? nextToAssess(work, stock.id) : undefined;
+  const savedBefore = query.gespeichert && query.gespeichert !== "1" ? db.stock(query.gespeichert) : undefined;
   const origin = <input type="hidden" name="von" value={von} />;
   const tab = tabOf(query.ansicht);
   const period = periodOf(query.zeitraum);
@@ -458,6 +464,11 @@ export default async function StockPage(props: {
           </p>
         </div>
         <div className="title-actions">
+          {isOpen && tab !== "bewertung" && (
+            <Link className="button" href={`${link({ ansicht: "bewertung" })}#urteil`}>
+              {review.assessedOn && v.complete ? "Bewertung prüfen" : "Jetzt bewerten"}
+            </Link>
+          )}
           <form action={refreshStockData.bind(null, stock.id)}>
             {origin}
             <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
@@ -471,7 +482,18 @@ export default async function StockPage(props: {
       </div>
 
       {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
-      {query.gespeichert && <div className="notice ok">Gespeichert.</div>}
+      {query.gespeichert && (
+        <div className="notice ok" role="status">
+          {savedBefore ? (
+            <>
+              <Link href={stockPath(savedBefore.id, von, { ansicht: "bewertung" }, "#urteil")}>{savedBefore.name}</Link> gespeichert. Weiter
+              mit {stock.name}.
+            </>
+          ) : (
+            "Gespeichert."
+          )}
+        </div>
+      )}
       {doubtful && (
         <div className="notice error">
           <strong>Zahlen passen nicht zum Kurs.</strong> {doubtful} Meist bezieht sich ein Hinterlegungsschein auf eine andere Stückelung
@@ -501,7 +523,20 @@ export default async function StockPage(props: {
         </div>
       )}
 
-      <dl className="card figures">
+      {held.length > 0 && (
+        <p className="held">
+          {held.map((h) => (
+            <span key={h.portfolio.id}>
+              <Link href={`/portfolio/${h.portfolio.id}`}>{h.portfolio.name}</Link>:{" "}
+              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St. · Ist ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
+              {` · Ziel ${percent(h.row.targetWeight, 1)}`}
+              {h.row.action ? ` · ${h.row.action}` : ""}
+            </span>
+          ))}
+        </p>
+      )}
+
+      <dl className="card figures stock-figures">
         <div className="figure">
           <dt>Innere Rendite{v.complete ? "" : ", vorläufig"}</dt>
           <dd className={base !== null && base >= hurdle ? "lead" : ""}>{percent(base)}</dd>
@@ -561,19 +596,6 @@ export default async function StockPage(props: {
           </span>
         </div>
       </dl>
-
-      {held.length > 0 && (
-        <p className="held">
-          {held.map((h) => (
-            <span key={h.portfolio.id}>
-              <Link href={`/portfolio/${h.portfolio.id}`}>{h.portfolio.name}</Link>:{" "}
-              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St. · Ist ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
-              {` · Ziel ${percent(h.row.targetWeight, 1)}`}
-              {h.row.action ? ` · ${h.row.action}` : ""}
-            </span>
-          ))}
-        </p>
-      )}
 
       <nav className="tabs" aria-label="Ansicht">
         {TABS.map((t) => (
@@ -730,7 +752,18 @@ export default async function StockPage(props: {
               </details>
 
               <div className="savebar">
-                <button type="submit">Bewertung speichern</button>
+                {nextOpen ? (
+                  <>
+                    <button type="submit" name="weiter" value={nextOpen.stock.id}>
+                      Speichern, weiter zu {nextOpen.stock.name}
+                    </button>
+                    <button type="submit" className="quiet">
+                      Nur speichern
+                    </button>
+                  </>
+                ) : (
+                  <button type="submit">Bewertung speichern</button>
+                )}
                 <span className="meta">
                   {openWithJev > 0
                     ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`

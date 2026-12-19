@@ -60,12 +60,14 @@ export default async function Stockpile(props: {
     luecke?: string;
     lauf?: string;
     fehler?: string;
+    aufnehmen?: string;
   }>;
 }) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy();
   const { query, region, filter, assessed } = stockpileFilter(params);
   const db = database();
+  const activeFilters = [region, params.risiko, params.rendite, assessed, filter.includeImplausible ? "1" : ""].filter(Boolean).length;
   // Die Rückflussrendite reiht mit ihren Eingaben und Lücken (`screening`), jede andere Strategie nach ihrer Kennzahl.
   const own = strategy.id === "rueckflussrendite";
   const gap = own && isGap(params.luecke) ? params.luecke : undefined;
@@ -166,7 +168,8 @@ export default async function Stockpile(props: {
           Die Titel werden im Hintergrund geladen und kommen auf die Watchlist. Stand auf der Seite <Link href="/abgleich">Abgleich</Link>.
         </div>
       )}
-      <details className="card">
+      {/* Von der Rangliste („Titel aufnehmen“) kommt man mit ?aufnehmen=1 und landet gleich im offenen Feld. */}
+      <details className="card" id="aufnehmen" open={params.aufnehmen === "1"}>
         <summary className="card-head">
           <h2>Titel aufnehmen</h2>
           <span className="meta">über ISIN oder Symbol mit Börse, je Titel rund 11 Abrufe</span>
@@ -181,50 +184,59 @@ export default async function Stockpile(props: {
           <PendingButton label="Laden und auf die Watchlist" pendingLabel="Wird eingestellt …" />
         </form>
       </details>
-      <form className="card card-body row" action="/vorrat" style={{ paddingTop: 16 }}>
-        <input type="search" name="q" defaultValue={query} placeholder="Name, Symbol oder ISIN" aria-label="Suche" />
-        <select name="region" defaultValue={region} aria-label="Region">
-          <option value="">alle Regionen</option>
-          {db.regions().map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-        {own && (
-          <>
-            <select name="risiko" defaultValue={params.risiko ?? ""} aria-label="Risiko">
-              {RISK_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
+      <form className="card card-body filter-form" action="/vorrat">
+        <div className="row">
+          <input type="search" name="q" defaultValue={query} placeholder="Name, Symbol oder ISIN" aria-label="Suche" />
+          <button type="submit">Anzeigen</button>
+        </div>
+        {/* Die Suche reicht meist; die übrigen Filter aufklappbar, offen, sobald einer gesetzt ist. */}
+        <details className="filters" open={activeFilters > 0}>
+          <summary>Filter{activeFilters > 0 ? ` (${activeFilters} gesetzt)` : ""}</summary>
+          <div className="row">
+            <select name="region" defaultValue={region} aria-label="Region">
+              <option value="">alle Regionen</option>
+              {db.regions().map((r) => (
+                <option key={r} value={r}>
+                  {r}
                 </option>
               ))}
             </select>
-            <select name="rendite" defaultValue={params.rendite ?? ""} aria-label="Rendite">
-              {RETURN_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <select name="bewertung" defaultValue={assessed ?? ""} aria-label="Bewertung">
-              {ASSESSED_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <label className="meta">
-              <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen Zahlen
-            </label>
-          </>
-        )}
-        {!own && (
-          <label className="meta">
-            <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch zweifelhafte Werte
-          </label>
-        )}
-        <button type="submit">Anzeigen</button>
+            {own && (
+              <>
+                <select name="risiko" defaultValue={params.risiko ?? ""} aria-label="Risiko">
+                  {RISK_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <select name="rendite" defaultValue={params.rendite ?? ""} aria-label="Rendite">
+                  {RETURN_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <select name="bewertung" defaultValue={assessed ?? ""} aria-label="Bewertung">
+                  {ASSESSED_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <label className="meta">
+                  <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch Titel mit unplausiblen
+                  Zahlen
+                </label>
+              </>
+            )}
+            {!own && (
+              <label className="meta">
+                <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch zweifelhafte Werte
+              </label>
+            )}
+          </div>
+        </details>
       </form>
 
       {gap && gapsCard}

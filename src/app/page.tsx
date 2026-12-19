@@ -5,7 +5,7 @@ import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
-import { startSync, unwatchStocks } from "./actions.ts";
+import { unwatchStocks } from "./actions.ts";
 import { amount, isoDate, percent } from "./format.ts";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
@@ -68,16 +68,21 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
               {next.stock.name} bewerten
             </Link>
           )}
-          <Link className="button quiet" href="/vorrat">
+          <Link className="button quiet" href="/vorrat?aufnehmen=1#aufnehmen">
             Titel aufnehmen
           </Link>
-          <form action={startSync.bind(null, "/abgleich")}>
-            <PendingButton className="quiet" label="Jetzt abgleichen" pendingLabel="Wird eingestellt …" />
-          </form>
         </div>
       </div>
 
-      <dl className="card figures subs-wide">
+      {/* Am Telefon die Kennzahlen als eine Zeile, damit die Liste beim Öffnen sichtbar ist (Vorgabe 19.12.2026). */}
+      <p className="figure-line narrow-block">
+        Hürde <strong>{percent(hurdle)}</strong> · Kandidaten{" "}
+        <strong>
+          {candidates.length} von {rows.length}
+        </strong>{" "}
+        · offen <strong>{incomplete.length}</strong> · Kurse vom <strong>{isoDate(priceDates.at(-1) ?? null)}</strong>
+      </p>
+      <dl className="card figures subs-wide wide-block">
         <div className="figure">
           <dt>Hürde (Anleiherendite)</dt>
           <dd>{percent(hurdle)}</dd>

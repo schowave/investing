@@ -26,6 +26,8 @@
   --radius-control: 6px;
   --gap: 12px;
   --pad: 24px;
+  /* Höhe, die die Tab-Leiste unten belegt; Leisten mit position: sticky; bottom halten diesen Abstand, sonst liegen sie darunter. */
+  --tabbar-clear: 0px;
 }
 * {
   box-sizing: border-box;
@@ -189,8 +191,19 @@ ul {
 .topbar,
 .tabbar,
 .appbar,
-.narrow-only {
+.narrow-only,
+.narrow-block {
   display: none;
+}
+.figure-line {
+  margin: 4px 0 var(--gap);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.figure-line strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Ziele der Leiste unten (Telefon, Entwurf B): Symbol über dem Wort. */
@@ -722,6 +735,28 @@ table.plain td.num {
   color: var(--negative);
   font-weight: 500;
 }
+/* „Zu tun“ im Portfolio: links der Auftrag mit Betrag, rechts Titel und Grund; eine Zeile je Order. */
+.todo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.todo li {
+  display: grid;
+  grid-template-columns: minmax(150px, max-content) 1fr;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 10px var(--pad);
+  border-top: 1px solid var(--rule);
+}
+.todo small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.todo .name {
+  font-weight: 500;
+}
 
 /* ---------- Formulare ---------- */
 label {
@@ -857,6 +892,23 @@ button:disabled:hover {
   align-items: center;
   gap: 8px 12px;
 }
+.filter-form {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+}
+.filter-form input[type="search"] {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.filters > summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+.filters[open] > summary {
+  margin-bottom: 10px;
+}
 td small.unsure {
   color: var(--pill-warning-ink);
 }
@@ -880,7 +932,8 @@ td small.unsure {
 }
 .savebar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--tabbar-clear);
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1634,6 +1687,16 @@ tr.current td:first-child a {
   .narrow-only {
     display: inline;
   }
+  .narrow-block {
+    display: block;
+  }
+  .wide-block {
+    display: none;
+  }
+  /* Aktienseite am Telefon: Risikoklasse und Limit-Erläuterung stehen auch unter „Bewertung“; die Zahlen reichen hier. */
+  .stock-figures .figure:nth-child(n + 3) .sub {
+    display: none;
+  }
   /* Tabellen scrollen seitlich; der Name bleibt links stehen (NN/g, mobile Tabellen). Zeilen über die ganze Breite (Schwelle,
      Gruppen, Erklärungen) bleiben, wie sie sind. */
   .scroll td:first-child:not([colspan]),
@@ -1672,6 +1735,9 @@ tr.current td:first-child a {
   }
   .canvas {
     padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  :root {
+    --tabbar-clear: calc(58px + env(safe-area-inset-bottom));
   }
   .topbar .strategy-switch {
     margin: 0 16px 8px;
@@ -1795,6 +1861,13 @@ tr.current td:first-child a {
     max-width: 1440px;
     margin: 0 auto;
     padding-bottom: 120px;
+  }
+  :root {
+    --tabbar-clear: 96px;
+  }
+  /* Sprungziele (#urteil, #aufnehmen, #zu-tun) landen unter der durchscheinenden Kopfleiste statt dahinter. */
+  html {
+    scroll-padding-top: 76px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
