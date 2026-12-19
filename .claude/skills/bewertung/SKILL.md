@@ -1,7 +1,7 @@
 ---
 
 name: bewertung
-description: Aktien nach der Strategie bewerten und die Werte setzen – Urteilsfaktoren, Rückflussniveau, Wachstum –, mit Haiku als Vorfilter und Opus für die eigentliche Bewertung. Use when der Nutzer Titel bewerten lassen will (Depot, Portfolio, Watchlist, obere N des Datenvorrats), Jev- oder Gemini-Werte überschreiben oder Opus mit Jev vergleichen will.
+description: Aktien nach der Strategie bewerten und die Werte setzen – Urteilsfaktoren, Rückflussniveau, Wachstum –, mit Haiku als Vorfilter und Opus für die eigentliche Bewertung. Use when der Nutzer Titel bewerten lassen will (Depot, Portfolio, Watchlist, obere N des Datenvorrats), Jev-Vorschläge oder die Recherche überprüfen oder Opus mit Jev vergleichen will.
 ---
 
 # Bewertung

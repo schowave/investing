@@ -52,6 +52,9 @@ describe("researchCompany mit Gemini", () => {
     await expect(researchCompany(company)).rejects.toThrow("Gemini lieferte keinen Text (SAFETY).");
     replies.push(reply("…", "MAX_TOKENS"));
     await expect(researchCompany(company)).rejects.toThrow(/abgeschnitten/);
+    // Auch ohne Text zählt der Abbruch, nicht die leere Antwort.
+    replies.push(reply(undefined, "MAX_TOKENS"));
+    await expect(researchCompany(company)).rejects.toThrow(/abgeschnitten/);
   });
 
   it("ist nur mit GEMINI_API_KEY verfügbar", () => {

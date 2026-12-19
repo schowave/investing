@@ -20,11 +20,12 @@ export async function researchWithGemini(system: string, prompt: string): Promis
   });
 
   const candidate = response.candidates?.[0];
+  // Erst den Abbruch melden: Ein abgeschnittener Lauf kann auch ganz ohne Text enden.
+  if (candidate?.finishReason === "MAX_TOKENS") throw new Error("Die Recherche wurde abgeschnitten (MAX_TOKENS).");
   const text = response.text?.trim() ?? "";
   if (text === "") {
     throw new Error(`Gemini lieferte keinen Text${candidate?.finishReason ? ` (${candidate.finishReason})` : ""}.`);
   }
-  if (candidate?.finishReason === "MAX_TOKENS") throw new Error("Die Recherche wurde abgeschnitten (MAX_TOKENS).");
 
   // Die Adressen sind Weiterleitungen über Google; der Titel nennt meist die Domain der Quelle.
   const sources = new Map<string, Research["sources"][number]>();

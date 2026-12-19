@@ -34,7 +34,7 @@ Geschäftsbericht: `docs/webinar.md`, `docs/Interview.md` und `docs/podcast.md` 
 Dossier `<ID>.json` im genannten Verzeichnis (von `pnpm run bewertung:dossier`): stock (Stammdaten, Berichts- und Kurswährung, isFinancial), price, valuation
 (geltende Eingaben `inputs`, welche von Hand `manual`, Rendite `returns`), proposals (Vorschläge aus den Zahlen mit
 `details`/`notes`: Dividendenniveau, Netto-Rückkäufe, Deckel, Gewinnniveau), manualInputs, jev (Vorschläge des Modells Jev je
-Urteilsfaktor, falls vorhanden), research (Recherche von Gemini, falls vorhanden), fundamentals (letzte Geschäftsjahre),
+Urteilsfaktor, falls vorhanden), research (Recherche im Netz mit Modell und Tag, falls vorhanden; meist Claude), fundamentals (letzte Geschäftsjahre),
 dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Jev noch Recherche.
 
 ## Werte
@@ -54,7 +54,7 @@ dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Jev
    Datenfehler) und begründe Abweichungen.
 3. Bis zu 3 Websuchen je Titel für aktuelle Fakten (Dividendenpolitik, Rückkäufe, Lage); Quellen nennen. Melde Datenfehler,
    die du findest (falsche Aktienzahl, nicht bereinigter Split, Dividende in falscher Einheit).
-4. Wo Jev oder Gemini vorliegen: kurz vergleichen.
+4. Wo Jev-Vorschläge oder eine Recherche vorliegen: kurz vergleichen.
 
 ## Ergebnis
 
@@ -70,7 +70,7 @@ melden); sonst wird die Datei abgewiesen. Faktoren als `sector`, `moat` usw. (`r
   "payoutLevel": { "value": 1.23, "proposal": 1.1, "reason": "..." },
   "growth": null,
   "vsJev": {},
-  "vsGemini": "keine Recherche",
+  "vsResearch": "keine Recherche",
   "dataIssues": ["..."],
   "sources": ["url"],
   "confidence": "hoch|mittel|niedrig"
