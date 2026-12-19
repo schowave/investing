@@ -360,10 +360,13 @@ zu prüfen.
   Profil und Startkapital (Standard 100 000 €). Beim Anlegen und nach jedem Tagesstand (`snapshotPortfolio` im Neurechnen nach
   dem Abgleich) setzt es die Vorschläge um: erst die Verkäufe ganz, dann die Käufe aus dem Bargeld, zum letzten Kurs in Euro,
   ohne Kosten, mit Bruchstücken; reicht das Bargeld nicht, werden alle Käufe gekürzt; Titel ohne Kurs bleiben stehen
-  (`src/portfolio/musterportfolio.ts`). Vor den Vorschlägen bucht es seit dem letzten Tagesstand Splits (Stückzahl mal Verhältnis) und
-  Dividenden (Stückzahl nach Split mal Zahlung, in Euro, auch Sonderzahlungen, ohne Quellensteuer) ins Bargeld
-  (`settleCorporateActions`). Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge und Buchungen fest; mehrere Läufe
-  am selben Tag führen ihre Aufträge zusammen. Startkapital und Starttag stehen am Portfolio (`start_eur`, `started_on`), die
+  (`src/portfolio/musterportfolio.ts`). Vor den Vorschlägen bucht es alle Splits (Stückzahl mal Verhältnis) und Dividenden
+  (damals gehaltene Stückzahl, auf heutige Aktien umgerechnet, mal Zahlung, zum Wechselkurs des Zahltags in Euro, auch
+  Sonderzahlungen, ohne Quellensteuer) seit dem Start, die noch nicht gebucht sind (`settleCorporateActions`); so kommen auch
+  Ereignisse an, die der Abgleich erst Wochen später lädt. Gebucht ist ein Ereignis je Aktie und Tag, unabhängig vom Betrag, den
+  ein Split neu lädt; eine Dividende ohne Wechselkurs bleibt bis zum nächsten Lauf offen. Buchung, Aufträge und Tagesstand sind
+  eine Transaktion. Der Tagesstand hält Strategie, Version, Profil, Bargeld, Aufträge, Buchungen und die Stückzahlen danach fest;
+  mehrere Läufe am selben Tag führen ihre Aufträge und Buchungen zusammen. Startkapital und Starttag stehen am Portfolio (`start_eur`, `started_on`), die
   Übersicht der Portfolios zeigt die Entwicklung seither („seit Start“). Bestand, Strategie und Art ändert niemand von Hand; die
   Server Actions lehnen das ab. Ein Knopf auf der Übersicht
   legt für jedes Paar ohne Musterportfolio eines an.

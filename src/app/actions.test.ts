@@ -161,6 +161,14 @@ describe("Server Actions", () => {
     expect(db.portfolios()).toHaveLength(3);
   });
 
+  it("zählt ein Musterportfolio mit veraltetem Profil wie die Übersicht als das Paar, nach dem es rechnet", async () => {
+    // Profil „top10“ gibt es bei der Rückflussrendite nicht: Das Portfolio rechnet nach ihrem ersten Profil, fokussiert.
+    db.createPortfolio("Alt", "top10", "muster", {}, "rueckflussrendite", 100_000, "2026-12-01");
+    await expect(createModelPortfolios()).rejects.toThrow("redirect:/portfolio");
+    const models = db.portfolios().filter((p) => p.source === "muster");
+    expect(models.map((p) => p.name).sort()).toEqual(["Alt", "Muster Höchste Dividendenrendite", "Muster Rückflussrendite · global"]);
+  });
+
   it("nimmt ausgewählte Titel aus der Watchlist und übergeht unbekannte", async () => {
     db.addStockIfMissing({ ...stock, id: "B.US", watched: true });
     db.addStockIfMissing({ ...stock, id: "C.US", watched: true });

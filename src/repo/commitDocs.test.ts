@@ -47,21 +47,25 @@ describe("Einordnung der Pfade", () => {
   });
 
   it("kennt Werkzeuge und gemeinsamen Code", () => {
-    for (const path of ["src/backtest/simulate.ts", "scripts/backtest.ts", `${RF}/valuation/forwardLog.ts`, `${RF}/judgement/research.ts`])
+    for (const path of [
+      "src/backtest/simulate.ts",
+      "scripts/backtest.ts",
+      `${RF}/valuation/forwardLog.ts`,
+      `${RF}/judgement/research.ts`,
+      "src/portfolio/universe.ts",
+      "src/portfolio/musterportfolio.ts",
+    ])
       expect(isToolCode(path), path).toBe(true);
     for (const path of [
       "src/strategies/index.ts",
       "src/strategies/ranking.ts",
       "src/portfolio/target.ts",
       "src/portfolio/portfolioView.ts",
+      "src/data/basis.ts",
+      "src/data/currency.ts",
     ])
       expect(isSharedCode(path), path).toBe(true);
-    for (const path of [
-      "src/portfolio/musterportfolio.ts",
-      "src/strategies/document.ts",
-      "src/app/page.tsx",
-      "src/portfolio/target.test.ts",
-    ]) {
+    for (const path of ["src/data/db.ts", "src/strategies/document.ts", "src/app/page.tsx", "src/portfolio/target.test.ts"]) {
       expect(isSharedCode(path), path).toBe(false);
       expect(isToolCode(path), path).toBe(false);
     }

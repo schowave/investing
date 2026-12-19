@@ -138,3 +138,6 @@ export function scenarioAnchor(name: string): string {
     .replace(/^-|-$/g, "");
   return `szenario-${slug}`;
 }
+
+/** Reihenfolge der Szenario-Dateien nach ihrer Nummer vorn („2-…“ vor „10-…“). */
+export const byFileNumber = (a: string, b: string): number => a.localeCompare(b, "de", { numeric: true });

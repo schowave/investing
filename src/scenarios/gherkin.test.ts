@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { STRATEGIES } from "../strategies/index.ts";
 import { featureFiles } from "../test/scenarios.ts";
 import { uncoveredRules } from "./coverage.ts";
-import { allScenarios, parseFeature } from "./gherkin.ts";
+import { allScenarios, byFileNumber, parseFeature } from "./gherkin.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 
@@ -118,4 +118,10 @@ describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strate
       );
     },
   );
+});
+
+describe("byFileNumber", () => {
+  it("ordnet Szenario-Dateien nach ihrer Nummer, nicht als Text", () => {
+    expect(["10-neu.feature", "2-b.feature", "1-a.feature"].sort(byFileNumber)).toEqual(["1-a.feature", "2-b.feature", "10-neu.feature"]);
+  });
 });

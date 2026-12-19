@@ -389,6 +389,63 @@ export class Database {
     migrateDatabase(this.#db);
   }
 
+  /** Tiefe von `atomic`; darin laufen die Schreibvorgänge ohne eigene Transaktion mit. */
+  #atomicDepth = 0;
+
+  /** Transaktion eines Schreibvorgangs; innerhalb von `atomic` gehört er zu deren Transaktion. */
+  #transaction<T>(fn: (tx: NodeSQLiteDatabase<typeof t>) => T): T {
+    if (this.#atomicDepth > 0) return fn(this.#db);
+    let result: T | undefined;
+    this.#db.transaction((tx) => {
+      result = fn(tx as unknown as NodeSQLiteDatabase<typeof t>);
+    });
+    return result as T;
+  }
+
+  /**
+   * Führt mehrere Schreibvorgänge als eine Transaktion aus: Wirft `fn`, wird alles zurückgenommen. Verschachtelt läuft der
+   * innere Aufruf in der äußeren Transaktion mit.
+   */
+  atomic<T>(fn: () => T): T {
+    if (this.#atomicDepth > 0) return fn();
+    this.#client.exec("BEGIN");
+    this.#atomicDepth++;
+    try {
+      const result = fn();
+      this.#client.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.#client.exec("ROLLBACK");
+      throw error;
+    } finally {
+      this.#atomicDepth--;
+    }
+  }
+
+  /**
+   * Einheiten der Währung je Euro am letzten Tag bis `date` (Kurs des Zahltags); ohne Kurs bis dahin der früheste danach,
+   * ohne jeden Kurs `null`.
+   */
+  fxRateOn(currency: string, date: string): number | null {
+    if (currency === "EUR") return 1;
+    const before = this.#db
+      .select({ perEur: t.fxRates.perEur })
+      .from(t.fxRates)
+      .where(and(eq(t.fxRates.currency, currency), lte(t.fxRates.date, date)))
+      .orderBy(desc(t.fxRates.date))
+      .limit(1)
+      .get();
+    if (before) return before.perEur;
+    const after = this.#db
+      .select({ perEur: t.fxRates.perEur })
+      .from(t.fxRates)
+      .where(eq(t.fxRates.currency, currency))
+      .orderBy(asc(t.fxRates.date))
+      .limit(1)
+      .get();
+    return after ? after.perEur : null;
+  }
+
   close(): void {
     this.#client.close();
   }
@@ -504,7 +561,7 @@ export class Database {
   ): void {
     const before = this.portfolio(portfolioId);
     const wikifolio = source === "wikifolio" ? (link.wikifolio ?? null) : null;
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.update(t.portfolios)
         .set({
           source,
@@ -589,7 +646,7 @@ export class Database {
    */
   replaceWithWikifolio(portfolioId: number, state: WikifolioState): void {
     const otherEur = state.unmatched.reduce((sum, p) => sum + (p.valueEur ?? 0), 0);
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.update(t.portfolios)
         .set({ cashEur: state.cashEur, otherEur, syncedAt: state.syncedAt })
         .where(eq(t.portfolios.id, portfolioId))
@@ -622,7 +679,7 @@ export class Database {
 
   /** Speichert, welche Aktien im Anlageuniversum eines Wikifolios handelbar sind (ersetzt den vorigen Stand). */
   setTradable(portfolioId: number, stockIds: Iterable<string>, loadedAt: string, isins: number): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.tradableStocks).where(eq(t.tradableStocks.portfolioId, portfolioId)).run();
       for (const stockId of new Set(stockIds)) tx.insert(t.tradableStocks).values({ portfolioId, stockId }).run();
       tx.insert(t.tradableLoaded)
@@ -664,7 +721,7 @@ export class Database {
   /** Speichert Rohkurse, wie der Anbieter sie liefert (bei London in Pence). */
   saveRawCloses(stockId: string, closes: readonly { date: string; close: number }[]): void {
     if (closes.length === 0) return;
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.priceFailures).where(eq(t.priceFailures.stockId, stockId)).run();
       for (const c of closes) {
         tx.insert(t.prices)
@@ -711,7 +768,7 @@ export class Database {
   }
 
   saveFxRates(date: string, perEur: Readonly<Record<string, number>>): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       for (const [currency, rate] of Object.entries(perEur)) {
         tx.insert(t.fxRates)
           .values({ date, currency, perEur: rate })
@@ -739,7 +796,7 @@ export class Database {
     const set = Object.fromEntries(
       [...FUNDAMENTAL_FIELDS, "source", "updatedAt"].map((field) => [field, excluded(t.fundamentals[field as FundamentalField])]),
     );
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       for (const year of years) {
         tx.insert(t.fundamentals)
           .values({ ...year, stockId, source, updatedAt })
@@ -921,7 +978,7 @@ export class Database {
 
   /** Ersetzt die Dividendenhistorie einer Aktie und merkt, dass sie geladen ist (auch wenn sie leer ist). */
   saveDividends(stockId: string, payments: readonly { date: string; value: number; currency: string; period: string }[]): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.dividends).where(eq(t.dividends.stockId, stockId)).run();
       for (const p of payments)
         tx.insert(t.dividends)
@@ -944,7 +1001,7 @@ export class Database {
   }
 
   saveSplits(stockId: string, splits: readonly { date: string; ratio: number }[]): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.splits).where(eq(t.splits.stockId, stockId)).run();
       for (const x of splits)
         tx.insert(t.splits)
@@ -966,7 +1023,7 @@ export class Database {
 
   /** Monatsschlusskurse in der Einheit der Kursnotiz (bei London Pence). */
   saveMonthlyPrices(stockId: string, closes: readonly { date: string; close: number; adjustedClose: number }[]): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       for (const c of closes) {
         const values = { date: c.date, close: c.close, adjustedClose: c.adjustedClose };
         tx.insert(t.monthlyPrices)
@@ -1124,7 +1181,7 @@ export class Database {
   }
 
   saveScreening(rows: readonly ScreeningRow[]): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       for (const { stockId, ...values } of rows) {
         tx.insert(t.screening)
           .values({ stockId, ...values })
@@ -1302,7 +1359,7 @@ export class Database {
    */
   enqueueJob(kind: string, args: unknown): { id: number; existing: boolean } {
     const serialized = JSON.stringify(args);
-    return this.#db.transaction((tx) => {
+    return this.#transaction((tx) => {
       const same = tx
         .select()
         .from(t.jobs)
@@ -1342,7 +1399,7 @@ export class Database {
 
   /** Nimmt den ältesten wartenden Lauf und markiert ihn als laufend; `null`, wenn keiner wartet. */
   claimNextJob(): Job | null {
-    return this.#db.transaction((tx) => {
+    return this.#transaction((tx) => {
       const next = tx.select().from(t.jobs).where(eq(t.jobs.status, "queued")).orderBy(asc(t.jobs.id)).limit(1).get();
       if (!next) return null;
       const startedAt = new Date().toISOString();
@@ -1532,7 +1589,7 @@ export class Database {
     portfolioId: number,
     bestand: { cashEur: number; otherEur: number; shares: ReadonlyMap<string, number>; unmatched?: readonly UnmatchedPosition[] },
   ): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.unmatchedPositions).where(eq(t.unmatchedPositions.portfolioId, portfolioId)).run();
       // Dieselbe Kennung zweimal (zwei Lagerstellen einer Anleihe) wird zusammengezählt.
       const merged = new Map<string, UnmatchedPosition>();
@@ -1608,7 +1665,7 @@ export class Database {
     rows: readonly ForwardLogRow[],
     done: { key: string; value: string },
   ): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.forwardLog)
         .where(and(eq(t.forwardLog.date, date), eq(t.forwardLog.arm, arm), eq(t.forwardLog.profile, profile)))
         .run();
@@ -1632,7 +1689,7 @@ export class Database {
     rows: readonly ForwardRankingRow[],
     done: { key: string; value: string },
   ): void {
-    this.#db.transaction((tx) => {
+    this.#transaction((tx) => {
       tx.delete(t.forwardRanking)
         .where(and(eq(t.forwardRanking.date, date), eq(t.forwardRanking.arm, arm)))
         .run();

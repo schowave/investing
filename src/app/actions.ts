@@ -10,7 +10,7 @@ import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKin
 import { isinsIn } from "../jobs/stockpile.ts";
 import { DEFAULT_START_EUR } from "../portfolio/musterportfolio.ts";
 import { allScenarios, scenarioAnchor } from "../scenarios/gherkin.ts";
-import { allChoices, choiceByKey, choiceLabel, STRATEGIES, strategyById } from "../strategies/index.ts";
+import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyById, strategyOf } from "../strategies/index.ts";
 import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { INPUT_KEYS, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -169,12 +169,13 @@ export async function createModelPortfolios(): Promise<void> {
     db
       .portfolios()
       .filter((p) => p.source === "muster")
-      .map((p) => `${p.strategy}:${p.profile}`),
+      // Wie die Übersicht: ein veraltetes Profil zählt als das, nach dem das Portfolio rechnet.
+      .map((p) => choiceKey(strategyOf(p))),
   );
   // Eine Rechnung je Titel für alle neuen Musterportfolios.
   const valued = new Map();
   for (const choice of allChoices()) {
-    if (existing.has(`${choice.strategy.id}:${choice.profile.key}`)) continue;
+    if (existing.has(choiceKey(choice))) continue;
     const name = `Muster ${choiceLabel(choice)}`;
     const id = db.createPortfolio(name, choice.profile.key, "muster", {}, choice.strategy.id, DEFAULT_START_EUR, today());
     snapshotPortfolio(db, db.portfolio(id)!, today(), valued);

@@ -2,7 +2,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Feature, parseFeature } from "../scenarios/gherkin.ts";
+import { byFileNumber, type Feature, parseFeature } from "../scenarios/gherkin.ts";
 import { STRATEGIES, type Strategy } from "../strategies/index.ts";
 
 /** Dokument oder Änderungsprotokoll einer Strategie; andere Dateien aus `docs/` zeigt die Oberfläche nicht. */
@@ -27,6 +27,6 @@ export function readScenarios(strategy: Strategy, root: string = process.cwd()):
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f.endsWith(".feature"))
-    .sort()
+    .sort(byFileNumber)
     .map((f) => ({ slug: f.replace(/^\d+-/, "").replace(/\.feature$/, ""), feature: parseFeature(readFileSync(join(dir, f), "utf8")) }));
 }

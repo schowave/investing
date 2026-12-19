@@ -38,16 +38,26 @@ const STRATEGY_FOLDER = /^src\/strategies\/([a-z0-9-]+)\/(?!imprints\/)/;
 const TOOLS_IN_STRATEGY =
   /^src\/strategies\/[a-z0-9-]+\/(judgement\/(?!factors\.ts$)|valuation\/(assessmentFile|dataChecks|forwardLog|forwardReport)\.ts$)/;
 
-/** Code, den alle Strategien teilen (Verzeichnis, Schnittstelle, Rangliste, Verfahren zum Zielportfolio, Bestand gegen Ziel). */
+/**
+ * Code, den alle Strategien teilen und der auf ihr Zielportfolio wirkt: Verzeichnis, Schnittstelle, Rangliste, Verfahren zum
+ * Zielportfolio, Bestand gegen Ziel, Kurs und Splits auf eine Basis bringen, Unterwährungen.
+ */
 const SHARED_STRATEGY_CODE = [
   /^src\/strategies\/(index|strategy|ranking)\.ts$/,
   /^src\/portfolio\/(target|portfolioRun|portfolioView)\.ts$/,
+  /^src\/data\/(basis|currency)\.ts$/,
 ];
 const ANY_STRATEGY_DOCUMENT = /^docs\/strategien\/[a-z0-9-]+\/STRATEGIE\.md$/;
 const ANY_SCENARIO = /^docs\/strategien\/[a-z0-9-]+\/szenarien\/.+\.feature$/;
 
 /** Werkzeuge, die in SPEZIFIKATION.md beschrieben sind (Rückblick, Vorwärtsprotokoll); Spezifikation oder ein Strategie-Dokument. */
-const TOOL_CODE = [/^src\/backtest\//, /^scripts\/(backtest|forward)\.ts$/, TOOLS_IN_STRATEGY];
+const TOOL_CODE = [
+  /^src\/backtest\//,
+  /^scripts\/(backtest|forward)\.ts$/,
+  // Auswahl aus dem Datenvorrat für Rückblick und Vorwärtsprotokoll, Buchführung der Musterportfolios (Spezifikation 6).
+  /^src\/portfolio\/(universe|musterportfolio)\.ts$/,
+  TOOLS_IN_STRATEGY,
+];
 
 /** Kennzahlen aus dem Rückblick, die eine neue Version in der Commit-Nachricht nennt (AGENTS.md). */
 const BACKTEST_FIGURES = ["Median", "besser", "Güte", "Umschlag", "Rückgang"];

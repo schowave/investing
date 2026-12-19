@@ -134,9 +134,14 @@ function tradesOf(details: unknown): FollowedTrade[] {
 /**
  * Speichert den Tagesstand eines Portfolios (Ist, Ziel, Vorschläge). Ein Musterportfolio bucht vorher Splits und Dividenden
  * seit dem letzten Tagesstand und setzt danach die Vorschläge um; der Tagesstand zeigt so, was es vor dem Handel hielt und
- * warum es handelt. Läuft das Neurechnen mehrmals am Tag, kommen die Aufträge zu denen des Tages hinzu.
+ * warum es handelt. Läuft das Neurechnen mehrmals am Tag, kommen die Aufträge zu denen des Tages hinzu. Buchung, Aufträge und
+ * Tagesstand sind eine Transaktion: Scheitert ein Schritt, bleibt der Bestand, wie er war, und nichts wird doppelt gebucht.
  */
 export function snapshotPortfolio(db: Database, portfolio: Portfolio, date: string, cache: ScoreCache = new Map()): FollowedTrade[] {
+  return db.atomic(() => snapshotInTransaction(db, portfolio, date, cache));
+}
+
+function snapshotInTransaction(db: Database, portfolio: Portfolio, date: string, cache: ScoreCache): FollowedTrade[] {
   const model = portfolio.source === "muster";
   const previous = db.portfolioSnapshots(portfolio.id, 1)[0];
   const sameDay = previous?.date === date ? previous.details : null;
