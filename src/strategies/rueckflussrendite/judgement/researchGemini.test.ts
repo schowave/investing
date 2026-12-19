@@ -19,7 +19,7 @@ const { researchAvailable, researchCompany, researchKeyName } = await import("./
 const company = { name: "Test", ticker: "TEST.US", country: "US", asOf: "2026-11-20" };
 const reply = (text: string | undefined, finishReason: string, chunks: unknown[] = []) => ({
   text,
-  modelVersion: "gemini-3.5-flash-lite",
+  modelVersion: "gemini-3.8-flash",
   usageMetadata: { promptTokenCount: 100, toolUsePromptTokenCount: 400, candidatesTokenCount: 50, thoughtsTokenCount: 30 },
   candidates: [{ finishReason, groundingMetadata: { groundingChunks: chunks, webSearchQueries: ["a", "b"] } }],
 });
@@ -28,6 +28,7 @@ beforeEach(() => {
   replies.length = 0;
   requests.length = 0;
   vi.stubEnv("RESEARCH_LLM", "gemini");
+  vi.stubEnv("GEMINI_MODEL", "");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -37,14 +38,21 @@ describe("researchCompany mit Gemini", () => {
     replies.push(reply(" Bericht. ", "STOP", [web, web, { retrievedContext: {} }]));
     const research = await researchCompany(company);
     expect(research).toEqual({
-      model: "gemini-3.5-flash-lite",
+      model: "gemini-3.8-flash",
       text: "Bericht.",
       sources: [{ url: "https://a.example", title: "a.example", pageAge: null }],
       usage: { inputTokens: 500, outputTokens: 80, searches: 2 },
     });
-    expect(requests[0]!.model).toBe("gemini-3.5-flash-lite");
+    expect(requests[0]!.model).toBe("gemini-3.8-flash");
     expect(requests[0]!.config.tools).toEqual([{ googleSearch: {} }]);
     expect(requests[0]!.config.systemInstruction).toMatch(/You research listed companies/);
+  });
+
+  it("nimmt das Modell aus GEMINI_MODEL, sonst 3.8 Flash", async () => {
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.5-flash");
+    replies.push({ ...reply("ok", "STOP"), modelVersion: undefined });
+    expect((await researchCompany(company)).model).toBe("gemini-3.5-flash");
+    expect(requests[0]!.model).toBe("gemini-3.5-flash");
   });
 
   it("meldet eine leere und eine abgeschnittene Antwort", async () => {

@@ -1,7 +1,9 @@
 // Nur die Recherche im Netz, ohne Einstufung und ohne Speichern: zum Ausprobieren und Vergleichen der Modelle.
 // Aufruf: pnpm run research IMXI.US            mit Claude
-//         RESEARCH_LLM=gemini pnpm run research IMXI.US   mit Gemini
+//         RESEARCH_LLM=gemini pnpm run research IMXI.US   mit Gemini (anderes Modell: GEMINI_MODEL=…)
+//         pnpm run research --gemini-modelle               Gemini-Modelle, die der Schlüssel nutzen kann
 
+import { GoogleGenAI } from "@google/genai";
 import { Database } from "../src/data/db.ts";
 import { gatherContext, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchCompany, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
@@ -11,6 +13,15 @@ const PRICES: { prefix: string; input: number; output: number; search: number; n
   { prefix: "claude-opus-5-5", input: 4, output: 20, search: 0.01 },
   { prefix: "gemini-3.5-flash-lite", input: 0.3, output: 2.5, search: 0.014, note: "die ersten 5.000 Suchen im Monat frei" },
 ];
+
+if (process.argv[2] === "--gemini-modelle") {
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  for await (const model of await ai.models.list()) {
+    if (model.supportedActions?.includes("generateContent"))
+      console.log(`${model.name?.replace(/^models\//, "")}  ${model.displayName ?? ""}`);
+  }
+  process.exit(0);
+}
 
 const id = process.argv[2];
 if (!id) {

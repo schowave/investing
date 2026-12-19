@@ -1,16 +1,25 @@
-// Recherche im Netz mit Gemini und Google-Suche, testweise als Alternative zu Claude (RESEARCH_LLM=gemini).
+// Recherche im Netz mit Gemini und Google-Suche, testweise als Alternative zu Claude (RESEARCH_LLM=gemini, Modell per
+// GEMINI_MODEL).
 // Gleiche Aufgabe und gleiches Ergebnis wie in research.ts; das Modell sucht selbst, so oft es will.
 
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { Research } from "./research.ts";
 
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
+/**
+ * Standardmodell; `GEMINI_MODEL` wählt zum Vergleich ein anderes. 3.8 Flash fand bei IMXI am 20.12.2026 mehr
+ * belastbare Befunde (Abhängigkeit von einem Auszahlungspartner) als 3.6 Flash und Flash-Lite.
+ */
+const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
+
+/** Gewähltes Gemini-Modell. */
+export const geminiModel = () => process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
 
 /** Recherchiert ein Unternehmen mit Gemini. Benötigt GEMINI_API_KEY. */
 export async function researchWithGemini(system: string, prompt: string): Promise<Research> {
+  const model = geminiModel();
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+    model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {
       systemInstruction: system,
@@ -39,5 +48,5 @@ export async function researchWithGemini(system: string, prompt: string): Promis
     outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
     searches: candidate?.groundingMetadata?.webSearchQueries?.length ?? 0,
   };
-  return { model: response.modelVersion ?? GEMINI_MODEL, text, sources: [...sources.values()], usage };
+  return { model: response.modelVersion ?? model, text, sources: [...sources.values()], usage };
 }

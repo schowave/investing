@@ -17,7 +17,7 @@ import {
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import { currentProposals, LEVELS_VERSION } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
 import { RESEARCH_MAX_AGE_DAYS, reusableResearchDate } from "../../../strategies/rueckflussrendite/judgement/judge.ts";
-import { researchAvailable, researchKeyName } from "../../../strategies/rueckflussrendite/judgement/research.ts";
+import { researchAvailable, researchKeyName, researchModelLabel } from "../../../strategies/rueckflussrendite/judgement/research.ts";
 import { situationSignals } from "../../../strategies/rueckflussrendite/judgement/situation.ts";
 import { rankingHurdle } from "../../../strategies/rueckflussrendite/valuation/ranking.ts";
 import { needsReview, REVIEW_MONTHS } from "../../../strategies/rueckflussrendite/valuation/review.ts";
@@ -813,7 +813,7 @@ export default async function StockPage(props: {
                       ? judgement.research
                         ? `Eingestuft von ${judgement.jevModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
                         : `Eingestuft von ${judgement.jevModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
-                      : "Jev stuft die sechs Urteilsfaktoren ein. Vorher sucht Claude im Netz nach Belegen zu Management, Prognosen und aktueller Lage."}
+                      : `Jev stuft die sechs Urteilsfaktoren ein.${canResearch ? ` Vorher sucht ${researchModelLabel()} im Netz nach Belegen zu Management, Prognosen und aktueller Lage.` : ""}`}
                     {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
                     {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
                     {canResearch &&

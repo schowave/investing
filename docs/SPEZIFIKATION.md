@@ -152,6 +152,8 @@ die Unterlagen englisch sind.
    zu bewerten. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
    Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
+   Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-3.8-flash`, anderes Modell per
+   `GEMINI_MODEL`, verfügbare listet `pnpm run research --gemini-modelle`); die Aktienseite nennt das gewählte Modell.
    Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
 4. **Einstufung:** Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`) bekommt Stammdaten und Beschreibung, zehn
    Geschäftsjahre, die Insidergeschäfte der letzten drei Jahre, die Lage am Markt, die Mitteilungen an die SEC und die

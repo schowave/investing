@@ -19,7 +19,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { researchAvailable, researchCompany, researchPrompt } = await import("./research.ts");
+const { researchAvailable, researchCompany, researchModelLabel, researchPrompt } = await import("./research.ts");
 const company = { name: "Test", ticker: "TEST.US", country: "US", asOf: "2026-11-19" };
 const reply = (stop_reason: string, content: unknown[], extra: object = {}) => ({
   model: "claude-opus-5-5",
@@ -71,6 +71,14 @@ describe("researchCompany", () => {
     replies.push(reply("end_turn", [{ type: "text", text: "ok" }]));
     await researchCompany({ ...company, isin: "US46005L1017" });
     expect(requests[0]!.messages).toEqual([{ role: "user", content: expect.stringContaining("ISIN US46005L1017") }]);
+  });
+
+  it("nennt das gewählte Modell", () => {
+    vi.stubEnv("RESEARCH_LLM", "");
+    expect(researchModelLabel()).toBe("Claude (claude-opus-5-5)");
+    vi.stubEnv("RESEARCH_LLM", "gemini");
+    vi.stubEnv("GEMINI_MODEL", "");
+    expect(researchModelLabel()).toBe("Gemini (gemini-3.8-flash)");
   });
 
   it("ist nur mit Zugangsdaten für Claude verfügbar", () => {

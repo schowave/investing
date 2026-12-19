@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { researchWithGemini } from "./researchGemini.ts";
+import { geminiModel, researchWithGemini } from "./researchGemini.ts";
 
 const RESEARCH_MODEL = "claude-opus-5-5";
 /** Höchstzahl der Suchen je Titel; jede Suche kostet extra. */
@@ -160,6 +160,9 @@ export const researchAvailable = () =>
   geminiChosen()
     ? Boolean(process.env.GEMINI_API_KEY)
     : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) || signedInWithAnt();
+
+/** Wer recherchiert, für die Oberfläche: z. B. "Gemini (gemini-3.8-flash)". */
+export const researchModelLabel = () => (geminiChosen() ? `Gemini (${geminiModel()})` : `Claude (${RESEARCH_MODEL})`);
 
 /** Name des Schlüssels, den die Recherche mit dem gewählten Modell braucht. */
 export const researchKeyName = () => (geminiChosen() ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY (oder ant auth login)");
