@@ -950,6 +950,10 @@ td small.unsure {
   border-top: 1px solid var(--border);
   border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
+/* Am Telefon gilt die Leiste unten, die obere ist aus; am Desktop umgekehrt (siehe @media width > 820px). */
+.savebar-top {
+  display: none;
+}
 details.more > summary {
   padding: 14px var(--pad);
   cursor: pointer;
@@ -1871,6 +1875,19 @@ tr.current td:first-child a {
   }
   :root {
     --tabbar-clear: 96px;
+  }
+  /* Die Speicherleiste klebt oben unter der Kopfleiste (60 px): Unten schwebt die Tab-Leiste schmal in der Mitte, und zwischen
+     ihr und einer unteren Leiste schaute die Tabelle durch. */
+  .savebar-top {
+    display: flex;
+    top: 60px;
+    bottom: auto;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .savebar-bottom {
+    display: none;
   }
   /* Sprungziele (#urteil, #aufnehmen, #zu-tun) landen unter der durchscheinenden Kopfleiste statt dahinter. */
   html {

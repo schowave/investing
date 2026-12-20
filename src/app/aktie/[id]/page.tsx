@@ -424,6 +424,33 @@ export default async function StockPage(props: {
     </thead>
   );
 
+  // Am Telefon klebt die Speicherleiste unten über der Tab-Leiste, am Desktop oben unter der Kopfleiste: Dort schwebt die
+  // Tab-Leiste schmal in der Mitte, und zwischen ihr und einer unteren Leiste schaute die Tabelle durch (Vorgabe 20.12.2026).
+  const saveBar = (place: "top" | "bottom") => (
+    <div className={`savebar savebar-${place}`}>
+      {nextOpen ? (
+        <>
+          <button type="submit" name="weiter" value={nextOpen.stock.id}>
+            Speichern, weiter zu {nextOpen.stock.name}
+          </button>
+          <button type="submit" className="quiet">
+            Nur speichern
+          </button>
+        </>
+      ) : (
+        <button type="submit">Bewertung speichern</button>
+      )}
+      <span className="meta">
+        {openWithJev > 0
+          ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`
+          : openJudgements > 0
+            ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
+            : "Leere Felder übernehmen den Vorschlag."}
+        <LivePreview {...preview} variant="savebar" />
+      </span>
+    </div>
+  );
+
   return (
     <>
       <div className="crumbs">
@@ -680,6 +707,8 @@ export default async function StockPage(props: {
                 </span>
               </div>
 
+              {saveBar("top")}
+
               <p className="section-label">Dein Urteil</p>
               <span className="hint">
                 Diese Faktoren lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt. Je schlechter, desto höher der Abzug; ein
@@ -751,28 +780,7 @@ export default async function StockPage(props: {
                 </div>
               </details>
 
-              <div className="savebar">
-                {nextOpen ? (
-                  <>
-                    <button type="submit" name="weiter" value={nextOpen.stock.id}>
-                      Speichern, weiter zu {nextOpen.stock.name}
-                    </button>
-                    <button type="submit" className="quiet">
-                      Nur speichern
-                    </button>
-                  </>
-                ) : (
-                  <button type="submit">Bewertung speichern</button>
-                )}
-                <span className="meta">
-                  {openWithJev > 0
-                    ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`
-                    : openJudgements > 0
-                      ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
-                      : "Leere Felder übernehmen den Vorschlag."}
-                  <LivePreview {...preview} variant="savebar" />
-                </span>
-              </div>
+              {saveBar("bottom")}
             </form>
 
             <div className="stack">
