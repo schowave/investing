@@ -17,6 +17,11 @@ Rules:
 - Use only the evidence in the state. Do not add outside knowledge.
 - Absence of information is not a finding: without a named finding, choose the level the instructions name as the default.
 - Follow each factor's instructions on what it covers; do not count the same finding under several factors.
+
+Calibration:
+- The six factors together come to about 0 for quality companies such as Wal-Mart, Coca-Cola and Nestlé, and to about 22 % for a cyclical chemicals company such as BASF. Most companies lie between; few deserve a total below zero.
+- Bonus levels (negative values) need specific evidence of an exceptional strength, such as decades of dominance with consistently high returns or a founder with a large stake and a long record of excellent capital allocation. Good margins or a solid record alone make a company average, not exceptional.
+- Forecast is about how well the level and growth of earnings can be read from the business. A volatile, cyclical, lumpy or declining record in the fiscal years is itself a finding, as are a business in transition, dependence on financing conditions or regulation that can change the earnings level, and a short record. Analyst estimates do not matter here.
 - reason: one or two sentences in German, naming the decisive finding or saying that there is none.
 - evidence: the facts from the state that the rating rests on, each with its date and source (e.g. "research", "SEC 8-K", "fiscal years"), at most four; empty when there is no finding.`;
 

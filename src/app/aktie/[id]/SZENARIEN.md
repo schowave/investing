@@ -16,10 +16,14 @@ B2 geht immer vorwärts: Bleibt ein Titel nach dem Speichern offen (Feld leer ge
 Nach dem letzten offenen Titel zeigt die Leiste nur „Bewertung speichern“. Tests: `src/app/assessQueue.test.ts`,
 `src/app/actions.test.ts` („Speichern und weiter“).
 
-## Bewertung mit sichtbarer Grundlage (Entwurf vom 20.12.2026, noch nicht bestätigt)
+## Bewertung mit sichtbarer Grundlage (aufgenommen am 20.12.2026, vom Nutzer bestätigt)
 
 Wann geöffnet: am Fließband beim Bewerten neuer Titel (häufigster Fall), seltener zum Prüfen einer bestehenden Bewertung.
 „Vorschlag“ heißt hier: der Wert des Einstufers (Gemini oder Jev) mit Begründung und Belegen, gespeichert je Titel und Faktor.
+Ob Gemini Jev als Einstufer ersetzt, entscheidet der Vergleich (`pnpm run einstufer-vergleich`); bleibt Jev, kommt die
+Begründung je Faktor aus dem passenden Abschnitt der Recherche.
+Offene Szenarien vor dem Umbau (Ausgangsstand 20.12.2026): C1, C2, C3, C4, C5, C6 und C7 beantwortet die Seite heute nicht;
+C8 nur als Summe im Kopf („Risikowert“) und im zugeklappten Teil „Risikofaktoren aus Zahlen“.
 
 | Nr. | Frage oder Handgriff                                                                 | Gewicht | Klicks               | ohne Scrollen                                   | Antwort aus                                                                            |
 | --- | ------------------------------------------------------------------------------------ | ------- | -------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |

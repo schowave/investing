@@ -5,9 +5,11 @@
 // Aufruf: pnpm run einstufer-vergleich                  alle Titel mit Jev-Vorschlägen nach den heutigen Stufen
 //         pnpm run einstufer-vergleich IMXI.US NLB.IL   diese Titel
 //         Optionen: --laeufe 2 (Gemini mehrmals, für die Stabilität), --jev (Jev mit derselben Evidence neu fragen),
+//                   --recherche (frische Recherche mit Gemini statt der gespeicherten; zwischengespeichert je Tag neben
+//                   INVESTING_DB, ein zweiter Lauf am selben Tag sucht nicht noch einmal),
 //                   GEMINI_MODEL=… (Standard wie bei der Recherche)
 
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Database } from "../src/data/db.ts";
 import { buildEvidence } from "../src/strategies/rueckflussrendite/judgement/evidence.ts";
@@ -15,7 +17,8 @@ import { JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "../src/strate
 import type { ReasonedAnswer } from "../src/strategies/rueckflussrendite/judgement/geminiJudge.ts";
 import { askGeminiJudge } from "../src/strategies/rueckflussrendite/judgement/geminiJudge.ts";
 import { askJev } from "../src/strategies/rueckflussrendite/judgement/jev.ts";
-import { gatherContext, QUESTIONS } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
+import { gatherContext, QUESTIONS, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
+import { researchCompany } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
 const args = process.argv.slice(2);
 const option = (name: string) => {
@@ -24,9 +27,14 @@ const option = (name: string) => {
 };
 const runs = Number(option("--laeufe") ?? 2);
 const askJevAgain = args.includes("--jev");
+const freshResearch = args.includes("--recherche");
 const dbPath = process.env.INVESTING_DB ?? "data/investing.sqlite";
 const db = new Database(dbPath);
 const asOf = new Date().toISOString().slice(0, 10);
+// Frische Recherchen je Titel, damit ein zweiter Lauf am selben Tag (etwa mit geänderter Anweisung) nicht neu sucht.
+const researchCache = join(dirname(dbPath), `einstufer-recherche-${asOf}.json`);
+const researched: Record<string, string> = existsSync(researchCache) ? JSON.parse(readFileSync(researchCache, "utf8")) : {};
+if (freshResearch) process.env.RESEARCH_LLM = "gemini";
 
 const named = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--laeufe");
 const ids =
@@ -58,12 +66,27 @@ for (const id of ids) {
   }
   const stored = db.judgement(id);
   const context = await gatherContext(db, stock, asOf);
+  if (freshResearch && researched[id] === undefined) {
+    try {
+      researched[id] = (await researchCompany(researchSubject(stock, context, asOf))).text;
+      writeFileSync(researchCache, JSON.stringify(researched, null, 2));
+    } catch (error) {
+      console.error(`${id}, Recherche: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  const research = freshResearch ? (researched[id] ?? null) : (stored?.research ?? null);
   const evidence = buildEvidence({
     stock,
     years: db.fundamentals(id),
     snapshot: context.snapshot,
-    research: stored?.research ?? null,
-    researchedAt: stored?.research ? (stored.researchedAt ?? stored.createdAt.slice(0, 10)) : null,
+    research,
+    researchedAt: freshResearch
+      ? research
+        ? asOf
+        : null
+      : stored?.research
+        ? (stored.researchedAt ?? stored.createdAt.slice(0, 10))
+        : null,
     market: context.market,
     secFilings: context.filings,
     asOf,
@@ -132,6 +155,6 @@ if (spreads.length > 0) {
     `\nStabilität Gemini: ${(stable * 100).toFixed(0)} % der Faktoren in allen Läufen gleich (±1 Pkt.), größte Spanne ${pct(Math.max(...spreads))} Pkt.`,
   );
 }
-const out = join(dirname(dbPath), `einstufer-vergleich-${asOf}.json`);
-writeFileSync(out, JSON.stringify({ asOf, runs, rows }, null, 2));
+const out = join(dirname(dbPath), `einstufer-vergleich-${asOf}${freshResearch ? "-recherche" : ""}.json`);
+writeFileSync(out, JSON.stringify({ asOf, runs, freshResearch, rows }, null, 2));
 console.log(`\nEinzelheiten mit Begründungen: ${out}`);
