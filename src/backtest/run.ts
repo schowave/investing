@@ -3,6 +3,7 @@
 
 import type { Database, Stock } from "../data/db.ts";
 import { MIN_MARKET_CAP_EUR } from "../portfolio/universe.ts";
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { strategyById } from "../strategies/index.ts";
 import type { PriceSeries } from "./benchmark.ts";
 import { closeAtOrBefore } from "./benchmark.ts";
@@ -122,14 +123,14 @@ export function runBacktest(
   const ratesFallback = deps.rates
     ? months.filter((m) => rateAt(deps.rates!.cash, dateOf(m)) === null || rateAt(deps.rates!.bond, dateOf(m)) === null).length
     : 0;
-  // Die Rückflussrendite steht ohne Kennung in den Optionen, damit ihre Läufe mit älteren vergleichbar bleiben; eine Hürde nur bei
-  // Strategien, die sie kennen.
+  // Die Standardstrategie (die erste, Rückflussrendite) steht ohne Kennung in den Optionen, damit ihre Läufe mit älteren
+  // vergleichbar bleiben; eine Hürde nur bei Strategien, die sie kennen.
   const { hurdle, strategy: _id, ...rest } = options;
   const named = {
     ...rest,
     ...(strategy.hurdle ? { hurdle } : {}),
     profile: chosen.key,
-    ...(strategy.id === "rueckflussrendite" ? {} : { strategy: strategy.id }),
+    ...(strategy.id === STRATEGY_IDS[0] ? {} : { strategy: strategy.id }),
   };
   const used = deps.rates
     ? { ...named, ratesHistory: true, cashRate: mean(cashAt, months.slice(0, -1)), ...(strategy.hurdle ? { hurdle: mean(hurdleAt) } : {}) }

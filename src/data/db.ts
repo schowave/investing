@@ -584,7 +584,7 @@ export class Database {
     profile: string,
     source: PortfolioSource = "hand",
     link: { comdirectDepotId?: string | null; wikifolio?: string | null } = {},
-    strategy = "rueckflussrendite",
+    strategy = STRATEGY_IDS[0]!,
     cashEur = 0,
     startedOn: string | null = null,
   ): number {

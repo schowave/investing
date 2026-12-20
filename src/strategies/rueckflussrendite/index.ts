@@ -48,6 +48,7 @@ export const RUECKFLUSSRENDITE: Strategy = {
   id: "rueckflussrendite",
   name: "Rückflussrendite",
   summary: "Titel mit der höchsten inneren Rendite aus Dividende, Rückkauf und Wachstum, nach Risiko gewichtet",
+  claim: "Aktien nach dem ordnen, was sie ihren Eigentümern zurückgeben.",
   version: VERSION,
   calcVersion: CALC_VERSION,
   document: "strategien/rueckflussrendite/STRATEGIE.md",
@@ -59,6 +60,7 @@ export const RUECKFLUSSRENDITE: Strategy = {
     `${percent(profile.minReturn)} innerer Rendite (Hürde); aufgenommen werden die besten zuerst`,
   belowMinimum: "bringt weniger als die Anleihe",
   hurdle: true,
+  hurdleSection: "7.1",
   // Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert senken.
   judgementBonus: RISK_FACTOR_IDS.filter((id) => RISK_FACTORS[id].manual).reduce((sum, id) => sum + RISK_FACTORS[id].bonus, 0),
   profiles: [

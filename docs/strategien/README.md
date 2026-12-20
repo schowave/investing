@@ -1,8 +1,9 @@
 # Strategien
 
 Die Anwendung kann mehrere Strategien nebeneinander fahren (GLOSSARY: Strategie). Jede leitet aus dem gemeinsamen Datenstamm
-eine Kennzahl je Titel ab; mit einem ihrer Profile wird daraus das Zielportfolio. Rangliste, Portfolios, Vorschau und Vergleich
-auf der Portfolioseite, Musterportfolios und Rückblick finden eine neue Strategie von selbst.
+eine Kennzahl je Titel ab; mit einem ihrer Profile wird daraus das Zielportfolio. Watchlist, Datenvorrat (mit „Aufnehmen?“),
+Strategie-Seite (Dokument, Szenarien, Änderungen, Tageswerte bei Hürde), Portfolios, Vorschau und Vergleich auf der
+Portfolioseite, Musterportfolios und Rückblick finden eine neue Strategie von selbst; sie zeigen jede Strategie gleich.
 
 | Strategie                 | Kennung             | Code                                | Dokument, Protokoll, Szenarien       |
 | ------------------------- | ------------------- | ----------------------------------- | ------------------------------------ |
@@ -12,7 +13,7 @@ auf der Portfolioseite, Musterportfolios und Rückblick finden eine neue Strateg
 Alle Strategien haben denselben Aufbau. Die Rückflussrendite gliedert ihren größeren Ordner in `calc/` (Rückfluss, Wachstum,
 innere Rendite, Risiko, Profile), `valuation/` (Bewertung aus der Datenbank, Rangliste, Prüfung, Vorwärtsprotokoll),
 `judgement/` (Vorschläge für die Urteilsfaktoren) und `imprints/`. Gemeinsam für alle sind `src/strategies/index.ts`
-(Verzeichnis), `strategy.ts` (Schnittstelle), `ranking.ts` (Rangliste anderer Strategien), `document.ts` (Dokumente lesen) und
+(Verzeichnis), `strategy.ts` (Schnittstelle), `ranking.ts` (Rangliste jeder Strategie), `document.ts` (Dokumente lesen) und
 `src/portfolio/` (Verfahren zum Zielportfolio, Bestand gegen Ziel, Musterportfolio, Vergleich). Gemeinsamer Code greift auf
 eine Strategie nur über das Verzeichnis zu.
 
@@ -28,13 +29,19 @@ eine Strategie nur über das Verzeichnis zu.
    - `scoreAt(input)`: dieselbe Kennzahl zu einem früheren Stichtag aus dem, was damals bekannt war (Rückblick). Am besten
      teilen sich beide eine reine Funktion.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze
-     der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll; `judgementBonus`: wie weit ein Urteil
+     der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll, dazu `hurdleSection` mit dem Abschnitt
+     ihres Dokuments, der die Hürde regelt (Verweis in den Tageswerten); `judgementBonus`: wie weit ein Urteil
      den Risikowert senken kann, 0 ohne Urteil.
    - `version` (aus `VERSION`) und `calcVersion`: die Version des Rechenmodells, die auch bei Änderungen der Rechnung ohne neue
      Regel steigt; der Rückblick hält sie fest.
-   - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`.
+   - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`; `claim`, wenn über
+     dem Dokument ein Leitsatz statt der Kurzbeschreibung stehen soll.
    - `document` und `changelog`: `strategien/<kennung>/STRATEGIE.md` und `strategien/<kennung>/AENDERUNGEN.md`.
-3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts`. Die Reihenfolge ist die des Umschalters in der Kopfleiste; die erste ist der Standard.
+3. **Eintrag** in `STRATEGIES` in `src/strategies/index.ts` und ihre Kennung in `STRATEGY_IDS` (`src/strategies/ids.ts`, ein Test
+   hält beide gleich). Die Reihenfolge ist die des Umschalters in der Kopfleiste; die erste ist der Standard. Beim nächsten Abgleich
+   rechnet sie den Datenvorrat nach ihrer Kennzahl (`strategy_screening`). Eigene Spalten, Filter oder Knöpfe auf Watchlist und
+   Datenvorrat sind freiwillig: als Erweiterung in `src/app/watchlistView.tsx` bzw. `src/app/vorrat/stockpileView.tsx`
+   (Vorlage: die der Rückflussrendite).
 4. **Dokument** `docs/strategien/<kennung>/STRATEGIE.md` mit der Kopfzeile `**Version 1.0** vom TT.MM.JJJJ` und je Regel den
    Rubriken Regel, Begründung, Herkunft, Schwächen (Vorlage: `docs/strategien/dividendenrendite/STRATEGIE.md`). Werte gehören
    in eine Tabelle mit den Spalten „Schlüssel“ und „Wert“, die ein eigener Test mit den Konstanten vergleicht.

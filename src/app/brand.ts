@@ -1,4 +1,3 @@
-// Name der Anwendung und Leitsatz der Rückflussrendite in der Oberfläche. Hier ändern, wenn sie anders heißen sollen.
+// Name der Anwendung in der Oberfläche. Hier ändern, wenn sie anders heißen soll; den Leitsatz einer Strategie trägt sie selbst (`claim`).
 
 export const APP_NAME = "Investing";
-export const STRATEGY_CLAIM = "Aktien nach dem ordnen, was sie ihren Eigentümern zurückgeben.";

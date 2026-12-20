@@ -96,6 +96,8 @@ export interface Strategy {
   name: string;
   /** Ein Satz, was die Strategie auswählt; erscheint beim Wählen und Vergleichen. */
   summary: string;
+  /** Leitsatz über ihrem Dokument auf der Strategie-Seite; ohne ihn die Kurzbeschreibung `summary`. */
+  claim?: string;
   /** Version des Strategiedokuments. */
   version: string;
   /**
@@ -116,6 +118,8 @@ export interface Strategy {
   belowMinimum: string;
   /** Die Untergrenze der Kennzahl folgt der Anleiherendite (Hürde, `withHurdle`); sonst gilt der Wert des Profils. */
   hurdle: boolean;
+  /** Abschnitt ihres Dokuments, der die Hürde regelt (z. B. "7.1"); die Tageswerte der Strategie-Seite verweisen darauf. */
+  hurdleSection?: string;
   /** Profile der Strategie; das erste gilt, wenn ein Portfolio keines von ihnen nennt. */
   profiles: readonly StrategyProfile[];
   /**
