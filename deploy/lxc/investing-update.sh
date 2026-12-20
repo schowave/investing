@@ -50,7 +50,7 @@ docker compose up -d --remove-orphans
 
 # Beim ersten Start einer neuen Datenbankversion laufen die Migrationen; das darf dauern.
 for _ in $(seq 1 60); do
-  if curl -sf http://localhost:3000/healthz | grep -q "\"version\":\"$version\""; then
+  if grep -q "\"version\":\"$version\"" <<<"$(curl -sf http://localhost:3000/healthz)"; then
     log "Version $version läuft"
     docker image prune -f >/dev/null
     exit 0
