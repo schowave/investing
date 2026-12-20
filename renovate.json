@@ -26,9 +26,10 @@
       "groupName": "pnpm"
     },
     {
-      "description": "Drizzle ORM and drizzle-kit only work in matching versions",
+      "description": "Drizzle ORM and drizzle-kit only work in matching versions; builds like 1.0.0-rc.5-ab785fc sort above real releases but are older snapshots, so skip them",
       "matchPackageNames": ["drizzle-orm", "drizzle-kit"],
-      "groupName": "drizzle"
+      "groupName": "drizzle",
+      "allowedVersions": "!/-[0-9a-f]{7,}$/"
     }
   ]
 }
