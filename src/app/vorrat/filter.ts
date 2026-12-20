@@ -2,6 +2,8 @@
 // lesen ihn hier, damit beide dieselbe Reihenfolge sehen.
 
 import type { Database, ScreeningFilter, Stock } from "../../data/db.ts";
+import { strategyById } from "../../strategies/index.ts";
+import { stockpileSource } from "./source.ts";
 
 /** Titel je Seite der Liste. */
 export const LIMIT = 100;
@@ -52,22 +54,22 @@ export function stockpileFilter(params: Params, strategyId: string) {
 }
 
 /**
- * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert (auch über Seitengrenzen). Nennt die
- * Adresse eine andere Strategie als die Rückflussrendite (`strategie`), ist es deren Liste nach ihrer Kennzahl. Ohne
- * Nachbarn, wenn der Titel nicht in der Liste steht oder die Adresse eine Lücke zeigt (dort gibt es keine feste Reihenfolge).
+ * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert (auch über Seitengrenzen), in der Liste
+ * der Strategie aus `strategie` (ohne: die Standardstrategie, ältere Adressen). Ohne Nachbarn, wenn der Titel nicht in der Liste steht
+ * oder die Adresse eine Lücke zeigt (dort gibt es keine feste Reihenfolge).
  */
 export function stockpileNeighbours(db: Database, from: string, stockId: string): { previous?: Stock; following?: Stock } {
   const [path, search = ""] = from.split("?");
   if (path !== "/vorrat") return {};
   const params = Object.fromEntries(new URLSearchParams(search));
   if (params.luecke) return {};
-  const other = params.strategie && params.strategie !== "rueckflussrendite" ? params.strategie : null;
-  const { filter } = stockpileFilter(params, other ?? "rueckflussrendite");
+  const strategyId = strategyById(params.strategie).id;
+  const { filter } = stockpileFilter(params, strategyId);
   const page = Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1);
   const start = Math.max(0, (page - 1) * LIMIT - 1);
-  const window = (other ? db.strategyScreening(other, filter, LIMIT + 2, start) : db.screening(filter, LIMIT + 2, start)).map(
-    (r) => r.stock,
-  );
+  const window = stockpileSource(strategyId)
+    .rows(db, filter, LIMIT + 2, start)
+    .map((r) => r.stock);
   const index = window.findIndex((s) => s.id === stockId);
   if (index < 0) return {};
   return { previous: window[index - 1], following: window[index + 1] };

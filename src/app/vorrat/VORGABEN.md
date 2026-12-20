@@ -2,6 +2,11 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **20.12.2026 · Derselbe Datenvorrat für jede Strategie.** Die Funktionen sollen bei allen Strategien gleich funktionieren:
+  „Aufnehmen?“, Kurs, Suche, Region, zweifelhafte Werte und „nur außerhalb der Watchlist“ für jede Strategie. Was nur die
+  Rückflussrendite hat (Rückfluss, Wachstum, Risiko, Bewertung, Einstufen, ihre Filter, Listen ohne Rendite), ist ihre
+  Erweiterung in `stockpileView.tsx`. Der Haken heißt für alle „auch zweifelhafte Werte“.
+
 - **20.12.2026 · Empfehlung auch bei kurzer Watchlist.** Mit GQG allein auf der Watchlist zeigte der Datenvorrat kein
   „Aufnehmen?“. Jetzt trägt den Chip, wen das Zielportfolio nähme, wenn er auf der Watchlist stünde.
 
