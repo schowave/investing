@@ -2,6 +2,26 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **20.12.2026 · Gewählte Strategie am Telefon sichtbar.** In der zugeklappten Kopfleiste stand nur „Suche und Strategie“;
+  welche Strategie gilt, sah man erst nach dem Öffnen. Jetzt steht dort die gewählte Strategie als Pille mit Pfeil und eine
+  Lupe für die Suche; ein Tipp darauf öffnet das Menü wie bisher.
+
+- **20.12.2026 · Überblick über Watchlist und Bestand.** Auf der Watchlist ein Merker „im Bestand“ und ein Hinweis, wenn ein
+  gehaltener Titel nicht auf ihr steht; im Datenvorrat Merker „Watchlist“ und „im Bestand“ und ein Filter auf Titel außerhalb
+  der Watchlist. Die Watchlist bleibt für alle Strategien dieselbe (fairer Vergleich), jede Strategie hat ihre eigene
+  Rangliste.
+
+- **20.12.2026 · Zu tun als Punkt in der Zeile.** Oben auf der Watchlist soll nicht stehen, dass etwas zu bewerten ist: Knopf
+  „… bewerten“ und der Satz „… zu prüfen“ fallen weg. Stattdessen ein kleiner Punkt vor dem Namen jeder Aktie, bei der die
+  Bewertung offen oder zu prüfen ist.
+
+- **20.12.2026 · Seite heißt Watchlist.** „Rangliste“ machte nicht klar, dass hier die Titel stehen, aus denen das Portfolio
+  wählt. „Kandidaten“ verworfen, weil auch Ausgeschlossene und offene Titel darauf stehen; gewählt: Watchlist (Tab, Überschrift,
+  Rücksprünge, Glossar). „Rangliste“ bleibt der Begriff für die Reihenfolge einer Strategie.
+
+- **20.12.2026 · Rangliste ausmisten.** Die Watchlist soll sich aufräumen lassen. Gefragt, ob leeren oder ausmisten: ausmisten,
+  mit einer Leiste über der Tabelle statt des Knopfs unter allen Zeilen. Ganz leeren würde die Zielportfolios leeren.
+
 - **20.12.2026 · Übergänge am iPhone.** Die App soll sich beim Wechsel der Seite flink anfühlen. Umgesetzt: Platzhalter in
   der Form der Seite (`loading.tsx`, `skeleton.tsx`: Tabelle, Aktienseite, Text), die erst nach 120 ms erscheinen; am getippten
   Ziel der Tab-Leiste, an Reitern und Wahlknöpfen sofort ein Zeichen (`linkPending.tsx`), der alte Inhalt unter den Reitern tritt

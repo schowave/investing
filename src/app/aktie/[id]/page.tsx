@@ -200,14 +200,14 @@ export default async function StockPage(props: {
   const von = safeOrigin(query.von);
   const self = stockPath(stock.id, von);
   const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
-  // Wer aus einer sortierten Liste kommt (Rangliste, Datenvorrat), kann sie Titel für Titel durchgehen, ohne zurückzuspringen.
+  // Wer aus einer sortierten Liste kommt (Watchlist, Datenvorrat), kann sie Titel für Titel durchgehen, ohne zurückzuspringen.
   const ranked = von === "/" ? watchlistRanking().rows.map((row) => row.stock) : [];
   const position = ranked.findIndex((entry) => entry.id === stock.id);
   const { previous, following } =
     von === "/"
       ? { previous: position > 0 ? ranked[position - 1] : undefined, following: position >= 0 ? ranked[position + 1] : undefined }
       : stockpileNeighbours(db, von, stock.id);
-  const listName = von === "/" ? "in der Rangliste" : "im Datenvorrat";
+  const listName = von === "/" ? "in der Watchlist" : "im Datenvorrat";
   // Wer offene Bewertungen abarbeitet, springt nach dem Speichern gleich zur nächsten (Szenario B2 der Aktienseite).
   const work = watchlistRanking();
   const isOpen = [...work.incomplete, ...work.toReview].some((row) => row.stock.id === stock.id);

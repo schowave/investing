@@ -1,6 +1,6 @@
 # Szenarien der Aktienseite (`/aktie/[id]`)
 
-Wann geöffnet: aus der Rangliste zum Bewerten, aus einem Portfolio vor einem Kauf oder Verkauf, über die Suche. Aufgenommen am
+Wann geöffnet: aus der Watchlist zum Bewerten, aus einem Portfolio vor einem Kauf oder Verkauf, über die Suche. Aufgenommen am
 19.12.2026 bei der Durchsicht der ganzen Anwendung, vom Nutzer bestätigt.
 
 | Nr. | Frage oder Handgriff                                     | Gewicht | Klicks                        | ohne Scrollen                                                                        | Antwort aus                                                                                                         |
@@ -42,7 +42,7 @@ von Opus überschriebe.
 
 ## Aktienseite nach Höchster Dividendenrendite (aufgenommen am 20.12.2026, vom Nutzer bestätigt)
 
-Wann geöffnet: aus der Rangliste oder einem Portfolio der Dividendenrendite, um zu sehen, warum ein Titel dort steht oder fehlt,
+Wann geöffnet: aus der Watchlist oder einem Portfolio der Dividendenrendite, um zu sehen, warum ein Titel dort steht oder fehlt,
 und vor einem Kauf oder Verkauf. Die Seite folgt der gewählten Strategie (`?strategie=`, sonst die gemerkte); gemeinsam bleiben
 Kopf, Bestandszeile, Kursverlauf und der Reiter Zahlen. Was die Strategie zeigt, liefert sie selbst über das Verzeichnis
 (`Strategy.explain`), damit die Seite nichts aus ihrem Ordner importiert. Ausgangsstand 20.12.2026: Die Seite rechnet immer nach

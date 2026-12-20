@@ -1,4 +1,4 @@
-// Reihenfolge, in der offene Bewertungen abgearbeitet werden: dieselbe wie der Knopf „… bewerten“ auf der Rangliste
+// Reihenfolge, in der offene Bewertungen abgearbeitet werden: dieselbe wie der Knopf „… bewerten“ auf der Watchlist
 // (erst die vielversprechenden, dann die übrigen offenen), danach die zu prüfenden.
 
 interface Queued {

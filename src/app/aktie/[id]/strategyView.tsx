@@ -132,7 +132,7 @@ export function StrategyStockView(props: {
     von === "/"
       ? { previous: index > 0 ? order[index - 1] : undefined, following: index >= 0 ? order[index + 1] : undefined }
       : stockpileNeighbours(db, von, stock.id);
-  const listName = von === "/" ? "in der Rangliste" : "im Datenvorrat";
+  const listName = von === "/" ? "in der Watchlist" : "im Datenvorrat";
   const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
 
   // Stand nach der anderen Strategie (Szenario D6); die Rückflussrendite hat ihre eigene Rangliste.

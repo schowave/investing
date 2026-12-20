@@ -1,12 +1,14 @@
-// Rangliste für Strategien ohne eigene Seite (heute: Höchste Dividendenrendite) und der Wähler zwischen den Strategien.
+// Watchlist für Strategien ohne eigene Seite (heute: Höchste Dividendenrendite) und der Wähler zwischen den Strategien.
 
 import Link from "next/link";
 import { STRATEGIES, type Strategy } from "../strategies/index.ts";
 import { strategyRanking } from "../strategies/ranking.ts";
 import { percent } from "./format.ts";
+import { HeldOutsideNotice } from "./heldOutside.tsx";
 import { LinkPending } from "./linkPending.tsx";
 import { stockPath } from "./origin.ts";
 import { database, today } from "./server.ts";
+import { StockMarks } from "./stockMarks.tsx";
 
 /** Adresse einer Seite für eine Strategie. Immer mit Parameter: ohne ihn gälte die gemerkte Strategie (strategyChoice.ts). */
 export function strategyHref(path: string, strategy: Strategy): string {
@@ -33,7 +35,7 @@ export function StrategySections({ strategy, current }: { strategy: Strategy; cu
   );
 }
 
-/** Zeile unter dem Titel der Rangliste: nach welcher Strategie sie ordnet, mit Verweis auf deren Regeln. */
+/** Zeile unter dem Titel der Watchlist: nach welcher Strategie sie ordnet, mit Verweis auf deren Regeln. */
 export function StrategyLine({ strategy }: { strategy: Strategy }) {
   return (
     <p className="meta">
@@ -41,7 +43,7 @@ export function StrategyLine({ strategy }: { strategy: Strategy }) {
       {STRATEGIES.length > 1 && (
         <>
           ; wechseln <span className="wide-only">oben in der Kopfleiste</span>
-          <span className="narrow-only">oben unter „Suche und Strategie“</span>
+          <span className="narrow-only">oben rechts über den Namen der Strategie</span>
         </>
       )}
       .
@@ -53,6 +55,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
   const db = database();
   const rows = strategyRanking(db, strategy, today());
   const chosen = rows.filter((r) => r.targetWeight > 0);
+  const held = db.heldStockIds();
   const finding =
     rows.length === 0
       ? "Die Watchlist ist leer. Im Datenvorrat findest du Titel zum Aufnehmen."
@@ -62,14 +65,15 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
     <>
       <div className="title-row">
         <div>
-          <h1>Rangliste</h1>
+          <h1>Watchlist</h1>
           <p className="finding">{finding}</p>
           <StrategyLine strategy={strategy} />
         </div>
       </div>
+      <HeldOutsideNotice db={db} />
       <section className="card">
         <div className="card-head">
-          <h2>Watchlist nach {strategy.metricLabel}</h2>
+          <h2>Nach {strategy.metricLabel} geordnet</h2>
           <span className="meta">{strategy.metricNote}</span>
         </div>
         {rows.length === 0 ? (
@@ -91,6 +95,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
                       <Link className="name" href={stockPath(stock.id)}>
                         {stock.name}
                       </Link>
+                      <StockMarks held={held.has(stock.id)} />
                       <small>
                         {stock.sector} · {stock.region}
                       </small>
@@ -100,7 +105,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
                       {score.doubtful ? (
                         <small className="unsure">{score.doubtful}</small>
                       ) : (
-                        score.metric === null && <small>{strategy.metricLabel} nicht berechenbar</small>
+                        score.metric === null && <small>nicht berechenbar</small>
                       )}
                     </td>
                     <td className="num">{targetWeight > 0 ? percent(targetWeight, 0) : <span className="meta">–</span>}</td>

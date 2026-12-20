@@ -172,6 +172,8 @@ export interface ScreeningFilter {
    * („haiku“, vom Vorfilter) oder nur ohne Werte von Hand („offen“).
    */
   assessed?: "bewertet" | "opus" | "haiku" | "offen";
+  /** Nur Titel, die nicht auf der Watchlist stehen. */
+  outsideWatchlist?: boolean;
 }
 
 /** Warum für einen Titel keine innere Rendite gerechnet werden kann. */
@@ -1338,7 +1340,7 @@ export class Database {
 
   #strategyRated(strategy: string, filter: ScreeningFilter): SQL | undefined {
     return this.#screeningWhere(
-      { region: filter.region, query: filter.query },
+      { region: filter.region, query: filter.query, outsideWatchlist: filter.outsideWatchlist },
       eq(t.strategyScreening.strategy, strategy),
       // Zweifelhafte Werte (die Dividendenrendite speichert sie ohne Kennzahl) nur auf Wunsch, hinter allen anderen.
       filter.includeImplausible
@@ -1349,7 +1351,7 @@ export class Database {
 
   /**
    * Titel mit Kennzahl über null nach einer anderen Strategie als der Rückflussrendite, höchste zuerst; mit `includeImplausible`
-   * dazu die zweifelhaften, auch ohne Kennzahl, am Ende. Es zählen nur Suche, Region und `includeImplausible` des Filters;
+   * dazu die zweifelhaften, auch ohne Kennzahl, am Ende. Es zählen nur Suche, Region, `outsideWatchlist` und `includeImplausible` des Filters;
    * Risiko, Rendite und Bewertung sind die der Rückflussrendite.
    */
   strategyScreening(
@@ -1397,6 +1399,7 @@ export class Database {
       filter.region ? eq(t.stocks.region, filter.region) : undefined,
       pattern ? or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)) : undefined,
       this.#assessedWhere(filter.assessed),
+      filter.outsideWatchlist ? eq(t.stocks.watched, false) : undefined,
       ...extra,
     );
   }
@@ -1689,6 +1692,28 @@ export class Database {
       )
       .all(kind, cutoff, expectedFiscalYear(today)) as { id: string }[];
     return rows.map((r) => r.id).sort();
+  }
+
+  /**
+   * Gehaltene Titel, die nicht auf der Watchlist stehen, mit den Portfolios, die sie halten. Sie bleiben für ihr Portfolio
+   * Kandidat (`loadPortfolio`), fehlen aber auf der Seite Watchlist; die nennt sie deshalb.
+   */
+  heldOutsideWatchlist(): { stock: Stock; portfolios: string[] }[] {
+    const rows = this.#db
+      .select({ stock: t.stocks, portfolio: t.portfolios.name })
+      .from(t.holdings)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.holdings.stockId))
+      .innerJoin(t.portfolios, eq(t.portfolios.id, t.holdings.portfolioId))
+      .where(and(gt(t.holdings.shares, 0), eq(t.stocks.watched, false)))
+      .orderBy(t.stocks.name, t.portfolios.name)
+      .all();
+    const byStock = new Map<string, { stock: Stock; portfolios: string[] }>();
+    for (const { stock, portfolio } of rows) {
+      const entry = byStock.get(stock.id) ?? { stock: toStock(stock), portfolios: [] };
+      entry.portfolios.push(portfolio);
+      byStock.set(stock.id, entry);
+    }
+    return [...byStock.values()];
   }
 
   /** Titel, die in irgendeinem Portfolio mit Stückzahl über 0 stehen. */

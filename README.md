@@ -93,7 +93,7 @@ Anwendung die Strategie umsetzt in [`docs/SPEZIFIKATION.md`](docs/SPEZIFIKATION.
 
 | Seite       | Inhalt                                                                                                                                                                                              |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rangliste   | Watchlist nach innerer Rendite, mit Spanne, Risikoklasse und Status der Bewertung                                                                                                                   |
+| Watchlist   | Watchlist nach innerer Rendite, mit Spanne, Risikoklasse und Status der Bewertung                                                                                                                   |
 | Aktie       | Annahmen mit Vorschlag und Übersteuerung, Risikoraster, Rendite bei anderen Kursen, Zehnjahresreihen; auf Wunsch Vorschläge für die Urteilsfaktoren von Jev, gestützt auf eine Recherche von Claude |
 | Portfolio   | Ist gegen Ziel, Kauf- und Verkaufsvorschläge, Verteilung nach Branche und Region                                                                                                                    |
 | Datenvorrat | Screening über rund 8.800 gespeicherte Titel aus etwa 30 Indizes, Aufnahme in die Watchlist                                                                                                         |

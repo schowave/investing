@@ -12,6 +12,7 @@ import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
 import { SelectAll } from "../selectAll.tsx";
 import { chosenStrategy, database, today } from "../server.ts";
+import { StockMarks } from "../stockMarks.tsx";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 import { StockpileTabs } from "./stockpileTabs.tsx";
 
@@ -59,6 +60,7 @@ export default async function Stockpile(props: {
     risiko?: string;
     rendite?: string;
     alle?: string;
+    neu?: string;
     bewertung?: string;
     seite?: string;
     luecke?: string;
@@ -71,7 +73,15 @@ export default async function Stockpile(props: {
   const strategy = await chosenStrategy();
   const { query, region, filter, assessed } = stockpileFilter(params);
   const db = database();
-  const activeFilters = [region, params.risiko, params.rendite, assessed, filter.includeImplausible ? "1" : ""].filter(Boolean).length;
+  const activeFilters = [
+    region,
+    params.risiko,
+    params.rendite,
+    assessed,
+    filter.includeImplausible ? "1" : "",
+    filter.outsideWatchlist ? "1" : "",
+  ].filter(Boolean).length;
+  const held = db.heldStockIds();
   // Die Rückflussrendite reiht mit ihren Eingaben und Lücken (`screening`), jede andere Strategie nach ihrer Kennzahl.
   const own = strategy.id === "rueckflussrendite";
   const gap = own && isGap(params.luecke) ? params.luecke : undefined;
@@ -103,6 +113,7 @@ export default async function Stockpile(props: {
     risiko: params.risiko ?? "",
     rendite: params.rendite ?? "",
     alle: params.alle ?? "",
+    neu: filter.outsideWatchlist ? "1" : "",
     bewertung: assessed ?? "",
     // Die Aktienseite blättert in derselben Liste (stockpileNeighbours); sie liest die Strategie aus der Rückkehradresse.
     ...(own ? {} : { strategie: strategy.id }),
@@ -174,7 +185,7 @@ export default async function Stockpile(props: {
           Die Titel werden im Hintergrund geladen und kommen auf die Watchlist. Stand auf der Seite <Link href="/abgleich">Abgleich</Link>.
         </div>
       )}
-      {/* Von der Rangliste („Titel aufnehmen“) kommt man mit ?aufnehmen=1 und landet gleich im offenen Feld. */}
+      {/* Von der Watchlist („Titel aufnehmen“) kommt man mit ?aufnehmen=1 und landet gleich im offenen Feld. */}
       <details className="card" id="aufnehmen" open={params.aufnehmen === "1"}>
         <summary className="card-head">
           <h2>Titel aufnehmen</h2>
@@ -246,6 +257,9 @@ export default async function Stockpile(props: {
                 <input type="checkbox" name="alle" value="1" defaultChecked={filter.includeImplausible} /> auch zweifelhafte Werte
               </label>
             )}
+            <label className="meta">
+              <input type="checkbox" name="neu" value="1" defaultChecked={filter.outsideWatchlist} /> nur Titel außerhalb der Watchlist
+            </label>
           </div>
         </details>
       </form>
@@ -258,7 +272,7 @@ export default async function Stockpile(props: {
             <h2>
               {GAP_LABELS[gap].title}: {number(gaps[gap])} Titel
             </h2>
-            <Link href={here()}>← Zur Rangliste</Link>
+            <Link href={here()}>← Zur Watchlist</Link>
           </div>
           <p className="hint" style={{ padding: "4px var(--pad) 0" }}>
             {GAP_LABELS[gap].hint}. Öffne einen Titel und trage selbst einen Wert ein, wenn du ihn trotzdem bewerten willst.
@@ -280,6 +294,7 @@ export default async function Stockpile(props: {
                       <Link className="name" href={stockPath(stock.id, returnTo)}>
                         {stock.name}
                       </Link>
+                      <StockMarks watched={stock.watched} held={held.has(stock.id)} />
                       <small>
                         {stock.id} · {stock.region}
                       </small>
@@ -337,6 +352,7 @@ export default async function Stockpile(props: {
                             <Link className="name" href={stockPath(stock.id, returnTo)}>
                               {stock.name}
                             </Link>
+                            <StockMarks watched={stock.watched} held={held.has(stock.id)} />
                             <small>
                               {stock.id} · {stock.sector} · {stock.region}
                             </small>
@@ -422,6 +438,7 @@ export default async function Stockpile(props: {
                           <Link className="name" href={stockPath(stock.id, returnTo)}>
                             {stock.name}
                           </Link>
+                          <StockMarks watched={stock.watched} held={held.has(stock.id)} />
                           <small>
                             {stock.id} · {stock.sector} · {stock.region}
                           </small>
@@ -491,6 +508,7 @@ export default async function Stockpile(props: {
                       <Link className="name" href={stockPath(stock.id, returnTo)}>
                         {stock.name}
                       </Link>
+                      <StockMarks watched={stock.watched} held={held.has(stock.id)} />
                       <small>
                         {stock.id} · {stock.region}
                       </small>

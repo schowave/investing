@@ -261,7 +261,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
 
       <section className="card">
         <div className="card-head">
-          <h2>Was die Rangliste braucht</h2>
+          <h2>Was die Watchlist braucht</h2>
           <span className="meta">in dieser Reihenfolge; große Läufe lassen {n(SYNC_RESERVE)} Abrufe für den Abgleich übrig</span>
         </div>
 
@@ -391,7 +391,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
       <details className="card">
         <summary className="card-head">
           <h2>Selten nötig</h2>
-          <span className="meta">für die Rangliste nicht erforderlich</span>
+          <span className="meta">für die Watchlist nicht erforderlich</span>
         </summary>
         <Step
           title="Monatskurse"

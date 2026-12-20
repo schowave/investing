@@ -29,9 +29,18 @@ describe("Filter des Datenvorrats", () => {
       query: "ko",
       region: "",
       assessed: "opus",
-      filter: { query: "ko", region: undefined, maxRisk: 0.2, maxReturn: undefined, includeImplausible: true, assessed: "opus" },
+      filter: {
+        query: "ko",
+        region: undefined,
+        maxRisk: 0.2,
+        maxReturn: undefined,
+        includeImplausible: true,
+        assessed: "opus",
+        outsideWatchlist: false,
+      },
     });
     expect(stockpileFilter({}).filter.query).toBeUndefined();
+    expect(stockpileFilter({ neu: "1" }).filter.outsideWatchlist).toBe(true);
   });
 
   it("findet Vorgänger und Nachfolger in derselben Liste", () => {

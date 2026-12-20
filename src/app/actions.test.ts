@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { stock } from "../test/fixtures.ts";
+import { UNDO_MAX } from "./pruneGroups.ts";
 
 // redirect() beendet eine Server Action in Next.js mit einer Ausnahme; hier ebenso, mit dem Ziel als Text.
 vi.mock("next/navigation", () => ({
@@ -51,6 +52,7 @@ const {
   startWikifolioSync,
   submitScenarioFeedback,
   unwatchStocks,
+  rewatchStocks,
 } = await import("./actions.ts");
 
 const form = (fields: Record<string, string>) => {
@@ -185,10 +187,25 @@ describe("Server Actions", () => {
     db.setWatched("IMB.LSE", true);
     const data = new FormData();
     for (const id of ["IMB.LSE", "B.US", "FEHLT.US"]) data.append("ids", id);
-    await expect(unwatchStocks(data)).rejects.toThrow("redirect:/");
+    await expect(unwatchStocks(data)).rejects.toThrow("redirect:/?entfernt=IMB.LSE%2CB.US");
     expect(["IMB.LSE", "B.US", "C.US"].map((id) => db.stock(id)?.watched)).toEqual([false, false, true]);
-    await expect(unwatchStocks(new FormData())).rejects.toThrow("redirect:/");
+    await expect(unwatchStocks(new FormData())).rejects.toThrow(/^redirect:\/$/);
     expect(db.stock("C.US")?.watched).toBe(true);
+
+    // Rückgängig bringt genau die entfernten zurück.
+    const undo = new FormData();
+    for (const id of ["IMB.LSE", "B.US", "FEHLT.US"]) undo.append("ids", id);
+    await expect(rewatchStocks(undo)).rejects.toThrow(/^redirect:\/$/);
+    expect(["IMB.LSE", "B.US", "C.US"].map((id) => db.stock(id)?.watched)).toEqual([true, true, true]);
+  });
+
+  it("trägt beim Ausmisten vieler Titel nur die Zahl weiter", async () => {
+    const data = new FormData();
+    for (let i = 0; i <= UNDO_MAX; i++) {
+      db.addStockIfMissing({ ...stock, id: `T${i}.US`, watched: true });
+      data.append("ids", `T${i}.US`);
+    }
+    await expect(unwatchStocks(data)).rejects.toThrow(`redirect:/?entfernt=${UNDO_MAX + 1}`);
   });
 
   it("springt nach dem Merken nur innerhalb der Anwendung zurück", async () => {

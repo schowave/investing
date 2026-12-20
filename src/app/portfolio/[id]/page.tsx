@@ -405,7 +405,7 @@ export default async function PortfolioPage(props: {
         </div>
         {view.rows.length === 0 ? (
           <p className="empty">
-            Keine Positionen und keine Kandidaten. Bewerte Titel in der Rangliste vollständig, damit ein Zielportfolio entsteht.
+            Keine Positionen und keine Kandidaten. Bewerte Titel der Watchlist vollständig, damit ein Zielportfolio entsteht.
           </p>
         ) : (
           <div className="scroll">

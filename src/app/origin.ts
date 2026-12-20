@@ -1,14 +1,14 @@
-// Woher man auf eine Aktie gekommen ist, damit „zurück“ dorthin führt und nicht immer in die Rangliste.
+// Woher man auf eine Aktie gekommen ist, damit „zurück“ dorthin führt und nicht immer in die Watchlist.
 
 /** Seiten, von denen aus eine Aktie geöffnet wird. Mit Suchparametern nur der Datenvorrat (Filter bleiben erhalten). */
 const ORIGIN = /^\/(?:vorrat(?:\?[^#]*)?|portfolio(?:\/\d+)?|abgleich)?$/;
 
-/** Prüft einen Rücksprung aus der Adresse oder einem Formular; alles Unbekannte ist die Rangliste. */
+/** Prüft einen Rücksprung aus der Adresse oder einem Formular; alles Unbekannte ist die Watchlist. */
 export function safeOrigin(raw: unknown): string {
   return typeof raw === "string" && ORIGIN.test(raw) ? raw : "/";
 }
 
-/** Adresse einer Aktienseite. Die Rangliste ist der Normalfall und bleibt ohne Parameter. */
+/** Adresse einer Aktienseite. Die Watchlist ist der Normalfall und bleibt ohne Parameter. */
 export function stockPath(id: string, from: string = "/", extra: Record<string, string> = {}, hash = ""): string {
   const params = new URLSearchParams();
   if (from !== "/") params.set("von", from);
@@ -19,7 +19,7 @@ export function stockPath(id: string, from: string = "/", extra: Record<string, 
 
 /** Beschriftung des Wegs zurück. `portfolioName` löst die Nummer eines Portfolios auf. */
 export function originLabel(from: string, portfolioName: (id: number) => string | undefined): string {
-  if (from === "/") return "Rangliste";
+  if (from === "/") return "Watchlist";
   if (from.startsWith("/vorrat")) return "Datenvorrat";
   if (from === "/abgleich") return "Abgleich";
   const portfolio = /^\/portfolio\/(\d+)$/.exec(from);

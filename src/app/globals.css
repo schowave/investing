@@ -378,12 +378,110 @@ h1 {
   width: 1%;
   padding-right: 0;
 }
-.selection-actions {
+/* Ausmisten (Szenario R7): Gruppen-Chips über der Watchlist; mit Auswahl klebt die Leiste oben, damit „Aus der Watchlist
+   nehmen“ auch nach langem Scrollen erreichbar bleibt. */
+.prune-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 12px 24px 4px;
+  gap: 8px 16px;
+  margin-bottom: 4px;
+  padding: 6px var(--pad);
+  border-block: 1px solid transparent;
+}
+.prune-bar.active {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--surface);
+  border-color: var(--border);
+}
+.prune-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.prune-groups legend {
+  float: left;
+  margin-right: 4px;
+  color: var(--muted);
+}
+button.chip {
+  height: 32px;
+  padding: 0 12px;
+  gap: 6px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control);
+  font-weight: 400;
+}
+button.chip:hover {
+  background: var(--raised);
+}
+button.chip[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  opacity: 0.7;
+}
+.prune-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+button.prune-clear {
+  width: 36px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 400;
+}
+/* Am Telefon klebt die Leiste unter der Kopfleiste (49 px) und bleibt schmal: die Gruppen in einer Zeile zum Wischen, darunter
+   Zahl und Knöpfe. */
+@media (width <= 820px) {
+  .prune-bar.active {
+    top: 49px;
+  }
+  .prune-bar {
+    gap: 8px;
+    padding-inline: 16px;
+  }
+  .prune-groups {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .prune-groups button.chip {
+    flex: none;
+  }
+  .prune-bar.active .prune-groups legend {
+    display: none;
+  }
+  .prune-actions {
+    gap: 6px 8px;
+    width: 100%;
+  }
+  .prune-actions > span {
+    flex-basis: 100%;
+  }
+  .prune-actions button[type="submit"] {
+    flex: 1 1 auto;
+  }
+}
+@media (width > 820px) {
+  .prune-bar.active {
+    top: 60px;
+  }
 }
 .ranking .range {
   min-width: 110px;
@@ -556,6 +654,47 @@ td small,
 }
 .name:hover {
   text-decoration: underline;
+}
+/* Merker hinter dem Namen (stockMarks.tsx): auf der Watchlist, im Bestand. Klein, damit die Liste ruhig bleibt. */
+.marks {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.mark {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-ink);
+}
+.mark-held {
+  background: var(--data-soft);
+  color: var(--text);
+}
+/* Watchlist: Punkt vor dem Namen, wenn an der Bewertung noch etwas zu tun ist (offen oder zu prüfen). */
+.name:has(.todo-dot) {
+  position: relative;
+}
+.todo-dot {
+  position: absolute;
+  top: 0.45em;
+  left: -13px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--warning);
+}
+@media (width <= 820px) {
+  .todo-dot {
+    position: static;
+    display: inline-block;
+    margin: 0 6px 2px 0;
+    vertical-align: middle;
+  }
 }
 .return {
   font-weight: 700;
@@ -916,8 +1055,12 @@ button:disabled:hover {
 .filters[open] > summary {
   margin-bottom: 10px;
 }
+/* Hinweise auf zweifelhafte Zahlen sind ganze Sätze: sie brechen um, auch in Zahlenspalten, sonst wird die Tabelle am
+   Telefon doppelt so breit wie der Bildschirm und der Wert rutscht aus dem Blick. */
 td small.unsure {
   color: var(--pill-warning-ink);
+  white-space: normal;
+  min-width: 12em;
 }
 .research-details {
   margin-top: 16px;
@@ -1587,7 +1730,7 @@ tr.current td:first-child a {
 }
 
 /* ---------- Schmale Bildschirme ---------- */
-/* Rangliste: Rückfluss und Wachstum stehen auf der Aktienseite; ohne Platz zuerst weglassen, damit „Stand“ sichtbar bleibt. */
+/* Watchlist: Rückfluss und Wachstum stehen auf der Aktienseite; ohne Platz zuerst weglassen, damit „Stand“ sichtbar bleibt. */
 @media (max-width: 1600px) {
   .roomy-only {
     display: none;
@@ -1621,8 +1764,48 @@ tr.current td:first-child a {
   .topbar summary::-webkit-details-marker {
     display: none;
   }
-  .topbar summary > span:last-child {
+  /* Zugeklappt zeigt die Kopfleiste die gewählte Strategie als Pille und eine Lupe für die Suche; beides öffnet das Menü. */
+  .topbar-open {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
     font-weight: 500;
+  }
+  .strategy-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px 0 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .strategy-chip svg,
+  .search-glyph {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .strategy-chip svg {
+    width: 12px;
+    height: 12px;
+    color: var(--muted);
+    transition: transform 0.2s ease-out;
+  }
+  .topbar[open] .strategy-chip svg {
+    transform: rotate(180deg);
+  }
+  .search-glyph {
+    width: 20px;
+    height: 20px;
     color: var(--muted);
   }
   .topbar summary .brand {
@@ -1691,7 +1874,7 @@ tr.current td:first-child a {
   .figure .sub {
     font-size: 12px;
   }
-  /* Auf der Rangliste sagt die Feststellung darüber dasselbe in einem Satz. */
+  /* Auf der Watchlist sagt die Feststellung darüber dasselbe in einem Satz. */
   .subs-wide .figure .sub {
     display: none;
   }

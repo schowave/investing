@@ -8,7 +8,7 @@ describe("safeOrigin", () => {
     expect(safeOrigin("/abgleich")).toBe("/abgleich");
   });
 
-  it("fällt bei allem anderen auf die Rangliste zurück", () => {
+  it("fällt bei allem anderen auf die Watchlist zurück", () => {
     for (const raw of [undefined, "", "//evil.example", "https://evil.example", "/aktie/X", "/vorrat#x", "/portfolio/abc", 5]) {
       expect(safeOrigin(raw)).toBe("/");
     }
@@ -34,7 +34,7 @@ describe("stockPath", () => {
 describe("originLabel", () => {
   const name = (id: number) => (id === 2 ? "Rente" : undefined);
   it("nennt das Ziel des Rückwegs", () => {
-    expect(originLabel("/", name)).toBe("Rangliste");
+    expect(originLabel("/", name)).toBe("Watchlist");
     expect(originLabel("/vorrat?q=x", name)).toBe("Datenvorrat");
     expect(originLabel("/abgleich", name)).toBe("Abgleich");
     expect(originLabel("/portfolio/2", name)).toBe("Rente");

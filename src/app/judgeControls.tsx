@@ -1,5 +1,5 @@
-// Mehrere Titel auf einmal vom Einstufer einstufen lassen (Szenarien V6 im Datenvorrat, R6 in der Rangliste): Knopf für die
-// gewählten Titel, auf der Rangliste dazu einer für alle offenen ohne Vorschlag, und das Kästchen für die Recherche im Netz.
+// Mehrere Titel auf einmal vom Einstufer einstufen lassen (Szenarien V6 im Datenvorrat, R6 auf der Watchlist): Knopf für die
+// gewählten Titel, auf der Watchlist dazu einer für alle offenen ohne Vorschlag, und das Kästchen für die Recherche im Netz.
 // Der Lauf schreibt nur Vorschläge; Fortschritt und Abbruch auf /abgleich.
 
 import Link from "next/link";
@@ -13,18 +13,16 @@ export function JudgeControls(props: {
   /** Formular, zu dem die Felder gehören, wenn sie nicht darin stehen (Attribut `form`). */
   form?: string;
   returnTo: string;
-  /** Knopf für die gewählten Titel nur in breiten Ansichten, wenn die Kästchen am Telefon fehlen. */
-  selectionWideOnly?: boolean;
   /** Offene Titel ohne Vorschlag; mit Wert erscheint der Knopf „alle offenen“. */
   open?: number;
-  /** Kostenschätzung: je Titel, auf der Rangliste auch für die offenen (mit und ohne Recherche). */
+  /** Kostenschätzung: je Titel, auf der Watchlist auch für die offenen (mit und ohne Recherche). */
   estimate: { withResearch: JudgeEstimate; withoutResearch: JudgeEstimate };
 }) {
   const judge = chosenJudgeName();
   return (
     <div className="judge-controls">
       <input type="hidden" name="zurueck" value={props.returnTo} form={props.form} />
-      <button type="submit" className={`quiet${props.selectionWideOnly ? " wide-only" : ""}`} formAction={startJudging} form={props.form}>
+      <button type="submit" className="quiet" formAction={startJudging} form={props.form}>
         Auswahl mit {judge} einstufen
       </button>
       {props.open !== undefined && props.open > 0 && (

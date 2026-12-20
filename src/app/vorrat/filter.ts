@@ -24,7 +24,7 @@ export const ASSESSED_OPTIONS = [
   { value: "offen", label: "nur unbewertete" },
 ] as const;
 
-type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung" | "strategie", string>>;
+type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung" | "strategie" | "neu", string>>;
 
 export function stockpileFilter(params: Params) {
   const query = (params.q ?? "").trim();
@@ -44,6 +44,8 @@ export function stockpileFilter(params: Params) {
     maxReturn,
     includeImplausible: params.alle === "1",
     assessed,
+    // Szenario V1: nur Titel außerhalb der Watchlist.
+    outsideWatchlist: params.neu === "1",
   };
   return { query, region, filter, assessed };
 }

@@ -114,7 +114,7 @@ einen Wert von Hand.
   (`payoutEarningsLevel`), was dieselbe Quote ergibt wie Strategie 4.5.
 - **Rendite bei alternativen Kursen:** Die Aktienseite zeigt die innere Rendite im Basisfall bei Kursen über und unter dem
   heutigen (wie auf Folie 7 des Vorbilds), damit sichtbar ist, wie stark die Rendite am Kurs hängt.
-- **Bandbreite:** Die Rangliste zeigt neben dem Basisfall die Spanne aus vorsichtigem und optimistischem Fall.
+- **Bandbreite:** Die Watchlist zeigt neben dem Basisfall die Spanne aus vorsichtigem und optimistischem Fall.
 - **Gleicher Abstand überall:** Vorschlag für das Wachstum, Rendite mit Bandbreite, Rendite bei alternativen Kursen,
   steigende Quote, Screening im Datenvorrat und Neuberechnung verwenden denselben Inflationsabstand.
 - **Warnungen ohne Sperrwirkung (geplant, nicht umgesetzt):** ein Rückflussniveau von Hand über dem Gewinnniveau oder über dem
@@ -123,7 +123,7 @@ einen Wert von Hand.
 - **Tag der Bewertung (Strategie 7.5):** der Tag, an dem die Bewertung zuletzt gespeichert wurde (Tabelle `assessments`), oder
   der jüngste Tag eines geänderten Werts von Hand, falls der später liegt. Speichern ohne Änderung bestätigt die Bewertung mit
   dem heutigen Datum und hält die Vorschläge dieses Tages als Tagesstand fest; die Werte von Hand behalten dabei den Tag ihrer
-  letzten Änderung, den die Aktienseite unter „Wer bewertet hat“ und im Verlauf zeigt. Rangliste,
+  letzten Änderung, den die Aktienseite unter „Wer bewertet hat“ und im Verlauf zeigt. Watchlist,
   Aktienseite und der Zähler in der Navigation zeigen den Hinweis „prüfen“; die Aktienseite nennt, was sich verschoben hat, und
   sagt dazu, wenn die Rechnung (`CALC_VERSION`) sich seither geändert hat. Für den Kursrückgang (`pruefung.kursrueckgang`)
   vergleicht sie den Kurs des Tagesstands vom Tag der Bewertung, um spätere Splits bereinigt, mit dem heutigen, beide in der
@@ -138,11 +138,11 @@ einen Wert von Hand.
 ## 3. Urteilsfaktoren: Vorschläge des Einstufers
 
 Für die Faktoren 5, 7, 10, 11, 13 und 15 kann auf der Aktienseite, für mehrere Titel auf einmal im Datenvorrat und in der
-Rangliste oder mit `pnpm run judge` ein Vorschlag geholt werden. Mehrere Titel stuft der Lauf „Einstufen“ in der Warteschlange
+Watchlist oder mit `pnpm run judge` ein Vorschlag geholt werden. Mehrere Titel stuft der Lauf „Einstufen“ in der Warteschlange
 ein (`src/jobs/judge.ts`, höchstens 50 je Lauf, zwei gleichzeitig, abbrechbar auf `/abgleich`): im Datenvorrat die gewählten,
-in der Rangliste die gewählten oder alle offenen ohne Vorschlag nach den heutigen Stufen, die vordersten zuerst; Recherche per
+in der Watchlist die gewählten oder alle offenen ohne Vorschlag nach den heutigen Stufen, die vordersten zuerst; Recherche per
 Kästchen, standardmäßig an. Fehlt der Schlüssel des Einstufers oder der Recherche, wird der Lauf nicht eingestellt. Vor dem
-Lauf nennen beide Seiten die Kosten je Titel und, in der Rangliste, für die offenen mit und ohne Recherche: Median des
+Lauf nennen beide Seiten die Kosten je Titel und, in der Watchlist, für die offenen mit und ohne Recherche: Median des
 gemessenen Verbrauchs der letzten 20 Einstufungen desselben Modells (Spalte `judgements.usage`, die Recherche nur, wenn sie neu
 war) mal Listenpreis aus der Tabelle in `src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage
 alten Recherche zählen ohne neue Recherche. Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind; nach dem Lauf
@@ -210,8 +210,14 @@ Regeln:
   Titel, fallen dessen übrige Haiku-Werte weg. Der Datenvorrat zeigt die Herkunft „Haiku“ und filtert nach „nur von Haiku
   vorgefilterte“ (Titel ohne Opus-Einschätzung); die Aktienseite zeigt je Wert, ob er von Opus, Haiku, Gemini, Jev, von Hand oder aus den
   Zahlen stammt, und in der Karte „Wer bewertet hat“ eine Übersicht.
-- Die Rangliste nimmt ausgewählte Titel gesammelt aus der Watchlist (Kästchen je Zeile, eines für alle im Kopf); sie gehen
-  zurück in den Datenvorrat, ihre Werte von Hand bleiben.
+- Die Seite Watchlist nimmt ausgewählte Titel gesammelt aus der Watchlist (Kästchen je Zeile, eines für alle im Kopf); sie gehen
+  zurück in den Datenvorrat, ihre Werte von Hand bleiben. Zum Ausmisten wählt die Leiste über der Tabelle eine Gruppe auf einmal
+  (Ausgeschlossene, Zahlen passen nicht zum Kurs, unter der Anleiherendite), nennt, wie viele der gewählten im Bestand liegen, und
+  bietet danach „Rückgängig“ an.
+- Gehaltene Titel tragen auf der Watchlist und im Datenvorrat den Merker „im Bestand“, Titel der Watchlist im Datenvorrat den
+  Merker „Watchlist“. Steht ein gehaltener Titel nicht auf der Watchlist, nennt die Watchlist ihn mit seinem Portfolio und bietet
+  „Auf die Watchlist“ an; für sein Portfolio bleibt er ohnehin Kandidat (Strategie 7.1). Der Datenvorrat filtert auf Wunsch nur
+  Titel außerhalb der Watchlist.
 
 ## 4. Daten
 
@@ -301,7 +307,7 @@ Sonderfälle. Als unplausibel gelten ein Rückflussniveau über 30 % des Kurses,
 und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
 
 - Im Datenvorrat werden solche Titel ausgeblendet; Rückblick und Vorwärtsprotokoll (Arm „zahlen“) lassen sie aus.
-- Titel der Watchlist und gehaltene Titel werden markiert: Die Rangliste stellt sie ans Ende, Aktien- und Portfolioseite nennen
+- Titel der Watchlist und gehaltene Titel werden markiert: Die Seite Watchlist stellt sie ans Ende, Aktien- und Portfolioseite nennen
   den Grund, und ihre Rendite zählt nicht in den Schnitt des Portfolios. Aus dem Zielportfolio nimmt die Prüfung sie nicht; das
   Urteil liegt beim Nutzer.
 - Nur in der Anwendung, nicht im Rückblick (dort verschlechterte die Prüfung das Ergebnis, Strategie 11.20), gelten zusätzlich
@@ -327,7 +333,7 @@ und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
   Kurs und Zahlen angesehen, und ein sehr niedriges KGV kann echt sein, wenn der Markt einen Gewinneinbruch erwartet (FinVolution
   nach dem Zinsdeckel 2025). Ein unbereinigter Split wird weiter gemeldet. Rückblick und Vorwärtsprotokoll rechnen ohne Werte von
   Hand und sind nicht betroffen.
-- Aktienseite (bei „Kurs“) und Rangliste zeigen das KGV als Kurs geteilt durch das Gewinnniveau (Strategie 3.3), nicht durch den
+- Aktienseite (bei „Kurs“) und Watchlist zeigen das KGV als Kurs geteilt durch das Gewinnniveau (Strategie 3.3), nicht durch den
   Gewinn eines einzelnen Jahres.
 - Die früheren Schwellen (20 % und das Dreifache) trafen, was der Autor als Gelegenheit nennt: Petrobras, Halyk und Stalexport
   mit rund 20 % Ausschüttung, Höegh Autoliners mit über 25 % und einem Kurs beim Dreifachen des Gewinns. Über den heutigen
@@ -342,7 +348,7 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
   Abschlüsse enthalten sind. Danach die Datenbankdatei sichern.
 - **Kurse:** Der tägliche Abgleich fragt das Tagesbudget des Kontos ab und hält zwei Abrufe in Reserve. Reicht es nicht für alle
   Titel, kommen zuerst gehaltene Aktien, dann die Watchlist, jeweils die mit dem ältesten Kurs zuerst. Der Rest folgt am
-  nächsten Tag; die Rangliste meldet das. Bei 18 Abrufen am Tag sind bis zu 18 Titel täglich aktuell, 36 Titel jeden zweiten
+  nächsten Tag; die Watchlist meldet das. Bei 18 Abrufen am Tag sind bis zu 18 Titel täglich aktuell, 36 Titel jeden zweiten
   Tag.
 - **Splits:** Für beobachtete Titel mit Rückflussniveau von Hand holt der Abgleich aus dem verbleibenden Budget die Splits (ein
   Abruf je Titel); siehe Abschnitt 2.
@@ -362,7 +368,7 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
 | Knopf „Jetzt abgleichen“             | Bestand eines Wikifolios sofort abgleichen, z. B. nach einer ausgeführten Order                                         |
 | Erster Abgleich eines Monats         | Eintrag im Vorwärtsprotokoll je Arm und Profil (Abschnitt 8.2)                                                          |
 | Neue Fundamentaldaten                | Vorschläge neu rechnen; Hinweis „prüfen“, wenn sie sich seit der Bewertung verschoben haben (Strategie 7.5)             |
-| Bewertung älter als 12 Monate        | Hinweis „prüfen“ auf Rangliste und Aktienseite; der Titel bleibt zulässig                                               |
+| Bewertung älter als 12 Monate        | Hinweis „prüfen“ auf Watchlist und Aktienseite; der Titel bleibt zulässig                                               |
 | Fehlender Urteilsfaktor oder Eingabe | Aufgabe „Bewertung unvollständig“                                                                                       |
 | Neue `CALC_VERSION`                  | Der Worker rechnet alle gespeicherten Stände neu (`recomputeAll`); ältere Tagesstände im Verlauf bleiben, wie sie waren |
 
@@ -370,7 +376,7 @@ Der tägliche Abgleich läuft mit `mise run sync`, im Betrieb nachts im LXC (`in
 gespeicherten Tag (höchstens ein Jahr zurück), sodass nach einer Pause keine Lücke bleibt, und richtet sich nach dem
 Tagesbudget des Tarifs (4.2). Auf der Seite „Abgleich“ lässt sich der nächtliche Lauf ausschalten, etwa um das Tagesbudget für
 Arbeit an einer lokalen Kopie freizuhalten; von Hand startet er dort weiterhin. Scheitert der Abruf für einen Titel, läuft der
-Abgleich weiter und rechnet mit dem letzten bekannten Kurs; die Rangliste zeigt, ob der letzte Lauf vollständig war. Lokal
+Abgleich weiter und rechnet mit dem letzten bekannten Kurs; die Watchlist zeigt, ob der letzte Lauf vollständig war. Lokal
 richtet `mise run schedule an` einen macOS-Dienst ein, der täglich um 23:15 Uhr läuft.
 
 Der tägliche Stand (Annahmen, Risikowert, innere Rendite, Zielportfolio, `CALC_VERSION`) wird dauerhaft gespeichert. Er ist
@@ -384,7 +390,7 @@ zu prüfen.
 - Bewertungen (Annahmen, Risikofaktoren) sind für alle Nutzer gemeinsam. Portfolios gehören einem Nutzer; jeder kann mehrere
   führen, jedes mit genau einer Strategie und einem ihrer Profile (bei der Rückflussrendite Strategie 7.3). Watchlist und
   Datenstamm teilen sich alle Strategien.
-- **Umschalten zwischen Strategien:** Die gewählte Strategie gilt für die ganze Oberfläche (Rangliste, Seite „Strategie“ mit
+- **Umschalten zwischen Strategien:** Die gewählte Strategie gilt für die ganze Oberfläche (Watchlist, Seite „Strategie“ mit
   Szenarien und Änderungsprotokoll, Vorauswahl beim neuen Portfolio). Der Umschalter steht am Rechner als Segmentschalter in der
   Kopfleiste, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
   lässt; `src/proxy.ts` merkt sie ein Jahr im Cookie `strategie`, ohne Parameter gilt das Cookie, sonst die erste Strategie
@@ -420,15 +426,15 @@ zu prüfen.
   blendet Navigation und Tageswerte aus und ist die PDF-Fassung für Leser ohne Zugang. Das Markdown wird mit `markdown-it`
   gerendert; rohes HTML im Dokument wird als Text ausgegeben (`src/app/markdown.ts`). Im Image liegen beide Dokumente unter
   `/app/docs`.
-- Jede Seite nennt oben ihren Befund in einem Satz und bietet den häufigsten nächsten Schritt als Knopf an (Rangliste: den
-  aussichtsreichsten unvollständig bewerteten Titel bewerten). Auf der Aktienseite stehen die Urteilsfaktoren zuerst, die
+- Jede Seite nennt oben ihren Befund in einem Satz und bietet den häufigsten nächsten Schritt als Knopf an (Watchlist: Titel
+  aufnehmen; was an Bewertungen offen oder zu prüfen ist, zeigt dort ein Punkt vor dem Namen der Zeile, nicht ein Knopf oben). Auf der Aktienseite stehen die Urteilsfaktoren zuerst, die
   Faktoren aus Zahlen sind eingeklappt.
-- Navigation wie eine App auf dem iPhone, auch am Rechner: vier Hauptziele (Rangliste, Portfolios, Datenvorrat, Strategie) als
+- Navigation wie eine App auf dem iPhone, auch am Rechner: vier Hauptziele (Watchlist, Portfolios, Datenvorrat, Strategie) als
   Tab-Leiste unten mit Symbol über dem Wort (`src/app/icons.tsx`), am Rechner schwebend in der Mitte, am Telefon über die ganze
   Breite; die Zahl offener Bewertungen steht als rotes Abzeichen am Symbol. Suche, Umschalter der Strategie und Abgleich stehen
   am Rechner in der Kopfleiste oben, am Telefon (bis 820 px) im Menü oben. Unterseiten eines
   Ziels sind Reiter unter dem Titel (Strategie: Dokument, Szenarien, Änderungen; Datenvorrat: Titel, Märkte). Tabellen scrollen
-  am Telefon seitlich, die erste Spalte (der Name) bleibt stehen; Kennzahlen stehen dort zu zweit nebeneinander. Die Rangliste
+  am Telefon seitlich, die erste Spalte (der Name) bleibt stehen; Kennzahlen stehen dort zu zweit nebeneinander. Die Watchlist
   lässt unter 1600 px Breite Rückfluss und Wachstum weg (beides steht auf der Aktienseite).
 - Oberfläche auf Deutsch mit den Begriffen aus Strategie 2 und einem festen Hinweis, dass die Seite keine Anlageberatung ist.
 
@@ -436,13 +442,13 @@ Seiten:
 
 | Seite       | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rangliste   | Watchlist nach innerer Rendite, mit Spanne, Risikoklasse, Limit und Status der Bewertung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Watchlist   | Watchlist nach innerer Rendite, mit Spanne, Risikoklasse, Limit und Status der Bewertung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Suche       | keine eigene Seite: Feld in der Kopfleiste, findet alle Titel nach Name, Symbol oder ISIN (Watchlist zuerst, bis acht Vorschläge) und öffnet die Aktienseite; ohne Auswahl filtert es den Datenvorrat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Aktie       | Eine Seite je Titel. Kopf mit Kurs, innerer Rendite, Risikowert, Limit und, falls gehalten oder im Ziel, Stückzahl, Ist- und Zielgewicht und Vorschlag je Portfolio. Drei Reiter (`?ansicht=`): Überblick (Rendite pro Jahr, Dividendenrendite und -wachstum, KGV; Monatskurse mit und ohne Dividenden über wählbare Zeiträume, logarithmische Achse bei langen Spannen, Linie beim Kurs, an dem die innere Rendite die Hürde erreicht; innere Rendite bei alternativen Kursen, Hinweise), Bewertung (Eingaben mit Vorschlag und Übersteuerung, Risikoraster, Vorschläge des Einstufers mit Begründung, Herleitung, Kurs von Hand, Verlauf der Bewertung), Zahlen (Dividende je Jahr, KGV und Dividendenrendite zum Jahresende nur bei gleicher Kurs- und Berichtswährung, Abschlüsse der letzten 15 Jahre als Diagramme, Zehnjahrestabelle aufklappbar). Monatskurse sind um Splits späterer Monate bereinigt, weil der Anbieter den Monat auf den ersten Handelstag datiert. Aus Rangliste und Datenvorrat geöffnet: Vorheriger und Nächster derselben Liste; `/analyse` leitet hierher um |
+| Aktie       | Eine Seite je Titel. Kopf mit Kurs, innerer Rendite, Risikowert, Limit und, falls gehalten oder im Ziel, Stückzahl, Ist- und Zielgewicht und Vorschlag je Portfolio. Drei Reiter (`?ansicht=`): Überblick (Rendite pro Jahr, Dividendenrendite und -wachstum, KGV; Monatskurse mit und ohne Dividenden über wählbare Zeiträume, logarithmische Achse bei langen Spannen, Linie beim Kurs, an dem die innere Rendite die Hürde erreicht; innere Rendite bei alternativen Kursen, Hinweise), Bewertung (Eingaben mit Vorschlag und Übersteuerung, Risikoraster, Vorschläge des Einstufers mit Begründung, Herleitung, Kurs von Hand, Verlauf der Bewertung), Zahlen (Dividende je Jahr, KGV und Dividendenrendite zum Jahresende nur bei gleicher Kurs- und Berichtswährung, Abschlüsse der letzten 15 Jahre als Diagramme, Zehnjahrestabelle aufklappbar). Monatskurse sind um Splits späterer Monate bereinigt, weil der Anbieter den Monat auf den ersten Handelstag datiert. Aus Watchlist und Datenvorrat geöffnet: Vorheriger und Nächster derselben Liste; `/analyse` leitet hierher um |
 | Portfolio   | Vergleich der Strategien mit Vorschau; Ist gegen Ziel, Kauf- und Verkaufsvorschläge, Kennzahl der Strategie (innere Rendite) von Bestand und Ziel im Schnitt (nach Wert gewichtet, ohne Bargeld), Verteilung nach Branche und Region; Bestand als Stückzahl je Aktie und Barbestand in Euro, von Hand, aus der comdirect (6.1), aus wikifolio (Knopf „Jetzt abgleichen“) oder als Musterportfolio selbsttätig; Auswahl der Kandidaten: Watchlist oder nur Bestand (Strategie 7.1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Datenvorrat | Alle gespeicherten Titel nach der Kennzahl der gewählten Strategie (Rückflussrendite: vorläufige innere Rendite mit Risiko-, Rendite- und Bewertungsfilter und den Listen ohne berechenbare Rendite; andere: ihre Kennzahl vom letzten Abgleich mit Kurs), mit Suche und Region; Herkunft der Bewertung je Titel (Opus, Gemini, Jev, von Hand, offener Vorschlag) und Filter nach bewertet, mit Opus bewertet oder unbewertet; Aufnahme in die Watchlist; Reiter Märkte mit der Abdeckung nach Region und Börse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Abgleich    | Läufe (Abgleich, Importe), nächtlicher Abgleich an oder aus; in der Kopfleiste mit Stand und Zahl laufender Läufe, nicht in der Tab-Leiste                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Aufgaben    | keine eigene Seite: unvollständige und zu prüfende Bewertungen stehen in der Rangliste und im Zähler der Navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Aufgaben    | keine eigene Seite: unvollständige und zu prüfende Bewertungen stehen in der Watchlist und im Zähler der Navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Strategie   | Dokument der gewählten Strategie mit Inhaltsverzeichnis, Tageswerte (Rückflussrendite), Druckansicht; Reiter Dokument, Szenarien (Übersicht der Funktionalitäten, je Funktionalität eine Seite mit allen Szenarien) und Änderungen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Start-Watchlist: Imperial Brands, Charter Communications, Halyk Savings Bank, 3i Group, Universal Health Services, BASF.

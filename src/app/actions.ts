@@ -18,6 +18,7 @@ import { INPUT_KEYS, parseManualInput } from "../strategies/rueckflussrendite/va
 import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
+import { UNDO_MAX } from "./pruneGroups.ts";
 import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
 import { database, today, watchlistRanking } from "./server.ts";
 
@@ -136,13 +137,25 @@ export async function setWatched(stockId: string, watched: boolean, returnTo: st
 const StockIds = z.array(z.string().min(1).max(40)).max(1000);
 
 /**
- * Legt die ausgewählten Titel der Rangliste zurück in den Datenvorrat; Bewertungen und Werte von Hand bleiben erhalten.
- * Ohne Auswahl ändert sich nichts.
+ * Legt die ausgewählten Titel der Watchlist zurück in den Datenvorrat; Bewertungen und Werte von Hand bleiben erhalten.
+ * Die Watchlist meldet danach, wie viele es waren, und bietet „Rückgängig“ an (Szenario R7). Ohne Auswahl ändert sich nichts.
  */
 export async function unwatchStocks(form: FormData): Promise<void> {
   const ids = StockIds.safeParse(form.getAll("ids"));
   const db = database();
-  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(id, false);
+  const removed = ids.success ? [...new Set(ids.data)].filter((id) => db.stock(id)?.watched) : [];
+  for (const id of removed) db.setWatched(id, false);
+  revalidatePath("/");
+  if (removed.length === 0) redirect("/");
+  const params = new URLSearchParams({ entfernt: removed.length <= UNDO_MAX ? removed.join(",") : String(removed.length) });
+  redirect(`/?${params}`);
+}
+
+/** Nimmt gerade entfernte Titel wieder auf die Watchlist („Rückgängig“ auf der Seite Watchlist). */
+export async function rewatchStocks(form: FormData): Promise<void> {
+  const ids = StockIds.safeParse(form.getAll("ids"));
+  const db = database();
+  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(id, true);
   revalidatePath("/");
   redirect("/");
 }
@@ -390,7 +403,7 @@ function enqueueJudging(ids: string[], form: FormData): never {
   enqueue("judge", { ids: [...new Set(ids)], research }, returnTo);
 }
 
-/** Die gewählten Titel einstufen lassen (Datenvorrat, Rangliste). */
+/** Die gewählten Titel einstufen lassen (Datenvorrat, Watchlist). */
 export async function startJudging(form: FormData): Promise<void> {
   enqueueJudging(form.getAll("ids").map(String), form);
 }

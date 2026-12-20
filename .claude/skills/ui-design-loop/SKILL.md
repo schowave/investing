@@ -12,7 +12,7 @@ ihr erledigen will, jeweils mit der erwarteten Antwort, die sich aus der Datenba
 wird im Browser geprüft. Die Urteile des Nutzers sind **Vorgaben** und stehen in `VORGABEN.md` neben dem Code der Seite
 (z. B. `src/app/portfolio/[id]/VORGABEN.md`), neueste zuerst; die Szenarien in `SZENARIEN.md` daneben.
 
-Seiten und ihre Namen kommen aus `GLOSSARY.md` (Rangliste, Aktienseite, Datenvorrat, Portfolio …): `/` Rangliste,
+Seiten und ihre Namen kommen aus `GLOSSARY.md` (Watchlist, Aktienseite, Datenvorrat, Portfolio …): `/` Watchlist,
 `/aktie/[id]` Aktienseite, `/portfolio` und `/portfolio/[id]`, `/vorrat` Datenvorrat, `/strategie`, `/abgleich`. Ein Begriff,
 der dort fehlt oder anders gemeint ist, wird mit dem Skill `domain-modeling` geklärt, bevor er auf einer Seite steht.
 

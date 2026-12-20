@@ -11,7 +11,7 @@ import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
 import { StockSearch } from "./search.tsx";
 import { chosenStrategy, database, watchlistRanking } from "./server.ts";
-import { StrategySwitch } from "./strategySwitch.tsx";
+import { StrategyChip, StrategySwitch } from "./strategySwitch.tsx";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["400", "500", "600", "700"] });
 
@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const { open, rows: watchlist } = watchlistRanking();
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
-    { href: "/", label: "Rangliste", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
+    { href: "/", label: "Watchlist", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
     { href: "/portfolio", label: "Portfolios", icon: "portfolio" },
     { href: "/vorrat", label: "Datenvorrat", icon: "vorrat" },
     { href: "/strategie", label: "Strategie", icon: "strategie" },
@@ -57,7 +57,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <AppMark />
               {APP_NAME}
             </span>
-            <span>Suche und Strategie</span>
+            <span className="topbar-open">
+              <StrategyChip strategies={strategies} remembered={remembered} />
+              <svg className="search-glyph" viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="m13 13 4 4" />
+              </svg>
+              <span className="sr-only">, Suche und Abgleich</span>
+            </span>
           </summary>
           <StockSearch />
           <StrategySwitch strategies={strategies} remembered={remembered} />

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich";
 
 const PATHS: Record<IconName, ReactNode> = {
-  // Rangliste: drei Balken, nach Rang kürzer, vorne die Plätze.
+  // Watchlist: drei Balken, nach Rang kürzer, vorne die Plätze.
   rangliste: (
     <>
       <rect className="icon-fill" x="8" y="4.5" width="12.5" height="3.5" rx="1.75" />

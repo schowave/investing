@@ -1,4 +1,4 @@
-// Die gewählte Strategie gilt für die ganze Oberfläche (Rangliste, Strategie, Vorauswahl beim neuen Portfolio). Sie steht in
+// Die gewählte Strategie gilt für die ganze Oberfläche (Watchlist, Strategie, Vorauswahl beim neuen Portfolio). Sie steht in
 // der Adresse (`?strategie=`), damit sich jede Ansicht teilen lässt, und wird im Cookie gemerkt, damit sie beim Wechsel der
 // Seite bleibt. Ohne Abhängigkeit vom Verzeichnis der Strategien, weil der Proxy (src/proxy.ts) dieses Modul lädt; bekannt
 // sind die Kennungen aus `src/strategies/ids.ts`.

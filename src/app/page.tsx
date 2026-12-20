@@ -7,14 +7,18 @@ import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factor
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
-import { unwatchStocks } from "./actions.ts";
+import { rewatchStocks, unwatchStocks } from "./actions.ts";
 import { amount, isoDate, percent } from "./format.ts";
+import { HeldOutsideNotice } from "./heldOutside.tsx";
 import { JudgeControls, JudgingNotice } from "./judgeControls.tsx";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
+import { PruneBar } from "./pruneBar.tsx";
+import { pruneCounts, pruneGroup, removedOf } from "./pruneGroups.ts";
 import { SelectAll } from "./selectAll.tsx";
 import { chosenStrategy, database, today, watchlistRanking } from "./server.ts";
+import { StockMarks } from "./stockMarks.tsx";
 import { StrategyLine, StrategyRanking } from "./strategyRanking.tsx";
 
 export const dynamic = "force-dynamic";
@@ -29,13 +33,15 @@ function syncProblem(report: SyncReport): string {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export default async function Ranking(props: { searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string }> }) {
+export default async function Ranking(props: {
+  searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string; entfernt?: string }>;
+}) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy(params.strategie);
   if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} />;
   const db = database();
   const bondYield = db.referenceRate(BOND_KEY);
-  const { hurdle, rows, candidates, incomplete, promising, toReview, next, firstBelow } = watchlistRanking();
+  const { hurdle, rows, candidates, incomplete, promising, toReview, firstBelow } = watchlistRanking();
   const priceDates = rows
     .map((r) => r.priceDate)
     .filter((d): d is string => d !== null)
@@ -55,6 +61,10 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
     LEVELS_VERSION,
   );
   const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
+  // Ausmisten (Szenario R7): Gruppen für die Leiste, Bestand je Zeile, und nach dem Entfernen die Meldung mit „Rückgängig“.
+  const held = db.heldStockIds();
+  const groups = pruneCounts(rows);
+  const removed = removedOf(params.entfernt, (id) => db.stock(id) !== null);
   const lastSync = db.latestSyncRun();
   const problem = lastSync && !lastSync.ok ? syncProblem(lastSync.report as SyncReport) : "";
   const scaleMax = scaleFor(
@@ -67,26 +77,18 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
   else if (candidates.length > 0) {
     finding = `${plural(candidates.length, "Titel ist", "Titel sind")} vollständig bewertet und ${candidates.length === 1 ? "schlägt" : "schlagen"} die Anleiherendite; ins Portfolio kommen die mit der höchsten inneren Rendite.`;
   } else if (incomplete.length > 0) {
-    finding = `Noch kein Titel ist Kandidat fürs Portfolio: ${plural(incomplete.length, "Bewertung wartet", "Bewertungen warten")} auf dein Urteil${promising.length > 0 ? `, ${promising.length === 1 ? "eine davon liegt" : `${promising.length} davon liegen`} vorläufig über der Anleiherendite` : ""}.`;
+    finding = `Noch kein Titel ist vollständig bewertet und Kandidat fürs Portfolio${promising.length > 0 ? `; ${promising.length === 1 ? "einer liegt" : `${promising.length} liegen`} vorläufig über der Anleiherendite` : ""}.`;
   } else finding = "Alle Titel sind bewertet, keiner schlägt die Anleiherendite.";
-  if (toReview.length > 0) {
-    finding += ` ${plural(toReview.length, "Bewertung ist", "Bewertungen sind")} zu prüfen: überfällig oder die Zahlen haben sich seither verschoben.`;
-  }
 
   return (
     <>
       <div className="title-row">
         <div>
-          <h1>Rangliste</h1>
+          <h1>Watchlist</h1>
           <p className="finding">{finding}</p>
           <StrategyLine strategy={strategy} />
         </div>
         <div className="title-actions">
-          {next && (
-            <Link className="button" href={stockPath(next.stock.id, "/", { ansicht: "bewertung" }, "#urteil")}>
-              {next.stock.name} bewerten
-            </Link>
-          )}
           <Link className="button quiet" href="/vorrat?aufnehmen=1#aufnehmen">
             Titel aufnehmen
           </Link>
@@ -94,6 +96,16 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
       </div>
 
       {params.fehler && <div className="notice error">{params.fehler}</div>}
+      <HeldOutsideNotice db={db} />
+      {removed && (
+        <form action={rewatchStocks} className="notice ok row">
+          <span>{plural(removed.count, "Titel ist", "Titel sind")} zurück im Datenvorrat; ihre Bewertungen bleiben erhalten.</span>
+          {removed.ids.map((id) => (
+            <input key={id} type="hidden" name="ids" value={id} />
+          ))}
+          {removed.ids.length > 0 && <PendingButton className="quiet" label="Rückgängig" pendingLabel="Wird zurückgeholt …" />}
+        </form>
+      )}
       {startedJob?.kind === "judge" && <JudgingNotice />}
 
       {/* Am Telefon die Kennzahlen als eine Zeile, damit die Liste beim Öffnen sichtbar ist (Vorgabe 19.12.2026). */}
@@ -138,19 +150,20 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
 
       <section className="card">
         <div className="card-head">
-          <h2>Watchlist nach innerer Rendite</h2>
+          <h2>Nach innerer Rendite geordnet</h2>
           <RangeLegend />
         </div>
         {rows.length === 0 ? (
           <p className="empty">Noch keine Titel auf der Watchlist.</p>
         ) : (
           <form action={unwatchStocks}>
-            <JudgeControls returnTo="/" selectionWideOnly open={openWithout} estimate={estimate} />
+            <JudgeControls returnTo="/" open={openWithout} estimate={estimate} />
+            <PruneBar name="ids" groups={groups} />
             <div className="scroll">
               <table className="ranking">
                 <thead>
                   <tr>
-                    <th className="select wide-only" scope="col">
+                    <th className="select" scope="col">
                       <SelectAll name="ids" label="Alle Titel auswählen" />
                     </th>
                     <th>Aktie</th>
@@ -173,6 +186,9 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                     const link = stockPath(stock.id);
                     const form = stockPath(stock.id, "/", { ansicht: "bewertung" }, "#urteil");
                     const kgv = priceToEarnings(v.price, row.proposals.details.earningsLevel);
+                    // Punkt vor dem Namen statt Knopf oben (Vorgabe 20.12.2026): hier ist noch etwas zu tun.
+                    const todo =
+                      !excluded && !v.complete ? "Bewertung offen" : v.complete && needsReview(review) ? "Bewertung prüfen" : null;
                     return [
                       index === firstBelow && firstBelow > 0 ? (
                         <tr className="threshold" key="threshold">
@@ -180,13 +196,26 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                         </tr>
                       ) : null,
                       <tr key={stock.id} className={base !== null && base >= hurdle && !suspect ? "" : "below"}>
-                        <td className="select wide-only">
-                          <input type="checkbox" name="ids" value={stock.id} aria-label={`${stock.name} auswählen`} />
+                        <td className="select">
+                          <input
+                            type="checkbox"
+                            name="ids"
+                            value={stock.id}
+                            aria-label={`${stock.name} auswählen`}
+                            data-gruppe={pruneGroup(row) ?? undefined}
+                            data-bestand={held.has(stock.id) ? "1" : undefined}
+                          />
                         </td>
                         <td>
                           <Link className="name" href={link}>
+                            {todo && (
+                              <span className="todo-dot" title={todo}>
+                                <span className="sr-only">{todo}: </span>
+                              </span>
+                            )}
                             {stock.name}
                           </Link>
+                          <StockMarks held={held.has(stock.id)} />
                           <small>
                             {stock.sector} · {stock.region}
                           </small>
@@ -257,10 +286,6 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="selection-actions">
-              <PendingButton className="quiet" label="Auswahl aus der Watchlist nehmen" pendingLabel="Wird entfernt …" />
-              <span className="meta">Die Titel gehen zurück in den Datenvorrat; ihre Bewertungen bleiben erhalten.</span>
             </div>
           </form>
         )}
