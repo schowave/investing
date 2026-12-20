@@ -445,12 +445,16 @@ export const settings = sqliteTable("settings", {
 
 /**
  * Vorwärtsprotokoll: Was die Anwendung zum Monatsanfang als Zielportfolio vorgeschlagen hätte, mit dem Kurs von damals.
- * Daran lässt sich später ohne Rückschaufehler messen, was die Urteile (Jev, Handeingaben) gebracht haben.
- * `arm`: "zahlen" (Datenvorrat, nur Zahlenfaktoren) oder "urteil" (Watchlist mit allen Risikofaktoren, wie in der Anwendung).
+ * Daran lässt sich später ohne Rückschaufehler messen, was eine Strategie und bei der Rückflussrendite die Urteile gebracht haben.
+ * Je Strategie zwei Arme: der Datenvorrat und die Watchlist. Die Rückflussrendite nennt sie "zahlen" (Datenvorrat, nur
+ * Zahlenfaktoren) und "urteil" (Watchlist mit allen Risikofaktoren), jede andere "vorrat" und "watchlist".
+ * `innerReturn` ist die Kennzahl der Strategie (bei der Rückflussrendite die innere Rendite).
  */
 export const forwardLog = sqliteTable(
   "forward_log",
   {
+    /** Kennung der Strategie; Einträge aus der Zeit vor dieser Spalte gehören zur Rückflussrendite. */
+    strategy: text("strategy").notNull().default("rueckflussrendite"),
     date: text("date").notNull(),
     arm: text("arm").notNull(),
     profile: text("profile").notNull(),
@@ -468,17 +472,19 @@ export const forwardLog = sqliteTable(
      */
     strategyVersion: text("strategy_version").notNull().default("1.0"),
   },
-  (t) => [primaryKey({ columns: [t.date, t.arm, t.profile, t.stockId] })],
+  (t) => [primaryKey({ columns: [t.strategy, t.date, t.arm, t.profile, t.stockId] })],
 );
 
 /**
- * Vorwärtsprotokoll, Rangliste: die besten Kandidaten eines Arms zum Monatsanfang nach innerer Rendite (Rang 1 ist der beste), mit
+ * Vorwärtsprotokoll, Rangliste: die besten Kandidaten eines Arms zum Monatsanfang nach der Kennzahl der Strategie (Rang 1 ist der beste), mit
  * den Werten von damals. Anders als `forward_log` nicht nur das Portfolio, sondern auch die Titel dahinter; so lässt sich später das
- * Ranking messen, nicht nur die Auswahl. Gilt für beide Profile (die Rangfolge der Strategie hängt nicht vom Profil ab).
+ * Ranking messen, nicht nur die Auswahl. Gilt für alle Profile (die Rangfolge der Strategie hängt nicht vom Profil ab).
  */
 export const forwardRanking = sqliteTable(
   "forward_ranking",
   {
+    /** Kennung der Strategie, wie in `forward_log`. */
+    strategy: text("strategy").notNull().default("rueckflussrendite"),
     date: text("date").notNull(),
     arm: text("arm").notNull(),
     rank: integer("rank").notNull(),
@@ -492,7 +498,7 @@ export const forwardRanking = sqliteTable(
     calcVersion: integer("calc_version").notNull(),
     strategyVersion: text("strategy_version").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.date, t.arm, t.stockId] })],
+  (t) => [primaryKey({ columns: [t.strategy, t.date, t.arm, t.stockId] })],
 );
 
 /**

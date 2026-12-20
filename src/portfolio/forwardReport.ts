@@ -1,10 +1,12 @@
-// Auswertung des Vorwärtsprotokolls: Kursrendite jedes protokollierten Zielportfolios bis heute und der Vergleich der Arme.
+// Auswertung des Vorwärtsprotokolls jeder Strategie: Kursrendite jedes protokollierten Zielportfolios bis heute und der Vergleich
+// der beiden Arme einer Strategie (Datenvorrat und Watchlist).
 // Reine Rechnung; die aktuellen Kurse reicht der Aufrufer herein.
 
-import { MINOR_UNIT } from "../../../data/currency.ts";
-import type { ForwardLogEntry, ForwardRankingEntry } from "../../../data/db.ts";
+import { MINOR_UNIT } from "../data/currency.ts";
+import type { ForwardLogEntry, ForwardRankingEntry } from "../data/db.ts";
 
 export interface ForwardSnapshot {
+  strategy: string;
   date: string;
   arm: string;
   profile: string;
@@ -16,8 +18,15 @@ export interface ForwardSnapshot {
 export function groupSnapshots(entries: readonly ForwardLogEntry[]): ForwardSnapshot[] {
   const byKey = new Map<string, ForwardSnapshot>();
   for (const e of entries) {
-    const key = `${e.date}|${e.arm}|${e.profile}`;
-    const snapshot = byKey.get(key) ?? { date: e.date, arm: e.arm, profile: e.profile, strategyVersion: e.strategyVersion, positions: [] };
+    const key = `${e.strategy}|${e.date}|${e.arm}|${e.profile}`;
+    const snapshot = byKey.get(key) ?? {
+      strategy: e.strategy,
+      date: e.date,
+      arm: e.arm,
+      profile: e.profile,
+      strategyVersion: e.strategyVersion,
+      positions: [],
+    };
     snapshot.positions.push({ stockId: e.stockId, weight: e.weight, priceEur: e.priceEur });
     byKey.set(key, snapshot);
   }
@@ -75,6 +84,24 @@ export function snapshotResult(
   };
 }
 
+/**
+ * Paare der beiden Arme einer Strategie im selben Monat und Profil (in der Reihenfolge der Einträge: erster Arm, zweiter Arm), zum
+ * Vergleich mit `overlap`.
+ */
+export function armPairs(snapshots: readonly ForwardSnapshot[]): [ForwardSnapshot, ForwardSnapshot][] {
+  const pairs: [ForwardSnapshot, ForwardSnapshot][] = [];
+  const groups = new Map<string, ForwardSnapshot[]>();
+  for (const s of snapshots) {
+    const key = `${s.strategy}|${s.date.slice(0, 7)}|${s.profile}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  for (const group of groups.values()) {
+    const arms = [...new Set(group.map((s) => s.arm))].sort();
+    if (arms.length === 2) pairs.push([group.find((s) => s.arm === arms[0])!, group.find((s) => s.arm === arms[1])!]);
+  }
+  return pairs;
+}
+
 /** Wie viel vom Portfolio beide Arme gemeinsam halten (Summe der kleineren Gewichte), 0 bis 1. */
 export function overlap(a: ForwardSnapshot, b: ForwardSnapshot): number {
   const other = new Map(b.positions.map((p) => [p.stockId, p.weight]));
@@ -83,6 +110,7 @@ export function overlap(a: ForwardSnapshot, b: ForwardSnapshot): number {
 
 /** Die Rangliste eines Arms zu einem Tag. */
 export interface RankingSnapshot {
+  strategy: string;
   date: string;
   arm: string;
   strategyVersion: string;
@@ -92,8 +120,8 @@ export interface RankingSnapshot {
 export function groupRankings(entries: readonly ForwardRankingEntry[]): RankingSnapshot[] {
   const byKey = new Map<string, RankingSnapshot>();
   for (const e of entries) {
-    const key = `${e.date}|${e.arm}`;
-    const snapshot = byKey.get(key) ?? { date: e.date, arm: e.arm, strategyVersion: e.strategyVersion, entries: [] };
+    const key = `${e.strategy}|${e.date}|${e.arm}`;
+    const snapshot = byKey.get(key) ?? { strategy: e.strategy, date: e.date, arm: e.arm, strategyVersion: e.strategyVersion, entries: [] };
     snapshot.entries.push({ rank: e.rank, stockId: e.stockId, priceEur: e.priceEur });
     byKey.set(key, snapshot);
   }

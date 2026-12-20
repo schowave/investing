@@ -10,6 +10,7 @@
 // Dividenden und hält den Tagesstand fest.
 
 import type { Database, Portfolio, ScreeningRow, StrategyScreeningRow } from "../data/db.ts";
+import { type ForwardScore, logStrategyForward } from "../portfolio/forward.ts";
 import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "../portfolio/musterportfolio.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
 import { type ScoreCache, STRATEGIES } from "../strategies/index.ts";
@@ -132,15 +133,27 @@ export function recomputeAll(
   const screenOthers = follow || others || db.setting(CALC_VERSION_KEY) !== calcStamp();
   for (const strategy of STRATEGIES.filter((s) => screenOthers && s.id !== RUECKFLUSSRENDITE.id)) {
     const rows: StrategyScreeningRow[] = [];
+    const scored: ForwardScore[] = [];
     for (const stock of db.stocks({ includeStockpile: true })) {
       try {
-        const { metric, doubtful } = strategy.score(db, stock, date, cache);
-        if (metric !== null || doubtful !== null) rows.push({ stockId: stock.id, metric, doubtful });
+        const score = strategy.score(db, stock, date, cache);
+        scored.push({ stock, score });
+        if (score.metric !== null || score.doubtful !== null)
+          rows.push({ stockId: stock.id, metric: score.metric, doubtful: score.doubtful });
       } catch (error) {
         report.valuationErrors.push({ id: `${strategy.name}: ${stock.id}`, error: error instanceof Error ? error.message : String(error) });
       }
     }
     db.saveStrategyScreening(strategy.id, date, rows);
+    // Vorwärtsprotokoll aus denselben Kennzahlen; der erste Abgleich des Monats zählt (Spezifikation 8.2).
+    try {
+      logStrategyForward(db, strategy, date, scored);
+    } catch (error) {
+      report.valuationErrors.push({
+        id: `Vorwärtsprotokoll ${strategy.name}`,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
   // Ein Portfolio, das scheitert, hält die anderen und die Version nicht auf.
   for (const portfolio of db.portfolios()) {

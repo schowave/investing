@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { NewStock } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
+import { RANKING_SIZE } from "../../../portfolio/forward.ts";
 import { MIN_MARKET_CAP_EUR } from "../../../portfolio/universe.ts";
 import { recomputeAll } from "../../../sync/recompute.ts";
 import { steadyYears, stock } from "../../../test/fixtures.ts";
 import { PROFILE_FOCUSED } from "../calc/index.ts";
 import { VERSION } from "../index.ts";
-import { logForward, RANKING_SIZE } from "./forwardLog.ts";
+import { logForward } from "./forwardLog.ts";
 import type { StockValuation } from "./run.ts";
 import { assess, CALC_VERSION, computeValuation } from "./run.ts";
 
@@ -54,8 +55,11 @@ describe("saveForwardLog", () => {
     const db = new Database(":memory:");
     addStock(db, "A.US");
     const row = { stockId: "A.US", weight: 0.1, innerReturn: 0.08, riskScore: 0.2, priceEur: CLOSE };
-    db.saveForwardLog(DATE, "zahlen", "fokussiert", { calcVersion: 99, strategyVersion: "2.3" }, [row], { key: "k", value: "v" });
-    expect(db.forwardLog()).toMatchObject([{ calcVersion: 99, strategyVersion: "2.3" }]);
+    db.saveForwardLog(DATE, "zahlen", "fokussiert", { strategy: "rueckflussrendite", calcVersion: 99, strategyVersion: "2.3" }, [row], {
+      key: "k",
+      value: "v",
+    });
+    expect(db.forwardLog()).toMatchObject([{ strategy: "rueckflussrendite", calcVersion: 99, strategyVersion: "2.3" }]);
     db.close();
   });
 });
@@ -65,7 +69,7 @@ describe("saveForwardRanking", () => {
     const db = new Database(":memory:");
     addStock(db, "A.US");
     addStock(db, "B.US");
-    const versions = { calcVersion: 99, strategyVersion: "2.3" };
+    const versions = { strategy: "rueckflussrendite", calcVersion: 99, strategyVersion: "2.3" };
     const row = (stockId: string, rank: number) => ({
       rank,
       stockId,
@@ -111,8 +115,8 @@ describe("logForward", () => {
     addStock(db, "A.US");
     const valued = valueAll(db);
     logForward(db, DATE, valued);
-    expect(db.forwardLogWeights("zahlen", "fokussiert", "2026-12-01").get("A.US")).toBeGreaterThan(0);
-    expect(db.forwardLogWeights("zahlen", "fokussiert", DATE).size).toBe(0);
+    expect(db.forwardLogWeights("rueckflussrendite", "zahlen", "fokussiert", "2026-12-01").get("A.US")).toBeGreaterThan(0);
+    expect(db.forwardLogWeights("rueckflussrendite", "zahlen", "fokussiert", DATE).size).toBe(0);
 
     expect(logForward(db, "2026-12-01", valued)).toBeGreaterThan(0);
     expect([...new Set(db.forwardLog().map((r) => r.date))]).toEqual([DATE, "2026-12-01"]);
@@ -262,7 +266,7 @@ describe("logForward", () => {
     addStock(db, "B.US", {}, SHARES + 1e6, 39.9);
     const valued = valueAll(db);
     logForward(db, DATE, valued);
-    expect(db.forwardLogWeights("zahlen", "fokussiert", "2026-12-01").size).toBeGreaterThan(0); // im Dezember gehalten
+    expect(db.forwardLogWeights("rueckflussrendite", "zahlen", "fokussiert", "2026-12-01").size).toBeGreaterThan(0); // im Dezember gehalten
     logForward(db, "2026-12-01", valued);
     const december = db.forwardRanking().filter((r) => r.date === "2026-12-01" && r.arm === "zahlen");
     // B hat die etwas höhere Rendite (Aufschlag der Tauschschwelle gilt nur im Portfolio, nicht in der Rangliste)
@@ -313,7 +317,11 @@ describe("logForward", () => {
       throw new Error("kaputt");
     };
     const report = recomputeAll(db, DATE);
-    expect(report.valuationErrors).toEqual([{ id: "Vorwärtsprotokoll", error: "kaputt" }]);
+    // Das Protokoll jeder anderen Strategie scheitert ebenso und wird ebenso gemeldet.
+    expect(report.valuationErrors).toEqual([
+      { id: "Vorwärtsprotokoll", error: "kaputt" },
+      { id: "Vorwärtsprotokoll Höchste Dividendenrendite", error: "kaputt" },
+    ]);
     expect(db.setting("calc-version")).not.toBeNull();
     db.close();
   });

@@ -3,7 +3,7 @@
 Die Anwendung kann mehrere Strategien nebeneinander fahren (GLOSSARY: Strategie). Jede leitet aus dem gemeinsamen Datenstamm
 eine Kennzahl je Titel ab; mit einem ihrer Profile wird daraus das Zielportfolio. Watchlist, Datenvorrat (mit „Aufnehmen?“),
 Strategie-Seite (Dokument, Szenarien, Änderungen, Tageswerte bei Hürde), Portfolios, Vorschau und Vergleich auf der
-Portfolioseite, Musterportfolios und Rückblick finden eine neue Strategie von selbst; sie zeigen jede Strategie gleich.
+Portfolioseite, Musterportfolios, Rückblick und Vorwärtsprotokoll finden eine neue Strategie von selbst; sie zeigen jede Strategie gleich.
 
 | Strategie                 | Kennung             | Code                                | Dokument, Protokoll, Szenarien       |
 | ------------------------- | ------------------- | ----------------------------------- | ------------------------------------ |

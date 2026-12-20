@@ -1,4 +1,6 @@
-// Vorwärtsprotokoll: hält zum Monatsanfang fest, welches Zielportfolio die Anwendung vorgeschlagen hätte.
+// Vorwärtsprotokoll der Rückflussrendite: hält zum Monatsanfang fest, welches Zielportfolio sie vorgeschlagen hätte. Jede andere
+// Strategie protokolliert über src/portfolio/forward.ts mit den Armen „vorrat“ und „watchlist“; hier heißen sie anders, weil
+// der Datenvorrat ohne Urteile gerechnet wird.
 //
 // Zwei Arme je Profil, damit sich später ohne Rückschaufehler messen lässt, was die Urteile bringen:
 // - "zahlen": der ganze Datenvorrat, nur Zahlenfaktoren (wie der Rückblick und das Screening),
@@ -9,19 +11,17 @@
 
 import type { Database } from "../../../data/db.ts";
 import { BOND_KEY } from "../../../data/db.ts";
+import { RANKING_SIZE } from "../../../portfolio/forward.ts";
 import type { Profile } from "../../../portfolio/target.ts";
 import { isCandidate, targetPortfolio, withHurdle } from "../../../portfolio/target.ts";
 import { fingerprint, isCommonShare, MIN_MARKET_CAP_EUR } from "../../../portfolio/universe.ts";
 import { PROFILE_FOCUSED, PROFILE_GLOBAL } from "../calc/index.ts";
-import { VERSION } from "../index.ts";
+import { RUECKFLUSSRENDITE, VERSION } from "../index.ts";
 import type { StockValuation } from "./run.ts";
 import { CALC_VERSION, computeValuation } from "./run.ts";
 import { doubtfulNumbers } from "./valuation.ts";
 
 const FORWARD_ARMS = ["zahlen", "urteil"] as const;
-
-/** Wie viele Rangplätze je Arm und Monat protokolliert werden: deutlich mehr als gehalten werden, damit Rang 11 bis 100 mitgemessen wird. */
-export const RANKING_SIZE = 100;
 
 const PROFILES: readonly { name: string; profile: Profile }[] = [
   { name: "fokussiert", profile: PROFILE_FOCUSED },
@@ -78,7 +78,7 @@ function marketCapAndFingerprint(db: Database, result: StockValuation): { capEur
 
 function judgedCandidates(db: Database, valued: ReadonlyMap<string, StockValuation>, held: ReadonlyMap<string, number>): Candidate[] {
   const result: Candidate[] = [];
-  const watched = db.watchlistIds("rueckflussrendite");
+  const watched = db.watchlistIds(RUECKFLUSSRENDITE.id);
   for (const entry of valued.values()) {
     if (!watched.has(entry.stock.id) || !entry.valuation.complete) continue;
     const candidate = candidateOf(db, entry, held);
@@ -140,7 +140,7 @@ export function logForward(db: Database, date: string, valued: ReadonlyMap<strin
     unjudged ??= numbersOnly(db, valued, date);
     return numberCandidates(db, unjudged, held, minReturn);
   };
-  const versions = { calcVersion: CALC_VERSION, strategyVersion: VERSION };
+  const stamp = { strategy: RUECKFLUSSRENDITE.id, calcVersion: CALC_VERSION, strategyVersion: VERSION };
   let logged = 0;
   /** Rangliste eines Arms: dieselben Kandidaten wie fürs Zielportfolio (Hürde, Ausschlussgrenze beim Risiko), nach innerer Rendite. */
   const logRanking = (arm: (typeof FORWARD_ARMS)[number]) => {
@@ -161,7 +161,7 @@ export function logForward(db: Database, date: string, valued: ReadonlyMap<strin
         region: c.region,
         priceEur: c.priceEur,
       }));
-    db.saveForwardRanking(date, arm, versions, ranked, { key, value: month });
+    db.saveForwardRanking(date, arm, stamp, ranked, { key, value: month });
   };
   let failure: unknown = null;
   for (const arm of FORWARD_ARMS) {
@@ -175,7 +175,7 @@ export function logForward(db: Database, date: string, valued: ReadonlyMap<strin
       const key = `forward-log:${arm}:${name}`;
       if (db.setting(key) === month) continue;
       const withBond = withHurdle(profile, bond);
-      const held = db.forwardLogWeights(arm, name, date);
+      const held = db.forwardLogWeights(RUECKFLUSSRENDITE.id, arm, name, date);
       const candidates = candidatesOf(arm, held, withBond.minReturn);
       const byId = new Map(candidates.map((c) => [c.id, c]));
       const rows = targetPortfolio(candidates, withBond).positions.map((position) => {
@@ -188,7 +188,7 @@ export function logForward(db: Database, date: string, valued: ReadonlyMap<strin
           priceEur: candidate.priceEur,
         };
       });
-      db.saveForwardLog(date, arm, name, versions, rows, { key, value: month });
+      db.saveForwardLog(date, arm, name, stamp, rows, { key, value: month });
       logged += rows.length;
     }
   }

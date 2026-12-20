@@ -637,9 +637,10 @@ schwachen Viertel), der Umschlag und der größte Rückgang. Ein Vorsprung nur i
 ### 8.2 Vorwärtsprotokoll (`pnpm run forward`)
 
 Der Abgleich schreibt zum ersten Abgleich eines Monats in die Tabelle `forward_log`, welches Zielportfolio die Anwendung
-vorgeschlagen hätte, mit dem Euro-Kurs von damals, der Rechenversion (`calc_version`) und der Strategieversion
-(`strategy_version`). Einträge vor der Einführung der Strategieversion tragen nachträglich „1.0“ (Vorbehalt im
-Änderungsprotokoll). Je Profil gibt es zwei Arme:
+vorgeschlagen hätte, je Strategie (`strategy`), mit dem Euro-Kurs von damals, der Rechenversion (`calc_version`) und der
+Strategieversion (`strategy_version`). Einträge vor der Einführung der Strategieversion tragen nachträglich „1.0“ (Vorbehalt
+im Änderungsprotokoll), Einträge vor der Einführung der Spalte `strategy` die Rückflussrendite. Jede Strategie hat je Profil
+zwei Arme. Die Rückflussrendite protokolliert in `src/strategies/rueckflussrendite/valuation/forwardLog.ts`:
 
 - **zahlen:** der ganze Datenvorrat, nur Zahlenfaktoren, ohne Eingaben von Hand (Titel mit Handeingaben werden ohne sie neu
   gerechnet), mit denselben Filtern wie der Rückblick (`src/portfolio/universe.ts`: Marktwert, Anleihen, Mehrfachnotierungen)
@@ -647,8 +648,17 @@ vorgeschlagen hätte, mit dem Euro-Kurs von damals, der Rechenversion (`calc_ver
   Rückblick mit den Ersatzabzügen beziehungsweise als 0.
 - **urteil:** die Watchlist mit allen Risikofaktoren, nur vollständige Bewertungen, so wie die Anwendung vorschlägt.
 
-Gehaltene Titel (Aufschlag der Tauschschwelle) sind die des letzten Eintrags im selben Arm und Profil. `pnpm run forward` zeigt
-je Eintrag die Strategieversion, die Kursrendite seit dem Eintrag (ohne Dividenden und Kosten) und die Überschneidung der Arme.
+Jede andere Strategie protokolliert über das gemeinsame Verfahren (`src/portfolio/forward.ts`) aus den Kennzahlen, die der
+Abgleich für ihren Datenvorrat ohnehin rechnet; eine neue Strategie braucht dafür nichts Eigenes:
+
+- **vorrat:** der ganze Datenvorrat, nur vollständige und nicht zweifelhafte Kennzahlen mit Euro-Kurs, Stammaktien ab dem
+  Mindestmarktwert, je Unternehmen eine Notierung (die mit dem größeren Marktwert).
+- **watchlist:** die Watchlist der Strategie mit denselben Bedingungen außer Marktwert und Mehrfachnotierung.
+
+Dazu kommt je Arm die Rangliste der ersten 100 zulässigen Titel nach der Kennzahl der Strategie (`forward_ranking`). Gehaltene Titel
+(Aufschlag der Tauschschwelle) sind die des letzten Eintrags derselben Strategie im selben Arm und Profil. `pnpm run forward`
+zeigt je Eintrag Strategie, Strategieversion und Rendite seit dem Eintrag, die Überschneidung der beiden Arme einer Strategie
+und die Ranglisten; `--strategie <kennung>` beschränkt die Ausgabe auf eine Strategie.
 Das Protokoll ist die einzige Grundlage, auf der sich der Nutzen von Jev und Webrecherche ohne Rückschaufehler messen lässt;
 mit zehn bis zwölf Titeln ist ein Unterschied der Arme erst nach etwa zwei Jahren mehr als Rauschen.
 

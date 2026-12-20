@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ForwardLogEntry, ForwardRankingEntry } from "../../../data/db.ts";
+import type { ForwardLogEntry, ForwardRankingEntry } from "../data/db.ts";
 import {
+  armPairs,
   dividendsSinceEur,
   groupRankings,
   groupSnapshots,
@@ -11,6 +12,7 @@ import {
 } from "./forwardReport.ts";
 
 const entry = (over: Partial<ForwardLogEntry>): ForwardLogEntry => ({
+  strategy: "rueckflussrendite",
   date: "2026-11-01",
   arm: "zahlen",
   profile: "fokussiert",
@@ -22,6 +24,21 @@ const entry = (over: Partial<ForwardLogEntry>): ForwardLogEntry => ({
   calcVersion: 8,
   strategyVersion: "1.0",
   ...over,
+});
+
+const rankEntry = (strategy: string) => ({
+  strategy,
+  date: "2026-11-01",
+  arm: "vorrat",
+  rank: 1,
+  stockId: "A.US",
+  innerReturn: 0.1,
+  riskScore: 0,
+  sector: "s",
+  region: "r",
+  priceEur: 10,
+  calcVersion: 1,
+  strategyVersion: "1.0",
 });
 
 describe("Vorwärtsprotokoll auswerten", () => {
@@ -54,7 +71,9 @@ describe("Vorwärtsprotokoll auswerten", () => {
   });
 
   it("meldet 0 Deckung für ein leeres Portfolio", () => {
-    expect(snapshotResult({ date: "d", arm: "a", profile: "p", strategyVersion: "1.0", positions: [] }, () => 1)).toMatchObject({
+    expect(
+      snapshotResult({ strategy: "s", date: "d", arm: "a", profile: "p", strategyVersion: "1.0", positions: [] }, () => 1),
+    ).toMatchObject({
       covered: 0,
       invested: 0,
     });
@@ -63,6 +82,25 @@ describe("Vorwärtsprotokoll auswerten", () => {
   it("misst die Überschneidung zweier Arme als Summe der kleineren Gewichte", () => {
     expect(overlap(snapshots[0]!, snapshots[1]!)).toBeCloseTo(0.4);
     expect(overlap(snapshots[1]!, snapshots[0]!)).toBeCloseTo(0.4);
+  });
+
+  it("hält die Strategien auseinander und paart nur die beiden Arme derselben Strategie, desselben Monats und Profils", () => {
+    const mixed = groupSnapshots([
+      entry({}),
+      entry({ arm: "urteil" }),
+      entry({ strategy: "dividendenrendite", arm: "vorrat", profile: "top10" }),
+      entry({ strategy: "dividendenrendite", arm: "watchlist", profile: "top10" }),
+      entry({ strategy: "dividendenrendite", arm: "vorrat", profile: "top10", date: "2026-12-01" }),
+    ]);
+    expect(mixed).toHaveLength(5);
+    expect(armPairs(mixed).map(([a, b]) => `${a.strategy} ${a.date} ${a.arm}/${b.arm}`)).toEqual([
+      "rueckflussrendite 2026-11-01 urteil/zahlen",
+      "dividendenrendite 2026-11-01 vorrat/watchlist",
+    ]);
+    expect(groupRankings([rankEntry("rueckflussrendite"), rankEntry("dividendenrendite")]).map((r) => r.strategy)).toEqual([
+      "rueckflussrendite",
+      "dividendenrendite",
+    ]);
   });
 });
 
@@ -114,6 +152,7 @@ describe("Ausschüttungen in Euro", () => {
 
 describe("Rangliste auswerten", () => {
   const ranked = (rank: number, priceEur = 100): ForwardRankingEntry => ({
+    strategy: "rueckflussrendite",
     date: "2026-11-01",
     arm: "zahlen",
     rank,
@@ -199,7 +238,13 @@ describe("Splits seit dem Eintrag", () => {
   });
 
   it("rechnet auch die Rangbereiche mit dem Splitfaktor", () => {
-    const snapshot = { date: "2026-11-01", arm: "zahlen", strategyVersion: "1.0", entries: [{ rank: 1, stockId: "A.US", priceEur: 100 }] };
+    const snapshot = {
+      strategy: "s",
+      date: "2026-11-01",
+      arm: "zahlen",
+      strategyVersion: "1.0",
+      entries: [{ rank: 1, stockId: "A.US", priceEur: 100 }],
+    };
     const result = rankingResult(snapshot, (_id, entryPrice) => 55 / (entryPrice / 2) - 1);
     expect(result[0]!.meanReturn).toBeCloseTo(0.1, 10);
   });

@@ -199,7 +199,15 @@ export interface ForwardLogRow {
   priceEur: number;
 }
 
+/** Wozu ein Eintrag des Vorwärtsprotokolls gehört: Strategie und die Versionen, nach denen er entstand. */
+export interface ForwardStamp {
+  strategy: string;
+  calcVersion: number;
+  strategyVersion: string;
+}
+
 export interface ForwardLogEntry extends ForwardLogRow {
+  strategy: string;
   date: string;
   arm: string;
   profile: string;
@@ -220,6 +228,7 @@ export interface ForwardRankingRow {
 }
 
 export interface ForwardRankingEntry extends ForwardRankingRow {
+  strategy: string;
   date: string;
   arm: string;
   calcVersion: number;
@@ -2008,17 +2017,24 @@ export class Database {
     date: string,
     arm: string,
     profile: string,
-    versions: { calcVersion: number; strategyVersion: string },
+    stamp: ForwardStamp,
     rows: readonly ForwardLogRow[],
     done: { key: string; value: string },
   ): void {
     this.#transaction((tx) => {
       tx.delete(t.forwardLog)
-        .where(and(eq(t.forwardLog.date, date), eq(t.forwardLog.arm, arm), eq(t.forwardLog.profile, profile)))
+        .where(
+          and(
+            eq(t.forwardLog.strategy, stamp.strategy),
+            eq(t.forwardLog.date, date),
+            eq(t.forwardLog.arm, arm),
+            eq(t.forwardLog.profile, profile),
+          ),
+        )
         .run();
       for (const row of rows)
         tx.insert(t.forwardLog)
-          .values({ date, arm, profile, ...versions, ...row })
+          .values({ date, arm, profile, ...stamp, ...row })
           .run();
       const updatedAt = new Date().toISOString();
       tx.insert(t.settings)
@@ -2032,17 +2048,17 @@ export class Database {
   saveForwardRanking(
     date: string,
     arm: string,
-    versions: { calcVersion: number; strategyVersion: string },
+    stamp: ForwardStamp,
     rows: readonly ForwardRankingRow[],
     done: { key: string; value: string },
   ): void {
     this.#transaction((tx) => {
       tx.delete(t.forwardRanking)
-        .where(and(eq(t.forwardRanking.date, date), eq(t.forwardRanking.arm, arm)))
+        .where(and(eq(t.forwardRanking.strategy, stamp.strategy), eq(t.forwardRanking.date, date), eq(t.forwardRanking.arm, arm)))
         .run();
       for (const row of rows)
         tx.insert(t.forwardRanking)
-          .values({ date, arm, ...versions, ...row })
+          .values({ date, arm, ...stamp, ...row })
           .run();
       const updatedAt = new Date().toISOString();
       tx.insert(t.settings)
@@ -2052,23 +2068,28 @@ export class Database {
     });
   }
 
-  /** Alle Ranglisten des Vorwärtsprotokolls, älteste zuerst, je Tag und Arm nach Rang. */
+  /** Alle Ranglisten des Vorwärtsprotokolls, älteste zuerst, je Tag, Strategie und Arm nach Rang. */
   forwardRanking(): ForwardRankingEntry[] {
-    return this.#db.select().from(t.forwardRanking).orderBy(t.forwardRanking.date, t.forwardRanking.arm, t.forwardRanking.rank).all();
+    return this.#db
+      .select()
+      .from(t.forwardRanking)
+      .orderBy(t.forwardRanking.date, t.forwardRanking.strategy, t.forwardRanking.arm, t.forwardRanking.rank)
+      .all();
   }
 
-  /** Gewichte des jüngsten Eintrags vor `before` (ohne ihn); leer, wenn es keinen gibt. */
-  forwardLogWeights(arm: string, profile: string, before: string): Map<string, number> {
+  /** Gewichte des jüngsten Eintrags einer Strategie, eines Arms und Profils vor `before` (ohne ihn); leer, wenn es keinen gibt. */
+  forwardLogWeights(strategy: string, arm: string, profile: string, before: string): Map<string, number> {
+    const same = and(eq(t.forwardLog.strategy, strategy), eq(t.forwardLog.arm, arm), eq(t.forwardLog.profile, profile));
     const latest = this.#db
       .select({ date: max(t.forwardLog.date) })
       .from(t.forwardLog)
-      .where(and(eq(t.forwardLog.arm, arm), eq(t.forwardLog.profile, profile), sql`${t.forwardLog.date} < ${before}`))
+      .where(and(same, sql`${t.forwardLog.date} < ${before}`))
       .get();
     if (!latest?.date) return new Map();
     const rows = this.#db
       .select({ stockId: t.forwardLog.stockId, weight: t.forwardLog.weight })
       .from(t.forwardLog)
-      .where(and(eq(t.forwardLog.arm, arm), eq(t.forwardLog.profile, profile), eq(t.forwardLog.date, latest.date)))
+      .where(and(same, eq(t.forwardLog.date, latest.date)))
       .all();
     return new Map(rows.map((r) => [r.stockId, r.weight]));
   }
@@ -2078,7 +2099,7 @@ export class Database {
     return this.#db
       .select()
       .from(t.forwardLog)
-      .orderBy(t.forwardLog.date, t.forwardLog.arm, t.forwardLog.profile, desc(t.forwardLog.weight))
+      .orderBy(t.forwardLog.date, t.forwardLog.strategy, t.forwardLog.arm, t.forwardLog.profile, desc(t.forwardLog.weight))
       .all();
   }
 }
