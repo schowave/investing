@@ -37,7 +37,7 @@ der Strategie nicht.
   (`DEFAULT_GROWTH_PARAMS`, `DEFAULT_RETURN_PARAMS`, `DEFAULT_DEBT_PARAMS`, `DEFAULT_SCENARIO_SPREAD`,
   `DEFAULT_PROBABILITY_PARAMS`, `FINANCIAL_STAND_INS`, `DEFAULT_OPTIONS` des Rückblicks, Profile) muss einem Schlüssel
   zugeordnet sein. Außerdem dürfen die Absätze „Regel“ in Strategie 3 bis 7 keine Zahlen mit Einheit enthalten (sie verweisen
-  auf die Tabellen), und jeder Unterabschnitt dort hat alle vier Rubriken. **Nicht geprüft:** Zahlen in Formeln und Beispielen,
+  auf die Tabellen), und jeder Unterabschnitt dort hat alle vier Rubriken. **Nicht geprüft:** Zahlen in Formeln (Rechenbeispiele stehen in den Szenarien und laufen als Tests),
   die Formeln selbst (dafür die Abnahmefälle in Abschnitt 7), ausgeschriebene Zahlwörter, Begründung, Herkunft und Schwächen,
   Abschnitte 8, 9 und 11 sowie Stützpunkte, die im Code nur als Teil einer Formel stehen (Hochrechnung um die halbe Reihe, die
   Kontrolle über fünf Jahre und die Obergrenze aus drei Jahren beim Gewinnniveau).

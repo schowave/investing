@@ -35,7 +35,7 @@ Funktionalität: Wachstumsgrenzen in Euro-Kaufkraft
       Dann gilt der Gewinn nicht als schrumpfend
       Und beträgt der Wachstumsvorschlag etwa 25 %
 
-    Szenario: Das Beispiel aus dem Dokument
+    Szenario: Dasselbe Unternehmen in Euro und in Lira
       Mit verschobenen Grenzen ist der Rückfluss des kommenden Jahres in der Lira 5 · 1,175 = 5,875, das Wachstum 27,5 %
       nominal. Ohne Verschiebung bliebe es bei Rückfluss 5 und 8,5 % nominal, und danach würde die volle Inflation abgezogen.
 

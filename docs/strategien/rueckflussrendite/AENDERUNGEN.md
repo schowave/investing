@@ -12,6 +12,12 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 20.12.2026 · Textänderung · Rechenbeispiele in die Szenarien
+
+- **Anlass:** Zahlen in Beispielen des Dokuments prüfte kein Test; die Szenarien prüfen ihre.
+- **Regel:** Strategie 4.6, 5.1, 6.5 und 7.2 verweisen auf Szenarien statt eigene Zahlen zu nennen; neu ist das Szenario
+  „Mit 69 % reicht es im globalen Profil noch für 2 %“ (7.2). Die Rechnung bleibt, deshalb keine neue Version.
+
 ## 25.11.2026 · verworfen · Rückfluss vom heutigen Stand
 
 - **Anlass:** Im Webinar setzt der Autor bei Imperial Brands die letzte Dividende und das laufende Rückkaufprogramm an

@@ -36,7 +36,7 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
 - Das Dokument der Strategie ist für Regeln und Werte maßgeblich, der Code folgt. Keine Regeländerung ohne Änderung an ihrem
   `STRATEGIE.md` im selben Commit. Bei der Rückflussrendite vergleicht `src/strategies/rueckflussrendite/valuation/strategyDocument.test.ts`
   die Tabellen mit Schlüsseln (6.2, 10.1, 10.3), Raster, Stufen, Profile, Bandbreite, Kurzfassung und Version mit dem Code; Zahlen
-  in Formeln, Beispielen und Begründungen prüft er nicht (Liste in Spezifikation 1). Neue Werte gehören in eine dieser Tabellen,
+  in Formeln, Beispielen und Begründungen prüft er nicht (Liste in Spezifikation 1). Rechenbeispiele gehören in die Szenarien, nicht ins Dokument. Neue Werte gehören in eine dieser Tabellen,
   nicht in den Regeltext. Die Dividendenrendite prüft ihre Tabelle 2.3 in `src/strategies/dividendenrendite/index.test.ts`.
 - Der Abdruck rechnet feste Beispielaktien bis zum Zielportfolio und vergleicht mit `src/strategies/<id>/imprints/strategie-<Version>.json`
   (Rückflussrendite: `valuation/strategyImprint.test.ts`, die anderen: `src/strategies/index.test.ts`). Bricht er, hat sich die

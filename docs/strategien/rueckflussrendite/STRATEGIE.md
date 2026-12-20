@@ -15,7 +15,8 @@ Entscheidung im Änderungsprotokoll; reine Textänderungen erhöhen sie nicht.
 
 Aufbau jeder Regel: **Regel** (mit Formel), **Begründung**, **Herkunft** (Quelle nach Abschnitt 9.1 oder „eigene Setzung“) und
 **Schwächen**. Die Zahlenwerte der Regeln stehen nicht im Fließtext, sondern in Tabellen: die Stufen der Zahlenfaktoren in 6.2,
-alle übrigen Werte in Abschnitt 10. Der Fließtext verweist darauf; Zahlen stehen dort nur in Formeln und Beispielen.
+alle übrigen Werte in Abschnitt 10. Der Fließtext verweist darauf; Zahlen stehen dort nur in Formeln. Rechenbeispiele stehen als Szenarien in
+`szenarien/` und laufen als Tests; die Anwendung zeigt sie unter jedem Abschnitt unter „Beispiele“.
 
 ## 1. Kurzfassung
 
@@ -435,14 +436,8 @@ Wachstum, Eigenkapitalrendite) bleiben nominal. Bei `a = 0` ist alles wie ohne V
 die Grenzen.
 
 **Begründung.** Würden die Grenzen nominal und für jede Währung gleich gelten, würde das Wachstum bei hoher Inflation erst
-gedeckelt und dann die volle Inflation abgezogen; Währungen mit niedriger Inflation hätten einen Vorteil. Beispiel:
-
-```
-Rückfluss 5 % des Kurses, Wachstum 8,5 %, Ausfallwahrscheinlichkeit 2 %
-Euro:                                         7,4 %
-türkische Lira, Abstand 17,5 Punkte, nominal: −8,6 %
-türkische Lira, Grenzen verschoben:           7,4 %
-```
+gedeckelt und dann die volle Inflation abgezogen; Währungen mit niedriger Inflation hätten einen Vorteil. Das
+Szenario „Dasselbe Unternehmen in Euro und in Lira“ (Euro-Kaufkraft) rechnet beides vor.
 
 **Herkunft.** Eigene Setzung (Quelle R, Abschnitt 4.1).
 
@@ -477,8 +472,8 @@ Wert zu rechnen, wird der Zinssatz gesucht, den der Kurs hergibt. Die Ausfallwah
 um die Wahrscheinlichkeit, dass das Unternehmen bis dahin ausgefallen ist.
 
 **Herkunft.** Innere Rendite und Ausfallwahrscheinlichkeit: Folien (Beispiel Imperial Brands). Die Zahlungskonvention (Niveau
-im kommenden Jahr, Wachstum ab dem zweiten) ist eigene Setzung; sie trifft das Beispiel der Folien (10,6 % bei 30 GBP, 12,7 %
-bei 25 GBP) auf 0,1 Prozentpunkte.
+im kommenden Jahr, Wachstum ab dem zweiten) ist eigene Setzung; sie trifft das Beispiel der Folien auf einen Zehntelpunkt
+(Szenarien „Imperial Brands zu 30 GBP“ und „Imperial Brands zu 25 GBP“).
 
 **Schwächen.** Die genaue Zahlungskonvention des Autors ist nicht veröffentlicht; die Folienwerte lassen sich nicht exakt
 treffen.
@@ -825,10 +820,10 @@ Gewinnniveau als Deckel eine erwartete Kürzung der Ausschüttung nicht erkennt 
 
 ```
 p = 0,5 % + 5 % · Risikowert          (pro Jahr; ausfall.sockel, ausfall.je_risikowert)
-Beispiele: Risikowert 0 % → 0,5 %;  26 % → 1,8 %;  50 % → 3,0 %
 ```
 
-Die Ausfallwahrscheinlichkeit geht direkt in die innere Rendite ein (5.1); ein riskanter Titel muss mehr abwerfen, um vor einem
+Die Ausfallwahrscheinlichkeit geht direkt in die innere Rendite ein (5.1; Werte im Szenario „Die Ausfallwahrscheinlichkeit
+wächst mit dem Risikowert“); ein riskanter Titel muss mehr abwerfen, um vor einem
 sicheren zu stehen.
 
 **Begründung.** Das Risiko wirkt zweimal: in der Rendite über `p` und in der Positionsgröße über das Positionslimit (7.2).
@@ -894,7 +889,8 @@ bar.
 4. Was übrig bleibt, ist Bargeld.
 
 Folge: Ein neuer Titel kann nur aufgenommen werden, wenn sein Positionslimit die Mindestposition erreicht. Im globalen Profil
-schließt das neue Titel mit einem Risikowert über `1 − Mindestposition / Basislimit` aus (mit den Werten aus 7.3 etwa 69 %).
+schließt das neue Titel mit einem Risikowert über `1 − Mindestposition / Basislimit` aus (mit den Werten aus 7.3 etwa 69 %; Beispiele in den Szenarien
+zur Mindestposition, Funktionalität Zielportfolio).
 
 **Begründung.** Die beste Rendite zuerst; das Risiko begrenzt die Größe, Branchen- und Regionengrenzen die Klumpen.
 
@@ -1192,8 +1188,8 @@ einen Wert verweist; „Herkunft“ bezieht sich auf 9.1, „eigene Setzung“ h
 
 Zur Kontrolle vergleicht die Anwendung bei jeder Änderung ihres Programms alle Werte dieser Tabellen (10.1, 10.3, 6.1, 6.2, 6.3,
 7.3), ihre Einheiten, die Version im Kopf, die Zahlen der Kurzfassung und die Faktoren in 5.2 mit ihrer Rechnung; jede Abweichung
-hält die Änderung auf. Nicht so geprüft sind die Zahlen in Formeln und Beispielen, die Formeln selbst (sie sind durch Rechenbeispiele
-belegt, siehe Abnahmefälle der Anwendung), der Fließtext außerhalb der Regeln, ausgeschriebene Zahlwörter und Abschnitt 8 (das
+hält die Änderung auf. Nicht so geprüft sind die Zahlen in Formeln, die Formeln selbst (sie sind durch die Szenarien belegt, die als
+Tests laufen), der Fließtext außerhalb der Regeln, ausgeschriebene Zahlwörter und Abschnitt 8 (das
 Ergebnis eines Laufs, kein Parameter).
 
 | Schlüssel                            | Wert            | Abschnitt | Herkunft                  | Grund                                                                                                                                                                                                                     |

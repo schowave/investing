@@ -48,6 +48,20 @@ Funktionalität: Zielportfolio
       Und es bleiben 0 % Bargeld
 
   Regel: Ein neuer Titel unter der Mindestposition wird übersprungen
+    Positionslimit = Basislimit · (1 − Risikowert); im globalen Profil (6,5 %, Mindestposition 2 %) liegt die Grenze bei
+    1 − 2 / 6,5, also etwa 69 %.
+
+    Szenario: Mit 69 % reicht es im globalen Profil noch für 2 %
+      Angenommen das Profil ist global
+      Und die Watchlist enthält:
+        | Titel | Rendite | Risikowert |
+        | A     | 9 %     | 0 %        |
+        | B     | 12 %    | 69 %       |
+      Wenn das Zielportfolio berechnet wird
+      Dann enthält das Zielportfolio:
+        | Titel | Gewicht |
+        | B     | 2,015 % |
+        | A     | 6,5 %   |
 
     Szenario: Im globalen Profil reicht ein Risikowert von 70 % nicht mehr für 2 %
       Angenommen das Profil ist global
