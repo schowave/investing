@@ -5,13 +5,21 @@ import type { Strategy as StrategyInfo } from "../../strategies/index.ts";
 import { PROFILE_FOCUSED } from "../../strategies/rueckflussrendite/calc/index.ts";
 import { VERSION } from "../../strategies/rueckflussrendite/index.ts";
 import { STRATEGY_CLAIM } from "../brand.ts";
-import { readDocument } from "../documents.ts";
+import { readDocument, readScenarios } from "../documents.ts";
 import { isoDate, percent } from "../format.ts";
-import { renderMarkdown } from "../markdown.ts";
+import { type RenderedDocument, renderMarkdown } from "../markdown.ts";
 import { chosenStrategy, database } from "../server.ts";
 import { StrategySections } from "../strategyRanking.tsx";
 import { DocumentBody } from "./documentBody.tsx";
 import { PrintButton } from "./printButton.tsx";
+import { SectionExtras } from "./sectionExtras.tsx";
+import { sectionNotes } from "./sectionNotes.ts";
+
+/** Das Dokument einer Strategie mit Beispielen und Änderungen unter jedem Abschnitt. */
+function StrategyDocument({ strategy, doc }: { strategy: StrategyInfo; doc: RenderedDocument }) {
+  const notes = sectionNotes(readScenarios(strategy), readDocument(strategy.changelog));
+  return <DocumentBody doc={doc} afterSection={(id) => <SectionExtras note={notes.get(id)} strategy={strategy} />} />;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +68,7 @@ export default async function Strategy(props: { searchParams: Promise<{ strategi
           </div>
         </dl>
       </section>
-      <DocumentBody doc={doc} />
+      <StrategyDocument strategy={strategy} doc={doc} />
     </>
   );
 }
@@ -86,7 +94,7 @@ function OtherStrategy({ strategy }: { strategy: StrategyInfo }) {
         </div>
       </div>
       <StrategySections strategy={strategy} current="/strategie" />
-      <DocumentBody doc={doc} />
+      <StrategyDocument strategy={strategy} doc={doc} />
     </>
   );
 }

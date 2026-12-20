@@ -60,3 +60,18 @@ export function renderMarkdown(markdown: string): RenderedDocument {
   });
   return { title, html: md.renderer.render(body, md.options, {}), headings };
 }
+
+/** Ein Stück des HTML von `renderMarkdown`: eine Überschrift (zweiter oder dritter Ordnung) mit dem Text bis zur nächsten. */
+export interface HtmlPart {
+  /** Anker der Überschrift am Anfang; `null` für den Text vor der ersten. */
+  id: string | null;
+  html: string;
+}
+
+/** Teilt das HTML an jeder Überschrift zweiter und dritter Ordnung; sie stehen immer auf oberster Ebene. */
+export function splitAtHeadings(html: string): HtmlPart[] {
+  return html
+    .split(/(?=<h[23] id=")/)
+    .filter((part) => part.length > 0)
+    .map((part) => ({ id: /^<h[23] id="([^"]+)"/.exec(part)?.[1] ?? null, html: part }));
+}

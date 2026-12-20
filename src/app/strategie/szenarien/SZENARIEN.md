@@ -19,3 +19,8 @@ Vorschlag und warten auf das Urteil des Nutzers.
 | 6   | Nächste oder vorige Funktionalität lesen                                      | KANN 1  | 1                                             | nein, am Ende der Seite                                     | Reihenfolge der Dateien                                      |
 
 Handgriffe gibt es keine; die Seiten ändern nichts.
+
+Ergänzt am 20.12.2026 (Wunsch des Nutzers): Szenario 3 geht auch umgekehrt. Unter jedem Abschnitt des Dokuments stehen
+aufklappbar die Szenarien, die ihn belegen, und die Einträge des Änderungsprotokolls, die ihn nennen (`sectionNotes`,
+`src/app/strategie/sectionNotes.ts`); ein Klick führt zum Szenario oder Eintrag. Abgrenzung: Das Dokument sagt, was gilt und
+warum, und trägt die Werte; die Szenarien zeigen Beispiele, die als Tests laufen; die Änderungen, wie es dazu kam.

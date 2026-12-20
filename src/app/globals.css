@@ -1214,7 +1214,8 @@ details.more[open] > summary {
   font-size: 16px;
   font-weight: 600;
 }
-.prose h2:first-child {
+.prose > h2:first-child,
+.prose > .doc-part:first-child > h2:first-child {
   margin-top: 0;
 }
 .prose p,
@@ -1290,8 +1291,62 @@ details.more[open] > summary {
 .document .prose {
   max-width: 96ch;
 }
-.document .prose > p:first-child {
+.document .prose > p:first-child,
+.document .prose > .doc-part:first-child > p:first-child {
   color: var(--muted);
+}
+/* Unter einem Abschnitt des Dokuments: Beispiele und Änderungen zum Aufklappen. */
+.section-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: -4px 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.section-extras details {
+  flex: 0 1 auto;
+}
+.section-extras details[open] {
+  flex-basis: 100%;
+}
+.section-extras summary {
+  cursor: pointer;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-extras summary::-webkit-details-marker {
+  display: none;
+}
+.section-extras summary::before {
+  content: "›";
+  display: inline-block;
+  width: 0.7em;
+  transition: transform 150ms ease-out;
+}
+.section-extras details[open] > summary::before {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-extras summary::before {
+    transition: none;
+  }
+}
+.section-extras .count {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ground);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.section-extras ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+.section-extras ul ul {
+  margin: 2px 0 6px;
 }
 .toc h2,
 .daily h2 {
