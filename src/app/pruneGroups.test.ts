@@ -1,28 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { EXCLUSION_SCORE } from "../portfolio/target.ts";
 import { pruneCounts, pruneGroup, removedOf } from "./pruneGroups.ts";
 
-const row = (fields: { doubtful?: boolean; clears?: boolean; riskFloor?: number }) => ({
+const row = (fields: { doubtful?: boolean; clears?: boolean; excluded?: boolean }) => ({
   doubtful: fields.doubtful ?? false,
   clears: fields.clears ?? true,
-  valuation: { riskFloor: fields.riskFloor ?? 0.1 },
+  excluded: fields.excluded ?? false,
 });
 
 describe("Ausmisten der Watchlist", () => {
   it("ordnet Ausgeschlossene, zweifelhafte und Titel unter der Hürde je einer Gruppe zu, Kandidaten keiner", () => {
-    expect(pruneGroup(row({ riskFloor: EXCLUSION_SCORE, doubtful: true, clears: false }))).toBe("ausgeschlossen");
+    expect(pruneGroup(row({ excluded: true, doubtful: true, clears: false }))).toBe("ausgeschlossen");
     expect(pruneGroup(row({ doubtful: true, clears: true }))).toBe("zweifelhaft");
     expect(pruneGroup(row({ clears: false }))).toBe("unter");
     expect(pruneGroup(row({}))).toBeNull();
   });
 
   it("zählt je Gruppe in der Reihenfolge der Leiste", () => {
-    const counts = pruneCounts([row({ clears: false }), row({ clears: false }), row({ riskFloor: 1 }), row({})]);
+    const counts = pruneCounts([row({ clears: false }), row({ clears: false }), row({ excluded: true }), row({})], true);
     expect(counts.map((g) => [g.key, g.count])).toEqual([
       ["ausgeschlossen", 1],
       ["zweifelhaft", 0],
       ["unter", 2],
     ]);
+    expect(counts[2]!.label).toBe("Unter der Anleiherendite");
+    // Ohne Hürde heißt die letzte Gruppe nach der Untergrenze des Profils.
+    expect(pruneCounts([], false)[2]!.label).toBe("Unter der Untergrenze");
   });
 
   it("liest die entfernten Titel aus der Adresse, bei sehr vielen nur die Zahl", () => {

@@ -217,10 +217,13 @@ Regeln:
 - Jede Strategie hat ihre eigene Watchlist (Tabelle `watchlist`); Aufnehmen, Entfernen und Ausmisten wirken nur auf die der
   gewählten Strategie. Abgleich, Tagesstand und Suche behandeln jeden Titel, der auf irgendeiner Watchlist steht, als beobachtet.
   Ein neu geladener Titel kommt auf die Watchlist der Strategie, die beim Laden gewählt war.
-- Die Seite Watchlist nimmt ausgewählte Titel gesammelt aus der Watchlist (Kästchen je Zeile, eines für alle im Kopf); sie gehen
-  zurück in den Datenvorrat, ihre Werte von Hand bleiben. Zum Ausmisten wählt die Leiste über der Tabelle eine Gruppe auf einmal
-  (Ausgeschlossene, Zahlen passen nicht zum Kurs, unter der Anleiherendite), nennt, wie viele der gewählten im Bestand liegen, und
-  bietet danach „Rückgängig“ an.
+- Die Seite Watchlist ist für jede Strategie dieselbe: Befund, Kennzahlen (Hürde oder Untergrenze, Kandidaten, offene
+  Bewertungen, Kurse vom), Rangliste nach der Kennzahl der Strategie mit Punkt für offene Bewertungen und dem Gewicht im
+  Zielportfolio. Eine Strategie kann Spalten, Legende und Knöpfe ergänzen (`src/app/watchlistView.tsx`; die Rückflussrendite
+  ergänzt Bandbreite, Kurs, Rückfluss, Wachstum, Risiko, Limit, Stand und das Einstufen). Die Seite nimmt ausgewählte Titel
+  gesammelt aus der Watchlist (Kästchen je Zeile, eines für alle im Kopf); sie gehen zurück in den Datenvorrat, ihre Werte von
+  Hand bleiben. Zum Ausmisten wählt die Leiste über der Tabelle eine Gruppe auf einmal (Ausgeschlossene, zweifelhafte Zahlen,
+  unter der Anleiherendite oder Untergrenze), nennt, wie viele der gewählten im Bestand liegen, und bietet danach „Rückgängig“ an.
 - Gehaltene Titel tragen auf der Watchlist und im Datenvorrat den Merker „im Bestand“, Titel der Watchlist im Datenvorrat vor
   dem Namen den Chip „Watchlist“. Titel außerhalb tragen dort „Aufnehmen?“, wenn das Zielportfolio (erstes Profil der Strategie, ohne
   Bestand) sie nähme, sobald sie auf der Watchlist stünden: gerechnet aus den Kandidaten der Watchlist und den 100 besten Titeln

@@ -1,10 +1,10 @@
-// Rangliste einer Strategie ohne eigene Seite: die Watchlist nach der Kennzahl der Strategie und das Gewicht, das ein leeres
-// Portfolio mit ihrem ersten Profil jedem Titel gäbe. Die Rückflussrendite hat ihre eigene Rangliste (valuation/ranking.ts).
+// Rangliste jeder Strategie: die Watchlist nach der Kennzahl der Strategie und das Gewicht, das ein leeres Portfolio mit ihrem
+// ersten Profil jedem Titel gäbe. Die Seite Watchlist zeigt sie für jede Strategie (src/app/watchlistView.tsx).
 
 import type { Database, Stock } from "../data/db.ts";
 import { targetPortfolio } from "../portfolio/target.ts";
 import { dailyProfile } from "./index.ts";
-import type { StockScore, Strategy } from "./strategy.ts";
+import type { ScoreCache, StockScore, Strategy } from "./strategy.ts";
 
 export interface StrategyRankingRow {
   stock: Stock;
@@ -14,9 +14,9 @@ export interface StrategyRankingRow {
 }
 
 /** Höchste Kennzahl zuerst, zweifelhafte und Titel ohne Kennzahl am Ende. */
-export function strategyRanking(db: Database, strategy: Strategy, date: string): StrategyRankingRow[] {
+export function strategyRanking(db: Database, strategy: Strategy, date: string, cache?: ScoreCache): StrategyRankingRow[] {
   const profile = dailyProfile(db, { strategy, profile: strategy.profiles[0]! });
-  const scored = db.stocks({ watchlist: strategy.id }).map((stock) => ({ stock, score: strategy.score(db, stock, date) }));
+  const scored = db.stocks({ watchlist: strategy.id }).map((stock) => ({ stock, score: strategy.score(db, stock, date, cache) }));
   const usable = (score: StockScore) => (score.doubtful ? null : score.metric);
   const target = targetPortfolio(
     scored.map(({ stock, score }) => ({

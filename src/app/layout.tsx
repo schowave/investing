@@ -10,8 +10,9 @@ import "./globals.css";
 import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
 import { StockSearch } from "./search.tsx";
-import { chosenStrategy, database, watchlistRanking } from "./server.ts";
+import { chosenStrategy, database } from "./server.ts";
 import { StrategyChip, StrategySwitch } from "./strategySwitch.tsx";
+import { watchlistView } from "./watchlistView.tsx";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["400", "500", "600", "700"] });
 
@@ -27,7 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const db = database();
   const remembered = (await chosenStrategy()).id;
   const strategies = STRATEGIES.map(({ id, name }) => ({ id, name }));
-  const { open } = watchlistRanking();
+  const { open } = watchlistView(remembered);
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
     { href: "/", label: "Watchlist", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },

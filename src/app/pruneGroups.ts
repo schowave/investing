@@ -2,36 +2,39 @@
 // ganze Gruppe auf einmal auswählen kann. Kandidaten und offene Titel über der Hürde gehören in keine Gruppe; sie wählt man
 // einzeln, wenn überhaupt.
 
-import { EXCLUSION_SCORE } from "../portfolio/target.ts";
-
 /** Höchstens so viele entfernte Titel trägt die Adresse für „Rückgängig“ mit; mehr wären eine unhandlich lange Adresse. */
 export const UNDO_MAX = 200;
 
-const PRUNE_GROUPS = [
-  { key: "ausgeschlossen", label: "Ausgeschlossene", hint: "Risiko über dem Ausschluss" },
-  { key: "zweifelhaft", label: "Zahlen passen nicht", hint: "Zahlen passen nicht zum Kurs, meist Hinterlegungsscheine" },
-  { key: "unter", label: "Unter der Anleiherendite", hint: "Basisfall unter der Hürde, auch vorläufig bei offenen Bewertungen" },
-] as const;
+type PruneGroup = "ausgeschlossen" | "zweifelhaft" | "unter";
 
-export type PruneGroup = (typeof PRUNE_GROUPS)[number]["key"];
+/** Die Gruppen der Leiste; die letzte heißt bei einer Strategie mit Hürde nach der Anleiherendite, sonst nach der Untergrenze. */
+function pruneGroups(hurdle: boolean): { key: PruneGroup; label: string; hint: string }[] {
+  return [
+    { key: "ausgeschlossen", label: "Ausgeschlossene", hint: "Risiko über dem Ausschluss" },
+    { key: "zweifelhaft", label: "Zweifelhafte Zahlen", hint: "Kennzahl nicht belastbar, etwa weil die Zahlen nicht zum Kurs passen" },
+    hurdle
+      ? { key: "unter", label: "Unter der Anleiherendite", hint: "Kennzahl unter der Hürde, auch vorläufig bei offenen Bewertungen" }
+      : { key: "unter", label: "Unter der Untergrenze", hint: "Kennzahl unter der Untergrenze des Profils oder nicht berechenbar" },
+  ];
+}
 
 interface Row {
   doubtful: boolean;
   clears: boolean;
-  valuation: { riskFloor: number };
+  excluded: boolean;
 }
 
 /** Gruppe zum Ausmisten oder `null` für Titel, die man behalten will (Kandidaten, offene über der Hürde). */
 export function pruneGroup(row: Row): PruneGroup | null {
-  if (row.valuation.riskFloor >= EXCLUSION_SCORE) return "ausgeschlossen";
+  if (row.excluded) return "ausgeschlossen";
   if (row.doubtful) return "zweifelhaft";
   if (!row.clears) return "unter";
   return null;
 }
 
 /** Anzahl je Gruppe, in der Reihenfolge der Leiste. */
-export function pruneCounts(rows: Row[]): { key: PruneGroup; label: string; hint: string; count: number }[] {
-  return PRUNE_GROUPS.map((group) => ({ ...group, count: rows.filter((row) => pruneGroup(row) === group.key).length }));
+export function pruneCounts(rows: Row[], hurdle: boolean): { key: PruneGroup; label: string; hint: string; count: number }[] {
+  return pruneGroups(hurdle).map((group) => ({ ...group, count: rows.filter((row) => pruneGroup(row) === group.key).length }));
 }
 
 /**

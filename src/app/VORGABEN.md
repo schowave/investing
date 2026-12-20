@@ -2,6 +2,11 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **20.12.2026 · Dieselbe Watchlist für jede Strategie.** Die Funktionen sollen bei allen Strategien gleich funktionieren,
+  damit eine weitere leicht hinzukommt. Eine Seite für alle: Befund, Kennzahlenzeile, Ausmisten, Punkt für offene Bewertungen,
+  „Titel aufnehmen“, Hinweis auf den Abgleich und die Spalte „Ziel“. Was nur eine Strategie hat (bei der Rückflussrendite
+  Bandbreite, KGV, Limit, Stand, Einstufen), ist ihre Erweiterung in `watchlistView.tsx`.
+
 - **20.12.2026 · Watchlist je Strategie.** Die gemeinsame Watchlist passte nicht: was die Rückflussrendite aussortiert, kann
   für die Dividendenrendite Kandidat sein. Gewählt: jede Strategie hat ihre eigene; Aufnehmen, Entfernen und Ausmisten wirken
   nur auf die gewählte. Die bisherige Liste wurde in jede Strategie kopiert. Der Hinweis auf gehaltene Titel außerhalb der
