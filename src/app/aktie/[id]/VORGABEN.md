@@ -2,6 +2,13 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **20.12.2026 · Aktienseite je Strategie.** Die Aktienseite folgt der gewählten Strategie. Gemeinsam bleiben Kopf,
+  Bestandszeile, Kursverlauf und Zahlen; Kacheln und Herleitung liefert die Strategie über das Verzeichnis. Den Reiter
+  Bewertung mit Urteil, Vorschlägen und Recherche hat nur die Rückflussrendite; die Dividendenrendite zeigt stattdessen, welche
+  Zahlungen zählen und warum. Eine Zeile nennt den Stand nach der anderen Strategie mit Link dorthin. Gewählt nach dem
+  Vergleich zweier Entwürfe: die Herleitung im Überblick neben der Dividende, ohne eigenen Reiter (Entwurf B); der Kursverlauf
+  folgt darunter mit der Linie für Platz 10.
+
 - **20.12.2026 · Speicherleiste am Desktop.** Am Desktop schaute die Tabelle zwischen der Speicherleiste und der schwebenden
   Tab-Leiste durch (Zeilen halb verdeckt). Die Speicherleiste steht am Desktop oben im Formular und klebt unter der Kopfleiste;
   am Telefon bleibt sie unten über der Tab-Leiste.

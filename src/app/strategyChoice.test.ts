@@ -25,7 +25,7 @@ describe("rememberedStrategy", () => {
 describe("switchNote", () => {
   it("sagt, wo die Wahl nicht gilt", () => {
     expect(switchNote("/portfolio/2")).toMatch(/eigenen Strategie/);
-    expect(switchNote("/aktie/MBG.XETRA")).toMatch(/Rückflussrendite/);
+    expect(switchNote("/aktie/MBG.XETRA")).toBeNull();
     expect(switchNote("/vorrat/maerkte")).toMatch(/Rückflussrendite/);
     expect(switchNote("/abgleich")).toMatch(/alle Strategien/);
     expect(switchNote("/")).toBeNull();

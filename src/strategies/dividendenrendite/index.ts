@@ -1,10 +1,10 @@
 // Die Strategie „Höchste Dividendenrendite“ (docs/strategien/dividendenrendite/STRATEGIE.md): die zehn Titel der Watchlist mit
 // der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet. Kein Urteil, keine Eingabe von Hand.
 
-import { percent } from "../../app/format.ts";
+import { amount, isoDate, percent } from "../../app/format.ts";
 import { MINOR_UNIT } from "../../data/currency.ts";
 import type { Profile } from "../../portfolio/target.ts";
-import type { StockScore, Strategy } from "../strategy.ts";
+import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
 
 /** Eine Dividendenzahlung; `period` ist die Art laut Datenquelle („Quarterly“, „Special“ …), oft leer. */
 interface Payment {
@@ -76,6 +76,42 @@ export function trailingDividends(payments: readonly Payment[], currency: string
   return own.filter((p) => p.date > start && p.date <= today && !isSpecial(p, own)).reduce((s, p) => s + p.value, 0);
 }
 
+/** Eine Zahlung der letzten zwölf Monate in der Herleitung: Betrag in der Hauptwährung, `reason` sagt, warum sie nicht zählt. */
+export interface DerivedPayment {
+  date: string;
+  value: number;
+  currency: string;
+  period: string;
+  counted: boolean;
+  reason: string | null;
+}
+
+/**
+ * Herleitung der Dividenden der letzten zwölf Monate (Dokument 2.1, 2.3): jede Zahlung im Zeitraum mit dem Grund, warum sie nicht
+ * zählt, neueste zuerst. Die Summe der gezählten ist `trailingDividends`.
+ */
+export function dividendDerivation(payments: readonly Payment[], priceCurrency: string, today: string): DerivedPayment[] {
+  const currency = priceCurrency.toUpperCase();
+  const start = minusYears(today, 1);
+  const own = ownPayments(payments, currency);
+  return payments
+    .map(inMajorUnit)
+    .filter((p) => p.date > start && p.date <= today && p.value > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((p) => {
+      const period = p.period ?? "";
+      let reason: string | null = null;
+      if (p.currency !== currency) reason = `in ${p.currency}, der Kurs in ${currency}; ohne Wechselkurs zum Ex-Tag nicht vergleichbar`;
+      else if (SPECIAL_PERIOD.test(period)) reason = `Sonderzahlung laut Datenquelle („${period}“)`;
+      else if (isSpecial(p, own)) {
+        const from = minusYears(p.date, RULES.specialLookbackYears);
+        const before = own.filter((q) => q.date < p.date && q.date >= from).map((q) => q.value);
+        reason = `mehr als das ${RULES.specialFactor}-Fache des Medians der ${RULES.specialLookbackYears} Jahre davor (${median(before).toLocaleString("de-DE", { maximumFractionDigits: 4 })} ${currency})`;
+      }
+      return { date: p.date, value: p.value, currency: p.currency, period, counted: reason === null, reason };
+    });
+}
+
 export type YieldResult = { yield: number; doubtful: null } | { yield: null; doubtful: string | null };
 
 /**
@@ -95,6 +131,63 @@ export function dividendYield(payments: readonly Payment[], priceCurrency: strin
       doubtful: `Dividendenrendite ${percent(value)} über der Obergrenze von ${percent(RULES.maxYield, 0)}: Sonderfall oder Datenfehler`,
     };
   return { yield: value, doubtful: null };
+}
+
+/** Aktienseite (Szenarien D): Rendite, Summe und Kurs, dazu jede Zahlung der letzten zwölf Monate mit Grund. */
+export function explainYield(
+  payments: readonly Payment[] | null,
+  priceCurrency: string,
+  price: number | null,
+  priceDate: string | null,
+  today: string,
+): StockExplanation {
+  const currency = priceCurrency.toUpperCase();
+  const derived = payments === null ? [] : dividendDerivation(payments, currency, today);
+  const total = payments === null ? 0 : trailingDividends(payments, currency, today);
+  const result = payments === null ? null : dividendYield(payments, currency, price, today);
+  const excluded = derived.filter((p) => !p.counted).length;
+  let finding: string;
+  if (payments === null) finding = "Die Dividenden wurden noch nicht geladen; ohne sie gibt es keine Rendite.";
+  else if (price === null || !(price > 0)) finding = "Ohne Kurs gibt es keine Dividendenrendite.";
+  else if (result?.doubtful) finding = `${result.doubtful}; der Titel wird kein Kandidat.`;
+  else if (result?.yield === null)
+    finding = `Die Dividenden sind nicht in ${currency}, der Kurswährung; ohne Wechselkurs zum Ex-Tag gibt es keine Rendite.`;
+  else if (!(total > 0)) finding = "Keine regelmäßige Dividende in den letzten zwölf Monaten; der Titel wird kein Kandidat.";
+  else
+    finding = `Dividendenrendite ${percent(result?.yield ?? null)}: ${amount(total)} ${currency} regelmäßige Dividende in zwölf Monaten zum Kurs von ${amount(price)} ${currency}${excluded > 0 ? `; ${excluded === 1 ? "eine Zahlung zählt" : `${excluded} Zahlungen zählen`} nicht` : ""}.`;
+  return {
+    finding,
+    figures: [
+      {
+        label: "Dividendenrendite",
+        value: percent(result?.yield ?? null),
+        sub: result?.doubtful
+          ? "zweifelhaft, kein Kandidat"
+          : (() => {
+              const n = derived.filter((p) => p.counted).length;
+              return `regelmäßige Dividenden, ${n === 1 ? "eine Zahlung" : `${n} Zahlungen`}`;
+            })(),
+      },
+      {
+        label: "Dividenden, 12 Monate",
+        value: amount(payments === null ? null : total),
+        sub: `${currency}${excluded > 0 ? `, ohne ${excluded === 1 ? "eine Zahlung" : `${excluded} Zahlungen`}` : ""}`,
+      },
+      { label: "Kurs", value: amount(price), sub: price === null ? "kein Kurs" : `${currency}, ${isoDate(priceDate)}` },
+    ],
+    derivation: {
+      title: "Welche Dividenden zählen",
+      note: `Zahlungen mit Ex-Tag in den zwölf Monaten bis ${isoDate(today)}. Es zählen regelmäßige Zahlungen in ${currency}; eine Sonderdividende wiederholt sich nicht.`,
+      columns: ["Ex-Tag", "Betrag", "Zählt"],
+      rows: derived.map((p) => ({
+        key: `${p.date}-${p.value}-${p.currency}`,
+        cells: [isoDate(p.date), `${amount(p.value, p.value < 1 ? 3 : 2)} ${p.currency}`, p.counted ? "ja" : "nein"],
+        excluded: p.reason,
+      })),
+      total: `${amount(total)} ${currency}`,
+    },
+    priceFor: (metric) => (total > 0 && metric > 0 ? total / metric : null),
+  };
 }
 
 /** Zehn Positionen zu je 10 %, ohne Grenzen je Branche oder Region; nur Titel mit Dividende kommen in Frage. */
@@ -138,6 +231,11 @@ export const DIVIDENDENRENDITE: Strategy = {
     const score: StockScore = { metric: result?.yield ?? null, riskScore: 0, complete: true, doubtful: result?.doubtful ?? null };
     cache?.set(key, score);
     return score;
+  },
+  explain(db, stock, date) {
+    const price = db.latestPrice(stock.id)?.close ?? null;
+    const payments = db.dividends(stock.id);
+    return explainYield(payments, stock.priceCurrency, price, db.latestPrice(stock.id)?.date ?? null, date);
   },
   scoreAt(input) {
     // Ohne geladene Dividenden ist nichts bekannt, nicht „zahlt keine“.

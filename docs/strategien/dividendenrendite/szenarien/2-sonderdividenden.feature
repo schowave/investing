@@ -70,3 +70,27 @@ Funktionalität: Sonderdividenden und Obergrenze
         | 01.06.2026 | 1,50   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann beträgt die Dividendenrendite 15 %
+
+  Regel: Die Aktienseite nennt jede Zahlung der zwölf Monate mit dem Grund, warum sie nicht zählt
+
+    Szenario: Herleitung nennt jede Zahlung mit Grund
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 100 USD
+      Und sie hat seit dem 15.03.2024 jedes Quartal 0,50 USD gezahlt
+      Und sie hat diese Dividenden gezahlt:
+        | Ex-Tag     | Betrag | Währung | Art     |
+        | 01.07.2026 | 1,00   | USD     | Special |
+        | 01.10.2026 | 40     | GBX     |         |
+      Und sie hat am 01.11.2026 einmalig 12 USD gezahlt
+      Wenn die Herleitung für die Aktienseite erstellt wird
+      Dann zeigt sie diese Zahlungen:
+        | Ex-Tag     | Betrag | Währung | Zählt | Grund                                                        |
+        | 15.12.2026 | 0,5    | USD     | ja    |                                                              |
+        | 01.11.2026 | 12     | USD     | nein  | mehr als das 3-Fache des Medians der 3 Jahre davor (0,5 USD) |
+        | 01.10.2026 | 0,4    | GBP     | nein  | in GBP, der Kurs in USD                                      |
+        | 15.09.2026 | 0,5    | USD     | ja    |                                                              |
+        | 01.07.2026 | 1      | USD     | nein  | Sonderzahlung laut Datenquelle („Special“)                   |
+        | 15.06.2026 | 0,5    | USD     | ja    |                                                              |
+        | 15.03.2026 | 0,5    | USD     | ja    |                                                              |
+      Und der Befund nennt eine Dividendenrendite von 2,0 % und 3 Zahlungen, die nicht zählen
+      Und eine Dividendenrendite von 4 % erreicht sie bei einem Kurs von 50 USD

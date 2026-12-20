@@ -1,0 +1,305 @@
+// Aktienseite für eine Strategie mit eigener Erklärung (`Strategy.explain`, heute die Höchste Dividendenrendite; Szenarien D der
+// Aktienseite). Gemeinsam mit der Ansicht der Rückflussrendite sind Kopf, Bestandszeile, Kursverlauf und Zahlen; Kacheln und
+// Herleitung liefert die Strategie. Die Herleitung steht im Überblick neben der Dividende, ohne eigenen Reiter (Vorgabe 20.12.2026).
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Stock } from "../../../data/db.ts";
+import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
+import { STRATEGIES, type Strategy } from "../../../strategies/index.ts";
+import { strategyRanking } from "../../../strategies/ranking.ts";
+import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
+import type { StockExplanation } from "../../../strategies/strategy.ts";
+import { refreshStockData, setWatched } from "../../actions.ts";
+import { amount, percent } from "../../format.ts";
+import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
+import { PendingButton } from "../../pendingButton.tsx";
+import { database, today, watchlistRanking } from "../../server.ts";
+import { stockpileNeighbours } from "../../vorrat/filter.ts";
+import { periodOf } from "../analysis.ts";
+import { rankPosition } from "./rankPosition.ts";
+import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+
+/** Satz zum Rang: im Zielportfolio oder wie weit der letzte Platz entfernt ist. */
+function rankSentence(position: ReturnType<typeof rankPosition>, metric: number | null, metricLabel: string): string {
+  if (position.rank === null || metric === null) return "";
+  const place = `Platz ${position.rank} von ${position.of}`;
+  if (position.inTarget > 0) return `${place}, im Zielportfolio mit ${percent(position.inTarget, 0)}.`;
+  if (!position.last) return `${place}.`;
+  return `${place}; für Platz ${position.last.place} fehlen ${amount((position.last.metric - metric) * 100, 1)} Prozentpunkte ${metricLabel} (${position.last.name}: ${percent(position.last.metric)}).`;
+}
+
+function Derivation({ view }: { view: StockExplanation }) {
+  const { derivation } = view;
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{derivation.title}</h2>
+        <span className="meta">zusammen {derivation.total}</span>
+      </div>
+      <div className="card-body">
+        <p className="meta">{derivation.note}</p>
+      </div>
+      {derivation.rows.length === 0 ? (
+        <p className="empty">Keine Zahlung in diesem Zeitraum.</p>
+      ) : (
+        <div className="scroll">
+          <table className="derivation">
+            <thead>
+              <tr>
+                {derivation.columns.map((column, index) => (
+                  <th key={column} className={index === 1 ? "num" : undefined}>
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {derivation.rows.map((row) => (
+                <tr key={row.key} className={row.excluded ? "excluded" : undefined}>
+                  {row.cells.map((cell, index) =>
+                    index === row.cells.length - 1 ? (
+                      <td key={derivation.columns[index]}>
+                        {row.excluded ? (
+                          <>
+                            <span className="tag warn">nein</span> <span className="meta">{row.excluded}</span>
+                          </>
+                        ) : (
+                          <span className="tag ok">ja</span>
+                        )}
+                      </td>
+                    ) : (
+                      <td key={derivation.columns[index]} className={index === 1 ? "num" : undefined}>
+                        {cell}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function StrategyStockView(props: {
+  stock: Stock;
+  strategy: Strategy & { explain: NonNullable<Strategy["explain"]> };
+  query: { von?: string; ansicht?: string; zeitraum?: string; kurve?: string; lauf?: string };
+  numbersTable: ReactNode;
+}) {
+  const { stock, strategy, query, numbersTable } = props;
+  const db = database();
+  const day = today();
+  const tabs = [
+    { key: "ueberblick", label: "Überblick" },
+    { key: "zahlen", label: "Zahlen" },
+  ] as const;
+  const tab = tabs.find((t) => t.key === query.ansicht)?.key ?? "ueberblick";
+  const period = periodOf(query.zeitraum);
+  const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
+  const von = safeOrigin(query.von);
+  const self = stockPath(stock.id, von);
+  const link = (extra: Record<string, string>) => {
+    const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
+    const params: Record<string, string> = {};
+    if (state.ansicht !== "ueberblick") params.ansicht = state.ansicht!;
+    if (state.zeitraum !== periodOf(undefined).key) params.zeitraum = state.zeitraum!;
+    if (state.kurve !== "kurs") params.kurve = state.kurve!;
+    return stockPath(stock.id, von, params);
+  };
+
+  const view = strategy.explain(db, stock, day);
+  const score = strategy.score(db, stock, day);
+  const ranking = strategyRanking(db, strategy, day);
+  const usableRows = ranking.map((row) => ({
+    stock: row.stock,
+    metric: row.score.doubtful ? null : row.score.metric,
+    targetWeight: row.targetWeight,
+  }));
+  const position = rankPosition(usableRows, stock.id);
+  const metric = score.doubtful ? null : score.metric;
+  const rankText = rankSentence(position, metric, strategy.metricLabel);
+  const lastPrice = position.last && position.inTarget === 0 ? view.priceFor(position.last.metric) : null;
+
+  // Vorheriger und nächster Titel: in der Rangliste dieser Strategie, im Datenvorrat wie dort sortiert.
+  const order = ranking.map((row) => row.stock);
+  const index = order.findIndex((entry) => entry.id === stock.id);
+  const { previous, following } =
+    von === "/"
+      ? { previous: index > 0 ? order[index - 1] : undefined, following: index >= 0 ? order[index + 1] : undefined }
+      : stockpileNeighbours(db, von, stock.id);
+  const listName = von === "/" ? "in der Rangliste" : "im Datenvorrat";
+  const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
+
+  // Stand nach der anderen Strategie (Szenario D6); die Rückflussrendite hat ihre eigene Rangliste.
+  const other = STRATEGIES.find((s) => s.id !== strategy.id)!;
+  let otherText: string;
+  if (other.explain) {
+    const rows = strategyRanking(db, other, day);
+    const p = rankPosition(
+      rows.map((row) => ({ stock: row.stock, metric: row.score.doubtful ? null : row.score.metric, targetWeight: row.targetWeight })),
+      stock.id,
+    );
+    otherText = p.rank === null ? "ohne Rang" : `Platz ${p.rank} von ${p.of}`;
+  } else {
+    const work = watchlistRanking();
+    const row = work.rows.find((entry) => entry.stock.id === stock.id);
+    const place = work.rows.findIndex((entry) => entry.stock.id === stock.id);
+    otherText = row
+      ? `Platz ${place + 1} von ${work.rows.length}, ${other.metricLabel} ${percent(row.valuation.returns?.base ?? null)}${row.valuation.complete ? "" : `, ${row.valuation.missing.length} Eingaben offen`}`
+      : "nicht auf der Watchlist, ohne Rang";
+  }
+
+  const cache = valuationCache(watchlistRanking().rows);
+  const held = db
+    .portfolios()
+    .map((portfolio) => ({ portfolio, row: loadPortfolio(db, portfolio, day, cache).view.rows.find((r) => r.id === stock.id) }))
+    .filter(
+      (h): h is { portfolio: (typeof h)["portfolio"]; row: NonNullable<(typeof h)["row"]> } =>
+        h.row !== undefined && (h.row.shares > 0 || h.row.targetWeight > 0),
+    );
+  const market = marketData(db, stock, day);
+
+  const rankFigure = {
+    label: "Rang",
+    value: position.rank === null ? "–" : String(position.rank),
+    sub:
+      position.rank === null
+        ? "ohne Kennzahl kein Rang"
+        : position.inTarget > 0
+          ? `von ${position.of}, im Zielportfolio (Top ${position.last?.place ?? 10})`
+          : `von ${position.of}; Platz ${position.last?.place ?? 10} ab ${percent(position.last?.metric ?? null)}`,
+    lead: position.inTarget > 0,
+  };
+  const figures = [view.figures[0]!, rankFigure, ...view.figures.slice(1)];
+
+  const priceSection = (
+    <PriceSection
+      stock={stock}
+      market={market}
+      period={period}
+      curve={curve}
+      link={link}
+      reference={
+        lastPrice === null || !position.last
+          ? null
+          : {
+              value: lastPrice,
+              label: `Platz ${position.last.place} (${percent(position.last.metric)}) bei`,
+              note: `Grün: der Kurs, bei dem die ${strategy.metricLabel} die des Titels auf Platz ${position.last.place} erreicht; darunter liegt sie höher.`,
+            }
+      }
+    />
+  );
+
+  return (
+    <>
+      <div className="crumbs">
+        <Link className="crumb" href={von}>
+          ← {backLabel}
+        </Link>
+        {(previous || following) && (
+          <span className="steps">
+            {previous && (
+              <Link
+                className="crumb"
+                href={stockPath(previous.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
+                title={previous.name}
+              >
+                ← Vorheriger<span className="wide-only"> {listName}</span>
+              </Link>
+            )}
+            {following && (
+              <Link
+                className="crumb"
+                href={stockPath(following.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
+                title={following.name}
+              >
+                Nächster<span className="wide-only"> {listName}</span> →
+              </Link>
+            )}
+          </span>
+        )}
+      </div>
+      <div className="title-row">
+        <div>
+          <h1>{stock.name}</h1>
+          <p className="finding">
+            {view.finding} {rankText}
+          </p>
+          <p className="meta">
+            {stock.id} · {stock.sector} · {stock.region} · notiert in {stock.priceCurrency}
+            {stock.watched ? "" : " · im Datenvorrat, nicht auf der Watchlist"}
+          </p>
+          <p className="meta">
+            Nach {other.name}: {otherText} · <Link href={stockPath(stock.id, von, { strategie: other.id })}>Ansicht wechseln</Link>
+          </p>
+        </div>
+        <div className="title-actions">
+          <form action={refreshStockData.bind(null, stock.id)}>
+            <input type="hidden" name="von" value={von} />
+            <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
+          </form>
+          <form action={setWatched.bind(null, stock.id, !stock.watched, self)}>
+            <button className={stock.watched ? "quiet" : ""} type="submit">
+              {stock.watched ? "Von der Watchlist nehmen" : "Auf die Watchlist"}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {query.lauf && (
+        <div className="notice ok">
+          Abschlüsse und Historie werden im Hintergrund neu geladen, danach neu bewertet. Stand auf der Seite{" "}
+          <Link href="/abgleich">Abgleich</Link>.
+        </div>
+      )}
+
+      {held.length > 0 && (
+        <p className="held">
+          {held.map((h) => (
+            <span key={h.portfolio.id}>
+              <Link href={`/portfolio/${h.portfolio.id}`}>{h.portfolio.name}</Link>:{" "}
+              {h.row.shares > 0 ? `${amount(h.row.shares, 0)} St. · Ist ${percent(h.row.heldWeight, 1)}` : "nicht gehalten"}
+              {` · Ziel ${percent(h.row.targetWeight, 1)}`}
+              {h.row.action ? ` · ${h.row.action}` : ""}
+            </span>
+          ))}
+        </p>
+      )}
+
+      <dl className="card figures stock-figures">
+        {figures.map((figure) => (
+          <div className="figure" key={figure.label}>
+            <dt>{figure.label}</dt>
+            <dd className={"lead" in figure && figure.lead ? "lead" : figure.value === "–" ? "muted-value" : ""}>{figure.value}</dd>
+            <span className="sub">{figure.sub}</span>
+          </div>
+        ))}
+      </dl>
+
+      <nav className="tabs" aria-label="Ansicht">
+        {tabs.map((t) => (
+          <Link key={t.key} href={link({ ansicht: t.key })} aria-current={t.key === tab ? "page" : undefined}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "ueberblick" && (
+        <>
+          <div className="halves">
+            <Derivation view={view} />
+            <DividendSection stock={stock} market={market} />
+          </div>
+          <div style={{ marginTop: "var(--gap)" }}>{priceSection}</div>
+        </>
+      )}
+
+      {tab === "zahlen" && <NumbersSection stock={stock} market={market} table={numbersTable} />}
+    </>
+  );
+}

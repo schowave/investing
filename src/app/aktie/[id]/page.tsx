@@ -38,12 +38,13 @@ import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
 import { PendingButton } from "../../pendingButton.tsx";
-import { database, today, watchlistRanking } from "../../server.ts";
+import { chosenStrategy, database, today, watchlistRanking } from "../../server.ts";
 import { stockpileNeighbours } from "../../vorrat/filter.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
 import { guideFor } from "./guide.ts";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { StrategyStockView } from "./strategyView.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,8 @@ export default async function StockPage(props: {
     ansicht?: string;
     zeitraum?: string;
     kurve?: string;
+    strategie?: string;
+    entwurf?: string;
   }>;
 }) {
   const id = decodeURIComponent((await props.params).id);
@@ -123,17 +126,63 @@ export default async function StockPage(props: {
   const db = database();
   const stock = db.stock(id);
   if (!stock) notFound();
+  const years = db.fundamentals(stock.id).slice(-10);
+  const currency = stock.reportingCurrency;
+  const yearsTable = (
+    <details className="card more-table">
+      <summary>
+        Zehn Geschäftsjahre als Tabelle <span className="meta">Beträge in {currency}</span>
+      </summary>
+      {years.length === 0 ? (
+        <p className="empty">Keine Abschlüsse gespeichert.</p>
+      ) : (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                {years.map((y) => (
+                  <th className="num" key={y.fiscalYear}>
+                    {y.fiscalYear}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {SERIES.map((series) => (
+                <tr key={series.label}>
+                  <td>{series.label}</td>
+                  {years.map((y) => {
+                    const value = series.value(y);
+                    return (
+                      <td key={y.fiscalYear} className={`num${value !== null && value < 0 ? " negative" : ""}`}>
+                        {series.asPercent ? percent(value) : amount(value)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  );
+  // Eine Strategie mit eigener Erklärung bekommt ihre Ansicht (Szenarien D); die Rückflussrendite die folgende.
+  const strategy = await chosenStrategy(query.strategie);
+  if (strategy.explain)
+    return (
+      <StrategyStockView stock={stock} strategy={{ ...strategy, explain: strategy.explain }} query={query} numbersTable={yearsTable} />
+    );
 
   const { proposals, valuation: v, priceDate, review } = computeValuation(db, stock, today());
   const doubtful = doubtfulNumbers(v, proposals);
-  const years = db.fundamentals(stock.id).slice(-10);
   const history = db.valuationHistory(stock.id, 12);
   const d = proposals.details;
   const pe = priceToEarnings(v.price, d.earningsLevel);
   const hurdle = rankingHurdle(db);
   const excluded = v.riskFloor >= EXCLUSION_SCORE;
   const { payoutLevel, growth } = v.inputs;
-  const currency = stock.reportingCurrency;
   const von = safeOrigin(query.von);
   const self = stockPath(stock.id, von);
   const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
@@ -635,7 +684,22 @@ export default async function StockPage(props: {
 
       {tab === "ueberblick" && (
         <>
-          <PriceSection stock={stock} market={market} period={period} curve={curve} link={link} reference={reference} hurdle={hurdle} />
+          <PriceSection
+            stock={stock}
+            market={market}
+            period={period}
+            curve={curve}
+            link={link}
+            reference={
+              reference === null
+                ? null
+                : {
+                    value: reference,
+                    label: `Rendite ${percent(hurdle)} (Hürde) bei`,
+                    note: "Grün: der Kurs, bei dem die innere Rendite genau die Hürde der Rangliste erreicht; darunter liegt sie höher.",
+                  }
+            }
+          />
           <div className="halves">
             <DividendSection stock={stock} market={market} />
             {v.price !== null && payoutLevel !== undefined && growth !== undefined && (
@@ -1012,52 +1076,7 @@ export default async function StockPage(props: {
         </>
       )}
 
-      {tab === "zahlen" && (
-        <NumbersSection
-          stock={stock}
-          market={market}
-          table={
-            <details className="card more-table">
-              <summary>
-                Zehn Geschäftsjahre als Tabelle <span className="meta">Beträge in {currency}</span>
-              </summary>
-              {years.length === 0 ? (
-                <p className="empty">Keine Abschlüsse gespeichert.</p>
-              ) : (
-                <div className="scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Kennzahl</th>
-                        {years.map((y) => (
-                          <th className="num" key={y.fiscalYear}>
-                            {y.fiscalYear}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {SERIES.map((series) => (
-                        <tr key={series.label}>
-                          <td>{series.label}</td>
-                          {years.map((y) => {
-                            const value = series.value(y);
-                            return (
-                              <td key={y.fiscalYear} className={`num${value !== null && value < 0 ? " negative" : ""}`}>
-                                {series.asPercent ? percent(value) : amount(value)}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </details>
-          }
-        />
-      )}
+      {tab === "zahlen" && <NumbersSection stock={stock} market={market} table={yearsTable} />}
     </>
   );
 }

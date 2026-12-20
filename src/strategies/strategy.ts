@@ -65,6 +65,24 @@ export interface PointInTime {
 /** Kennzahl zu einem Stichtag; ohne belastbare Kennzahl kein Kandidat. */
 type HistoricalScore = { metric: number; riskScore: number } | { skipped: "unplausibel" };
 
+/** Was die Aktienseite zu einem Titel zeigt, wenn die Strategie keine eigene Ansicht hat (Szenarien D der Aktienseite). */
+export interface StockExplanation {
+  /** Ein Satz zur Kennzahl: wie hoch und warum, oder warum es keine gibt. Den Rang ergänzt die Seite. */
+  finding: string;
+  /** Kacheln über den Reitern, schon formatiert. */
+  figures: { label: string; value: string; sub: string }[];
+  /** Herleitung der Kennzahl als Tabelle; `excluded` nennt, warum eine Zeile nicht zählt. */
+  derivation: {
+    title: string;
+    note: string;
+    columns: readonly string[];
+    rows: { key: string; cells: string[]; excluded: string | null }[];
+    total: string;
+  };
+  /** Kurs in Kurswährung, bei dem die Kennzahl `metric` erreicht; `null`, wenn sie nicht am Kurs hängt oder fehlt. */
+  priceFor(metric: number): number | null;
+}
+
 export interface StrategyProfile {
   key: string;
   label: string;
@@ -107,6 +125,8 @@ export interface Strategy {
   judgementBonus: number;
   /** Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). */
   score(db: Database, stock: Stock, date: string, cache?: ScoreCache): StockScore;
+  /** Erklärung für die Aktienseite; ohne sie zeigt die Seite die eigene Ansicht der Strategie (heute die Rückflussrendite). */
+  explain?(db: Database, stock: Stock, date: string): StockExplanation;
   /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */
   scoreAt(input: PointInTime): HistoricalScore;
 }

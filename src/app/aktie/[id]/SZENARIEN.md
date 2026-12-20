@@ -35,3 +35,26 @@ C8 nur als Summe im Kopf („Risikowert“) und im zugeklappten Teil „Risikofa
 | C6  | Vorschlag bleibt sichtbar, auch nachdem ein Wert gespeichert ist                     | MUSS 3  | 0                    | in der Zeile                                    | Vorschlag je Faktor, unabhängig vom geltenden Wert                                     |
 | C7  | Wer hat wann welchen Wert gesetzt (Verlauf je Faktor)                                | SOLL 2  | 1 (Zeile aufklappen) | nein                                            | neu: Verlauf der Eingaben je Faktor statt Überschreiben                                |
 | C8  | Was treibt den Risikowert? Beitrag je Faktor, Klick springt zur Zeile                | SOLL 2  | 0 Desktop, 1 Telefon | rechte Spalte am Desktop; am Telefon zugeklappt | `computeValuation` (Risikofaktoren)                                                    |
+
+## Aktienseite nach Höchster Dividendenrendite (aufgenommen am 20.12.2026, vom Nutzer bestätigt)
+
+Wann geöffnet: aus der Rangliste oder einem Portfolio der Dividendenrendite, um zu sehen, warum ein Titel dort steht oder fehlt,
+und vor einem Kauf oder Verkauf. Die Seite folgt der gewählten Strategie (`?strategie=`, sonst die gemerkte); gemeinsam bleiben
+Kopf, Bestandszeile, Kursverlauf und der Reiter Zahlen. Was die Strategie zeigt, liefert sie selbst über das Verzeichnis
+(`Strategy.explain`), damit die Seite nichts aus ihrem Ordner importiert. Ausgangsstand 20.12.2026: Die Seite rechnet immer nach
+der Rückflussrendite (Hinweis unter dem Umschalter); D1 bis D7 beantwortet sie nicht, die Rendite der letzten zwölf Monate steht
+nur klein in der Karte „Dividende“ und zählt dort Sonderdividenden nicht anders als die Strategie.
+
+| Nr. | Frage oder Handgriff                                                                                             | Gewicht | Klicks              | ohne Scrollen                     | Antwort aus                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------- | ------- | ------------------- | --------------------------------- | ----------------------------------------------------------------------------- |
+| D1  | Dividendenrendite, Dividenden der letzten zwölf Monate, Kurs                                                     | MUSS 3  | 0                   | ja, beide Größen                  | `Strategy.explain` (Dividendenrendite: `dividendDerivation`)                  |
+| D2  | Rang und ob der Titel in den Top 10 steht; wenn nicht, wie weit Platz 10 entfernt ist                            | MUSS 3  | 0                   | ja, beide Größen                  | `strategyRanking` (Rang, `targetWeight`), Rendite des Zehnten                 |
+| D3  | Warum ist der Titel kein Kandidat? Keine Dividende, zweifelhaft hoch, Zahlungen in anderer Währung, nie geladen  | MUSS 3  | 0                   | im Befund unter dem Namen         | `Strategy.score` (`metric`, `doubtful`) und `explain`                         |
+| D4  | Welche Zahlungen zählen, welche nicht und warum (Sonderzahlung laut Quelle, über dem Dreifachen, andere Währung) | MUSS 3  | 0                   | Desktop links neben der Dividende | `dividendDerivation` je Zahlung der letzten zwölf Monate mit Grund            |
+| D5  | Kein Urteil zu fällen: kein Reiter Bewertung, kein „Jetzt bewerten“, keine Speicherleiste                        | MUSS 3  | 0                   | –                                 | `Strategy.judgementBonus` 0, kein `explain`-Teil für Eingaben                 |
+| D6  | Wie steht der Titel nach der anderen Strategie? Rang und Kennzahl, ein Klick wechselt die Ansicht                | KANN 1  | 0 lesen, 1 wechseln | Zeile unter dem Befund            | `strategyRanking` bzw. `watchlistRanking` der anderen Strategie, `switchHref` |
+| D7  | Bei welchem Kurs käme der Titel auf Platz 10?                                                                    | KANN 1  | 0                   | Linie im Kursverlauf              | Dividenden der letzten zwölf Monate geteilt durch die Rendite des Zehnten     |
+
+Der Umschalter zeigt auf der Aktienseite keinen Hinweis mehr; er wechselt die Ansicht. Tests: `dividendDerivation` in
+`src/strategies/dividendenrendite/index.test.ts`, Szenario „Herleitung nennt jede Zahlung mit Grund“ in
+`docs/strategien/dividendenrendite/szenarien/2-sonderdividenden.feature`.

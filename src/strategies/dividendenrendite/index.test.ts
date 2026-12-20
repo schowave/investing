@@ -6,7 +6,7 @@ import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { stock } from "../../test/fixtures.ts";
 import { keyedValues, markdownTables, parseValue } from "../document.ts";
 import { strategyRanking } from "../ranking.ts";
-import { DIVIDENDENRENDITE, dividendYield, PROFILE_TOP10, RULES, trailingDividends } from "./index.ts";
+import { DIVIDENDENRENDITE, dividendDerivation, dividendYield, explainYield, PROFILE_TOP10, RULES, trailingDividends } from "./index.ts";
 
 const TODAY = "2026-12-07";
 const pay = (date: string, value: number, currency = "EUR", period = "") => ({ date, value, currency, period });
@@ -125,5 +125,64 @@ describe("Höchste Dividendenrendite", () => {
     expect(row("D01.XETRA")).toMatchObject({ action: "verkaufen" });
     expect(row("D12.XETRA")).toMatchObject({ action: "kaufen" });
     expect(view.rows.filter((r) => r.targetWeight > 0)).toHaveLength(10);
+  });
+});
+
+describe("dividendDerivation", () => {
+  const payments = [
+    { date: "2025-06-15", value: 1, currency: "USD", period: "Quarterly" },
+    { date: "2026-03-15", value: 0.5, currency: "USD", period: "Quarterly" },
+    { date: "2026-06-15", value: 0.5, currency: "USD", period: "Quarterly" },
+    { date: "2026-07-01", value: 1, currency: "USD", period: "Special" },
+    { date: "2026-09-15", value: 0.5, currency: "USD", period: "" },
+    { date: "2026-10-01", value: 40, currency: "GBX", period: "" },
+    { date: "2026-11-01", value: 12, currency: "USD", period: "" },
+  ];
+  const history = [
+    ...["2024-03-15", "2024-06-15", "2024-09-15", "2024-12-15", "2025-03-15", "2025-09-15", "2025-12-15"].map((date) => ({
+      date,
+      value: 0.5,
+      currency: "USD",
+      period: "",
+    })),
+  ];
+
+  it("nennt jede Zahlung der zwölf Monate mit Grund, neueste zuerst, und summiert wie trailingDividends", () => {
+    const all = [...history, ...payments];
+    const rows = dividendDerivation(all, "usd", "2026-12-15");
+    expect(rows.map((r) => [r.date, r.counted])).toEqual([
+      ["2026-11-01", false],
+      ["2026-10-01", false],
+      ["2026-09-15", true],
+      ["2026-07-01", false],
+      ["2026-06-15", true],
+      ["2026-03-15", true],
+    ]);
+    expect(rows[0]!.reason).toMatch(/3-Fache des Medians/);
+    expect(rows[1]).toMatchObject({ currency: "GBP", value: 0.4, reason: expect.stringMatching(/in GBP, der Kurs in USD/) });
+    expect(rows[3]!.reason).toBe("Sonderzahlung laut Datenquelle („Special“)");
+    const counted = rows.filter((r) => r.counted).reduce((s, r) => s + r.value, 0);
+    expect(counted).toBeCloseTo(trailingDividends(all, "USD", "2026-12-15"));
+  });
+
+  it("erklärt Rendite, Befund und den Kurs zu einer Zielrendite", () => {
+    const view = explainYield([...history, ...payments], "USD", 50, "2026-12-14", "2026-12-15");
+    expect(view.finding).toBe(
+      "Dividendenrendite 3,0 %: 1,50 USD regelmäßige Dividende in zwölf Monaten zum Kurs von 50,00 USD; 3 Zahlungen zählen nicht.",
+    );
+    expect(view.figures.map((f) => f.value)).toEqual(["3,0 %", "1,50", "50,00"]);
+    expect(view.derivation.rows).toHaveLength(6);
+    expect(view.priceFor(0.05)).toBeCloseTo(30);
+  });
+
+  it("sagt, warum es keine Rendite gibt", () => {
+    expect(explainYield(null, "EUR", 10, null, "2026-12-15").finding).toMatch(/noch nicht geladen/);
+    expect(explainYield([], "EUR", null, null, "2026-12-15").finding).toMatch(/Ohne Kurs/);
+    expect(explainYield([], "EUR", 10, null, "2026-12-15").finding).toMatch(/Keine regelmäßige Dividende/);
+    const tooHigh = [{ date: "2026-06-01", value: 2, currency: "EUR" }];
+    expect(explainYield(tooHigh, "EUR", 10, null, "2026-12-15").finding).toMatch(/Obergrenze.*kein Kandidat/);
+    const foreign = [{ date: "2026-06-01", value: 2, currency: "USD" }];
+    expect(explainYield(foreign, "EUR", 10, null, "2026-12-15").finding).toMatch(/nicht in EUR/);
+    expect(explainYield([], "EUR", 10, null, "2026-12-15").priceFor(0.05)).toBeNull();
   });
 });

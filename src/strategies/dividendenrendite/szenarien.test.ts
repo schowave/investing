@@ -8,7 +8,7 @@ import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortf
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
 import { type StrategyRankingRow, strategyRanking } from "../ranking.ts";
-import { DIVIDENDENRENDITE, dividendYield, trailingDividends, type YieldResult } from "./index.ts";
+import { DIVIDENDENRENDITE, dividendDerivation, dividendYield, explainYield, trailingDividends, type YieldResult } from "./index.ts";
 
 interface Payment {
   date: string;
@@ -116,6 +116,33 @@ runScenarios(
     Step("gibt es keine Dividendenrendite", () => {
       expect(world.result?.yield).toBeNull();
     });
+    Step("die Herleitung für die Aktienseite erstellt wird", () => {
+      world.result = dividendYield(world.payments, world.currency, world.price, world.today);
+    });
+    Step("zeigt sie diese Zahlungen:", (_ctx, rows: Rows) => {
+      const derived = dividendDerivation(world.payments, world.currency, world.today);
+      expect(derived.map((p) => [p.date, p.value, p.currency, p.counted ? "ja" : "nein"])).toEqual(
+        rows.map((r) => [parseDate(r["Ex-Tag"]!), parseNumber(r.Betrag!), r.Währung!, r.Zählt!]),
+      );
+      for (const [i, r] of rows.entries()) {
+        if (r.Grund) expect(derived[i]!.reason).toContain(r.Grund);
+        else expect(derived[i]!.reason).toBeNull();
+      }
+    });
+    Step(
+      "der Befund nennt eine Dividendenrendite von {prozent} und {zahl} Zahlungen, die nicht zählen",
+      (_ctx, value: number, count: number) => {
+        const { finding } = explainYield(world.payments, world.currency, world.price, null, world.today);
+        expect(finding).toContain(`Dividendenrendite ${(value * 100).toLocaleString("de-DE", { minimumFractionDigits: 1 })} %`);
+        expect(finding).toContain(`${count} Zahlungen zählen nicht`);
+      },
+    );
+    // Linie im Kursverlauf der Aktienseite: der Kurs, zu dem die Rendite die des Zehnten erreicht (Szenario D7 der Aktienseite).
+    Step("eine Dividendenrendite von {prozent} erreicht sie bei einem Kurs von {zahl} {titel}", (_ctx, value: number, price: number) => {
+      const view = explainYield(world.payments, world.currency, world.price, null, world.today);
+      expect(view.priceFor(value)).toBeCloseTo(price, 9);
+      expect(view.priceFor(0)).toBeNull();
+    });
     Step("die Rendite gilt als zweifelhaft", () => {
       expect(world.result?.doubtful).toMatch(/über der Obergrenze/);
     });
@@ -162,13 +189,22 @@ runScenarios(
           isFinancial: false,
           watched: true,
         });
-        db.saveRawCloses(id, [{ date: "2026-12-14", close: parseNumber(r.Kurs!) }]);
+        // „–“ beim Kurs: kein Kurs bekannt.
+        if (r.Kurs !== "–") db.saveRawCloses(id, [{ date: "2026-12-14", close: parseNumber(r.Kurs!) }]);
         // „–“: Die Dividenden wurden nie geladen; das ist etwas anderes als „zahlt keine“.
         if (r.Dividende === "–") continue;
         const dividend = parseNumber(r.Dividende!);
-        db.saveDividends(id, dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency: "EUR", period: "" }] : []);
+        const currency = r.Währung ?? "EUR";
+        db.saveDividends(id, dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency, period: "" }] : []);
       }
       world.ranking = strategyRanking(db, DIVIDENDENRENDITE, STICHTAG_ZIEL);
+    });
+    Step("nennt die Aktienseite je Titel diesen Befund:", (_ctx, rows: Rows) => {
+      for (const r of rows) {
+        const stock = world.db!.stock(r.Titel!)!;
+        const view = DIVIDENDENRENDITE.explain!(world.db!, stock, STICHTAG_ZIEL);
+        expect(view.finding).toContain(r.Befund!);
+      }
     });
     Step("steht die Rangliste in dieser Reihenfolge:", (_ctx, rows: Rows) => {
       expect(world.ranking.map((r) => r.stock.id)).toEqual(rows.map((r) => r.Titel));

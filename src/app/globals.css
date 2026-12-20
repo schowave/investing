@@ -2165,3 +2165,10 @@ details.guide dd {
   border: 1px solid var(--control);
   border-radius: var(--radius-control);
 }
+
+/* Herleitung einer Strategie auf der Aktienseite: nicht gezählte Zahlungen treten zurück (Szenario D4). */
+table.derivation tr.excluded td:not(:last-child) {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--muted) 60%, transparent);
+}

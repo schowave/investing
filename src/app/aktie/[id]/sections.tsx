@@ -56,8 +56,8 @@ export function marketData(db: Database, stock: Stock, day: string) {
 type Market = ReturnType<typeof marketData>;
 
 /**
- * Kursverlauf mit Rendite pro Jahr und größtem Rückgang. `reference` ist der Kurs, bei dem die innere Rendite die Hürde erreicht, schon in der Währung
- * der Notiz; `link` baut die Adresse mit anderem Zeitraum oder anderer Kurve.
+ * Kursverlauf mit Rendite pro Jahr und größtem Rückgang. `reference` ist ein Kurs mit Bedeutung für die Strategie (Rückflussrendite:
+ * die innere Rendite erreicht die Hürde), schon in der Währung der Notiz; `link` baut die Adresse mit anderem Zeitraum oder anderer Kurve.
  */
 export function PriceSection(props: {
   stock: Stock;
@@ -65,11 +65,11 @@ export function PriceSection(props: {
   period: ReturnType<typeof periodOf>;
   curve: Curve;
   link: (extra: Record<string, string>) => string;
-  reference: number | null;
-  /** Hürde der Rangliste, für die Beschriftung der Linie. */
-  hurdle: number;
+  /** Kurs der Linie, Beschriftung („… bei“) und Satz unter dem Diagramm. */
+  reference: { value: number; label: string; note: string } | null;
 }) {
-  const { stock, market, period, curve, link, reference, hurdle } = props;
+  const { stock, market, period, curve, link } = props;
+  const reference = props.reference?.value ?? null;
   const shown = sinceYears(market.points, period.years);
   const stats = periodStats(shown);
   const spanYears = shown.length > 1 ? yearsBetween(shown[0]!.date, shown.at(-1)!.date) : 0;
@@ -112,9 +112,7 @@ export function PriceSection(props: {
           unit={curve === "kurs" ? "amount" : "index"}
           log={log}
           baseline={curve === "vergleich" ? 100 : undefined}
-          reference={
-            curve === "kurs" && reference !== null ? { value: reference, label: `Rendite ${percent(hurdle)} (Hürde) bei` } : undefined
-          }
+          reference={curve === "kurs" && props.reference ? { value: props.reference.value, label: props.reference.label } : undefined}
           label={`Kursverlauf ${stock.name}`}
         />
         {stats && (
@@ -147,9 +145,7 @@ export function PriceSection(props: {
         )}
         <p className="meta chart-note">
           Monatsschlusskurse in {stock.priceCurrency}, um Splits bereinigt.
-          {curve === "kurs" && reference !== null
-            ? " Grün: der Kurs, bei dem die innere Rendite genau die Hürde der Rangliste erreicht; darunter liegt sie höher."
-            : ""}
+          {curve === "kurs" && props.reference ? ` ${props.reference.note}` : ""}
           {log ? " Logarithmische Achse: gleiche Abstände sind gleiche prozentuale Änderungen." : ""}
           {curve === "vergleich" ? " Beide Linien starten bei 100; „mit Dividenden“ legt jede Ausschüttung wieder an." : ""}
         </p>

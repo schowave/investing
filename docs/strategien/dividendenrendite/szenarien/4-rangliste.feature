@@ -59,3 +59,26 @@ Funktionalität: Rangliste der Dividendenrenditen
         | I     | 4 %     | nein        | 10 %        |
         | J     | 3 %     | nein        | 10 %        |
         | K     | 2 %     | nein        | 0 %         |
+
+  Regel: Die Aktienseite sagt in einem Satz, warum ein Titel eine Rendite hat oder keine
+
+    Szenario: Befund der Aktienseite je Fall
+      G zahlt in Dollar, notiert aber in Euro; von H ist kein Kurs bekannt.
+
+      Angenommen die Watchlist enthält:
+        | Titel | Kurs | Dividende | Währung |
+        | B     | 100  | 8         | EUR     |
+        | C     | 10   | 3         | EUR     |
+        | D     | 100  | –         | EUR     |
+        | F     | 100  | 0         | EUR     |
+        | G     | 100  | 5         | USD     |
+        | H     | –    | 5         | EUR     |
+      Wenn die Rangliste erstellt wird
+      Dann nennt die Aktienseite je Titel diesen Befund:
+        | Titel | Befund                                                         |
+        | B     | Dividendenrendite 8,0 %: 8,00 EUR regelmäßige Dividende        |
+        | C     | über der Obergrenze von 15 %                                   |
+        | D     | Die Dividenden wurden noch nicht geladen                       |
+        | F     | Keine regelmäßige Dividende in den letzten zwölf Monaten       |
+        | G     | Die Dividenden sind nicht in EUR, der Kurswährung              |
+        | H     | Ohne Kurs gibt es keine Dividendenrendite                      |
