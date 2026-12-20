@@ -171,7 +171,7 @@ describe("dividendDerivation", () => {
       "Dividendenrendite 3,0 %: 1,50 USD regelmäßige Dividende in zwölf Monaten zum Kurs von 50,00 USD; 3 Zahlungen zählen nicht.",
     );
     expect(view.figures.map((f) => f.value)).toEqual(["3,0 %", "1,50", "50,00"]);
-    expect(view.derivation.rows).toHaveLength(6);
+    expect(view.derivation?.rows).toHaveLength(6);
     expect(view.priceFor(0.05)).toBeCloseTo(30);
   });
 

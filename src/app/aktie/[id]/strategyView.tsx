@@ -1,6 +1,6 @@
-// Aktienseite für eine Strategie mit eigener Erklärung (`Strategy.explain`, heute die Höchste Dividendenrendite; Szenarien D der
-// Aktienseite). Gemeinsam mit der Ansicht der Rückflussrendite sind Kopf, Bestandszeile, Kursverlauf und Zahlen; Kacheln und
-// Herleitung liefert die Strategie. Die Herleitung steht im Überblick neben der Dividende, ohne eigenen Reiter (Vorgabe 20.12.2026).
+// Gemeinsame Aktienseite jeder Strategie ohne eigene Seite (Szenarien D der Aktienseite; eigene Seiten in `OWN_STOCK_PAGES`).
+// Gemeinsam mit der Ansicht der Rückflussrendite sind Kopf, Bestandszeile, Kursverlauf und Zahlen; Kacheln und Herleitung
+// liefert die Strategie (`Strategy.explain`), sonst kommen Kennzahl und Gründe aus `score` (`scoreExplanation`). Die Herleitung steht im Überblick neben der Dividende, ohne eigenen Reiter (Vorgabe 20.12.2026).
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -19,6 +19,7 @@ import { database, today, watchlistRanking } from "../../server.ts";
 import { stockpileNeighbours } from "../../vorrat/filter.ts";
 import { periodOf } from "../analysis.ts";
 import { rankPosition } from "./rankPosition.ts";
+import { scoreExplanation } from "./scoreExplanation.ts";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
 
 /** Satz zum Rang: im Zielportfolio oder wie weit der letzte Platz entfernt ist. */
@@ -30,8 +31,7 @@ function rankSentence(position: ReturnType<typeof rankPosition>, metric: number 
   return `${place}; für Platz ${position.last.place} fehlen ${amount((position.last.metric - metric) * 100, 1)} Prozentpunkte ${metricLabel} (${position.last.name}: ${percent(position.last.metric)}).`;
 }
 
-function Derivation({ view }: { view: StockExplanation }) {
-  const { derivation } = view;
+function Derivation({ derivation }: { derivation: NonNullable<StockExplanation["derivation"]> }) {
   return (
     <section className="card">
       <div className="card-head">
@@ -85,9 +85,50 @@ function Derivation({ view }: { view: StockExplanation }) {
   );
 }
 
+/** Rang eines Titels nach einer Strategie, als kurzer Text für die Zeile „Nach …“. */
+function rankText(db: ReturnType<typeof database>, strategy: Strategy, stockId: string, day: string): string {
+  const own = OWN_STOCK_PAGES[strategy.id];
+  if (own) return own.rank(strategy, stockId);
+  const rows = strategyRanking(db, strategy, day);
+  const p = rankPosition(
+    rows.map((row) => ({ stock: row.stock, metric: row.score.doubtful ? null : row.score.metric, targetWeight: row.targetWeight })),
+    stockId,
+  );
+  return p.rank === null ? "ohne Rang" : `Platz ${p.rank} von ${p.of}`;
+}
+
+/** Rang nach der Rückflussrendite: auf ihrer Watchlist, mit offenen Eingaben. */
+function rueckflussRank(strategy: Strategy, stockId: string): string {
+  const work = watchlistRanking();
+  const place = work.rows.findIndex((entry) => entry.stock.id === stockId);
+  const row = work.rows[place];
+  if (!row) return "nicht auf der Watchlist, ohne Rang";
+  return `Platz ${place + 1} von ${work.rows.length}, ${strategy.metricLabel} ${percent(row.valuation.returns?.base ?? null)}${row.valuation.complete ? "" : `, ${row.valuation.missing.length} Eingaben offen`}`;
+}
+
+/** Stand nach den anderen Strategien (Szenario D6), jede nach ihrer eigenen Rangliste, mit Wechsel der Ansicht. */
+export function OtherStrategies({ stockId, shown, von }: { stockId: string; shown: string; von: string }) {
+  const db = database();
+  const day = today();
+  return STRATEGIES.filter((s) => s.id !== shown).map((other) => (
+    <p className="meta" key={other.id}>
+      Nach {other.name}: {rankText(db, other, stockId, day)} ·{" "}
+      <Link href={stockPath(stockId, von, { strategie: other.id })}>Ansicht wechseln</Link>
+    </p>
+  ));
+}
+
+/**
+ * Strategien mit eigener Aktienseite nach Kennung (Erweiterung wie auf Watchlist und Datenvorrat): Die Seite in `page.tsx`
+ * zeigt dann ihre Ansicht, die anderen Strategien nennen den Rang mit `rank`. Alle übrigen bekommen `StrategyStockView`.
+ */
+export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId: string): string }> = {
+  rueckflussrendite: { rank: rueckflussRank },
+};
+
 export function StrategyStockView(props: {
   stock: Stock;
-  strategy: Strategy & { explain: NonNullable<Strategy["explain"]> };
+  strategy: Strategy;
   query: { von?: string; ansicht?: string; zeitraum?: string; kurve?: string; lauf?: string };
   numbersTable: ReactNode;
 }) {
@@ -114,8 +155,8 @@ export function StrategyStockView(props: {
     return stockPath(stock.id, von, params);
   };
 
-  const view = strategy.explain(db, stock, day);
   const score = strategy.score(db, stock, day);
+  const view = strategy.explain?.(db, stock, day) ?? scoreExplanation(strategy, score);
   const ranking = strategyRanking(db, strategy, day);
   const usableRows = ranking.map((row) => ({
     stock: row.stock,
@@ -124,7 +165,7 @@ export function StrategyStockView(props: {
   }));
   const position = rankPosition(usableRows, stock.id);
   const metric = score.doubtful ? null : score.metric;
-  const rankText = rankSentence(position, metric, strategy.metricLabel);
+  const rankLine = rankSentence(position, metric, strategy.metricLabel);
   const lastPrice = position.last && position.inTarget === 0 ? view.priceFor(position.last.metric) : null;
 
   // Vorheriger und nächster Titel: in der Rangliste dieser Strategie, im Datenvorrat wie dort sortiert.
@@ -136,25 +177,6 @@ export function StrategyStockView(props: {
       : stockpileNeighbours(db, von, stock.id);
   const listName = von === "/" ? "in der Watchlist" : "im Datenvorrat";
   const backLabel = originLabel(von, (portfolioId) => db.portfolio(portfolioId)?.name);
-
-  // Stand nach der anderen Strategie (Szenario D6); die Rückflussrendite hat ihre eigene Rangliste.
-  const other = STRATEGIES.find((s) => s.id !== strategy.id)!;
-  let otherText: string;
-  if (other.explain) {
-    const rows = strategyRanking(db, other, day);
-    const p = rankPosition(
-      rows.map((row) => ({ stock: row.stock, metric: row.score.doubtful ? null : row.score.metric, targetWeight: row.targetWeight })),
-      stock.id,
-    );
-    otherText = p.rank === null ? "ohne Rang" : `Platz ${p.rank} von ${p.of}`;
-  } else {
-    const work = watchlistRanking();
-    const row = work.rows.find((entry) => entry.stock.id === stock.id);
-    const place = work.rows.findIndex((entry) => entry.stock.id === stock.id);
-    otherText = row
-      ? `Platz ${place + 1} von ${work.rows.length}, ${other.metricLabel} ${percent(row.valuation.returns?.base ?? null)}${row.valuation.complete ? "" : `, ${row.valuation.missing.length} Eingaben offen`}`
-      : "nicht auf der Watchlist, ohne Rang";
-  }
 
   const cache = valuationCache(watchlistRanking().rows);
   const held = db
@@ -231,15 +253,13 @@ export function StrategyStockView(props: {
         <div>
           <h1>{stock.name}</h1>
           <p className="finding">
-            {view.finding} {rankText}
+            {view.finding} {rankLine}
           </p>
           <p className="meta">
             {stock.id} · {stock.sector} · {stock.region} · notiert in {stock.priceCurrency}
             {watched ? "" : ` · nicht auf der Watchlist der ${strategy.name}`}
           </p>
-          <p className="meta">
-            Nach {other.name}: {otherText} · <Link href={stockPath(stock.id, von, { strategie: other.id })}>Ansicht wechseln</Link>
-          </p>
+          <OtherStrategies stockId={stock.id} shown={strategy.id} von={von} />
         </div>
         <div className="title-actions">
           <form action={refreshStockData.bind(null, stock.id)}>
@@ -296,7 +316,7 @@ export function StrategyStockView(props: {
       {tab === "ueberblick" && (
         <>
           <div className="halves">
-            <Derivation view={view} />
+            {view.derivation && <Derivation derivation={view.derivation} />}
             <DividendSection stock={stock} market={market} />
           </div>
           <div style={{ marginTop: "var(--gap)" }}>{priceSection}</div>

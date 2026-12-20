@@ -26,8 +26,10 @@ eine Strategie nur über das Verzeichnis zu.
    - `score(db, stock, date, cache)`: die Kennzahl heute aus der Datenbank; `doubtful` mit Grund, wenn der Wert nicht ernst zu
      nehmen ist (der Titel wird dann kein Kandidat). Wer teuer rechnet, legt Zwischenergebnisse in `cache` unter
      `<kennung>:<Aktie>` ab.
-   - `explain(db, stock, date)`: was die Aktienseite zur Kennzahl zeigt (Befund, Kacheln, Herleitung). Pflicht für jede neue
-     Strategie: Ohne `explain` zeigt die Aktienseite die eigene Ansicht der Rückflussrendite.
+   - `explain(db, stock, date)` (wahlweise): was die Aktienseite zur Kennzahl zeigt (Befund, Kacheln, Herleitung). Ohne
+     `explain` zeigt die gemeinsame Aktienseite Kennzahl, Rang und Gründe aus `score`, ohne Herleitung. Eine ganz eigene
+     Aktienseite (wie die der Rückflussrendite mit Urteilen) ist eine Erweiterung in `OWN_STOCK_PAGES`
+     (`src/app/aktie/[id]/strategyView.tsx`).
    - `scoreAt(input)`: dieselbe Kennzahl zu einem früheren Stichtag aus dem, was damals bekannt war (Rückblick). Am besten
      teilen sich beide eine reine Funktion.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze

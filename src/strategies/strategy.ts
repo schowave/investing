@@ -71,8 +71,8 @@ export interface StockExplanation {
   finding: string;
   /** Kacheln über den Reitern, schon formatiert. */
   figures: { label: string; value: string; sub: string }[];
-  /** Herleitung der Kennzahl als Tabelle; `excluded` nennt, warum eine Zeile nicht zählt. */
-  derivation: {
+  /** Herleitung der Kennzahl als Tabelle; `excluded` nennt, warum eine Zeile nicht zählt. Ohne sie zeigt die Seite keine. */
+  derivation?: {
     title: string;
     note: string;
     columns: readonly string[];
@@ -129,7 +129,7 @@ export interface Strategy {
   judgementBonus: number;
   /** Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). */
   score(db: Database, stock: Stock, date: string, cache?: ScoreCache): StockScore;
-  /** Erklärung für die Aktienseite; ohne sie zeigt die Seite die eigene Ansicht der Strategie (heute die Rückflussrendite). */
+  /** Erklärung für die Aktienseite; ohne sie zeigt die Seite Kennzahl, Rang und Gründe aus `score`, ohne Herleitung. */
   explain?(db: Database, stock: Stock, date: string): StockExplanation;
   /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */
   scoreAt(input: PointInTime): HistoricalScore;

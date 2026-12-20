@@ -59,7 +59,7 @@ import { guideFor } from "./guide.ts";
 import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
-import { StrategyStockView } from "./strategyView.tsx";
+import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView } from "./strategyView.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -182,12 +182,9 @@ export default async function StockPage(props: {
       )}
     </details>
   );
-  // Eine Strategie mit eigener Erklärung bekommt ihre Ansicht (Szenarien D); die Rückflussrendite die folgende.
+  // Jede Strategie ohne eigene Seite bekommt die gemeinsame Ansicht (Szenarien D); die Rückflussrendite die folgende.
   const strategy = await chosenStrategy(query.strategie);
-  if (strategy.explain)
-    return (
-      <StrategyStockView stock={stock} strategy={{ ...strategy, explain: strategy.explain }} query={query} numbersTable={yearsTable} />
-    );
+  if (!OWN_STOCK_PAGES[strategy.id]) return <StrategyStockView stock={stock} strategy={strategy} query={query} numbersTable={yearsTable} />;
 
   const { proposals, valuation: v, priceDate, review } = computeValuation(db, stock, today());
   const watched = db.watchlistIds(strategy.id).has(stock.id);
@@ -621,6 +618,7 @@ export default async function StockPage(props: {
             {stock.isFinancial ? " · Finanzwert" : ""}
             {watched ? "" : ` · nicht auf der Watchlist der ${strategy.name}`}
           </p>
+          <OtherStrategies stockId={stock.id} shown={strategy.id} von={von} />
         </div>
         <div className="title-actions">
           {isOpen && tab !== "bewertung" && (
