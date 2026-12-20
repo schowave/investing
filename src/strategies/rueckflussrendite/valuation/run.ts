@@ -12,7 +12,7 @@ import { dataWarnings } from "./dataChecks.ts";
 import type { Basis, Review } from "./review.ts";
 import { basisOf, estimateShiftOf, reviewOf } from "./review.ts";
 import type { InputKey, InputValues, Proposals, Valuation } from "./valuation.ts";
-import { dividendsByYear, evaluate, INPUT_KEYS, proposeInputs, shareJump } from "./valuation.ts";
+import { dividendMismatch, dividendsByYear, evaluate, INPUT_KEYS, proposeInputs, shareJump } from "./valuation.ts";
 
 /**
  * Version der Rechnung. Erhöhen, wenn sich Vorschläge oder Bewertung für gespeicherte Daten ändern: Der Worker
@@ -20,7 +20,7 @@ import { dividendsByYear, evaluate, INPUT_KEYS, proposeInputs, shareJump } from 
  * seit der Bewertung auch aus der neuen Rechnung kommen können. Ältere Tagesstände im Verlauf bleiben, wie sie gerechnet
  * wurden; an der Versionsgrenze kann der Verlauf deshalb springen.
  */
-export const CALC_VERSION = 10;
+export const CALC_VERSION = 11;
 
 /** Gespeicherter Tagesstand; nur `calcVersion` und die Vorschläge werden wieder gelesen. */
 const StoredDetails = z.object({
@@ -80,7 +80,11 @@ export function computeValuation(db: Database, stock: Stock, date: string, optio
   // Warnungen nur der Anwendung (Spezifikation 4.1), nicht für Rückblick und Vorwärtsprotokoll (`manual: false`), weil sie dort
   // das Ergebnis verschlechterten (Strategie 11.20). Zeitweise andere Stückelung der Aktienzahl:
   const appChecks = options.manual !== false;
-  if (appChecks) proposals.details.shareJump = shareJump(fundamentals.slice(-10));
+  if (appChecks) {
+    proposals.details.shareJump = shareJump(fundamentals.slice(-10));
+    // Der Titel ist nur ein Bruchteil der Aktie aus den Abschlüssen (Partizipationsschein): Dividende im Abschluss gegen gezahlte.
+    proposals.details.dividendMismatch = dividendMismatch(fundamentals, history.dividendsByYear);
+  }
   // Split ab dem Beginn des letzten Geschäftsjahrs, ohne Beleg, dass die Zahlen bereinigt sind. Ab Jahresbeginn statt
   // Jahresende, weil das Geschäftsjahr nicht im Dezember enden muss; einen Split im Jahr selbst erkennt splitBasis als bereinigt.
   const lastYear = fundamentals.at(-1)?.fiscalYear;

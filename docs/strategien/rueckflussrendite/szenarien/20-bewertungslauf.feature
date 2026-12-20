@@ -113,6 +113,27 @@ Funktionalität: Bewertung aus dem Datenbestand
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann gelten die Zahlen als zweifelhaft: "Kurs ist nur das 1,7-Fache des Gewinnniveaus."
 
+    Szenario: Der Titel verbrieft nur einen Bruchteil der Aktie aus den Abschlüssen
+      Wie der Partizipationsschein von Lindt & Sprüngli: Die Abschlüsse rechnen je Namenaktie (Dividende 2,00), der Titel
+      zahlt ein Zehntel davon und notiert zu einem Zehntel. Rückfluss (10 % des Kurses) und Kurs-Gewinn-Verhältnis (3,4)
+      liegen in den Grenzen, aber die Abschlüsse weisen mehr als das Dreifache der gezahlten Dividende aus
+      (`plausibilitaet.dividende`, 10.3).
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 20
+      Und das ruhige Unternehmen zahlte von 2016 bis 2025 jedes Jahr eine Dividende von 0,2
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft: "Dividende je Aktie laut Abschluss 2025 ist das 10,0-Fache der gezahlten: Der Titel verbrieft offenbar nur einen Bruchteil der Aktie, auf die sich die Abschlüsse beziehen."
+
+    Szenario: Eine etwas höhere Dividende im Abschluss ist kein Bruchteil
+      Mit Sonderzahlungen oder einer Erhöhung im Jahr weichen Abschluss und Zahlungen ab, aber nicht um das Dreifache.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 50
+      Und das ruhige Unternehmen zahlte von 2016 bis 2025 jedes Jahr eine Dividende von 0,8
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen nicht als zweifelhaft
+
     Szenario: Ein Rückflussniveau von Hand hebt die Grenzen auf
       Wer das Rückflussniveau setzt, hat Kurs und Zahlen angesehen; ein sehr niedriger Kurs kann echt sein.
 

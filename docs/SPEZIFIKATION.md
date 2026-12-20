@@ -331,6 +331,12 @@ und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
   ein Split nach dem letzten Abschluss, solange nicht
   erkennbar ist, ob dessen Zahlen bereinigt sind (Sandisk 2026; nur in der Anwendung, der Rückblick überspringt solche Monate
   selbst). Beide bleiben auch bei einem Rückflussniveau von Hand bestehen, weil es die übrigen Werte je Aktie nicht behebt.
+  Ebenfalls nur in der Anwendung: Weist der letzte Abschluss mindestens das Dreifache der Dividende aus, die der Titel im Jahr
+  des Abschlusses oder im Jahr davor gezahlt hat (`plausibilitaet.dividende`), verbrieft der Titel nur einen Bruchteil der
+  Aktie, auf die sich Aktienzahl und Werte je Aktie beziehen (Lindt: Partizipationsschein zu einem Zehntel der Namenaktie,
+  Rendite 30 % statt 5 %; ebenso Partizipationsscheine von Kantonalbanken, Vorzugspapiere mit den Zahlen der Stammaktie,
+  Hinterlegungsscheine). Nur diese Richtung, weil sie die Rendite überzeichnet. Ein Rückflussniveau von Hand hebt die Warnung
+  auf, weil die Dividendenhistorie manchmal selbst falsch ist (Halyk: Beträge in anderer Einheit).
   Im Datenvorrat gilt zusätzlich ein Kurs als unbrauchbar, der mehr als 30 Tage hinter dem jüngsten Kurs seiner Börse liegt
   (`plausibilitaet.kursalter`); meist gehört er zu einem umbenannten oder eingestellten Kürzel (ASGN → EFOR). Veralten alle
   Kurse einer Börse gemeinsam (Abgleich ausgesetzt, ältere Kopie der Datenbank), gilt das nicht.

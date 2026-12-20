@@ -9,6 +9,7 @@ import { dividendLevel, dividendWasCut, toLocalTerms } from "../calc/index.ts";
 import { computeValuation, inflationGapOf, valueStock } from "./run.ts";
 import type { InputValues } from "./valuation.ts";
 import {
+  dividendMismatch,
   dividendsByYear,
   doubtfulNumbers,
   evaluate,
@@ -586,6 +587,42 @@ describe("doubtfulNumbers", () => {
     // Echte Kapitalmaßnahmen kehren nicht zurück; kleinere Sprünge zählen nicht.
     expect(shareJump(steadyYears((y) => (y.shares = y.fiscalYear >= 2023 ? 500 : 100)))).toBeNull();
     expect(shareJump(steadyYears((y) => (y.shares = y.fiscalYear === 2021 ? 250 : 100)))).toBeNull();
+  });
+
+  it("meldet einen Titel, der nur einen Bruchteil der Aktie aus den Abschlüssen verbrieft", () => {
+    const years = steadyYears();
+    const paid = (value: number, ...fiscalYears: number[]) => new Map(fiscalYears.map((y) => [y, value] as [number, number]));
+    // Abschluss 2,00 je Aktie, gezahlt 0,20: ein Zehntel (Lindt, Partizipationsschein).
+    expect(dividendMismatch(years, paid(0.2, 2024, 2025))).toEqual({ fiscalYear: 2025, factor: 10 });
+    // Das höhere aus dem Jahr des Abschlusses und dem davor; erst ab dem Dreifachen.
+    expect(
+      dividendMismatch(
+        years,
+        new Map([
+          [2024, 0.2],
+          [2025, 1],
+        ]),
+      ),
+    ).toBeNull();
+    expect(dividendMismatch(years, paid(0.7, 2025))).toBeNull();
+    expect(dividendMismatch(years, paid(0.6, 2025))?.factor).toBeCloseTo(3.33);
+    // Ohne Zahlungen in beiden Jahren, ohne Historie oder ohne Dividende im Abschluss gibt es nichts zu vergleichen.
+    expect(dividendMismatch(years, paid(0.2, 2020))).toBeNull();
+    expect(dividendMismatch(years, null)).toBeNull();
+    expect(
+      dividendMismatch(
+        steadyYears((y) => (y.dividendPerShare = null)),
+        paid(0.2, 2025),
+      ),
+    ).toBeNull();
+
+    const proposals = proposeInputs(stock, years, 1, 2026);
+    proposals.details.dividendMismatch = { fiscalYear: 2025, factor: 10 };
+    expect(doubtfulNumbers(evaluate(proposals.values, {}, 20), proposals)).toMatch(
+      /^Dividende je Aktie laut Abschluss 2025 ist das 10,0-Fache/,
+    );
+    // Wer das Rückflussniveau setzt, hat die Dividende angesehen; die Historie ist manchmal selbst falsch (Halyk).
+    expect(doubtfulNumbers(evaluate(proposals.values, { payoutLevel: 0.2 }, 20), proposals)).toBeNull();
   });
 
   it("nennt einen unbereinigten Split zuerst, auch bei einem Rückflussniveau von Hand", () => {

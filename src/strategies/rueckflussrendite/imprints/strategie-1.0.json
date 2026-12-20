@@ -198,6 +198,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -271,6 +272,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -344,6 +346,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -421,6 +424,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -496,6 +500,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -570,6 +575,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -643,6 +649,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -721,6 +728,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "earnings"
       },
       "notes": [],
@@ -787,6 +795,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -864,6 +873,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,
@@ -937,6 +947,7 @@
         "dividendsFromHistory": false,
         "unadjustedSplit": null,
         "shareJump": null,
+        "dividendMismatch": null,
         "sustainableFrom": "freeCashFlow",
         "cashFlowWindow": {
           "years": 5,

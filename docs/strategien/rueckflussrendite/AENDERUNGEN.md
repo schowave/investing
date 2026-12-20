@@ -12,6 +12,25 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 20.12.2026 · ohne Wirkung · Titel, die nur einen Bruchteil der Aktie verbriefen
+
+- **Anlass:** Hinweis eines Lesers zu Lindt & Sprüngli: Der Partizipationsschein (LISP) stand im Datenvorrat mit 30 %
+  innerer Rendite, die Namenaktie (LISN) mit 5 %. Der Anbieter liefert für beide denselben Abschluss; dessen Aktienzahl zählt
+  den Partizipationsschein als Zehntel der Namenaktie, der Kurs des Scheins ist ein Zehntel. Rückfluss (27 % des Kurses) und
+  Kurs-Gewinn-Verhältnis (2,8) lagen knapp in den Grenzen von 10.3.
+- **Regel:** Strategie 10.3, neuer Wert `plausibilitaet.dividende` (3-fach); Spezifikation 4.1.
+- **Vorher:** Eine Dividendenhistorie in anderer Stückelung als die Abschlüsse ergab nur einen Hinweis. **Nachher:** Weist der
+  letzte Abschluss mindestens das Dreifache der gezahlten Dividende aus (Jahr des Abschlusses oder davor, das höhere), gelten
+  die Zahlen als zweifelhaft; ein Rückflussniveau von Hand hebt das auf.
+- **Kennzahlen:** kein Rückblick: Die Prüfung gilt wie die zum Sprung der Aktienzahl nur in der Anwendung und ändert weder
+  Rückblick noch Zielportfolio. Auf einer Kopie der Datenbank im LXC (19 889 Titel) trifft sie 290 Titel, 33 davon mit
+  mindestens 8 % Rendite: LISP, die Partizipationsscheine und Zertifikate von Thurgauer und Basellandschaftlicher
+  Kantonalbank, kanadische und US-Vorzugspapiere und Anleihen mit den Zahlen der Stammaktie, Ninebot (Hinterlegungsschein
+  1:10), Kazakhtelecom; dagegen Halyk mit fehlerhafter Historie. Das Verhältnis über zehn Jahre, das die Rechnung schon
+  bildet, taugt nicht: Es weicht bei über 1 000 Titeln ab, auch bei LISN (Faktor 2).
+- **Entscheidung:** angenommen als Warnung der Anwendung (Datenvorrat blendet aus, Watchlist und Aktienseite nennen den
+  Grund); als Ausschluss im Rückblick ungeprüft.
+
 ## 20.12.2026 · verworfen · Konvexe oder flachere Ausfallwahrscheinlichkeit
 
 - **Anlass:** offene Frage 11.1: Quelle R zeigt einen zu hohen Sockel und eine zu enge Spanne gegenüber Ausfallraten nach

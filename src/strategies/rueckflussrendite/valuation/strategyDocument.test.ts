@@ -47,7 +47,14 @@ import {
 import { VERSION } from "../index.ts";
 import { FACTOR_QUESTIONS, JUDGED_FACTORS } from "../judgement/factors.ts";
 import { ESTIMATE_MIN_ANALYSTS, ESTIMATE_SHIFT, estimateShiftOf, PRICE_DROP, REVIEW_MONTHS, reviewOf } from "./review.ts";
-import { growthInputBounds, MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS, MIN_SHARE_JUMP, proposeInputs } from "./valuation.ts";
+import {
+  growthInputBounds,
+  MAX_PAYOUT_YIELD,
+  MIN_DIVIDEND_MISMATCH,
+  MIN_PRICE_TO_EARNINGS,
+  MIN_SHARE_JUMP,
+  proposeInputs,
+} from "./valuation.ts";
 
 const docs = join(import.meta.dirname, "..", "..", "..", "..", "docs", "strategien", "rueckflussrendite");
 const strategy = readFileSync(join(docs, "STRATEGIE.md"), "utf8");
@@ -489,6 +496,7 @@ const CHECKS: Record<string, Check> = {
   "plausibilitaet.rueckfluss": { unit: "%", check: (v) => expect(MAX_PAYOUT_YIELD).toBe(v) },
   "plausibilitaet.kurs_gewinn": { unit: "-fach", check: (v) => expect(MIN_PRICE_TO_EARNINGS).toBe(v) },
   "plausibilitaet.aktienzahl": { unit: "-fach", check: (v) => expect(MIN_SHARE_JUMP).toBe(v) },
+  "plausibilitaet.dividende": { unit: "-fach", check: (v) => expect(MIN_DIVIDEND_MISMATCH).toBe(v) },
   "plausibilitaet.kursalter": { unit: "Tage", check: (v) => expect(MAX_PRICE_AGE_DAYS).toBe(v) },
   "handwert.wachstum_min": { unit: "%", check: (v) => close(growthInputBounds(0).min / 100, v) },
   "handwert.wachstum_max": { unit: "%", check: (v) => close(growthInputBounds(0).max / 100, v) },
