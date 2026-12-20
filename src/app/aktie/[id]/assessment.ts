@@ -45,6 +45,14 @@ export function researchSection(research: string | null, factor: JudgedFactor): 
   return text === "" ? null : text;
 }
 
+/** Eine Änderung des Werts von Hand: Wert (leer: gelöscht), wer ihn gesetzt hat, Notiz und Tag. */
+export interface HistoryEntry {
+  value: number | null;
+  origin: string;
+  note: string;
+  date: string;
+}
+
 export interface FactorView {
   factor: JudgedFactor;
   /** Geltender Wert; `undefined`, solange der Faktor offen ist. */
@@ -59,6 +67,8 @@ export interface FactorView {
   proposal: (FactorProposal & { level: LevelText | null; ladder: (LevelText & { probability: number | null })[] }) | null;
   /** Abschnitt der Recherche zum Faktor. */
   research: string | null;
+  /** Frühere und heutige Werte von Hand, jüngster zuerst; `value` leer heißt gelöscht (C7). */
+  history: HistoryEntry[];
   /** Sicherer Vorschlag ohne Abzug; solche stehen zugeklappt und lassen sich gesammelt übernehmen (C3, C4). */
   safe: boolean;
   /** Der geltende Wert weicht vom Vorschlag ab (C5). */
@@ -73,6 +83,7 @@ export function factorViews(args: {
   proposals: Partial<Record<JudgedFactor, FactorProposal>>;
   levels: Record<JudgedFactor, readonly LevelText[]>;
   research: string | null;
+  history?: Partial<Record<JudgedFactor, HistoryEntry[]>>;
 }): FactorView[] {
   const views = args.factors.map((factor): FactorView => {
     const value = args.values[factor];
@@ -99,6 +110,7 @@ export function factorViews(args: {
           }
         : null,
       research: researchSection(args.research, factor),
+      history: args.history?.[factor] ?? [],
       safe: proposal !== undefined && proposal.confidence >= SAFE_CONFIDENCE && proposal.value <= 0,
       deviates: proposal !== undefined && value !== undefined && Math.abs(proposal.value - value) > 1e-9,
     };
@@ -137,4 +149,27 @@ export function openBases(views: readonly FactorView[], attention: (view: Factor
   const open = views.filter((view) => view.value === undefined && attention(view));
   const unsure = open.filter((view) => view.proposal && view.proposal.confidence < SAFE_CONFIDENCE);
   return new Set((unsure.length > 0 ? unsure : open.slice(0, 1)).map((view) => view.factor));
+}
+
+/** Eine Zeile im Verlauf eines Faktors: ein Wert von Hand (leer: gelöscht) oder der Vorschlag des Einstufers. */
+export type HistoryLine = ({ kind: "input" } & HistoryEntry) | { kind: "proposal"; date: string; value: number; confidence: number };
+
+/**
+ * Verlauf je Faktor (C7), jüngster zuerst: die Werte von Hand und der Vorschlag des Einstufers vom Tag `judgedOn`. Ohne Zeile
+ * im Verlauf (ein Wert von vor der Tabelle) steht der geltende Wert mit seinem Tag. Am selben Tag steht der Wert von Hand über
+ * dem Vorschlag, aus dem er meist hervorging.
+ */
+export function historyLines(view: FactorView, judgedOn: string | null): HistoryLine[] {
+  const lines: HistoryLine[] = view.history.map((entry) => ({ kind: "input", ...entry }));
+  if (lines.length === 0 && view.value !== undefined) {
+    lines.push({ kind: "input", value: view.value, origin: view.origin ?? "", note: view.note ?? "", date: view.setOn ?? "" });
+  }
+  if (view.proposal) {
+    lines.push({ kind: "proposal", date: judgedOn ?? "", value: view.proposal.value, confidence: view.proposal.confidence });
+  }
+  const rank = (line: HistoryLine) => (line.kind === "proposal" ? 1 : 0);
+  return lines
+    .map((line, index) => ({ line, index }))
+    .sort((a, b) => b.line.date.localeCompare(a.line.date) || rank(a.line) - rank(b.line) || a.index - b.index)
+    .map(({ line }) => line);
 }

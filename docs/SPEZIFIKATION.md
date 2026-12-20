@@ -184,6 +184,9 @@ Regeln:
   eine Änderung der Strategie (Strategie 6.3) und erhöht auch ihre `VERSION`.
 - Ob der Nutzer die Branche versteht (Faktor 5), beurteilt der Einstufer nicht.
 - Je Aktie gilt die jüngste Einstufung; Recherche und Quellen bleiben gespeichert.
+- Jede Änderung eines Werts von Hand (Wert oder Notiz, auch das Löschen) steht im Verlauf (`manual_input_history`, geschrieben
+  von `setManualInput` und `clearManualInput`); ein Wert von vor dieser Tabelle kommt beim ersten Ändern mit seinem Tag hinein.
+  Die Karte eines Faktors zeigt den Verlauf zusammen mit dem Vorschlag des Einstufers.
 - Für die Faktoren 2, 8 und 9 bei Finanzwerten gibt es keinen Vorschlag des Einstufers.
 - Die Aktienseite rät, die Lage selbst zu prüfen, wenn der Kurs mindestens 40 % unter dem 52-Wochen-Hoch liegt, zwei der letzten
   vier Quartale mehr als 15 % unter der Gewinnschätzung lagen oder der Umsatz des letzten Quartals mindestens 15 % unter dem

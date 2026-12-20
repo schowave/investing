@@ -25,9 +25,9 @@ Begründung je Faktor aus dem passenden Abschnitt der Recherche.
 Offene Szenarien vor dem Umbau (Ausgangsstand 20.12.2026): C1, C2, C3, C4, C5, C6 und C7 beantwortet die Seite heute nicht;
 C8 nur als Summe im Kopf („Risikowert“) und im zugeklappten Teil „Risikofaktoren aus Zahlen“.
 Umgesetzt am 20.12.2026 als Karten je Faktor (`judgementCards.tsx`, Daten aus `factorViews`, `openBases` und `riskDrivers` in
-`assessment.ts`); erfüllt C1–C6 und C8. Offen: C7 zeigt nur den geltenden Wert und den Vorschlag, der ganze Verlauf braucht
-eine Tabelle der früheren Eingaben; die Vorbelegung „Vorschlag X, ich Y“ aus C5 steht als Platzhalter, weil das Feld sonst
-eine Notiz von Opus überschriebe.
+`assessment.ts`); erfüllt C1–C8. C7 seit dem 20.12.2026 mit dem Verlauf der Werte von Hand (`manual_input_history`,
+`historyLines`). Offen: Die Vorbelegung „Vorschlag X, ich Y“ aus C5 steht als Platzhalter, weil das Feld sonst eine Notiz
+von Opus überschriebe.
 
 | Nr. | Frage oder Handgriff                                                                 | Gewicht | Klicks               | ohne Scrollen                                   | Antwort aus                                                                            |
 | --- | ------------------------------------------------------------------------------------ | ------- | -------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |

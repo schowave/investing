@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JudgedFactor } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
-import { allSet, factorViews, nearestLevel, openBases, researchSection, riskDrivers } from "./assessment.ts";
+import { allSet, factorViews, historyLines, nearestLevel, openBases, researchSection, riskDrivers } from "./assessment.ts";
 
 const LADDER = [
   { value: -0.1, text: "Bonus" },
@@ -120,5 +120,38 @@ describe("openBases", () => {
     expect(allSet(views)).toBe(true);
     expect(openBases(views, attention).size).toBe(0);
     expect(allSet(build({ moat: 0 }, 0.5))).toBe(false);
+  });
+});
+
+describe("historyLines", () => {
+  const base = factorViews({
+    factors: ["moat"],
+    values: { moat: -0.035 },
+    sources: { moat: { origin: "von Hand", note: "eigene", date: "2026-12-20" } },
+    proposals: { moat: { value: -0.035, confidence: 0.8, probabilities: {} } },
+    levels,
+    research: null,
+    history: {
+      moat: [
+        { value: -0.035, origin: "von Hand", note: "eigene", date: "2026-12-20" },
+        { value: null, origin: "von Hand", note: "", date: "2026-12-01" },
+        { value: 0, origin: "Opus", note: "Opus-Einschätzung", date: "2026-11-25" },
+      ],
+    },
+  })[0]!;
+
+  it("ordnet Werte von Hand und Vorschlag nach dem Tag, am selben Tag den Wert von Hand oben", () => {
+    expect(historyLines(base, "2026-12-20").map((line) => [line.kind, line.date, line.value])).toEqual([
+      ["input", "2026-12-20", -0.035],
+      ["proposal", "2026-12-20", -0.035],
+      ["input", "2026-12-01", null],
+      ["input", "2026-11-25", 0],
+    ]);
+  });
+
+  it("zeigt ohne Verlauf den geltenden Wert und ohne alles nichts", () => {
+    const legacy = { ...base, history: [], proposal: null };
+    expect(historyLines(legacy, null)).toEqual([{ kind: "input", value: -0.035, origin: "von Hand", note: "eigene", date: "2026-12-20" }]);
+    expect(historyLines({ ...legacy, value: undefined }, null)).toEqual([]);
   });
 });

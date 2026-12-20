@@ -831,22 +831,81 @@ export class Database {
     });
   }
 
-  /** Setzt einen manuellen Wert für eine Eingabe (Rückfluss, Wachstum oder Risikofaktor). */
+  /**
+   * Setzt einen manuellen Wert für eine Eingabe (Rückfluss, Wachstum oder Risikofaktor). Ändern sich Wert oder Notiz, kommt der
+   * neue Stand in den Verlauf (`manualInputHistory`).
+   */
   setManualInput(stockId: string, key: string, value: number, note = ""): void {
     const updatedAt = new Date().toISOString();
-    this.#db
-      .insert(t.manualInputs)
-      .values({ stockId, key, value, note, updatedAt })
-      .onConflictDoUpdate({ target: [t.manualInputs.stockId, t.manualInputs.key], set: { value, note, updatedAt } })
-      .run();
+    this.#transaction((tx) => {
+      const before = this.#manualInput(tx, stockId, key);
+      if (!before || Math.abs(before.value - value) > 1e-12 || before.note !== note) {
+        this.#keepEarlierInput(tx, stockId, key, before);
+        tx.insert(t.manualInputHistory).values({ stockId, key, value, note, setAt: updatedAt }).run();
+      }
+      tx.insert(t.manualInputs)
+        .values({ stockId, key, value, note, updatedAt })
+        .onConflictDoUpdate({ target: [t.manualInputs.stockId, t.manualInputs.key], set: { value, note, updatedAt } })
+        .run();
+    });
   }
 
-  /** Entfernt den manuellen Wert; danach gilt wieder der Vorschlag. */
+  /** Entfernt den manuellen Wert; danach gilt wieder der Vorschlag. Der Verlauf vermerkt das als Zeile ohne Wert. */
   clearManualInput(stockId: string, key: string): void {
-    this.#db
-      .delete(t.manualInputs)
+    this.#transaction((tx) => {
+      const before = this.#manualInput(tx, stockId, key);
+      if (!before) return;
+      this.#keepEarlierInput(tx, stockId, key, before);
+      tx.insert(t.manualInputHistory).values({ stockId, key, value: null, note: "", setAt: new Date().toISOString() }).run();
+      tx.delete(t.manualInputs)
+        .where(and(eq(t.manualInputs.stockId, stockId), eq(t.manualInputs.key, key)))
+        .run();
+    });
+  }
+
+  /** Verlauf der Werte von Hand eines Titels, je Eingabe die jüngste Änderung zuerst. */
+  manualInputHistory(stockId: string): { key: string; value: number | null; note: string; setAt: string }[] {
+    return this.#db
+      .select({
+        key: t.manualInputHistory.key,
+        value: t.manualInputHistory.value,
+        note: t.manualInputHistory.note,
+        setAt: t.manualInputHistory.setAt,
+      })
+      .from(t.manualInputHistory)
+      .where(eq(t.manualInputHistory.stockId, stockId))
+      .orderBy(t.manualInputHistory.key, desc(t.manualInputHistory.setAt), desc(t.manualInputHistory.id))
+      .all();
+  }
+
+  #manualInput(
+    tx: NodeSQLiteDatabase<typeof t>,
+    stockId: string,
+    key: string,
+  ): { value: number; note: string; updatedAt: string } | undefined {
+    return tx
+      .select({ value: t.manualInputs.value, note: t.manualInputs.note, updatedAt: t.manualInputs.updatedAt })
+      .from(t.manualInputs)
       .where(and(eq(t.manualInputs.stockId, stockId), eq(t.manualInputs.key, key)))
-      .run();
+      .get();
+  }
+
+  /** Ein Wert von vor dem Verlauf kommt beim ersten Ändern mit seinem Tag hinein, damit er nicht verloren geht. */
+  #keepEarlierInput(
+    tx: NodeSQLiteDatabase<typeof t>,
+    stockId: string,
+    key: string,
+    before: { value: number; note: string; updatedAt: string } | undefined,
+  ): void {
+    if (!before) return;
+    const known = tx
+      .select({ id: t.manualInputHistory.id })
+      .from(t.manualInputHistory)
+      .where(and(eq(t.manualInputHistory.stockId, stockId), eq(t.manualInputHistory.key, key)))
+      .limit(1)
+      .get();
+    if (!known)
+      tx.insert(t.manualInputHistory).values({ stockId, key, value: before.value, note: before.note, setAt: before.updatedAt }).run();
   }
 
   /**

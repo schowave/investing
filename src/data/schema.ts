@@ -99,6 +99,23 @@ export const manualInputs = sqliteTable(
   (t) => [primaryKey({ columns: [t.stockId, t.key] })],
 );
 
+/**
+ * Verlauf der Werte von Hand (Szenario C7 der Aktienseite): jede Änderung von Wert oder Notiz als Zeile, `value` leer heißt
+ * gelöscht (danach galt wieder der Vorschlag). Ein Wert von vor dieser Tabelle kommt beim ersten Ändern mit seinem Tag hinein.
+ */
+export const manualInputHistory = sqliteTable(
+  "manual_input_history",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    stockId: stockId(),
+    key: text("key").notNull(),
+    value: real("value"),
+    note: text("note").notNull().default(""),
+    setAt: text("set_at").notNull(),
+  },
+  (t) => [index("manual_input_history_stock_key").on(t.stockId, t.key)],
+);
+
 export const valuations = sqliteTable(
   "valuations",
   {

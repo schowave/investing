@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import type { JudgedFactor } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
 import { isoDate, percent } from "../../format.ts";
-import { allSet, type FactorView, openBases, SAFE_CONFIDENCE } from "./assessment.ts";
+import { allSet, type FactorView, historyLines, openBases, SAFE_CONFIDENCE } from "./assessment.ts";
 
 interface FactorMeta {
   label: string;
@@ -158,6 +158,7 @@ function Evidence({ view, judge }: { view: FactorView; judge: string }) {
 function NoteAndHistory({ view, meta, judge, judgedOn }: Omit<CardProps, "notice">) {
   const p = view.proposal;
   const noteKey = `notiz.risk.${view.factor}`;
+  const history = historyLines(view, judgedOn);
   return (
     <div className="basis-note">
       <label className="section-label" htmlFor={noteKey}>
@@ -173,18 +174,28 @@ function NoteAndHistory({ view, meta, judge, judgedOn }: Omit<CardProps, "notice
       />
       <p className="section-label">Verlauf</p>
       <ul className="notes history">
-        {view.value !== undefined && (
-          <li>
-            {isoDate(view.setOn)} · {view.origin}: {percent(view.value, 1)}
-            {view.note ? <span className="meta"> · {view.note}</span> : null}
-          </li>
+        {history.map((line, index) =>
+          line.kind === "proposal" ? (
+            <li key="proposal">
+              {isoDate(line.date)} · Vorschlag {judge}: {percent(line.value, 1)}{" "}
+              <span className="meta">· sicher {percent(line.confidence, 0)}</span>
+            </li>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: Der Verlauf ändert sich nur mit einem neuen Laden der Seite.
+            <li key={index}>
+              {isoDate(line.date)} ·{" "}
+              {line.value === null ? (
+                "gelöscht, es galt wieder der Vorschlag"
+              ) : (
+                <>
+                  {line.origin}: {percent(line.value, 1)}
+                  {line.note ? <span className="meta"> · {line.note}</span> : null}
+                </>
+              )}
+            </li>
+          ),
         )}
-        {p && (
-          <li>
-            {isoDate(judgedOn)} · Vorschlag {judge}: {percent(p.value, 1)} <span className="meta">· sicher {percent(p.confidence, 0)}</span>
-          </li>
-        )}
-        {view.value === undefined && !p && <li className="meta">noch nichts gesetzt</li>}
+        {history.length === 0 && <li className="meta">noch nichts gesetzt</li>}
       </ul>
       <p className="meta">Erlaubt {meta.range.text}.</p>
     </div>

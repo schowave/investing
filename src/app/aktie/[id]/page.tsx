@@ -486,6 +486,7 @@ export default async function StockPage(props: {
     });
   };
   // „Dein Urteil“ als Karten je Faktor (Szenarien C1–C8, Vorgabe 20.12.2026).
+  const inputHistory = db.manualInputHistory(stock.id);
   const judgedWithProposal = judged.filter((factorId): factorId is JudgedFactor =>
     (JUDGED_FACTORS as readonly string[]).includes(factorId),
   );
@@ -503,6 +504,19 @@ export default async function StockPage(props: {
       judgedWithProposal.map((factorId) => [factorId, guideFor(`risk.${factorId}`, true)?.levels ?? []]),
     ) as Record<JudgedFactor, { value: number; text: string }[]>,
     research: judgement?.research ?? null,
+    history: Object.fromEntries(
+      judgedWithProposal.map((factorId) => [
+        factorId,
+        inputHistory
+          .filter((entry) => entry.key === `risk.${factorId}`)
+          .map((entry) => ({
+            value: entry.value,
+            origin: SOURCE_LABEL[sourceOfNote(entry.note)],
+            note: entry.note,
+            date: entry.setAt.slice(0, 10),
+          })),
+      ]),
+    ),
   });
   const factorMeta = Object.fromEntries(
     judgedWithProposal.map((factorId) => [
