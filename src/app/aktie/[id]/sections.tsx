@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { Database, Stock } from "../../../data/db.ts";
 import { trailingDividends } from "../../../strategies/dividendenrendite/index.ts";
 import { isoDate, percent } from "../../format.ts";
+import { LinkPending } from "../../linkPending.tsx";
 import {
   dividendCurrency,
   dividendGrowth,
@@ -92,6 +93,7 @@ export function PriceSection(props: {
             {CURVES.map((c) => (
               <Link key={c.key} href={link({ kurve: c.key })} aria-current={c.key === curve ? "page" : undefined} scroll={false}>
                 {c.label}
+                <LinkPending />
               </Link>
             ))}
           </nav>
@@ -99,6 +101,7 @@ export function PriceSection(props: {
             {PERIODS.map((p) => (
               <Link key={p.key} href={link({ zeitraum: p.key })} aria-current={p.key === period.key ? "page" : undefined} scroll={false}>
                 {p.label}
+                <LinkPending />
               </Link>
             ))}
           </nav>

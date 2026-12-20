@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { stock } from "../test/fixtures.ts";
 import { Database } from "./db.ts";
-import { FUNDAMENTALS_KIND, parseEodhdSnapshot, storedSnapshot } from "./eodhdSnapshot.ts";
+import { FUNDAMENTALS_KIND, parseEodhdSnapshot, storedEstimateTrend, storedSnapshot } from "./eodhdSnapshot.ts";
 
 describe("parseEodhdSnapshot", () => {
   it("liest Zahlen aus Text, verwirft Einträge in fremder Form und nimmt die Branche ersatzweise aus GIC", () => {
@@ -60,5 +60,29 @@ describe("parseEodhdSnapshot", () => {
     db.saveRawDocument(stock.id, FUNDAMENTALS_KIND, JSON.stringify({ General: { CIK: "0001" } }));
     expect(storedSnapshot(db, stock.id)?.cik).toBe("0001");
     db.close();
+  });
+
+  it("liest dieselbe Antwort nur einmal und einen neuen Abruf wieder", () => {
+    vi.useFakeTimers();
+    try {
+      const db = new Database(":memory:");
+      db.addStockIfMissing(stock);
+      vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+      db.saveRawDocument(stock.id, FUNDAMENTALS_KIND, JSON.stringify({ General: { CIK: "0001" } }));
+      const read = vi.spyOn(db, "rawDocument");
+      const first = storedSnapshot(db, stock.id);
+      expect(storedSnapshot(db, stock.id)).toBe(first);
+      expect(storedEstimateTrend(db, stock.id)).toEqual({ fetchedOn: "2026-12-01", trend: [] });
+      expect(read).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
+      db.saveRawDocument(stock.id, FUNDAMENTALS_KIND, JSON.stringify({ General: { CIK: "0002" } }));
+      expect(storedSnapshot(db, stock.id)?.cik).toBe("0002");
+      expect(storedEstimateTrend(db, stock.id)?.fetchedOn).toBe("2026-12-02");
+      expect(read).toHaveBeenCalledTimes(2);
+      db.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

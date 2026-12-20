@@ -169,14 +169,35 @@ export function parseEodhdSnapshot(json: string): EodhdSnapshot {
   };
 }
 
+// Gelesene Momentaufnahmen je Datenbank und Titel mit dem Zeitpunkt ihres Abrufs. Die Rangliste bewertet bei jeder Anfrage alle
+// Titel; die Rohantwort zu entpacken und zu prüfen war dabei mehr als die Hälfte der Zeit. Ein neuer Abruf ändert `fetchedAt`
+// und damit den Eintrag.
+const parsed = new WeakMap<Database, Map<string, { fetchedAt: string; snapshot: EodhdSnapshot }>>();
+
+function stored(db: Database, stockId: string): { fetchedAt: string; snapshot: EodhdSnapshot } | null {
+  const fetchedAt = db.rawDocumentFetchedAt(stockId, FUNDAMENTALS_KIND);
+  if (fetchedAt === null) return null;
+  let byStock = parsed.get(db);
+  if (!byStock) {
+    byStock = new Map();
+    parsed.set(db, byStock);
+  }
+  const known = byStock.get(stockId);
+  if (known?.fetchedAt === fetchedAt) return known;
+  const document = db.rawDocument(stockId, FUNDAMENTALS_KIND);
+  if (!document) return null;
+  const entry = { fetchedAt: document.fetchedAt, snapshot: parseEodhdSnapshot(document.body) };
+  byStock.set(stockId, entry);
+  return entry;
+}
+
 /** Momentaufnahme aus der gespeicherten Rohantwort; `null`, wenn keine gespeichert ist. */
 export function storedSnapshot(db: Database, stockId: string): EodhdSnapshot | null {
-  const body = db.rawDocument(stockId, FUNDAMENTALS_KIND)?.body;
-  return body === undefined ? null : parseEodhdSnapshot(body);
+  return stored(db, stockId)?.snapshot ?? null;
 }
 
 /** Verlauf der Gewinnschätzungen mit dem Tag des Abrufs, auf den sich „vor 30 Tagen“ bezieht; `null` ohne Rohantwort. */
 export function storedEstimateTrend(db: Database, stockId: string): { fetchedOn: string; trend: EstimateTrend[] } | null {
-  const document = db.rawDocument(stockId, FUNDAMENTALS_KIND);
-  return document ? { fetchedOn: document.fetchedAt.slice(0, 10), trend: parseEodhdSnapshot(document.body).estimateTrend } : null;
+  const entry = stored(db, stockId);
+  return entry ? { fetchedOn: entry.fetchedAt.slice(0, 10), trend: entry.snapshot.estimateTrend } : null;
 }

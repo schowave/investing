@@ -1703,6 +1703,14 @@ export class Database {
     return new Set(rows.map((r) => r.id));
   }
 
+  /** Zeitpunkt des Abrufs einer Rohantwort, ohne sie zu lesen und zu entpacken; `null`, wenn keine gespeichert ist. */
+  rawDocumentFetchedAt(stockId: string, kind: string): string | null {
+    const row = this.#client.prepare("SELECT fetched_at FROM raw_documents WHERE stock_id = ? AND kind = ?").get(stockId, kind) as
+      | { fetched_at: string }
+      | undefined;
+    return row?.fetched_at ?? null;
+  }
+
   rawDocument(stockId: string, kind: string): { fetchedAt: string; body: string } | null {
     // Roh gelesen: ältere Einträge liegen noch als ungepackter Text vor, neue gzip-gepackt.
     const row = this.#client.prepare("SELECT fetched_at, body FROM raw_documents WHERE stock_id = ? AND kind = ?").get(stockId, kind) as

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { STRATEGIES, type Strategy } from "../strategies/index.ts";
 import { strategyRanking } from "../strategies/ranking.ts";
 import { percent } from "./format.ts";
+import { LinkPending } from "./linkPending.tsx";
 import { stockPath } from "./origin.ts";
 import { database, today } from "./server.ts";
 
@@ -25,6 +26,7 @@ export function StrategySections({ strategy, current }: { strategy: Strategy; cu
       {SECTIONS.map((section) => (
         <Link key={section.path} href={strategyHref(section.path, strategy)} aria-current={section.path === current ? "page" : undefined}>
           {section.label}
+          <LinkPending />
         </Link>
       ))}
     </nav>

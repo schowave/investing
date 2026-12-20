@@ -12,6 +12,7 @@ import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import type { StockExplanation } from "../../../strategies/strategy.ts";
 import { refreshStockData, setWatched } from "../../actions.ts";
 import { amount, percent } from "../../format.ts";
+import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { PendingButton } from "../../pendingButton.tsx";
 import { database, today, watchlistRanking } from "../../server.ts";
@@ -285,6 +286,7 @@ export function StrategyStockView(props: {
         {tabs.map((t) => (
           <Link key={t.key} href={link({ ansicht: t.key })} aria-current={t.key === tab ? "page" : undefined}>
             {t.label}
+            <LinkPending />
           </Link>
         ))}
       </nav>

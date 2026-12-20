@@ -1,6 +1,7 @@
 // Unterseiten des Datenvorrats: die Titel selbst und welche Märkte sie abdecken.
 
 import Link from "next/link";
+import { LinkPending } from "../linkPending.tsx";
 
 const PAGES = [
   { href: "/vorrat", label: "Titel" },
@@ -13,6 +14,7 @@ export function StockpileTabs({ current }: { current: (typeof PAGES)[number]["hr
       {PAGES.map((page) => (
         <Link key={page.href} href={page.href} aria-current={page.href === current ? "page" : undefined}>
           {page.label}
+          <LinkPending />
         </Link>
       ))}
     </nav>

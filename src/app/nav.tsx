@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "./icons.tsx";
+import { LinkPending } from "./linkPending.tsx";
 import { navSection } from "./origin.ts";
 
 export interface NavItem {
@@ -26,6 +27,7 @@ export function Nav({ items, label = "Hauptnavigation", className = "nav" }: { i
       {items.map((item) => (
         <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined}>
           {item.icon && <Icon name={item.icon} />}
+          <LinkPending />
           <span className="label">
             {item.label}
             {item.sub && <small>{item.sub}</small>}

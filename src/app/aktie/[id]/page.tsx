@@ -47,6 +47,7 @@ import {
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { nextToAssess } from "../../assessQueue.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
+import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
 import { PendingButton } from "../../pendingButton.tsx";
@@ -759,6 +760,7 @@ export default async function StockPage(props: {
           <Link key={t.key} href={link({ ansicht: t.key })} aria-current={t.key === tab ? "page" : undefined}>
             {t.label}
             {t.key === "bewertung" && v.missing.length > 0 ? ` (${v.missing.length} offen)` : ""}
+            <LinkPending />
           </Link>
         ))}
       </nav>

@@ -2392,3 +2392,160 @@ details.drivers > summary {
 .judge-controls > .cost-line {
   flex-basis: 100%;
 }
+
+/* Platzhalter beim Seitenwechsel (skeleton.tsx, loading.tsx). Erscheinen nach 120 ms, damit schnelle Wechsel nicht flackern;
+   pulsieren über die Deckkraft, nicht über Größe oder Hintergrundlage. */
+.skeleton {
+  opacity: 0;
+  animation: sk-in 160ms ease-out 120ms forwards;
+}
+.canvas:has(> .skeleton) > .legal {
+  display: none;
+}
+.sk-bar,
+.sk-block {
+  display: block;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  animation: sk-pulse 1.4s ease-in-out 280ms infinite;
+}
+.sk-bar {
+  height: 0.9em;
+  max-width: 100%;
+}
+.sk-bar.tall {
+  height: 1.6em;
+}
+.sk-lines {
+  display: grid;
+  gap: 10px;
+  flex: 1 1 20rem;
+}
+.sk-button {
+  width: 9rem;
+  height: 38px;
+}
+.sk-card {
+  padding-bottom: 16px;
+}
+.sk-rows {
+  display: grid;
+  margin-top: 12px;
+}
+.sk-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px var(--pad);
+  border-top: 1px solid var(--rule);
+}
+.sk-tabs {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.sk-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+.sk-figures .sk-block {
+  height: 72px;
+}
+.sk-chart {
+  height: 220px;
+  margin: 16px var(--pad) 0;
+}
+.sk-text {
+  display: grid;
+  gap: 12px;
+  padding: 20px var(--pad);
+}
+@keyframes sk-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sk-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Tippen auf ein Ziel oder einen Reiter: Punkt darunter, sobald der Wechsel länger als 80 ms dauert. */
+.link-pending {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+.link-pending.is-pending {
+  animation: sk-in 120ms ease-out 80ms forwards;
+}
+.nav:not(.tabbar) .link-pending {
+  display: none;
+}
+.tabbar a:has(.link-pending.is-pending) {
+  color: var(--text);
+}
+/* Reiter: der getippte bekommt die Linie gleich, der bisherige gibt sie ab. */
+.tabs a {
+  position: relative;
+}
+.tabs a:has(.link-pending.is-pending) {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.tabs:has(.link-pending.is-pending) a[aria-current="page"]:not(:has(.is-pending)) {
+  color: var(--muted);
+  border-bottom-color: transparent;
+  font-weight: 400;
+}
+/* Bis der neue Reiter da ist, tritt der alte Inhalt zurück. */
+.tabs ~ * {
+  transition: opacity 150ms ease-out;
+}
+.tabs:has(.link-pending.is-pending) ~ * {
+  opacity: 0.5;
+  transition-delay: 100ms;
+}
+/* Wahlknöpfe (Kurve, Zeitraum): der getippte zeigt sich gleich gewählt. */
+.segmented a {
+  position: relative;
+}
+.segmented a:has(.link-pending.is-pending) {
+  background: var(--surface);
+  color: var(--text);
+}
+.segmented .link-pending {
+  bottom: 2px;
+}
+.tabs .link-pending {
+  bottom: 6px;
+}
+
+/* Kein Verzögern des Tippens am Telefon (Doppeltipp-Zoom). */
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    opacity: 1;
+    animation: none;
+  }
+  .sk-bar,
+  .sk-block {
+    animation: none;
+  }
+}
