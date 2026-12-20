@@ -12,7 +12,7 @@ function migrationsDir(): string {
   return process.env.INVESTING_MIGRATIONS ?? join(/*turbopackIgnore: true*/ process.cwd(), "db", "migrations");
 }
 
-export function migrateDatabase<S extends Record<string, unknown>>(db: NodeSQLiteDatabase<S>, migrationsFolder = migrationsDir()): void {
+export function migrateDatabase(db: NodeSQLiteDatabase, migrationsFolder = migrationsDir()): void {
   try {
     migrate(db, { migrationsFolder });
   } catch (error) {

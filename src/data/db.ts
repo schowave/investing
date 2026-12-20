@@ -412,7 +412,7 @@ export interface ScenarioFeedback extends NewScenarioFeedback {
 
 export class Database {
   readonly #client: DatabaseSync;
-  readonly #db: NodeSQLiteDatabase<typeof t>;
+  readonly #db: NodeSQLiteDatabase;
 
   /** `path` ist eine Datei oder `:memory:`. */
   constructor(path: string) {
@@ -422,7 +422,7 @@ export class Database {
     // Schreibprotokoll (WAL) blockiert ein laufender Abgleich das Lesen nicht.
     this.#client.exec("PRAGMA busy_timeout = 10000");
     if (path !== ":memory:") this.#client.exec("PRAGMA journal_mode = WAL");
-    this.#db = drizzle({ client: this.#client, schema: t });
+    this.#db = drizzle({ client: this.#client });
     // Offene Migrationen aus db/migrations anwenden, auch für ":memory:" in Tests.
     migrateDatabase(this.#db);
   }
@@ -431,11 +431,11 @@ export class Database {
   #atomicDepth = 0;
 
   /** Transaktion eines Schreibvorgangs; innerhalb von `atomic` gehört er zu deren Transaktion. */
-  #transaction<T>(fn: (tx: NodeSQLiteDatabase<typeof t>) => T): T {
+  #transaction<T>(fn: (tx: NodeSQLiteDatabase) => T): T {
     if (this.#atomicDepth > 0) return fn(this.#db);
     let result: T | undefined;
     this.#db.transaction((tx) => {
-      result = fn(tx as unknown as NodeSQLiteDatabase<typeof t>);
+      result = fn(tx as unknown as NodeSQLiteDatabase);
     });
     return result as T;
   }
@@ -570,7 +570,7 @@ export class Database {
     const pattern = containing(query);
     const fiscalYears = this.#db.select({ n: count() }).from(t.fundamentals).where(eq(t.fundamentals.stockId, t.stocks.id));
     return this.#db
-      .select({ stock: t.stocks, fiscalYears: sql<number>`(${fiscalYears})` })
+      .select({ stock: t.stocks, fiscalYears: sql<number>`(${fiscalYears})`.mapWith(Number) })
       .from(t.stocks)
       .where(
         and(
@@ -822,7 +822,7 @@ export class Database {
 
   latestPrice(stockId: string): Price | null {
     const row = this.#db
-      .select({ date: t.prices.date, close: sql<number>`${t.prices.close} / ${t.stocks.priceDivisor}` })
+      .select({ date: t.prices.date, close: sql<number>`${t.prices.close} / ${t.stocks.priceDivisor}`.mapWith(Number) })
       .from(t.prices)
       .innerJoin(t.stocks, eq(t.stocks.id, t.prices.stockId))
       .where(eq(t.prices.stockId, stockId))
@@ -935,11 +935,7 @@ export class Database {
       .all();
   }
 
-  #manualInput(
-    tx: NodeSQLiteDatabase<typeof t>,
-    stockId: string,
-    key: string,
-  ): { value: number; note: string; updatedAt: string } | undefined {
+  #manualInput(tx: NodeSQLiteDatabase, stockId: string, key: string): { value: number; note: string; updatedAt: string } | undefined {
     return tx
       .select({ value: t.manualInputs.value, note: t.manualInputs.note, updatedAt: t.manualInputs.updatedAt })
       .from(t.manualInputs)
@@ -949,7 +945,7 @@ export class Database {
 
   /** Ein Wert von vor dem Verlauf kommt beim ersten Ändern mit seinem Tag hinein, damit er nicht verloren geht. */
   #keepEarlierInput(
-    tx: NodeSQLiteDatabase<typeof t>,
+    tx: NodeSQLiteDatabase,
     stockId: string,
     key: string,
     before: { value: number; note: string; updatedAt: string } | undefined,
@@ -1261,7 +1257,7 @@ export class Database {
       .all();
   }
 
-  #markLoaded(tx: Pick<NodeSQLiteDatabase<typeof t>, "insert">, stockId: string, kind: string): void {
+  #markLoaded(tx: Pick<NodeSQLiteDatabase, "insert">, stockId: string, kind: string): void {
     const fetchedAt = new Date().toISOString();
     tx.insert(t.historyLoaded)
       .values({ stockId, kind, fetchedAt })
@@ -1590,7 +1586,7 @@ export class Database {
         id: t.stocks.id,
         region: t.stocks.region,
         country: t.stocks.country,
-        rated: sql<number>`${t.screening.innerReturn} IS NOT NULL AND NOT ${t.screening.implausible}`,
+        rated: sql<number>`${t.screening.innerReturn} IS NOT NULL AND NOT ${t.screening.implausible}`.mapWith(Number),
       })
       .from(t.stocks)
       .leftJoin(t.screening, eq(t.screening.stockId, t.stocks.id))
@@ -1768,7 +1764,7 @@ export class Database {
     const rows = this.#db
       .select({
         stockId: t.judgements.stockId,
-        research: sql<number>`${t.judgements.research} is not null`,
+        research: sql<number>`${t.judgements.research} is not null`.mapWith(Number),
         researchModel: t.judgements.researchModel,
         researchedAt: t.judgements.researchedAt,
         createdAt: t.judgements.createdAt,
