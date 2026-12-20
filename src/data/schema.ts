@@ -100,6 +100,17 @@ export const manualInputs = sqliteTable(
 );
 
 /**
+ * Tag, an dem eine Bewertung zuletzt gespeichert wurde, auch unverändert: Speichern bestätigt sie (Strategie 7.5). Die Werte von
+ * Hand tragen dagegen den Tag ihrer letzten Änderung. Titel von vor dieser Tabelle nehmen den jüngsten Tag ihrer Werte von Hand.
+ */
+export const assessments = sqliteTable("assessments", {
+  stockId: text("stock_id")
+    .primaryKey()
+    .references(() => stocks.id),
+  assessedOn: text("assessed_on").notNull(),
+});
+
+/**
  * Verlauf der Werte von Hand (Szenario C7 der Aktienseite): jede Änderung von Wert oder Notiz als Zeile, `value` leer heißt
  * gelöscht (danach galt wieder der Vorschlag). Ein Wert von vor dieser Tabelle kommt beim ersten Ändern mit seinem Tag hinein.
  */

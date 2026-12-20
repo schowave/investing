@@ -238,6 +238,27 @@ describe("Prüfstand aus der Datenbank", () => {
 describe("Bewerten mit Eingaben von Hand", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("bestätigt beim unveränderten Speichern die Bewertung, ohne den Tag der Werte zu verschieben", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2025-06-01T09:00:00Z"));
+    const db = new Database(":memory:");
+    db.addStockIfMissing(stock);
+    db.saveFundamentals(stock.id, steadyYears(), "eodhd");
+    assess(db, stock, [{ key: "risk.moat", value: 0.05, note: "Marke" }], "2025-06-01");
+    expect(computeValuation(db, stock, "2026-06-02").review.overdue).toBe(true);
+
+    vi.setSystemTime(new Date("2026-06-02T09:00:00Z"));
+    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2026-06-02");
+    expect(db.manualInputs(stock.id)[0]?.updatedAt.slice(0, 10)).toBe("2025-06-01");
+    expect(computeValuation(db, stock, "2026-06-03").review).toMatchObject({ assessedOn: "2026-06-02", overdue: false });
+
+    // Ein Wert, der nach dem letzten Speichern auf anderem Weg gesetzt wurde, zählt mit seinem Tag.
+    vi.setSystemTime(new Date("2026-07-01T09:00:00Z"));
+    db.setManualInput(stock.id, "growth", 0.01);
+    expect(computeValuation(db, stock, "2026-07-02").review.assessedOn).toBe("2026-07-01");
+    db.close();
+  });
+
   it("speichert mit jeder Eingabe den Prüfstand, auch beim Löschen", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2025-06-01T09:00:00Z"));

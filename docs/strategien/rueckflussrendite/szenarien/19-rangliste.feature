@@ -91,3 +91,16 @@ Funktionalität: Rangliste
         | B     |
         | A     |
       Und zählt die Navigation 1 offene Bewertungen
+
+    Szenario: Unverändert gespeichert ist die Bewertung bestätigt
+      Speichern bestätigt die Bewertung, auch ohne geänderten Wert. Die Werte von Hand behalten den Tag ihrer letzten
+      Änderung; so zeigt die Aktienseite, wann ein Wert wirklich gesetzt wurde.
+
+      Angenommen die zehnjährige Euro-Staatsanleihe rentiert 2,5 %
+      Und in der Watchlist stehen ruhige Unternehmen zu diesen Kursen:
+        | Titel | Kurs | bewertet am |
+        | A     | 50   | 01.06.2025  |
+      Und die Bewertung von A wird am 01.12.2026 unverändert gespeichert
+      Wenn die Rangliste am 15.12.2026 erstellt wird
+      Dann ist kein Titel zu prüfen
+      Und tragen die Werte von Hand von A weiter den 01.06.2025

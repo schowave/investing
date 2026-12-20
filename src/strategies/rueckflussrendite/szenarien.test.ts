@@ -927,6 +927,22 @@ runScenarios(
     Step("ist als Nächstes {titel} zu bewerten", (_ctx, id: string) => {
       expect(ranked().next?.stock.id).toBe(id);
     });
+    Step("die Bewertung von {titel} wird am {datum} unverändert gespeichert", (_ctx, id: string, date: string) => {
+      const db = database();
+      const unchanged = db.manualInputs(id).map((input) => ({ key: input.key as InputKey, value: input.value }));
+      assessOn(db.stock(id)!, date, unchanged);
+    });
+    Step("ist kein Titel zu prüfen", () => {
+      expect(ranked().toReview).toEqual([]);
+    });
+    Step("tragen die Werte von Hand von {titel} weiter den {datum}", (_ctx, id: string, date: string) => {
+      const days = new Set(
+        database()
+          .manualInputs(id)
+          .map((input) => input.updatedAt.slice(0, 10)),
+      );
+      expect([...days]).toEqual([date]);
+    });
     Step("sind genau diese Titel zu prüfen:", (_ctx, rows: Rows) => {
       expect(ranked().toReview.map((r) => r.stock.id)).toEqual(rows.map((r) => r.Titel));
     });

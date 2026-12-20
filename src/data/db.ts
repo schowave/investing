@@ -833,16 +833,16 @@ export class Database {
 
   /**
    * Setzt einen manuellen Wert für eine Eingabe (Rückfluss, Wachstum oder Risikofaktor). Ändern sich Wert oder Notiz, kommt der
-   * neue Stand in den Verlauf (`manualInputHistory`).
+   * neue Stand in den Verlauf (`manualInputHistory`) und der Wert bekommt den heutigen Tag; sonst bleibt alles, wie es ist.
    */
   setManualInput(stockId: string, key: string, value: number, note = ""): void {
     const updatedAt = new Date().toISOString();
     this.#transaction((tx) => {
       const before = this.#manualInput(tx, stockId, key);
-      if (!before || Math.abs(before.value - value) > 1e-12 || before.note !== note) {
-        this.#keepEarlierInput(tx, stockId, key, before);
-        tx.insert(t.manualInputHistory).values({ stockId, key, value, note, setAt: updatedAt }).run();
-      }
+      // Unverändert bleibt auch der Tag; bestätigt wird über `markAssessed`.
+      if (before && Math.abs(before.value - value) <= 1e-12 && before.note === note) return;
+      this.#keepEarlierInput(tx, stockId, key, before);
+      tx.insert(t.manualInputHistory).values({ stockId, key, value, note, setAt: updatedAt }).run();
       tx.insert(t.manualInputs)
         .values({ stockId, key, value, note, updatedAt })
         .onConflictDoUpdate({ target: [t.manualInputs.stockId, t.manualInputs.key], set: { value, note, updatedAt } })
@@ -861,6 +861,23 @@ export class Database {
         .where(and(eq(t.manualInputs.stockId, stockId), eq(t.manualInputs.key, key)))
         .run();
     });
+  }
+
+  /** Hält fest, dass die Bewertung eines Titels an diesem Tag gespeichert und damit bestätigt wurde (Strategie 7.5). */
+  markAssessed(stockId: string, date: string): void {
+    this.#db
+      .insert(t.assessments)
+      .values({ stockId, assessedOn: date })
+      .onConflictDoUpdate({ target: t.assessments.stockId, set: { assessedOn: date } })
+      .run();
+  }
+
+  /** Tag, an dem die Bewertung zuletzt gespeichert wurde; `null` für Titel von vor dieser Angabe oder ohne Bewertung. */
+  assessedOn(stockId: string): string | null {
+    return (
+      this.#db.select({ assessedOn: t.assessments.assessedOn }).from(t.assessments).where(eq(t.assessments.stockId, stockId)).get()
+        ?.assessedOn ?? null
+    );
   }
 
   /** Verlauf der Werte von Hand eines Titels, je Eingabe die jüngste Änderung zuerst. */

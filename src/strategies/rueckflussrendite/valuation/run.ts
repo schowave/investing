@@ -99,7 +99,8 @@ export function computeValuation(db: Database, stock: Stock, date: string, optio
     proposals.notes.push(`Keine Inflationsprognose für ${stock.reportingCurrency}; die Rendite ist nicht mit Euro-Titeln vergleichbar.`);
 
   const manual: InputValues = {};
-  // Jedes Speichern der Bewertung setzt das Datum aller Eingaben von Hand neu; das jüngste ist der Tag der Bewertung.
+  // Tag der Bewertung (Strategie 7.5): der letzte Tag, an dem sie gespeichert wurde, auch unverändert, oder der jüngste Tag
+  // eines geänderten Werts von Hand, falls der später liegt (Titel von vor `markAssessed`). Ohne Wert von Hand keine Bewertung.
   let assessedOn: string | null = null;
   for (const input of options.manual === false ? [] : db.manualInputs(stock.id)) {
     if (!(INPUT_KEYS as string[]).includes(input.key)) continue;
@@ -109,6 +110,9 @@ export function computeValuation(db: Database, stock: Stock, date: string, optio
     // Ein Betrag je Aktie, der vor einem Split gesetzt wurde, passt danach nicht mehr zum Kurs.
     if (input.key === "payoutLevel") manual.payoutLevel = afterSplits(input, history.splits, proposals.notes);
   }
+
+  const confirmed = assessedOn === null ? null : db.assessedOn(stock.id);
+  if (confirmed !== null && assessedOn !== null && confirmed > assessedOn) assessedOn = confirmed;
 
   const latest = db.latestPrice(stock.id);
   const price = latest ? priceInReportingCurrency(latest.close, db.latestFxRate(stock.priceCurrency), reportingPerEur) : null;
@@ -236,5 +240,7 @@ export function assess(db: Database, stock: Stock, updates: readonly InputUpdate
     const keptNote = before && (!automatic || Math.abs(before.value - value) < 1e-12) ? before.note : "";
     db.setManualInput(stock.id, key, value, note ?? jevNote ?? keptNote);
   }
+  // Speichern bestätigt die Bewertung, auch wenn sich kein Wert ändert; die Werte behalten den Tag ihrer letzten Änderung.
+  db.markAssessed(stock.id, date);
   return valueStock(db, stock, date);
 }

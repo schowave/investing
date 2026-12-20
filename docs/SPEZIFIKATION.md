@@ -120,8 +120,10 @@ einen Wert von Hand.
 - **Warnungen ohne Sperrwirkung (geplant, nicht umgesetzt):** ein Rückflussniveau von Hand über dem Gewinnniveau oder über dem
   freien Cashflow je Aktie (nicht dauerhaft tragbar); ein Wachstum von Hand über 8,5 % oder über der Grenze aus Einbehaltung
   (in Fremdwährung verschoben). Heute prüft die Oberfläche nur den erlaubten Bereich.
-- **Tag der Bewertung (Strategie 7.5):** der Tag, an dem zuletzt ein Wert von Hand gespeichert wurde. Speichern ohne Änderung
-  bestätigt die Bewertung mit dem heutigen Datum und hält die Vorschläge dieses Tages als Tagesstand fest. Rangliste,
+- **Tag der Bewertung (Strategie 7.5):** der Tag, an dem die Bewertung zuletzt gespeichert wurde (Tabelle `assessments`), oder
+  der jüngste Tag eines geänderten Werts von Hand, falls der später liegt. Speichern ohne Änderung bestätigt die Bewertung mit
+  dem heutigen Datum und hält die Vorschläge dieses Tages als Tagesstand fest; die Werte von Hand behalten dabei den Tag ihrer
+  letzten Änderung, den die Aktienseite unter „Wer bewertet hat“ und im Verlauf zeigt. Rangliste,
   Aktienseite und der Zähler in der Navigation zeigen den Hinweis „prüfen“; die Aktienseite nennt, was sich verschoben hat, und
   sagt dazu, wenn die Rechnung (`CALC_VERSION`) sich seither geändert hat. Für den Kursrückgang (`pruefung.kursrueckgang`)
   vergleicht sie den Kurs des Tagesstands vom Tag der Bewertung, um spätere Splits bereinigt, mit dem heutigen, beide in der
