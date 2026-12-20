@@ -2389,3 +2389,6 @@ details.drivers > summary {
     margin: 4px 16px 12px;
   }
 }
+.judge-controls > .cost-line {
+  flex-basis: 100%;
+}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { RatingGap } from "../../data/db.ts";
+import { judgeEstimate } from "../../jobs/judge.ts";
 import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/risk.ts";
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -10,7 +11,7 @@ import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
 import { SelectAll } from "../selectAll.tsx";
-import { chosenStrategy, database } from "../server.ts";
+import { chosenStrategy, database, today } from "../server.ts";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 import { StockpileTabs } from "./stockpileTabs.tsx";
 
@@ -390,7 +391,11 @@ export default async function Stockpile(props: {
               <div className="scroll">
                 {/* Die Zeilen haben eigene Formulare (Watchlist); die Kästchen gehören über `form` zu diesem (Szenario V6). */}
                 <form id="einstufen" action={startJudging} />
-                <JudgeControls form="einstufen" returnTo={returnTo} />
+                <JudgeControls
+                  form="einstufen"
+                  returnTo={returnTo}
+                  estimate={{ withResearch: judgeEstimate(db, [], true, today()), withoutResearch: judgeEstimate(db, [], false, today()) }}
+                />
                 <table>
                   <thead>
                     <tr>

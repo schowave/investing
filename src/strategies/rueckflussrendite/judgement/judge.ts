@@ -12,8 +12,9 @@ import { FACTOR_QUESTIONS, type FactorProposal, JUDGED_FACTORS, LEVELS_VERSION, 
 import { askGeminiJudge } from "./geminiJudge.ts";
 import type { ScoreQuestion } from "./jev.ts";
 import { askJev } from "./jev.ts";
-import type { Research, ResearchSubject } from "./research.ts";
+import type { Research, ResearchSubject, ResearchUsage } from "./research.ts";
 import { researchAvailable, researchCompany } from "./research.ts";
+import { geminiModel } from "./researchGemini.ts";
 import type { MarketFacts } from "./situation.ts";
 import { marketFacts, marketWarnings } from "./situation.ts";
 
@@ -92,11 +93,18 @@ export function judgeAvailable(): boolean {
   return chosenJudge() === "gemini" ? Boolean(process.env.GEMINI_API_KEY) : Boolean(process.env.TYPESAFE_API_KEY);
 }
 
+/** Modell des gewählten Einstufers, z. B. „gemini-3.8-flash“; für die Kostenschätzung. */
+export const judgeModelName = () => (chosenJudge() === "gemini" ? geminiModel() : "jev-latest");
+
 /** Schlüssel des gewählten Einstufers, für den Hinweis, wenn er fehlt. */
 export const judgeKeyName = () => (chosenJudge() === "gemini" ? "GEMINI_API_KEY" : "TYPESAFE_API_KEY");
 
 /** Fragt den gewählten Einstufer und macht aus seinen Antworten die Vorschläge je Faktor. */
-async function askJudge(evidence: Evidence): Promise<{ model: string; proposals: Record<string, FactorProposal> }> {
+async function askJudge(evidence: Evidence): Promise<{
+  model: string;
+  proposals: Record<string, FactorProposal>;
+  usage: { inputTokens: number; outputTokens: number } | null;
+}> {
   const proposals: Record<string, FactorProposal> = {};
   if (chosenJudge() === "gemini") {
     const result = await askGeminiJudge(evidence, QUESTIONS);
@@ -104,14 +112,15 @@ async function askJudge(evidence: Evidence): Promise<{ model: string; proposals:
       const { probabilities, confidence, reason, evidence: citations } = result.answers[factor]!;
       proposals[factor] = { ...proposalFromScore(factor, probabilities, confidence), reason, evidence: citations };
     }
-    return { model: result.model, proposals };
+    return { model: result.model, proposals, usage: result.usage };
   }
   const result = await askJev(evidence, QUESTIONS);
   for (const factor of JUDGED_FACTORS) {
     const answer = result.answers[factor]!;
     proposals[factor] = proposalFromScore(factor, answer.probabilities, answer.confidence);
   }
-  return { model: result.model, proposals };
+  // Jev meldet keinen Verbrauch.
+  return { model: result.model, proposals, usage: null };
 }
 
 /** So viele Tage alt darf eine gespeicherte Recherche sein, um sie für ein neues Urteil wiederzuverwenden. */
@@ -149,12 +158,15 @@ export async function judgeStock(
   const filings = context.filings;
   let research: Research | null = null;
   let researchedAt: string | null = null;
+  // Eine wiederverwendete Recherche kostet nichts; gemessen wird nur eine neue.
+  let researchUsage: ResearchUsage | null = null;
   if (options.research !== false) {
     const recent = options.freshResearch ? null : recentResearch(db.judgement(stock.id), asOf);
     if (recent) ({ research, researchedAt } = recent);
     else if (researchAvailable()) {
       research = await researchCompany(researchSubject(stock, context, asOf));
       researchedAt = asOf;
+      researchUsage = research.usage ?? null;
     }
   }
   const evidence = buildEvidence({
@@ -167,7 +179,7 @@ export async function judgeStock(
     secFilings: filings,
     asOf,
   });
-  const { model, proposals } = await askJudge(evidence);
+  const { model, proposals, usage } = await askJudge(evidence);
   const judgement: StoredJudgement = {
     createdAt: new Date().toISOString(),
     judgeModel: model,
@@ -181,6 +193,7 @@ export async function judgeStock(
     ],
     proposals,
     levelsVersion: LEVELS_VERSION,
+    usage: usage || researchUsage ? { judge: usage, research: researchUsage } : null,
   };
   db.saveJudgement(stock.id, judgement);
   return judgement;

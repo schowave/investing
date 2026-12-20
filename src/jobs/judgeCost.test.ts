@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { costLabel, judgeCost, nextPriceChange, priceOf, totalCost, usageCost } from "./judgeCost.ts";
+
+const sample = (judgeIn: number, researchIn: number | null, model = "gemini-3.8-flash") => ({
+  judgeModel: model,
+  researchModel: researchIn === null ? null : model,
+  usage: {
+    judge: { inputTokens: judgeIn, outputTokens: 2_000 },
+    research: researchIn === null ? null : { inputTokens: researchIn, outputTokens: 4_000, searches: 5 },
+  },
+});
+const models = { judge: "gemini-3.8-flash", research: "gemini-3.8-flash" };
+
+describe("Kostenschätzung vor dem Einstufen", () => {
+  it("nimmt den Preis, der am Tag gilt, und kennt den nächsten Wechsel", () => {
+    expect(priceOf("gemini-3.8-flash", "2026-12-20")).toMatchObject({ input: 0.75, output: 3.75 });
+    expect(priceOf("gemini-3.8-flash", "2027-01-01")).toMatchObject({ input: 1.5, output: 7.5 });
+    expect(priceOf("jev-latest", "2026-12-20")).toBeNull();
+    expect(nextPriceChange("gemini-3.8-flash", "2026-12-20")).toBe("2027-01-01");
+    expect(nextPriceChange("gemini-3.8-flash", "2027-01-01")).toBeNull();
+  });
+
+  it("rechnet je Titel mit dem Median der Messungen desselben Modells", () => {
+    const cost = judgeCost(
+      [sample(40_000, 100_000), sample(60_000, null), sample(50_000, 120_000), sample(999_999, 999_999, "gemini-3.5-flash-lite")],
+      models,
+      "2026-12-20",
+    );
+    // Einstufer: 50.000 × 0,75 + 2.000 × 3,75 je Million = 0,045 $; Recherche: Median 110.000 Tokens, 4.000 aus, 5 Suchen.
+    expect(cost.judge).toBeCloseTo(0.045, 9);
+    expect(cost.research).toBeCloseTo((110_000 * 0.75 + 4_000 * 3.75) / 1e6 + 5 * 0.014, 9);
+    expect(cost.samples).toBe(3);
+    expect(judgeCost([], models, "2026-12-20")).toEqual({ judge: null, research: null, samples: 0 });
+    expect(judgeCost([sample(1, 1)], { judge: "jev-latest", research: "gemini-3.8-flash" }, "2026-12-20").judge).toBeNull();
+  });
+
+  it("summiert für einen Lauf und bleibt ohne Messung offen", () => {
+    const cost = { judge: 0.05, research: 0.1, samples: 3 };
+    expect(totalCost(cost, 10, 4)).toBeCloseTo(0.9, 9);
+    expect(totalCost(cost, 0, 0)).toBe(0);
+    expect(totalCost({ judge: 0.05, research: null, samples: 1 }, 10, 4)).toBeNull();
+    expect(totalCost({ judge: 0.05, research: null, samples: 1 }, 10, 0)).toBeCloseTo(0.5, 9);
+    expect(totalCost({ judge: null, research: null, samples: 0 }, 3, 0)).toBeNull();
+  });
+
+  it("misst die Kosten einer Einstufung und schreibt Beträge lesbar", () => {
+    const { usage } = sample(50_000, 100_000);
+    expect(usageCost(usage, { judge: "gemini-3.8-flash", research: "gemini-3.8-flash" }, "2026-12-20")).toBeCloseTo(0.045 + 0.16, 9);
+    expect(usageCost(usage, { judge: "jev-latest", research: null }, "2026-12-20")).toBeNull();
+    expect(usageCost(null, models, "2026-12-20")).toBeNull();
+    expect(usageCost({ judge: null, research: null }, { judge: "jev-latest", research: null }, "2026-12-20")).toBe(0);
+    expect(costLabel(0.045)).toBe("4,5 Cent");
+    expect(costLabel(0.45)).toBe("45 Cent");
+    expect(costLabel(2.5)).toBe("2,50 $");
+  });
+});

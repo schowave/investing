@@ -9,7 +9,7 @@ vi.mock("../strategies/rueckflussrendite/judgement/judge.ts", async (importOrigi
   ...(await importOriginal<typeof import("../strategies/rueckflussrendite/judgement/judge.ts")>()),
   judgeStock: (...args: unknown[]) => judgeStock(...args),
 }));
-const { judgeBlocker, judgeStocks, withoutProposals } = await import("./judge.ts");
+const { judgeBlocker, judgeEstimate, judgeStocks, withoutProposals } = await import("./judge.ts");
 const { runJob } = await import("./registry.ts");
 
 const judgement = (researchedAt: string | null): StoredJudgement => ({
@@ -111,5 +111,29 @@ describe("Lauf „Einstufen“", () => {
     judgeStock.mockResolvedValue(judgement(null));
     await expect(runJob(context(db).ctx, "judge", { ids: [], research: true })).rejects.toThrow("mindestens einen Titel");
     await expect(runJob(context(db).ctx, "judge", { ids: ["A.US"], research: false })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("schätzt die Kosten aus gemessenen Einstufungen und meldet nach dem Lauf, was er kostete", async () => {
+    const db = database("A.US", "B.US", "C.US");
+    const measured = (researchedAt: string | null): StoredJudgement => ({
+      ...judgement(researchedAt),
+      usage: {
+        judge: { inputTokens: 40_000, outputTokens: 2_000 },
+        research: researchedAt ? { inputTokens: 100_000, outputTokens: 4_000, searches: 5 } : null,
+      },
+    });
+    expect(judgeEstimate(db, ["A.US"], true, "2026-12-20")).toMatchObject({ total: null, perTitle: { samples: 0 } });
+
+    db.saveJudgement("A.US", measured("2026-12-20"));
+    const estimate = judgeEstimate(db, ["A.US", "B.US", "C.US"], true, "2026-12-20");
+    // A hat eine junge Recherche, B und C bräuchten eine neue.
+    expect(estimate.researching).toBe(2);
+    expect(estimate.total).toBeCloseTo(3 * 0.0375 + 2 * 0.16, 9);
+    expect(estimate.priceChange).toBe("2027-01-01");
+    expect(judgeEstimate(db, ["B.US"], false, "2026-12-20")).toMatchObject({ researching: 0 });
+
+    judgeStock.mockResolvedValue(measured("2026-12-20"));
+    const result = await judgeStocks(context(db).ctx, { ids: ["B.US"], research: true });
+    expect(result.summary).toBe("1 von 1 Titeln eingestuft, etwa 20 Cent laut Listenpreis; Vorschläge gelten erst nach dem Speichern");
   });
 });

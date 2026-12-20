@@ -5,6 +5,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { migrateDatabase } from "./migrate.ts";
+import type { JudgementUsage } from "./schema.ts";
 import * as t from "./schema.ts";
 import { normalizeSector } from "./sector.ts";
 
@@ -290,6 +291,8 @@ export interface StoredJudgement {
   >;
   /** Fassung der Stufen, nach der eingestuft wurde (`LEVELS_VERSION` in `src/strategies/rueckflussrendite/judgement/factors.ts`). */
   levelsVersion: number;
+  /** Gemessener Verbrauch; fehlt bei älteren Urteilen und bei Jev. */
+  usage?: JudgementUsage | null;
 }
 
 type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -1645,6 +1648,18 @@ export class Database {
       .values({ stockId, ...judgement })
       .onConflictDoUpdate({ target: t.judgements.stockId, set: judgement })
       .run();
+  }
+
+  /** Verbrauch der jüngsten Einstufungen mit Messung, jüngste zuerst: Grundlage der Kostenschätzung (`src/jobs/judgeCost.ts`). */
+  judgementUsages(limit: number): { judgeModel: string; researchModel: string | null; usage: JudgementUsage }[] {
+    return this.#db
+      .select({ judgeModel: t.judgements.judgeModel, researchModel: t.judgements.researchModel, usage: t.judgements.usage })
+      .from(t.judgements)
+      .where(isNotNull(t.judgements.usage))
+      .orderBy(desc(t.judgements.createdAt))
+      .limit(limit)
+      .all()
+      .flatMap((row) => (row.usage ? [{ judgeModel: row.judgeModel, researchModel: row.researchModel, usage: row.usage }] : []));
   }
 
   judgement(stockId: string): StoredJudgement | null {

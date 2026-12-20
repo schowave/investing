@@ -21,7 +21,7 @@ interface Source {
 }
 
 /** Verbrauch einer Recherche, über alle Runden summiert; Denktokens zählen zur Ausgabe. */
-interface ResearchUsage {
+export interface ResearchUsage {
   inputTokens: number;
   outputTokens: number;
   searches: number;
@@ -160,6 +160,9 @@ export const researchAvailable = () =>
   geminiChosen()
     ? Boolean(process.env.GEMINI_API_KEY)
     : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) || signedInWithAnt();
+
+/** Modell der Recherche, z. B. „gemini-3.8-flash“; für die Kostenschätzung. */
+export const researchModelName = () => (geminiChosen() ? geminiModel() : RESEARCH_MODEL);
 
 /** Wer recherchiert, für die Oberfläche: z. B. "Gemini (gemini-3.8-flash)". */
 export const researchModelLabel = () => (geminiChosen() ? `Gemini (${geminiModel()})` : `Claude (${RESEARCH_MODEL})`);

@@ -3,9 +3,11 @@
 // Der Lauf schreibt nur Vorschläge; Fortschritt und Abbruch auf /abgleich.
 
 import Link from "next/link";
-import { JUDGE_MAX } from "../jobs/judge.ts";
+import { JUDGE_MAX, type JudgeEstimate } from "../jobs/judge.ts";
+import { costLabel } from "../jobs/judgeCost.ts";
 import { chosenJudgeName } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { startJudging, startJudgingOpen } from "./actions.ts";
+import { isoDate } from "./format.ts";
 
 export function JudgeControls(props: {
   /** Formular, zu dem die Felder gehören, wenn sie nicht darin stehen (Attribut `form`). */
@@ -15,6 +17,8 @@ export function JudgeControls(props: {
   selectionWideOnly?: boolean;
   /** Offene Titel ohne Vorschlag; mit Wert erscheint der Knopf „alle offenen“. */
   open?: number;
+  /** Kostenschätzung: je Titel, auf der Rangliste auch für die offenen (mit und ohne Recherche). */
+  estimate: { withResearch: JudgeEstimate; withoutResearch: JudgeEstimate };
 }) {
   const judge = chosenJudgeName();
   return (
@@ -33,6 +37,7 @@ export function JudgeControls(props: {
       <label className="meta">
         <input type="checkbox" name="recherche" defaultChecked form={props.form} /> mit Recherche im Netz
       </label>
+      <CostLine judge={judge} open={props.open} estimate={props.estimate} />
       <span className="meta">
         Nur Vorschläge, sie gelten erst nach dem Speichern auf der Aktienseite; höchstens {JUDGE_MAX} Titel je Lauf, Stand auf der Seite
         Abgleich.
@@ -48,5 +53,34 @@ export function JudgingNotice() {
       Die Titel werden im Hintergrund von {chosenJudgeName()} eingestuft; danach steht in der Spalte Bewertung „Vorschlag“. Stand und
       Abbruch auf der Seite <Link href="/abgleich">Abgleich</Link>.
     </div>
+  );
+}
+
+/** Kostenschätzung vor dem Lauf: gemessener Verbrauch der letzten Einstufungen mal Listenpreis. */
+function CostLine(props: { judge: string; open?: number; estimate: { withResearch: JudgeEstimate; withoutResearch: JudgeEstimate } }) {
+  const { withResearch, withoutResearch } = props.estimate;
+  const per = withResearch.perTitle;
+  if (per.judge === null) {
+    return (
+      <span className="meta cost-line">
+        Kosten noch nicht gemessen: je Titel ein Aufruf von {props.judge}, mit Recherche ein zweiter mit Google-Suche. Nach dem ersten Lauf
+        steht hier eine Schätzung.
+      </span>
+    );
+  }
+  const parts = [
+    `Je Titel etwa ${costLabel(per.judge)}${per.research === null ? ", die Recherche ist noch nicht gemessen" : `, mit neuer Recherche ${costLabel(per.judge + per.research)}`}`,
+  ];
+  if (props.open !== undefined && props.open > 0) {
+    const count = Math.min(props.open, JUDGE_MAX);
+    const withText =
+      withResearch.total === null ? "" : `etwa ${costLabel(withResearch.total)} mit Recherche (${withResearch.researching} neu), `;
+    parts.push(`die ${count} offenen ${withText}${costLabel(withoutResearch.total ?? 0)} ohne`);
+  }
+  return (
+    <span className="meta cost-line">
+      {parts.join("; ")}. Median aus {per.samples} {per.samples === 1 ? "Einstufung" : "Einstufungen"} zum Listenpreis
+      {withResearch.priceChange ? `, ab ${isoDate(withResearch.priceChange)} gilt ein anderer Preis` : ""}.
+    </span>
   );
 }

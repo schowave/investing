@@ -361,6 +361,12 @@ export const rawDocuments = sqliteTable(
 );
 
 /** Jüngste Vorschläge des Einstufers (Gemini oder Jev) für die Urteilsfaktoren einer Aktie, mit Recherche und Quellen. */
+/** Verbrauch einer Einstufung: Aufruf des Einstufers und, falls neu, die Recherche mit ihren Suchen. */
+export interface JudgementUsage {
+  judge: { inputTokens: number; outputTokens: number } | null;
+  research: { inputTokens: number; outputTokens: number; searches: number } | null;
+}
+
 export const judgements = sqliteTable("judgements", {
   stockId: text("stock_id")
     .primaryKey()
@@ -387,6 +393,11 @@ export const judgements = sqliteTable("judgements", {
   >(),
   /** Fassung der Stufen (`LEVELS_VERSION`), nach der eingestuft wurde; Vorschläge einer älteren Fassung gelten nicht mehr. */
   levelsVersion: integer("levels_version").notNull().default(1),
+  /**
+   * Gemessener Verbrauch der Einstufung (Tokens, Suchen), Grundlage der Kostenschätzung vor dem Lauf „Einstufen“. Die Recherche
+   * nur, wenn sie neu war; leer bei Urteilen von vor dieser Spalte und beim Einstufer Jev.
+   */
+  usage: text("usage", { mode: "json" }).$type<JudgementUsage>(),
 });
 
 /** Warteschlange der Hintergrundläufe (Abgleich, Importe). Der Worker arbeitet sie nacheinander ab. */

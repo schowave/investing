@@ -141,7 +141,12 @@ Für die Faktoren 5, 7, 10, 11, 13 und 15 kann auf der Aktienseite, für mehrere
 Rangliste oder mit `pnpm run judge` ein Vorschlag geholt werden. Mehrere Titel stuft der Lauf „Einstufen“ in der Warteschlange
 ein (`src/jobs/judge.ts`, höchstens 50 je Lauf, zwei gleichzeitig, abbrechbar auf `/abgleich`): im Datenvorrat die gewählten,
 in der Rangliste die gewählten oder alle offenen ohne Vorschlag nach den heutigen Stufen, die vordersten zuerst; Recherche per
-Kästchen, standardmäßig an. Fehlt der Schlüssel des Einstufers oder der Recherche, wird der Lauf nicht eingestellt. Die
+Kästchen, standardmäßig an. Fehlt der Schlüssel des Einstufers oder der Recherche, wird der Lauf nicht eingestellt. Vor dem
+Lauf nennen beide Seiten die Kosten je Titel und, in der Rangliste, für die offenen mit und ohne Recherche: Median des
+gemessenen Verbrauchs der letzten 20 Einstufungen desselben Modells (Spalte `judgements.usage`, die Recherche nur, wenn sie neu
+war) mal Listenpreis aus der Tabelle in `src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage
+alten Recherche zählen ohne neue Recherche. Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind; nach dem Lauf
+nennt seine Zusammenfassung die gemessenen Kosten. Die
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil die
 Unterlagen englisch sind.
 

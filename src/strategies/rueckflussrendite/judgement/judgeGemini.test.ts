@@ -85,6 +85,11 @@ describe("Gemini als Einstufer", () => {
       evidence: [{ fact: "Beleg moat", date: "2026-12-01", source: "research" }],
     });
 
+    // Der Verbrauch geht in die Kostenschätzung; ohne Recherche nur der Aufruf des Einstufers.
+    expect(db.judgementUsages(5)).toEqual([
+      { judgeModel: "gemini-3.8-flash", researchModel: null, usage: { judge: { inputTokens: 1, outputTokens: 1 }, research: null } },
+    ]);
+
     assess(db, stock, [{ key: "risk.moat", value: -0.1 }], "2026-12-20");
     const note = db.manualInputs(stock.id).find((input) => input.key === "risk.moat")!.note;
     expect(note).toMatch(/^Gemini-Vorschlag vom \d{4}-\d{2}-\d{2} übernommen$/);

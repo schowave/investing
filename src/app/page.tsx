@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BOND_KEY } from "../data/db.ts";
-import { withoutProposals } from "../jobs/judge.ts";
+import { JUDGE_MAX, judgeEstimate, withoutProposals } from "../jobs/judge.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
@@ -14,7 +14,7 @@ import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
 import { SelectAll } from "./selectAll.tsx";
-import { chosenStrategy, database, watchlistRanking } from "./server.ts";
+import { chosenStrategy, database, today, watchlistRanking } from "./server.ts";
 import { StrategyLine, StrategyRanking } from "./strategyRanking.tsx";
 
 export const dynamic = "force-dynamic";
@@ -41,10 +41,15 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
     .filter((d): d is string => d !== null)
     .sort();
   // Einstufen mehrerer Titel (Szenario R6): offene ohne Vorschlag zählen, „Vorschlag liegt vor“ je Zeile.
-  const openWithout = withoutProposals(
+  const openIds = withoutProposals(
     db,
     incomplete.map((row) => row.stock.id),
-  ).length;
+  ).slice(0, JUDGE_MAX);
+  const openWithout = openIds.length;
+  const estimate = {
+    withResearch: judgeEstimate(db, openIds, true, today()),
+    withoutResearch: judgeEstimate(db, openIds, false, today()),
+  };
   const judged = db.judgedIds(
     rows.map((row) => row.stock.id),
     LEVELS_VERSION,
@@ -140,7 +145,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
           <p className="empty">Noch keine Titel auf der Watchlist.</p>
         ) : (
           <form action={unwatchStocks}>
-            <JudgeControls returnTo="/" selectionWideOnly open={openWithout} />
+            <JudgeControls returnTo="/" selectionWideOnly open={openWithout} estimate={estimate} />
             <div className="scroll">
               <table className="ranking">
                 <thead>
