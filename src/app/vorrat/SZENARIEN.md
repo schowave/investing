@@ -10,7 +10,7 @@ Wann geöffnet: zum Stöbern nach neuen Titeln und zum Aufnehmen. Aufgenommen am
 | V4  | Nach Region, Risiko, Rendite, Bewertung filtern                 | KANN 1  | 1 („Filter“ aufklappen)                       | offen, sobald ein Filter gesetzt ist          | `stockpileFilter`                                                                                                  |
 | V5  | Titel auf die Watchlist nehmen oder entfernen                   | SOLL 2  | 1                                             | Knopf je Zeile                                | `setWatched`; rückgängig mit demselben Knopf                                                                       |
 | V6  | Mehrere Titel auf einmal mit Gemini einstufen lassen            | MUSS 3  | 2 (Kästchen wählen, „Mit Gemini einstufen“)   | Knopf über der Liste, sobald Titel gewählt    | neu: Lauf „Einstufen“ in der Warteschlange (`enqueueJob`); Ergebnis nur Vorschläge, rückgängig: nichts gespeichert |
-| V7  | Sehen, welche Titel auf die Watchlist gehören                   | SOLL 2  | 0                                             | Chip „Aufnehmen?“ vor dem Namen, beide Größen | `admissionBar` aus `rankWatchlist` und `targetPortfolio`, `suggestsAdmission`; rückgängig: nichts gespeichert      |
+| V7  | Sehen, welche Titel auf die Watchlist gehören                   | SOLL 2  | 0                                             | Chip „Aufnehmen?“ vor dem Namen, beide Größen | `admissionPicks` aus `rankWatchlist`, `screening` und `targetPortfolio`; rückgängig: nichts gespeichert            |
 
 V6 (aufgenommen am 20.12.2026, vom Nutzer bestätigt): mit Recherche im Netz (Kästchen, standardmäßig an; eine höchstens 30 Tage
 alte Recherche wird wiederverwendet). Der Lauf schreibt nur Vorschläge; die Titel erscheinen danach als „Vorschlag liegt vor“
@@ -19,7 +19,9 @@ wie bei den anderen Läufen.
 V7 (aufgenommen am 20.12.2026, vom Nutzer gewünscht): Vor dem Namen ein Chip „Watchlist“ für Titel, die schon darauf stehen,
 und „Aufnehmen?“ für Titel, deren vorläufige innere Rendite den schwächsten Titel schlägt, den das Zielportfolio (erstes Profil,
 ohne Bestand) heute aus der Watchlist nähme, und deren bisheriges Risiko noch eine Position von mindestens der Mindestgröße
-zulässt; deren Knopf „Aufnehmen“ ist hervorgehoben.
+zulässt; deren Knopf „Aufnehmen“ ist hervorgehoben. Geändert am 20.12.2026 (Beschwerde des Nutzers: mit GQG allein auf der
+Watchlist kein einziger Vorschlag, weil die Schwelle GQG selbst war): „Aufnehmen?“ trägt, wen das Zielportfolio aus Watchlist
+und den besten Titeln des Datenvorrats nähme; eine fast leere Watchlist bekommt die Titel vorgeschlagen, die sie füllen.
 Ergänzt am 20.12.2026: Während des Laufs ein Spinner am Namen jedes Titels, der darin wartet oder dran ist (die Seite lädt
 sich alle fünf Sekunden neu), danach ein Funkeln, solange der Vorschlag jünger ist als die gespeicherte Bewertung.
 Umgesetzt am 20.12.2026: Kästchen je Zeile der Hauptliste (über das Attribut `form`, weil die Zeilen eigene Formulare haben),

@@ -222,9 +222,10 @@ Regeln:
   (Ausgeschlossene, Zahlen passen nicht zum Kurs, unter der Anleiherendite), nennt, wie viele der gewählten im Bestand liegen, und
   bietet danach „Rückgängig“ an.
 - Gehaltene Titel tragen auf der Watchlist und im Datenvorrat den Merker „im Bestand“, Titel der Watchlist im Datenvorrat vor
-  dem Namen den Chip „Watchlist“. Titel außerhalb tragen dort „Aufnehmen?“, wenn ihre vorläufige innere Rendite den schwächsten
-  Titel schlägt, den das Zielportfolio (erstes Profil der Strategie, ohne Bestand) heute aus der Watchlist nähme, und ihr
-  bisheriges Risiko noch eine Position von mindestens der Mindestgröße zulässt (`src/app/admission.ts`); das ist ein Hinweis,
+  dem Namen den Chip „Watchlist“. Titel außerhalb tragen dort „Aufnehmen?“, wenn das Zielportfolio (erstes Profil der Strategie, ohne
+  Bestand) sie nähme, sobald sie auf der Watchlist stünden: gerechnet aus den Kandidaten der Watchlist und den 100 besten Titeln
+  des Datenvorrats mit vorläufiger innerer Rendite und bisherigem Risiko (`src/app/admission.ts`); bei einer fast leeren
+  Watchlist sind das die Titel, die sie füllen würden; das ist ein Hinweis,
   keine Regel der Strategie. Stehen gehaltene Titel nicht auf der Watchlist der Strategie, nennt die Watchlist ihre Zahl; aufgeklappt steht jeder mit
   seinem Portfolio und „Aufnehmen“ da, daneben „Alle aufnehmen“; für sein Portfolio bleibt er ohnehin Kandidat (Strategie 7.1). Der Datenvorrat filtert auf Wunsch nur
   Titel außerhalb der Watchlist.

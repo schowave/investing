@@ -2,6 +2,9 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **20.12.2026 · Empfehlung auch bei kurzer Watchlist.** Mit GQG allein auf der Watchlist zeigte der Datenvorrat kein
+  „Aufnehmen?“. Jetzt trägt den Chip, wen das Zielportfolio nähme, wenn er auf der Watchlist stünde.
+
 - **20.12.2026 · Empfehlung zum Aufnehmen.** Im Datenvorrat sehen, welche Aktie nach innerer Rendite und Risiko auf die
   Watchlist gehört, und vorne einen Chip, ob sie schon darauf steht.
 

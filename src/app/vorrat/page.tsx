@@ -5,7 +5,7 @@ import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/ris
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { addStocks, setWatched, startJudging } from "../actions.ts";
-import { admissionBar, suggestsAdmission } from "../admission.ts";
+import { admissionPicks } from "../admission.ts";
 import { AutoRefresh } from "../autoRefresh.tsx";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { JudgeControls, JudgingNotice } from "../judgeControls.tsx";
@@ -18,6 +18,10 @@ import { chosenStrategy, database, today, watchlistRanking } from "../server.ts"
 import { StockMarks } from "../stockMarks.tsx";
 import { WatchChip } from "../watchChip.tsx";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
+
+/** So viele der besten Titel des Datenvorrats rechnet die Empfehlung mit; ein fokussiertes Ziel braucht ein bis zwei Dutzend. */
+const ADMISSION_POOL = 100;
+
 import { StockpileTabs } from "./stockpileTabs.tsx";
 
 export const dynamic = "force-dynamic";
@@ -104,13 +108,14 @@ export default async function Stockpile(props: {
     db,
     ranked.map((r) => r.stock.id),
   );
-  // Empfehlung „Aufnehmen?“ (Szenario V7): schlägt den schwächsten Titel des Zielportfolios aus der Watchlist.
+  // Empfehlung „Aufnehmen?“ (Szenario V7): Titel, die das Zielportfolio nähme, wenn sie auf der Watchlist stünden. Der Vorrat dafür
+  // sind die besten Titel nach den Standardfiltern, unabhängig von Suche und Seite.
   const profile = strategy.profiles[0]!.values;
-  const bar = own ? admissionBar(watchlistRanking(), profile) : null;
+  const picks = own
+    ? admissionPicks(watchlistRanking(), db.screening(stockpileFilter({}, strategy.id).filter, ADMISSION_POOL), watched, profile)
+    : new Set<string>();
   const barHint =
-    bar === null
-      ? undefined
-      : `Vorläufige innere Rendite über ${percent(bar)}, dem schwächsten Titel im Zielportfolio aus der Watchlist; das bisherige Risiko ließe eine Position zu`;
+    "Käme mit seiner vorläufigen inneren Rendite und dem bisherigen Risiko ins Zielportfolio (erstes Profil, ohne Bestand), wenn er auf der Watchlist stünde";
   // Die Listen ohne Rendite gehören zur Rückflussrendite; für jede andere Strategie bleibt die Zählung über den Datenvorrat aus.
   const gaps = own ? db.ratingGaps(filter) : (Object.fromEntries(GAP_ORDER.map((key) => [key, 0])) as ReturnType<typeof db.ratingGaps>);
   const gapTotal = GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0);
@@ -452,7 +457,7 @@ export default async function Stockpile(props: {
                           <input type="checkbox" name="ids" value={stock.id} form="einstufen" aria-label={`${stock.name} auswählen`} />
                         </td>
                         <td>
-                          <WatchChip watched={watched.has(stock.id)} suggested={suggestsAdmission(row, bar, profile)} hint={barHint} />
+                          <WatchChip watched={watched.has(stock.id)} suggested={picks.has(stock.id)} hint={barHint} />
                           <Link className="name" href={stockPath(stock.id, returnTo)}>
                             {stock.name}
                           </Link>
@@ -480,10 +485,7 @@ export default async function Stockpile(props: {
                         </td>
                         <td>
                           <form action={setWatched.bind(null, strategy.id, stock.id, !watched.has(stock.id), returnTo)}>
-                            <button
-                              className={!watched.has(stock.id) && suggestsAdmission(row, bar, profile) ? "small" : "quiet small"}
-                              type="submit"
-                            >
+                            <button className={!watched.has(stock.id) && picks.has(stock.id) ? "small" : "quiet small"} type="submit">
                               {watched.has(stock.id) ? "Entfernen" : "Aufnehmen"}
                             </button>
                           </form>

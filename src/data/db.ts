@@ -171,7 +171,6 @@ export interface ScreeningFilter {
    * („haiku“, vom Vorfilter) oder nur ohne Werte von Hand („offen“).
    */
   assessed?: "bewertet" | "opus" | "haiku" | "offen";
-  /** Nur Titel, die nicht auf der Watchlist stehen. */
   /** Nur Titel, die nicht auf der Watchlist dieser Strategie stehen. */
   outsideWatchlist?: string;
 }
