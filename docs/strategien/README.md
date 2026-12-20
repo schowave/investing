@@ -26,6 +26,8 @@ eine Strategie nur über das Verzeichnis zu.
    - `score(db, stock, date, cache)`: die Kennzahl heute aus der Datenbank; `doubtful` mit Grund, wenn der Wert nicht ernst zu
      nehmen ist (der Titel wird dann kein Kandidat). Wer teuer rechnet, legt Zwischenergebnisse in `cache` unter
      `<kennung>:<Aktie>` ab.
+   - `explain(db, stock, date)`: was die Aktienseite zur Kennzahl zeigt (Befund, Kacheln, Herleitung). Pflicht für jede neue
+     Strategie: Ohne `explain` zeigt die Aktienseite die eigene Ansicht der Rückflussrendite.
    - `scoreAt(input)`: dieselbe Kennzahl zu einem früheren Stichtag aus dem, was damals bekannt war (Rückblick). Am besten
      teilen sich beide eine reine Funktion.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze
@@ -57,7 +59,11 @@ eine Strategie nur über das Verzeichnis zu.
 9. **Rückblick**: `pnpm run backtest --strategie <kennung> --name <kennung>`, zum Vergleich mit der Rückflussrendite
    `--vergleich <lauf>`; die Kennzahlen gehören ins Änderungsprotokoll.
 
-`src/strategies/index.test.ts` prüft für jede Strategie im Verzeichnis, dass sie das alles mitbringt. Das Image kopiert
+`src/strategies/index.test.ts` prüft für jede Strategie im Verzeichnis, dass sie das alles mitbringt.
+`src/app/newStrategy.test.ts` führt eine Beispielstrategie, die es nur im Test gibt, durch Watchlist, Datenvorrat mit
+„Aufnehmen?“ und Zielportfolio. `src/repo/strategyIds.test.ts` lehnt im gemeinsamen Code feste Kennungen einer Strategie ab
+(etwa `strategy.id === "…"`) und Importe aus ihrem Ordner in `src/portfolio/` und den gemeinsamen Dateien von
+`src/strategies/`; was eine Strategie mehr zeigt, gehört in ihre Erweiterung. Das Image kopiert
 `docs/strategien/` ganz; das Dockerfile muss für eine neue Strategie nicht angepasst werden.
 
 ## Eine Strategie ändern

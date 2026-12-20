@@ -5,6 +5,7 @@
 import { Database } from "../src/data/db.ts";
 import type { RiskFactorId } from "../src/strategies/rueckflussrendite/calc/index.ts";
 import { RISK_FACTORS } from "../src/strategies/rueckflussrendite/calc/index.ts";
+import { RUECKFLUSSRENDITE } from "../src/strategies/rueckflussrendite/index.ts";
 import { valueStock } from "../src/strategies/rueckflussrendite/valuation/run.ts";
 import { INPUT_KEYS } from "../src/strategies/rueckflussrendite/valuation/valuation.ts";
 
@@ -15,7 +16,7 @@ const amount = (value: number | null | undefined) => (value === null || value ==
 const db = new Database(process.env.INVESTING_DB ?? "data/investing.sqlite");
 const wanted = process.argv.slice(2);
 const today = new Date().toISOString().slice(0, 10);
-const results = db.stocks({ watchlist: "rueckflussrendite" }).map((stock) => valueStock(db, stock, today));
+const results = db.stocks({ watchlist: RUECKFLUSSRENDITE.id }).map((stock) => valueStock(db, stock, today));
 results.sort((a, b) => (b.valuation.returns?.base ?? -1) - (a.valuation.returns?.base ?? -1));
 
 // Die Legende gehört zur Ausgabe: Wer die Zahlen weiterrechnet, muss wissen, dass der Inflationsabgleich schon drin ist.

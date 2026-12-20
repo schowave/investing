@@ -9,7 +9,8 @@ Aufbau: Jede Strategie hat denselben Ordner `src/strategies/<id>/` (Code, `expor
 `imprints/`, Szenario-Schritte in `szenarien.test.ts`) und `docs/strategien/<id>/` (`STRATEGIE.md`, `AENDERUNGEN.md`,
 `szenarien/`). Gemeinsam sind das Verzeichnis und die Schnittstelle `Strategy` (`src/strategies/index.ts`, `strategy.ts`) und
 das Verfahren vom Score zum Zielportfolio mit Bestand, Musterportfolio und Vergleich (`src/portfolio/`). Gemeinsamer Code
-importiert nichts aus dem Ordner einer Strategie außer über das Verzeichnis. Anleitung für eine neue: `docs/strategien/README.md`.
+importiert nichts aus dem Ordner einer Strategie außer über das Verzeichnis und nennt keine Kennung einer Strategie als festen
+Text (`src/repo/strategyIds.test.ts`); Eigenes einer Strategie auf Watchlist und Datenvorrat ist ihre Erweiterung. Anleitung für eine neue: `docs/strategien/README.md`.
 Die Regeln unten gelten für jede Strategie mit ihrem eigenen Dokument, ihrer `VERSION` und ihrem Abdruck; der Hook prüft das je
 Ordner.
 
