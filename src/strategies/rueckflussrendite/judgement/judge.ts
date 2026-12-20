@@ -15,7 +15,8 @@ import { researchAvailable, researchCompany } from "./research.ts";
 import type { MarketFacts } from "./situation.ts";
 import { marketFacts, marketWarnings } from "./situation.ts";
 
-const QUESTIONS: Record<string, ScoreQuestion> = Object.fromEntries(
+/** Die Fragen an den Einstufer, je Urteilsfaktor Anweisung und Stufen. */
+export const QUESTIONS: Record<string, ScoreQuestion> = Object.fromEntries(
   JUDGED_FACTORS.map((factor) => {
     const { instructions, levels } = FACTOR_QUESTIONS[factor];
     return [factor, { type: "score", instructions, criteria: levels.map((level) => level.criterion) }];

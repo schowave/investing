@@ -1,0 +1,131 @@
+// Einstufung der Urteilsfaktoren mit Gemini, versuchsweise als Alternative zu Jev (scripts/einstufer-vergleich.ts).
+// Gleiche Fragen, gleiche Evidence, gleiche Antwortform (Wahrscheinlichkeit je Stufe, Sicherheit); dazu je Faktor eine
+// Begründung und die Belege aus der Evidence, auf die sie sich stützt. Gesucht wird nicht: Was nicht in der Evidence
+// steht, gibt es für die Einstufung nicht.
+
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { z } from "zod";
+import type { Evidence } from "./evidence.ts";
+import type { ScoreQuestion } from "./jev.ts";
+import { geminiModel } from "./researchGemini.ts";
+
+const SYSTEM = `You rate listed companies for a long-term value investor on fixed levels, one question per factor.
+
+For each factor you get instructions and a list of levels, numbered from 0. Give a probability for every level (they should sum to 1), your confidence in the rating from 0 to 1, a short reason and the facts it rests on.
+
+Rules:
+- Use only the evidence in the state. Do not add outside knowledge.
+- Absence of information is not a finding: without a named finding, choose the level the instructions name as the default.
+- Follow each factor's instructions on what it covers; do not count the same finding under several factors.
+- reason: one or two sentences in German, naming the decisive finding or saying that there is none.
+- evidence: the facts from the state that the rating rests on, each with its date and source (e.g. "research", "SEC 8-K", "fiscal years"), at most four; empty when there is no finding.`;
+
+/** Beleg zu einem Faktor, aus der Evidence zitiert. */
+interface Citation {
+  fact: string;
+  date: string | null;
+  source: string | null;
+}
+
+/** Antwort je Faktor: wie bei Jev, dazu Begründung und Belege. */
+export interface ReasonedAnswer {
+  probabilities: Record<string, number>;
+  confidence: number;
+  reason: string;
+  evidence: Citation[];
+}
+
+export interface GeminiJudgeResult {
+  model: string;
+  answers: Record<string, ReasonedAnswer>;
+  usage: { inputTokens: number; outputTokens: number };
+}
+
+const Answer = z.object({
+  probabilities: z.array(z.number().min(0).max(1)),
+  confidence: z.number().min(0).max(1),
+  reason: z.string(),
+  evidence: z.array(z.object({ fact: z.string(), date: z.string().nullable(), source: z.string().nullable() })),
+});
+
+/** JSON-Schema der Antwort: je Faktor ein Objekt mit so vielen Wahrscheinlichkeiten, wie er Stufen hat. */
+function responseSchema(questions: Record<string, ScoreQuestion>) {
+  const nullableString = { type: ["string", "null"] };
+  const answer = (levels: number) => ({
+    type: "object",
+    properties: {
+      probabilities: { type: "array", items: { type: "number" }, minItems: levels, maxItems: levels },
+      confidence: { type: "number" },
+      reason: { type: "string" },
+      evidence: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { fact: { type: "string" }, date: nullableString, source: nullableString },
+          required: ["fact", "date", "source"],
+        },
+      },
+    },
+    required: ["probabilities", "confidence", "reason", "evidence"],
+  });
+  const names = Object.keys(questions);
+  return {
+    type: "object",
+    properties: Object.fromEntries(names.map((name) => [name, answer(questions[name]!.criteria.length)])),
+    required: names,
+  };
+}
+
+/** Anfrage: Fragen mit nummerierten Stufen, dann die Evidence. */
+export function judgePrompt(evidence: Evidence, questions: Record<string, ScoreQuestion>): string {
+  const blocks = Object.entries(questions).map(([name, q]) =>
+    [`## ${name}`, q.instructions, "Levels:", ...q.criteria.map((criterion, index) => `${index}: ${criterion}`)].join("\n"),
+  );
+  return `# Questions\n\n${blocks.join("\n\n")}\n\n# State\n\n${JSON.stringify(evidence)}`;
+}
+
+/**
+ * Stellt Gemini die Bewertungsfragen. Wahrscheinlichkeiten, die sich nicht zu 1 summieren, normiert erst
+ * `proposalFromScore`, wie bei Jev. Benötigt GEMINI_API_KEY.
+ */
+export async function askGeminiJudge(
+  evidence: Evidence,
+  questions: Record<string, ScoreQuestion>,
+  model = geminiModel(),
+): Promise<GeminiJudgeResult> {
+  if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
+    config: {
+      systemInstruction: SYSTEM,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+      responseMimeType: "application/json",
+      responseJsonSchema: responseSchema(questions),
+    },
+  });
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (finishReason === "MAX_TOKENS") throw new Error("Die Einstufung wurde abgeschnitten (MAX_TOKENS).");
+  let data: unknown;
+  try {
+    data = JSON.parse(response.text ?? "");
+  } catch {
+    throw new Error(`Gemini lieferte kein JSON${finishReason ? ` (${finishReason})` : ""}.`);
+  }
+  const answers: Record<string, ReasonedAnswer> = {};
+  for (const [name, question] of Object.entries(questions)) {
+    const parsed = Answer.safeParse((data as Record<string, unknown> | null)?.[name]);
+    if (!parsed.success || parsed.data.probabilities.length !== question.criteria.length) {
+      throw new Error(`Gemini hat die Frage ${name} nicht vollständig beantwortet.`);
+    }
+    const { probabilities, ...rest } = parsed.data;
+    answers[name] = { ...rest, probabilities: Object.fromEntries(probabilities.map((p, index) => [String(index), p])) };
+  }
+  const u = response.usageMetadata;
+  return {
+    model: response.modelVersion ?? model,
+    answers,
+    usage: { inputTokens: u?.promptTokenCount ?? 0, outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0) },
+  };
+}
