@@ -883,6 +883,17 @@ export class Database {
     return result;
   }
 
+  /** Titel mit Vorschlägen des Einstufers nach dieser Fassung der Stufen, ohne die Urteile selbst zu lesen. */
+  judgedIds(stockIds: readonly string[], levelsVersion: number): Set<string> {
+    if (stockIds.length === 0) return new Set();
+    const rows = this.#db
+      .select({ stockId: t.judgements.stockId })
+      .from(t.judgements)
+      .where(and(inArray(t.judgements.stockId, [...new Set(stockIds)]), eq(t.judgements.levelsVersion, levelsVersion)))
+      .all();
+    return new Set(rows.map((row) => row.stockId));
+  }
+
   manualInputs(stockId: string): ManualInput[] {
     return this.#db
       .select({ key: t.manualInputs.key, value: t.manualInputs.value, note: t.manualInputs.note, updatedAt: t.manualInputs.updatedAt })

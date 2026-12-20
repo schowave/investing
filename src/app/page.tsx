@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { BOND_KEY } from "../data/db.ts";
+import { withoutProposals } from "../jobs/judge.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
+import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { unwatchStocks } from "./actions.ts";
 import { amount, isoDate, percent } from "./format.ts";
+import { JudgeControls, JudgingNotice } from "./judgeControls.tsx";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
@@ -26,8 +29,9 @@ function syncProblem(report: SyncReport): string {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export default async function Ranking(props: { searchParams: Promise<{ strategie?: string }> }) {
-  const strategy = await chosenStrategy((await props.searchParams).strategie);
+export default async function Ranking(props: { searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string }> }) {
+  const params = await props.searchParams;
+  const strategy = await chosenStrategy(params.strategie);
   if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} />;
   const db = database();
   const bondYield = db.referenceRate(BOND_KEY);
@@ -36,6 +40,16 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
     .map((r) => r.priceDate)
     .filter((d): d is string => d !== null)
     .sort();
+  // Einstufen mehrerer Titel (Szenario R6): offene ohne Vorschlag zählen, „Vorschlag liegt vor“ je Zeile.
+  const openWithout = withoutProposals(
+    db,
+    incomplete.map((row) => row.stock.id),
+  ).length;
+  const judged = db.judgedIds(
+    rows.map((row) => row.stock.id),
+    LEVELS_VERSION,
+  );
+  const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   const lastSync = db.latestSyncRun();
   const problem = lastSync && !lastSync.ok ? syncProblem(lastSync.report as SyncReport) : "";
   const scaleMax = scaleFor(
@@ -73,6 +87,9 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
           </Link>
         </div>
       </div>
+
+      {params.fehler && <div className="notice error">{params.fehler}</div>}
+      {startedJob?.kind === "judge" && <JudgingNotice />}
 
       {/* Am Telefon die Kennzahlen als eine Zeile, damit die Liste beim Öffnen sichtbar ist (Vorgabe 19.12.2026). */}
       <p className="figure-line narrow-block">
@@ -123,6 +140,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
           <p className="empty">Noch keine Titel auf der Watchlist.</p>
         ) : (
           <form action={unwatchStocks}>
+            <JudgeControls returnTo="/" selectionWideOnly open={openWithout} />
             <div className="scroll">
               <table className="ranking">
                 <thead>
@@ -217,6 +235,7 @@ export default async function Ranking(props: { searchParams: Promise<{ strategie
                               {v.missing.length > 0 ? `${v.missing.length} offen, bewerten` : "Kurs fehlt"}
                             </Link>
                           )}
+                          {!v.complete && judged.has(stock.id) && <small>Vorschlag liegt vor</small>}
                           {v.complete && needsReview(review) && (
                             <Link
                               className="tag warn"

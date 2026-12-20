@@ -15,3 +15,6 @@ V6 (aufgenommen am 20.12.2026, vom Nutzer bestätigt): mit Recherche im Netz (K�
 alte Recherche wird wiederverwendet). Der Lauf schreibt nur Vorschläge; die Titel erscheinen danach als „Vorschlag liegt vor“
 und werden am Fließband auf der Aktienseite geprüft und gespeichert (Szenarien B2, C4). Fortschritt und Abbruch auf `/abgleich`
 wie bei den anderen Läufen.
+Umgesetzt am 20.12.2026: Kästchen je Zeile der Hauptliste (über das Attribut `form`, weil die Zeilen eigene Formulare haben),
+Knopf „Auswahl mit Gemini einstufen“ und Kästchen „mit Recherche im Netz“ über der Liste, immer sichtbar; ohne Auswahl
+meldet die Seite „Bitte mindestens einen Titel wählen“. Lauf `judge` (`src/jobs/judge.ts`), höchstens 50 Titel.

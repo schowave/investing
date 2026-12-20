@@ -13,10 +13,18 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const cookieJar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: (name: string, value: string) => cookieJar.set(name, value) }) }));
 let db: Database;
-vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-19" }));
+let openIds: string[] = [];
+vi.mock("./server.ts", () => ({
+  database: () => db,
+  today: () => "2026-11-19",
+  watchlistRanking: () => ({ incomplete: openIds.map((id) => ({ stock: { id } })) }),
+}));
 // Jev und die Recherche laufen nicht wirklich; der Test entscheidet, ob die Einstufung gelingt.
 const judgeStock = vi.fn();
-vi.mock("../strategies/rueckflussrendite/judgement/judge.ts", () => ({ judgeStock: (...args: unknown[]) => judgeStock(...args) }));
+vi.mock("../strategies/rueckflussrendite/judgement/judge.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../strategies/rueckflussrendite/judgement/judge.ts")>()),
+  judgeStock: (...args: unknown[]) => judgeStock(...args),
+}));
 
 const {
   addStocks,
@@ -36,6 +44,8 @@ const {
   setWatched,
   startHistory,
   startIndexImport,
+  startJudging,
+  startJudgingOpen,
   startRefresh,
   startSync,
   startWikifolioSync,
@@ -480,5 +490,38 @@ describe("Rückmeldungen zu Szenarien", () => {
       submitScenarioFeedback(form({ ...base, strategie: "erfunden", szenario: "", urteil: "fehlt", text: "x" })),
     ).rejects.toThrow("redirect:/strategie/szenarien?strategie=rueckflussrendite");
     expect(db.scenarioFeedback()).toEqual([]);
+  });
+
+  it("stellt „Einstufen“ für gewählte oder alle offenen Titel ohne Vorschlag ein und meldet einen fehlenden Schlüssel", async () => {
+    vi.stubEnv("JUDGE_LLM", "gemini");
+    vi.stubEnv("RESEARCH_LLM", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    db.addStockIfMissing(london);
+    const chosen = form({ zurueck: "/vorrat?q=imb", recherche: "on" });
+    chosen.append("ids", "IMB.LSE");
+    chosen.append("ids", "IMB.LSE");
+    await expect(startJudging(chosen)).rejects.toThrow("redirect:/vorrat?q=imb&fehler=GEMINI_API_KEY%20fehlt");
+    expect(db.jobs(10)).toHaveLength(0);
+
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    await expect(startJudging(chosen)).rejects.toThrow(/^redirect:\/vorrat\?q=imb&lauf=\d+$/);
+    expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["IMB.LSE"], research: true } });
+
+    await expect(startJudging(form({ zurueck: "//fremd" }))).rejects.toThrow("redirect:/?fehler=Bitte%20mindestens%20einen%20Titel");
+
+    db.addStockIfMissing({ ...stock, id: "B.US" });
+    db.saveJudgement("IMB.LSE", {
+      createdAt: "2026-11-19T10:00:00Z",
+      judgeModel: "gemini",
+      researchModel: null,
+      research: null,
+      researchedAt: null,
+      sources: [],
+      proposals: {},
+      levelsVersion: LEVELS_VERSION,
+    });
+    openIds = ["IMB.LSE", "B.US"];
+    await expect(startJudgingOpen(form({ zurueck: "/" }))).rejects.toThrow(/^redirect:\/\?lauf=\d+$/);
+    expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], research: false } });
   });
 });

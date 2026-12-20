@@ -17,3 +17,6 @@ Rahmen: Die Tab-Leiste unten verdeckt nichts, was klickbar sein muss; Leisten mi
 
 R6 (aufgenommen am 20.12.2026, vom Nutzer bestätigt): wie V6 im Datenvorrat, für alle unvollständigen Titel der Watchlist auf
 einmal; einzelne Titel lassen sich dort ebenfalls per Kästchen wählen.
+Umgesetzt am 20.12.2026: über der Liste „n offene ohne Vorschlag mit Gemini einstufen“ (beide Größen) und „Auswahl mit
+Gemini einstufen“ (nur breit, weil die Kästchen am Telefon fehlen); Titel mit Vorschlag zeigen in der Spalte Stand
+„Vorschlag liegt vor“.

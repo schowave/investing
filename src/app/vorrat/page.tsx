@@ -3,11 +3,13 @@ import type { RatingGap } from "../../data/db.ts";
 import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/risk.ts";
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
-import { addStocks, setWatched } from "../actions.ts";
+import { addStocks, setWatched, startJudging } from "../actions.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
+import { JudgeControls, JudgingNotice } from "../judgeControls.tsx";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
+import { SelectAll } from "../selectAll.tsx";
 import { chosenStrategy, database } from "../server.ts";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 import { StockpileTabs } from "./stockpileTabs.tsx";
@@ -93,6 +95,7 @@ export default async function Stockpile(props: {
   // Titel ohne berechenbare Rendite (kein Kurs, zu wenige Jahre) erscheinen nur bei einer Suche.
   const rankedIds = new Set([...ranked, ...byMetric].map((r) => r.stock.id));
   const others = query.length >= 2 ? db.searchStocks(query, 40).filter((h) => !rankedIds.has(h.stock.id)) : [];
+  const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   const base = {
     q: query,
     region,
@@ -164,7 +167,8 @@ export default async function Stockpile(props: {
       </div>
       <StockpileTabs current="/vorrat" />
       {params.fehler && <div className="notice error">{params.fehler}</div>}
-      {params.lauf && (
+      {startedJob?.kind === "judge" && <JudgingNotice />}
+      {params.lauf && startedJob?.kind !== "judge" && (
         <div className="notice ok">
           Die Titel werden im Hintergrund geladen und kommen auf die Watchlist. Stand auf der Seite <Link href="/abgleich">Abgleich</Link>.
         </div>
@@ -384,9 +388,15 @@ export default async function Stockpile(props: {
               <p className="empty">Nichts gefunden. Ohne Filter erscheinen die Titel mit der höchsten vorläufigen Rendite.</p>
             ) : (
               <div className="scroll">
+                {/* Die Zeilen haben eigene Formulare (Watchlist); die Kästchen gehören über `form` zu diesem (Szenario V6). */}
+                <form id="einstufen" action={startJudging} />
+                <JudgeControls form="einstufen" returnTo={returnTo} />
                 <table>
                   <thead>
                     <tr>
+                      <th className="select" scope="col">
+                        <SelectAll name="ids" label="Alle Titel dieser Seite auswählen" form="einstufen" />
+                      </th>
                       <th>Aktie</th>
                       <th className="num">Innere Rendite</th>
                       <th className="num">Kurs</th>
@@ -400,6 +410,9 @@ export default async function Stockpile(props: {
                   <tbody>
                     {ranked.map(({ stock, row }) => (
                       <tr key={stock.id}>
+                        <td className="select">
+                          <input type="checkbox" name="ids" value={stock.id} form="einstufen" aria-label={`${stock.name} auswählen`} />
+                        </td>
                         <td>
                           <Link className="name" href={stockPath(stock.id, returnTo)}>
                             {stock.name}

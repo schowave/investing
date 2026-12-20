@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
+import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { DEFAULT_START_EUR } from "../portfolio/musterportfolio.ts";
@@ -18,7 +19,7 @@ import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
 import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
-import { database, today } from "./server.ts";
+import { database, today, watchlistRanking } from "./server.ts";
 
 /** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
 export async function saveInputs(stockId: string, form: FormData): Promise<void> {
@@ -378,6 +379,26 @@ export async function startRefresh(form: FormData): Promise<void> {
   if (!scope.success) redirect(`/abgleich?fehler=${encodeURIComponent("Unbekannter Umfang zum Auffrischen.")}`);
   if (estimateRefresh(database(), scope.data, today()) > CONFIRM_CALLS) requireConfirmation(form, "/abgleich");
   enqueue("refresh-all", { scope: scope.data }, "/abgleich");
+}
+
+/** Stellt den Lauf „Einstufen“ ein (Szenarien V6, R6); fehlt ein Schlüssel, steht das als Fehler auf der Seite. */
+function enqueueJudging(ids: string[], form: FormData): never {
+  const returnTo = LocalPath.safeParse(form.get("zurueck")).success ? String(form.get("zurueck")) : "/";
+  const research = form.get("recherche") === "on";
+  const blocker = judgeBlocker(research);
+  if (blocker) redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(blocker)}`);
+  enqueue("judge", { ids: [...new Set(ids)], research }, returnTo);
+}
+
+/** Die gewählten Titel einstufen lassen (Datenvorrat, Rangliste). */
+export async function startJudging(form: FormData): Promise<void> {
+  enqueueJudging(form.getAll("ids").map(String), form);
+}
+
+/** Alle offenen Titel der Watchlist ohne Vorschläge nach den heutigen Stufen einstufen lassen, die vordersten zuerst. */
+export async function startJudgingOpen(form: FormData): Promise<void> {
+  const open = watchlistRanking().incomplete.map((row) => row.stock.id);
+  enqueueJudging(withoutProposals(database(), open).slice(0, JUDGE_MAX), form);
 }
 
 export async function cancelJob(id: number): Promise<void> {

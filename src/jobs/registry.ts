@@ -9,6 +9,7 @@ import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
 import type { JobContext, JobResult } from "./context.ts";
 import { refreshStock } from "./fundamentals.ts";
 import { type HistoryOptions, historyTodo, loadHistory } from "./history.ts";
+import { JUDGE_MAX, type JudgeOptions, judgeStocks } from "./judge.ts";
 import { addByIsin, FUNDAMENTALS_CALLS, importStockpile } from "./stockpile.ts";
 import { syncJob } from "./sync.ts";
 import { syncWikifolios } from "./wikifolio.ts";
@@ -79,6 +80,18 @@ export const JOB_KINDS = {
       }
       return { summary: results.map((r) => r.summary).join("; "), ok: results.every((r) => r.ok) };
     },
+  },
+  judge: {
+    label: "Einstufen",
+    args: z.object({
+      ids: z
+        .array(z.string().trim().min(1).max(40))
+        .min(1, "Bitte mindestens einen Titel wählen.")
+        .max(JUDGE_MAX, `Höchstens ${JUDGE_MAX} Titel auf einmal.`),
+      research: z.boolean(),
+    }),
+    cancellable: true,
+    run: (ctx: JobContext, args: JudgeOptions) => judgeStocks(ctx, args),
   },
   history: {
     label: "Dividenden und Splits laden",

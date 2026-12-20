@@ -2372,3 +2372,20 @@ details.drivers > summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Einstufen mehrerer Titel (Szenarien V6, R6). */
+.judge-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 4px 24px 12px;
+}
+.judge-controls > .meta:last-child {
+  flex-basis: 100%;
+}
+@media (width <= 820px) {
+  .judge-controls {
+    margin: 4px 16px 12px;
+  }
+}
