@@ -29,7 +29,10 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
 
   const updates: InputUpdate[] = [];
   const { gap } = inflationGapOf(db, stock);
+  // „Alle sicheren übernehmen“ (Szenario C4) speichert nur die genannten Eingaben; die übrigen bleiben, wie sie sind.
+  const only = new Set(field(form.get("nur")).split(",").filter(Boolean));
   for (const key of INPUT_KEYS) {
+    if (only.size > 0 && !only.has(key)) continue;
     const text = field(form.get(key));
     if (text === "") {
       updates.push({ key, value: null });
@@ -37,7 +40,9 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
     }
     const parsed = parseManualInput(key, text, gap);
     if ("error" in parsed) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: parsed.error }));
-    updates.push({ key, value: parsed.value });
+    // Eine Begründung zum Wert (Szenario C5) ersetzt die Notiz; ohne sie bleibt die bisherige oder die des Einstufers.
+    const note = field(form.get(`notiz.${key}`));
+    updates.push(note ? { key, value: parsed.value, note } : { key, value: parsed.value });
   }
   assess(db, stock, updates, today());
   revalidatePath("/");
@@ -50,7 +55,7 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
   redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
-/** Holt Vorschläge für die Urteilsfaktoren von Jev, auf Wunsch mit Recherche im Netz. */
+/** Holt Vorschläge des Einstufers für die Urteilsfaktoren, auf Wunsch mit Recherche im Netz. */
 export async function requestJudgement(stockId: string, form: FormData): Promise<void> {
   const db = database();
   const von = safeOrigin(form.get("von"));

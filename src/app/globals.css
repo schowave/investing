@@ -2179,3 +2179,196 @@ table.derivation tr.excluded td:not(:last-child) {
   margin-top: 4px;
   color: var(--text);
 }
+
+/* „Dein Urteil“ als Karten je Faktor (Szenarien C1–C8 der Aktienseite). */
+.proposal-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.proposal-chip.unsure {
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+.factor-cards {
+  display: grid;
+  gap: 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.factor-card {
+  padding: 14px var(--pad);
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 140px;
+}
+.factor-card.open-factor {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+.factor-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 72px;
+  gap: 16px;
+  align-items: center;
+}
+.factor-head .current {
+  display: grid;
+  justify-items: end;
+}
+.factor-reason {
+  margin: 8px 0 0;
+  max-width: 72ch;
+  font-size: 14px;
+}
+.factor-reason .tag,
+.hint .tag {
+  margin-left: 6px;
+}
+details.basis {
+  margin-top: 8px;
+}
+details.basis > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.basis-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px 24px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.basis-body input[type="text"] {
+  width: 100%;
+}
+.basis-note {
+  grid-column: 1 / -1;
+}
+.ladder {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ladder li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 8px;
+  color: var(--muted);
+}
+.ladder li.chosen {
+  color: var(--text);
+}
+.ladder-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ladder-bar {
+  grid-column: 2;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.ladder-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--data);
+}
+details.safe-group {
+  border-bottom: 1px solid var(--rule);
+}
+details.safe-group > summary {
+  padding: 12px var(--pad);
+  cursor: pointer;
+  font-weight: 600;
+}
+details.safe-group > summary .meta {
+  font-weight: 400;
+}
+.take-safe {
+  padding: 12px var(--pad) 0;
+}
+.factor-notice {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+details.factor-line > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.factor-line > summary::-webkit-details-marker {
+  display: none;
+}
+details.factor-line > summary .factor::before {
+  content: "▸ ";
+  color: var(--muted);
+}
+details.factor-line[open] > summary .factor::before {
+  content: "▾ ";
+}
+.factor-line .factor-head {
+  grid-template-columns: minmax(0, 1fr) auto 72px;
+}
+.factor-line-body {
+  margin-top: 10px;
+}
+details.drivers > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.driver-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--pad) var(--pad);
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.driver-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: center;
+}
+.driver-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.driver-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--negative);
+}
+.driver-bar.bonus > span {
+  background: var(--positive);
+}
+@media (width <= 820px) {
+  .factor-card {
+    padding: 12px 16px;
+  }
+  .factor-head {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px 12px;
+  }
+  .factor-head > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .factor-head .proposal-chip {
+    justify-self: start;
+  }
+  .factor-line .factor-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .basis-body {
+    grid-template-columns: 1fr;
+  }
+}

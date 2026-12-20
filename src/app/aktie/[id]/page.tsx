@@ -15,7 +15,13 @@ import {
   returnParamsFor,
 } from "../../../strategies/rueckflussrendite/calc/index.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
-import { currentProposals, judgeName, LEVELS_VERSION } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
+import {
+  currentProposals,
+  JUDGED_FACTORS,
+  type JudgedFactor,
+  judgeName,
+  LEVELS_VERSION,
+} from "../../../strategies/rueckflussrendite/judgement/factors.ts";
 import {
   chosenJudgeName,
   judgeAvailable,
@@ -47,7 +53,9 @@ import { PendingButton } from "../../pendingButton.tsx";
 import { chosenStrategy, database, today, watchlistRanking } from "../../server.ts";
 import { stockpileNeighbours } from "../../vorrat/filter.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
+import { factorViews, riskDrivers } from "./assessment.ts";
 import { guideFor } from "./guide.ts";
+import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
 import { StrategyStockView } from "./strategyView.tsx";
@@ -124,7 +132,6 @@ export default async function StockPage(props: {
     zeitraum?: string;
     kurve?: string;
     strategie?: string;
-    entwurf?: string;
   }>;
 }) {
   const id = decodeURIComponent((await props.params).id);
@@ -478,6 +485,49 @@ export default async function StockPage(props: {
       range: range.text,
     });
   };
+  // „Dein Urteil“ als Karten je Faktor (Szenarien C1–C8, Vorgabe 20.12.2026).
+  const judgedWithProposal = judged.filter((factorId): factorId is JudgedFactor =>
+    (JUDGED_FACTORS as readonly string[]).includes(factorId),
+  );
+  const views = factorViews({
+    factors: judgedWithProposal,
+    values: Object.fromEntries(judgedWithProposal.map((factorId) => [factorId, v.inputs[`risk.${factorId}`]])),
+    sources: Object.fromEntries(
+      judgedWithProposal.flatMap((factorId) => {
+        const source = manualSources.get(`risk.${factorId}`);
+        return source ? [[factorId, { origin: SOURCE_LABEL[source.source], note: source.note, date: source.date }]] : [];
+      }),
+    ),
+    proposals: jevProposals,
+    levels: Object.fromEntries(
+      judgedWithProposal.map((factorId) => [factorId, guideFor(`risk.${factorId}`, true)?.levels ?? []]),
+    ) as Record<JudgedFactor, { value: number; text: string }[]>,
+    research: judgement?.research ?? null,
+  });
+  const factorMeta = Object.fromEntries(
+    judgedWithProposal.map((factorId) => [
+      factorId,
+      { label: RISK_FACTORS[factorId].label, requirement: REQUIREMENT[factorId], range: allowed(factorId) },
+    ]),
+  );
+  const drivers = riskDrivers(
+    RISK_FACTOR_IDS,
+    Object.fromEntries(RISK_FACTOR_IDS.map((factorId) => [factorId, v.inputs[`risk.${factorId}`]])),
+    Object.fromEntries(RISK_FACTOR_IDS.map((factorId) => [factorId, v.standIns[`risk.${factorId}`]])),
+  ).map((driver) => ({
+    ...driver,
+    label: RISK_FACTORS[driver.id].label,
+    anchor: (judgedWithProposal as string[]).includes(driver.id) ? `#faktor-${driver.id}` : null,
+  }));
+  const situationNotice =
+    signals.length > 0 ? (
+      <>
+        <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor du die
+        aktuelle Situation einschätzt
+        {judgement ? `; ${judge} sieht Nachrichten nur, soweit sie in den Unterlagen stehen` : ""}.
+      </>
+    ) : null;
+
   const head = (
     <thead>
       <tr>
@@ -797,19 +847,28 @@ export default async function StockPage(props: {
                 {openWithJev > 0 &&
                   ` Felder mit Vorschlag von ${judge} sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann ${judge} nicht beurteilen.`}
               </span>
-              {signals.length > 0 && (
+              {situationNotice && !judgedWithProposal.includes("situation") && (
                 <div className="notice" style={{ marginTop: 12 }}>
-                  <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor
-                  du die aktuelle Situation einschätzt
-                  {judgement ? `; ${judge} sieht Nachrichten nur, soweit sie in den Unterlagen stehen` : ""}.
+                  {situationNotice}
                 </div>
               )}
-              <div className="scroll">
-                <table>
-                  {head}
-                  <tbody>{judged.map(riskRow)}</tbody>
-                </table>
-              </div>
+              <JudgementCards
+                views={views}
+                meta={factorMeta}
+                judge={judge}
+                judgedOn={judgement ? judgement.createdAt.slice(0, 10) : null}
+                notices={situationNotice ? { situation: situationNotice } : {}}
+                extraRows={
+                  judged.length > judgedWithProposal.length && (
+                    <div className="scroll">
+                      <table>
+                        {head}
+                        <tbody>{judged.filter((factorId) => !(judgedWithProposal as string[]).includes(factorId)).map(riskRow)}</tbody>
+                      </table>
+                    </div>
+                  )
+                }
+              />
 
               <p className="section-label">Rückfluss und Wachstum</p>
               <span className="hint">
@@ -866,6 +925,7 @@ export default async function StockPage(props: {
             </form>
 
             <div className="stack">
+              <RiskDrivers drivers={drivers} total={v.riskScore} />
               <section className="card">
                 <div className="card-head">
                   <h2>Wer bewertet hat</h2>

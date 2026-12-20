@@ -2,6 +2,13 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **20.12.2026 · Dein Urteil als Karten.** Nach dem Vergleich zweier Entwürfe (Karten je Faktor gegen die gewohnte Tabelle
+  mit Grundlage darunter) gelten die Karten, vor allem wegen des Telefons und weil sichere Vorschläge beim Abarbeiten aus dem
+  Weg sind. Dazu drei Anpassungen: Die Grundlage ist nur bei offenen Faktoren mit unsicherem Vorschlag aufgeklappt, ohne
+  solche nur beim ersten offenen. Ist jeder Faktor gesetzt, zeigt die Bewertung eine knappe Liste zum Prüfen, eine Zeile je
+  Faktor mit geltendem Wert, Vorschlag und „weicht ab“, aufklappbar zu Feld und Grundlage. Der Hinweis „Lage selbst prüfen“
+  steht an der Karte „Aktuelle Situation“, und diese steht dann nie bei den sicheren.
+
 - **20.12.2026 · Aktienseite je Strategie.** Die Aktienseite folgt der gewählten Strategie. Gemeinsam bleiben Kopf,
   Bestandszeile, Kursverlauf und Zahlen; Kacheln und Herleitung liefert die Strategie über das Verzeichnis. Den Reiter
   Bewertung mit Urteil, Vorschlägen und Recherche hat nur die Rückflussrendite; die Dividendenrendite zeigt stattdessen, welche

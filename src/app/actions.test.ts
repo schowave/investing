@@ -202,6 +202,25 @@ describe("Server Actions", () => {
     expect(db.manualInputs("IMB.LSE")).toEqual([]);
   });
 
+  it("speichert eine Begründung je Faktor und mit „nur“ allein die genannten Eingaben", async () => {
+    db.setManualInput("IMB.LSE", "growth", 0.02, "");
+    await expect(
+      saveInputs("IMB.LSE", form({ nur: "risk.moat,risk.situation", "risk.moat": "-5", "risk.situation": "0", growth: "" })),
+    ).rejects.toThrow(/gespeichert=1/);
+    expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.value])).toEqual([
+      ["growth", 0.02],
+      ["risk.moat", -0.05],
+      ["risk.situation", 0],
+    ]);
+    await expect(
+      saveInputs("IMB.LSE", form({ nur: "risk.moat", "risk.moat": "0", "notiz.risk.moat": "Vorschlag −5 %, ich 0 %: Marke schwächelt" })),
+    ).rejects.toThrow(/gespeichert=1/);
+    expect(db.manualInputs("IMB.LSE").find((i) => i.key === "risk.moat")).toMatchObject({
+      value: 0,
+      note: "Vorschlag −5 %, ich 0 %: Marke schwächelt",
+    });
+  });
+
   it("öffnet mit „Speichern und weiter“ die nächste Bewertung und nennt dort den gespeicherten Titel", async () => {
     db.addStockIfMissing({ ...stock, id: "B.US", watched: true });
     await expect(saveInputs("IMB.LSE", form({ growth: "2", weiter: "B.US" }))).rejects.toThrow(
