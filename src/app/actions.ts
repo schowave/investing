@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
+import { fetchYahooChart, YahooSymbol } from "../data/yahoo.ts";
 import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
@@ -361,6 +362,29 @@ export async function setAutoSync(form: FormData): Promise<void> {
 export async function refreshStockData(stockId: string, form: FormData): Promise<void> {
   if (!database().stock(stockId)) redirect("/");
   enqueue("stock-refresh", { id: stockId }, stockPath(stockId, safeOrigin(form.get("von"))));
+}
+
+/**
+ * Ändert das Kürzel eines Titels von Yahoo (falsch gefundene Notiz) und lädt danach Kurse, Dividenden und Splits neu. Das
+ * Kürzel muss bei Yahoo Kurse liefern, sonst bleibt das alte.
+ */
+export async function changeYahooSymbol(stockId: string, form: FormData): Promise<void> {
+  const db = database();
+  const stock = db.stock(stockId);
+  if (!stock || stock.source !== "yahoo") redirect("/");
+  const back = stockPath(stockId, safeOrigin(form.get("von")));
+  const symbol = YahooSymbol.safeParse(form.get("kuerzel"));
+  const fail = (message: string): never => redirect(`${back}${back.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(message)}`);
+  if (!symbol.success) fail(symbol.error.issues[0]!.message);
+  const wanted = symbol.data!;
+  try {
+    const chart = await fetchYahooChart(wanted, "5d", "1d");
+    if (chart.closes.length === 0) throw new Error("keine Kurse");
+  } catch {
+    fail(`Yahoo liefert unter ${wanted} keine Kurse; das Kürzel bleibt ${stock!.yahooSymbol}.`);
+  }
+  db.setYahooSymbol(stockId, wanted);
+  enqueue("stock-refresh", { id: stockId }, back);
 }
 
 /** ISINs und Symbole (mit Börse, z. B. KAP.IL) aus einem Textfeld; eine kopierte Depotliste geht auch. */

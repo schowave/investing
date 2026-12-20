@@ -6,6 +6,7 @@ import type { EodhdFundamentals } from "../data/eodhdFundamentals.ts";
 import { fetchEodhdFundamentalsRaw, parseEodhdFundamentals, stockFromEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchDividends, fetchMonthlyCloses, fetchSplits } from "../data/eodhdHistory.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { loadYahooHistory } from "../data/yahoo.ts";
 import { valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
 
@@ -63,6 +64,12 @@ export async function refreshFundamentals(ctx: JobContext, stocks: readonly Stoc
   ctx.progress(0, stocks.length);
   for (const [index, stock] of stocks.entries()) {
     if (ctx.shouldStop()) return { summary: `abgebrochen nach ${index} von ${stocks.length} Aktien`, ok: false };
+    // Titel von Yahoo haben keine Abschlüsse beim Anbieter; sie kommen nur über den CSV-Import.
+    if (stock.source === "yahoo") {
+      ctx.log(`yahoo  ${stock.id.padEnd(10)} keine Abschlüsse beim Anbieter`);
+      ctx.progress(index + 1, stocks.length);
+      continue;
+    }
     try {
       const archived = fromArchive ? ctx.db.rawDocument(stock.id, FUNDAMENTALS_KIND) : null;
       if (fromArchive && !archived) throw new Error("keine gespeicherte Rohantwort");
@@ -111,8 +118,9 @@ export async function refreshStock(ctx: JobContext, stockId: string): Promise<Jo
   const fundamentals = await refreshFundamentals(ctx, [stock]);
   if (!fundamentals.ok) return fundamentals;
   try {
-    await loadStockHistory(ctx, stock.id);
-    ctx.log(`ok     ${stock.id.padEnd(10)} Dividenden, Splits und Monatskurse`);
+    if (stock.source === "yahoo") await loadYahooHistory(ctx.db, stock, ctx.today, ctx.fetchFn);
+    else await loadStockHistory(ctx, stock.id);
+    ctx.log(`ok     ${stock.id.padEnd(10)} Dividenden, Splits und Kurse${stock.source === "yahoo" ? " von Yahoo" : ""}`);
   } catch (error) {
     // Ohne Kurs-Tarif gibt es keine Historie; die Bewertung nimmt dann die Dividenden aus den Abschlüssen.
     ctx.log(`fehlt  ${stock.id.padEnd(10)} Historie: ${reason(error)}`);

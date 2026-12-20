@@ -217,6 +217,11 @@ const REGION_BY_COUNTRY: Record<string, string> = {
 const EUROPE = "AT BE CH CY CZ DE DK ES FI FR GB GG GR HU IE IM IS IT JE LU MT NL NO PL PT SE".split(" ");
 for (const country of EUROPE) REGION_BY_COUNTRY[country] = "Europa";
 
+/** Region eines Landes (ISO-Code), auch für Titel anderer Quellen; „Unbekannt“, wenn das Land fehlt. */
+export function regionOf(country: string): string {
+  return REGION_BY_COUNTRY[country] ?? Object.values(SEATS).find(([iso]) => iso === country)?.[1] ?? "Unbekannt";
+}
+
 /** Firmensitz nach englischem Ländernamen: ISO-Code und Region. Hinterlegungsscheine notieren oft anderswo. */
 const SEATS: Record<string, [string, string]> = {};
 const seats = (region: string, list: string) => {

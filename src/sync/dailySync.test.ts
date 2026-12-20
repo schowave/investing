@@ -3,7 +3,7 @@ import type { FundamentalsYear, NewStock } from "../data/db.ts";
 import { Database } from "../data/db.ts";
 import { computeValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { looksImplausible } from "../strategies/rueckflussrendite/valuation/valuation.ts";
-import { planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
+import { failingYahooStocks, planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
 
 const ECB = `<Cube><Cube time="2026-11-19"><Cube currency="USD" rate="1.25"/><Cube currency="GBP" rate="0.8"/></Cube></Cube>`;
 const NOW = new Date("2026-11-19T22:15:00Z");
@@ -221,6 +221,7 @@ describe("runDailySync", () => {
     expect(planPrices(db, NOW)).toEqual({
       current: 1,
       stale: 2,
+      yahoo: 0,
       neverPriced: 2,
       paused: 0,
       bulkCalls: 0,
@@ -383,5 +384,60 @@ describe("looksImplausible", () => {
     expect(looksImplausible(10, 2.5, 5)).toBe(false);
     expect(looksImplausible(null, 5, 5)).toBe(false);
     expect(looksImplausible(10, undefined, null)).toBe(false);
+  });
+});
+
+describe("Titel von Yahoo", () => {
+  /** Yahoo antwortet je Kürzel mit Kursen oder einem Fehler; alles andere geht an die nachgebaute EODHD. */
+  function withYahoo(answers: Record<string, number[] | number>, base: typeof fetch) {
+    const calls: string[] = [];
+    const fetchFn = (async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (!url.hostname.includes("yahoo")) return base(input, init);
+      const symbol = decodeURIComponent(url.pathname.split("/").at(-1)!);
+      calls.push(`${symbol} ${url.searchParams.get("range")}`);
+      const answer = answers[symbol] ?? 404;
+      if (typeof answer === "number") return new Response("", { status: answer });
+      const start = Date.UTC(2026, 10, 18, 14, 30) / 1000;
+      return Response.json({
+        chart: {
+          result: [
+            {
+              meta: { currency: "JPY", gmtoffset: 0 },
+              timestamp: answer.map((_, i) => start + i * 86_400),
+              indicators: { quote: [{ close: answer }] },
+            },
+          ],
+        },
+      });
+    }) as typeof fetch;
+    return { fetchFn, calls };
+  }
+
+  it("holt ihre Kurse ohne Budget bei EODHD und warnt nach drei Fehlschlägen in Folge", async () => {
+    const db = setup();
+    db.addStockIfMissing(stock("7203.T.YAHOO", { source: "yahoo", yahooSymbol: "7203.T", priceCurrency: "JPY" }));
+    db.addStockIfMissing(stock("9999.T.YAHOO", { source: "yahoo", yahooSymbol: "9999.T", priceCurrency: "JPY" }));
+    db.saveRawCloses("9999.T.YAHOO", [{ date: "2026-11-15", close: 10 }]);
+    const eodhd = fakeFetch({ closes: { "A.XETRA": [{ date: "2026-11-19", close: 40 }], "B.US": [], "VORRAT.US": [] } });
+    const { fetchFn, calls } = withYahoo({ "7203.T": [3000, 3100] }, eodhd.fetchFn);
+
+    expect(planPrices(db, NOW)).toMatchObject({ stale: 3, yahoo: 2 });
+    const report = await runDailySync(db, "geheim", NOW, fetchFn);
+    // Ohne gespeicherten Kurs ein Jahr, nach vier Tagen Lücke fünf Tage; EODHD sieht die Titel von Yahoo nicht.
+    expect(calls).toEqual(["7203.T 1y", "9999.T 5d"]);
+    expect(eodhd.calls.some((call) => call.includes("YAHOO"))).toBe(false);
+    expect(db.latestPrice("7203.T.YAHOO")).toEqual({ date: "2026-11-19", close: 3100 });
+    expect(report.priceErrors).toEqual([{ id: "9999.T.YAHOO", error: "Yahoo: HTTP 404" }]);
+    expect(failingYahooStocks(db)).toEqual([]);
+
+    await runDailySync(db, "geheim", NOW, fetchFn);
+    await runDailySync(db, "geheim", NOW, fetchFn);
+    expect(failingYahooStocks(db).map((f) => [f.stock.id, f.attempts])).toEqual([["9999.T.YAHOO", 3]]);
+    // Ohne Kürzel ein Fehler, ohne Abruf.
+    db.addStockIfMissing(stock("OHNE.YAHOO", { source: "yahoo", yahooSymbol: null }));
+    const second = await runDailySync(db, null, NOW, withYahoo({}, fakeFetch({}).fetchFn).fetchFn);
+    expect(second.priceErrors).toContainEqual({ id: "OHNE.YAHOO", error: "Yahoo: kein Kürzel bei Yahoo" });
+    db.close();
   });
 });

@@ -293,6 +293,17 @@ Regeln:
   Rechnung irgendeiner Strategie geändert hat (`calcStamp`); ein Neurechnen zwischendurch lässt sie stehen.
 - **Screening des Datenvorrats:** nur Stammaktien. Ausländische Unternehmen in Buenos Aires notieren als CEDEAR, ein Zertifikat
   mit eigenem Bezugsverhältnis; der Anbieter führt sie als Stammaktie, die Anwendung markiert sie als CEDEAR und lässt sie aus.
+- **Zweite Quelle Yahoo Finance:** Führt EODHD einen Titel nicht oder ohne Jahresabschlüsse (Tokio, Hongkong, Indien, Tel
+  Aviv), nimmt „Titel aufnehmen“ ihn über Yahoo auf (`src/data/yahoo.ts`): Suche nach der ISIN, Notiz an der Heimatbörse laut
+  Land der ISIN, Name, Währung und Sektor von dort, Land aus der ISIN. Der Titel trägt die Quelle „yahoo“, eine Kennung mit
+  `.YAHOO` am Ende (beide Anbieter kennen etwa `0700.HK`) und sein Kürzel bei Yahoo, das sich auf der Aktienseite ändern lässt,
+  falls die Suche eine falsche Notiz fand; ein neues Kürzel muss Kurse liefern. Beim Aufnehmen und bei „Daten aktualisieren“
+  kommen die ganze Historie (Monatskurse, Dividenden, Splits) und die Tageskurse eines Jahres, im täglichen Abgleich die
+  Tageskurse seit dem letzten gespeicherten, ohne Budget und neben EODHD her. Yahoo liefert Kurse und Dividenden
+  splitbereinigt; Abschlüsse gibt es von dort nicht, solche Titel rechnet die Rückflussrendite erst nach dem CSV-Import. Beide
+  Schnittstellen sind inoffiziell und ohne Zusage; scheitert ein Abruf an drei Abgleichen in Folge, warnt die Seite „Abgleich“,
+  und der Kurs gilt wie jeder andere nach 30 Tagen als veraltet. Die Positionen eines Wikifolios nennen keinen Kurs; die eines
+  comdirect-Depots zählen mit dem Kurswert der Bank, bis der Titel aufgenommen ist.
 - **Einzelne Titel** außerhalb der Indizes werden über ihre ISIN geladen (`pnpm run import:isin`) und kommen auf die Watchlist.
   Die Positionen der Vorbild-Wikifolios (des Buchautors) stehen nur angemeldeten Nutzern offen und lassen sich deshalb nicht
   automatisch abrufen; die Portfolio-Tabelle wird kopiert und als Textdatei übergeben.
@@ -498,9 +509,10 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   aus der gespeicherten Antwort des Anbieters nach; Aktien-ISINs aus dem Depot, die dann noch fehlen, schlägt er in der
   Symbolsuche des Anbieters nach (ein Abruf je ISIN) und ordnet sie einer Notiz zu, die schon in der Datenbank steht. Das Depot
   ist führend: Gehaltene Aktien, die es nicht führt, fallen weg, auch ohne bekannte ISIN. Aktien, die noch nicht in der Datenbank stehen, werden über die ISIN aufgenommen (Lauf „Titel
-  aufnehmen“, nicht auf die Watchlist) und zählen bis dahin mit ihrem Kurswert laut Bank zu den sonstigen Anlagen; der nächste
-  Abruf ordnet sie richtig zu. Eine ISIN, deren Aufnahme angestoßen war und keine Notiz brachte, stößt er 30 Tage lang nicht
-  erneut an. Fonds, ETF, Anleihen, Zertifikate
+  aufnehmen“, nicht auf die Watchlist; führt EODHD sie nicht, über Yahoo, Abschnitt 4) und zählen bis dahin mit ihrem Kurswert
+  laut Bank zu den sonstigen Anlagen; der nächste Abruf ordnet sie richtig zu. Eine ISIN, deren Aufnahme angestoßen war und
+  weder bei EODHD noch bei Yahoo eine Notiz brachte, stößt er 30 Tage lang nicht erneut an; ist Yahoo nur nicht erreichbar,
+  sperrt das die ISIN nicht. Fonds, ETF, Anleihen, Zertifikate
   und alles andere, was keine Aktie ist, zählen immer mit dem Kurswert laut Bank zu den sonstigen Anlagen. Jede dieser Positionen
   wird mit Name, ISIN (ohne ISIN die WKN), Stückzahl und Kurswert gespeichert und steht in „Ist gegen Ziel“ unter „Im Depot“;
   Titel des Zielportfolios ohne Bestand stehen getrennt darunter unter „Neu ins Depot“.

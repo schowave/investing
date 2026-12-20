@@ -10,7 +10,7 @@ import { STRATEGIES, type Strategy } from "../../../strategies/index.ts";
 import { strategyRanking } from "../../../strategies/ranking.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import type { StockExplanation } from "../../../strategies/strategy.ts";
-import { refreshStockData, setWatched } from "../../actions.ts";
+import { changeYahooSymbol, refreshStockData, setWatched } from "../../actions.ts";
 import { amount, percent } from "../../format.ts";
 import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
@@ -106,6 +106,24 @@ function rueckflussRank(strategy: Strategy, stockId: string): string {
   return `Platz ${place + 1} von ${work.rows.length}, ${strategy.metricLabel} ${percent(row.valuation.returns?.base ?? null)}${row.valuation.complete ? "" : `, ${row.valuation.missing.length} Eingaben offen`}`;
 }
 
+/**
+ * Hinweis bei einem Titel von Yahoo (Spezifikation 4.1): woher Kurse und Dividenden kommen und das Kürzel zum Ändern, falls die
+ * Suche nach der ISIN eine falsche Notiz fand. Bei Titeln von EODHD zeigt er nichts.
+ */
+export function YahooSource({ stock, von }: { stock: Stock; von: string }) {
+  if (stock.source !== "yahoo") return null;
+  return (
+    <form className="notice row" action={changeYahooSymbol.bind(null, stock.id)}>
+      <input type="hidden" name="von" value={von} />
+      <span>Kurse, Dividenden und Splits von Yahoo Finance, weil EODHD den Titel nicht führt; Abschlüsse nur über den CSV-Import.</span>
+      <label>
+        Kürzel bei Yahoo <input name="kuerzel" defaultValue={stock.yahooSymbol ?? ""} size={10} required aria-label="Kürzel bei Yahoo" />
+      </label>
+      <PendingButton className="quiet" label="Kürzel ändern" pendingLabel="Wird geprüft …" />
+    </form>
+  );
+}
+
 /** Stand nach den anderen Strategien (Szenario D6), jede nach ihrer eigenen Rangliste, mit Wechsel der Ansicht. */
 export function OtherStrategies({ stockId, shown, von }: { stockId: string; shown: string; von: string }) {
   const db = database();
@@ -129,7 +147,7 @@ export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId:
 export function StrategyStockView(props: {
   stock: Stock;
   strategy: Strategy;
-  query: { von?: string; ansicht?: string; zeitraum?: string; kurve?: string; lauf?: string };
+  query: { von?: string; ansicht?: string; zeitraum?: string; kurve?: string; lauf?: string; fehler?: string };
   numbersTable: ReactNode;
 }) {
   const { stock, strategy, query, numbersTable } = props;
@@ -274,6 +292,8 @@ export function StrategyStockView(props: {
         </div>
       </div>
 
+      {query.fehler && <div className="notice error">{query.fehler}</div>}
+      <YahooSource stock={stock} von={von} />
       {query.lauf && (
         <div className="notice ok">
           Abschlüsse und Historie werden im Hintergrund neu geladen, danach neu bewertet. Stand auf der Seite{" "}

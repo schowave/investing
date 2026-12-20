@@ -1,6 +1,7 @@
 // Dividenden und Splits (Plausibilität der Zahlen je Aktie), auf Wunsch Monatsschlusskurse; ein Abruf je Aktie und Art.
 
 import { fetchDividends, fetchMonthlyCloses, fetchSplits } from "../data/eodhdHistory.ts";
+import { loadYahooHistory } from "../data/yahoo.ts";
 import { eachParallel, type JobContext, type JobResult, requireToken } from "./context.ts";
 import { capToBudget } from "./reserve.ts";
 
@@ -32,7 +33,20 @@ export function historyTodo(ctx: Pick<JobContext, "db">, options: HistoryOptions
 
 export async function loadHistory(ctx: JobContext, options: HistoryOptions): Promise<JobResult> {
   const token = requireToken(ctx);
-  const { items: todo, capped } = await capToBudget(ctx, historyTodo(ctx, options), 1);
+  // Titel von Yahoo laden alle Arten in einem Schritt und zählen nicht gegen das Budget bei EODHD.
+  const fromYahoo = new Set(
+    ctx.db
+      .stocks({ includeStockpile: true })
+      .filter((s) => s.source === "yahoo")
+      .map((s) => s.id),
+  );
+  const all = historyTodo(ctx, options);
+  const yahoo = [...new Set(all.filter((item) => fromYahoo.has(item.id)).map((item) => item.id))];
+  const { items: todo, capped } = await capToBudget(
+    ctx,
+    all.filter((item) => !fromYahoo.has(item.id)),
+    1,
+  );
   ctx.log(`${todo.length} Abrufe für ${new Set(todo.map((t) => t.id)).size} Aktien`);
   const load: Record<string, (id: string) => Promise<void>> = {
     dividends: async (id) => ctx.db.saveDividends(id, await fetchDividends(id, token, ctx.fetchFn)),
@@ -46,9 +60,21 @@ export async function loadHistory(ctx: JobContext, options: HistoryOptions): Pro
     (item) => load[item.kind]!(item.id),
     (item) => `${item.id} ${item.kind}`,
   );
-  const rest = result.limitReached || result.stopped || capped ? ", Rest offen" : "";
+  const fromYahooResult =
+    yahoo.length === 0
+      ? { done: 0, failed: 0, stopped: false }
+      : await eachParallel(
+          ctx,
+          yahoo,
+          PARALLEL,
+          (id) => loadYahooHistory(ctx.db, ctx.db.stock(id)!, ctx.today, ctx.fetchFn),
+          (id) => `${id} Yahoo`,
+        );
+  const done = result.done + fromYahooResult.done;
+  const failed = result.failed + fromYahooResult.failed;
+  const rest = result.limitReached || result.stopped || fromYahooResult.stopped || capped ? ", Rest offen" : "";
   return {
-    summary: `${result.done} Historien geladen, ${result.failed} fehlgeschlagen${rest}`,
-    ok: result.failed === 0 && !result.limitReached && !result.stopped && !capped,
+    summary: `${done} Historien geladen, ${failed} fehlgeschlagen${rest}`,
+    ok: failed === 0 && !result.limitReached && !result.stopped && !fromYahooResult.stopped && !capped,
   };
 }

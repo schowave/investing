@@ -399,7 +399,13 @@ describe("Registry", () => {
 
   it("merkt ISINs, deren Aufnahme scheitert, und vergisst sie, sobald sie gelingt", async () => {
     const db = fresh();
+    // Weder EODHD noch Yahoo kennen die ISIN: Sie wird gesperrt. Ist Yahoo nicht erreichbar, nicht.
     await addByIsin(testContext(db, fakeEodhd({ "search/DE0000000005": [] })).ctx, ["DE0000000005"]);
+    expect(failedIsinsSince(db, "2000-01-01")).toEqual(new Set());
+    const neither = fakeEodhd({ "search/DE0000000005": [], "/v1/finance/search": { quotes: [] } });
+    const { ctx: neitherCtx, log } = testContext(db, neither);
+    await addByIsin(neitherCtx, ["DE0000000005"]);
+    expect(log.at(-1)).toMatch(/weder bei EODHD noch bei Yahoo gefunden/);
     expect(failedIsinsSince(db, "2000-01-01")).toEqual(new Set(["DE0000000005"]));
     expect(failedIsinsSince(db, "2999-01-01")).toEqual(new Set());
     const found = fakeEodhd({
@@ -451,5 +457,60 @@ describe("Abgleich als Lauf", () => {
     expect(log.join("\n")).toMatch(/EODHD_API_TOKEN fehlt/);
     expect(log.join("\n")).toMatch(/Wechselkurse nicht geladen/);
     expect(result).toMatchObject({ ok: false, summary: expect.stringContaining("Wechselkurse fehlen") });
+  });
+});
+
+describe("Titel von Yahoo", () => {
+  const SEARCH = { quotes: [{ symbol: "7203.T", quoteType: "EQUITY", longname: "Toyota Motor Corporation", sector: "Consumer Cyclical" }] };
+  const chart = (closes: number[]) => ({
+    chart: {
+      result: [
+        {
+          meta: { currency: "JPY", gmtoffset: 32_400 },
+          timestamp: closes.map((_, i) => Date.UTC(2026, 10, 16, 0) / 1000 + i * 86_400),
+          indicators: { quote: [{ close: closes }] },
+          events: { dividends: { a: { amount: 50, date: Date.UTC(2026, 8, 29) / 1000 } } },
+        },
+      ],
+    },
+  });
+  const yahoo = (extra: Record<string, unknown> = {}) =>
+    fakeEodhd({
+      "search/JP3633400001": [],
+      "/v1/finance/search": SEARCH,
+      "/v8/finance/chart/7203.T": chart([3000, 3100]),
+      ...extra,
+    });
+
+  it("nimmt einen Titel, den EODHD nicht führt, über Yahoo auf und lädt seine Historie ohne EODHD", async () => {
+    const db = fresh();
+    const { ctx, log } = testContext(db, yahoo());
+    expect(await addByIsin(ctx, ["JP3633400001"], { watch: false })).toEqual({ summary: "1 von 1 Titeln aufgenommen", ok: true });
+    expect(log.some((line) => line.includes("yahoo  JP3633400001  7203.T.YAHOO"))).toBe(true);
+    const stock = db.stock("7203.T.YAHOO")!;
+    expect(stock).toMatchObject({ source: "yahoo", isin: "JP3633400001", region: "Japan" });
+    expect(db.stockIdsByIsin(["JP3633400001"]).get("JP3633400001")).toEqual(["7203.T.YAHOO"]);
+
+    // Dividenden und Splits laden: Titel von Yahoo in einem Schritt, ohne Abruf bei EODHD.
+    db.setWatched("dividendenrendite", stock.id, true);
+    const again = yahoo({ "/v8/finance/chart/7203.T": chart([3200]) });
+    const history = await runJob(testContext(db, again).ctx, "history", { refresh: true, scope: "watchlist", monthly: false });
+    // Die übrigen Titel der Watchlist fragen EODHD, das hier nichts liefert; der Titel von Yahoo zählt als ein geladener.
+    expect(history.summary).toMatch(/^1 Historien geladen/);
+    expect(db.dividends(stock.id)).toEqual([{ date: "2026-09-29", value: 50, currency: "JPY", period: "" }]);
+    expect(again.calls.filter((call) => call.includes("7203"))).toEqual(["/v8/finance/chart/7203.T", "/v8/finance/chart/7203.T"]);
+    expect(again.calls.some((call) => call.startsWith("dividends/7203") || call.startsWith("splits/7203"))).toBe(false);
+
+    // Daten aktualisieren: keine Abschlüsse vom Anbieter, Historie von Yahoo.
+    const refresh = yahoo();
+    const { ctx: refreshCtx, log: refreshLog } = testContext(db, refresh);
+    expect((await refreshStock(refreshCtx, stock.id)).ok).toBe(true);
+    expect(refreshLog).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^yahoo {2}7203\.T\.YAHOO .*keine Abschlüsse/),
+        expect.stringMatching(/Kurse von Yahoo/),
+      ]),
+    );
+    expect(refresh.calls.some((call) => call.startsWith("fundamentals/"))).toBe(false);
   });
 });

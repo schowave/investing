@@ -13,6 +13,7 @@ import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
+import { fetchYahooChart, rangeForGap } from "../data/yahoo.ts";
 import { recomputeAll } from "./recompute.ts";
 
 /** Der kostenlose Tarif liefert höchstens ein Jahr Kurshistorie. */
@@ -84,12 +85,15 @@ function priceQueue(db: Database, now: Date) {
 }
 
 const exchangeOf = (s: Stock) => s.id.slice(s.id.lastIndexOf(".") + 1);
+const fromYahoo = (s: Stock) => s.source === "yahoo";
 
 export interface PricePlan {
   /** Titel mit aktuellem Kurs (von gestern oder heute). */
   current: number;
-  /** Titel, deren Kurs der Abgleich holen will. */
+  /** Titel, deren Kurs der Abgleich bei EODHD holen will. */
   stale: number;
+  /** Titel, deren Kurs der Abgleich bei Yahoo holen will (kostet kein Budget). */
+  yahoo: number;
   /** Davon ohne jeden gespeicherten Kurs. */
   neverPriced: number;
   /** Pausiert nach wiederholtem Fehlschlag. */
@@ -109,7 +113,9 @@ export interface PricePlan {
  * Kurse für den Datenvorrat. Ohne Angabe gilt ein großes Budget. Ob der Tarif Sammelabrufe enthält, zeigt erst der Abruf.
  */
 export function planPrices(db: Database, now: Date, budget: number | null = null): PricePlan {
-  const { all, priceDates, group, queue, paused } = priceQueue(db, now);
+  const { all, priceDates, group, queue: stale, paused } = priceQueue(db, now);
+  const yahoo = stale.filter(fromYahoo).length;
+  const queue = stale.filter((s) => !fromYahoo(s));
   const large = budget === null || budget >= STOCKPILE_MIN_BUDGET;
   const loaded = large ? queue : queue.filter((s) => group(s) < 2);
   const perExchange = new Map<string, Stock[]>();
@@ -124,8 +130,9 @@ export function planPrices(db: Database, now: Date, budget: number | null = null
     } else singleCalls += stocks.length;
   }
   return {
-    current: all.length - queue.length - paused,
+    current: all.length - stale.length - paused,
     stale: queue.length,
+    yahoo,
     neverPriced: queue.filter((s) => !priceDates.has(s.id)).length,
     paused,
     bulkCalls,
@@ -133,6 +140,22 @@ export function planPrices(db: Database, now: Date, budget: number | null = null
     stragglers,
     stockpileSkipped: queue.length - loaded.length,
   };
+}
+
+/** Ab so vielen gescheiterten Abrufen in Folge warnt die Seite „Abgleich“, dass Yahoo ausfällt (Spezifikation 4.1). */
+export const YAHOO_WARN_AFTER = 3;
+
+/** Titel von Yahoo, deren Kurs an mindestens `YAHOO_WARN_AFTER` Tagen in Folge nicht kam; ältester Fehlschlag zuerst. */
+export function failingYahooStocks(db: Database): { stock: Stock; attempts: number }[] {
+  const failures = db.priceFailures();
+  return db
+    .stocks({ includeStockpile: true })
+    .filter(fromYahoo)
+    .flatMap((stock) => {
+      const failure = failures.get(stock.id);
+      return failure && failure.attempts >= YAHOO_WARN_AFTER ? [{ stock, attempts: failure.attempts }] : [];
+    })
+    .sort((a, b) => b.attempts - a.attempts || a.stock.id.localeCompare(b.stock.id));
 }
 
 /** Vollständig heißt: Wechselkurse da, kein Kursfehler, kein beobachteter Titel zurückgestellt. */
@@ -207,7 +230,9 @@ export async function runDailySync(
   }
 
   const { all, priceDates, group, queue: stale, paused: stalePaused } = priceQueue(db, now);
-  let queue = stale;
+  // Titel von Yahoo laufen neben EODHD her: ohne Budget, ohne Sammelabruf (Spezifikation 4.1).
+  const yahooQueue = stale.filter(fromYahoo);
+  let queue = stale.filter((s) => !fromYahoo(s));
   // Pausierte Titel sind nicht aktuell, sie werden nur gerade nicht versucht (wie in `planPrices`).
   report.pricesCurrent = all.length - queue.length - stalePaused;
 
@@ -288,8 +313,32 @@ export async function runDailySync(
   async function worker(): Promise<void> {
     while (next < planned.length && !limitReached) await loadNext();
   }
+  let nextYahoo = 0;
+  async function yahooWorker(): Promise<void> {
+    while (nextYahoo < yahooQueue.length) {
+      const stock = yahooQueue[nextYahoo++]!;
+      try {
+        const last = priceDates.get(stock.id);
+        const gapDays = last ? Math.round((Date.parse(date) - Date.parse(last)) / 86_400_000) : MAX_LOOKBACK_DAYS;
+        if (!stock.yahooSymbol) throw new Error("kein Kürzel bei Yahoo");
+        const chart = await fetchYahooChart(stock.yahooSymbol, rangeForGap(gapDays), "1d", fetchFn);
+        if (chart.closes.length === 0 && group(stock) === 2) throw new Error("keine Kurse geliefert");
+        db.saveRawCloses(
+          stock.id,
+          chart.closes.map(({ date: day, close }) => ({ date: day, close })),
+        );
+        report.pricesLoaded++;
+      } catch (error) {
+        const message = describe(error).startsWith("Yahoo") ? describe(error) : `Yahoo: ${describe(error)}`;
+        db.recordPriceFailure(stock.id, message, date);
+        if (group(stock) < 2) report.priceErrors.push({ id: stock.id, error: message });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLEL }, yahooWorker));
+
   if (token === null) {
-    report.priceErrors = tracked.map((s) => ({ id: s.id, error: "kein Token" }));
+    report.priceErrors.push(...tracked.map((s) => ({ id: s.id, error: "kein Token" })));
   } else if (planned.length > 0) {
     // Der erste Abruf läuft allein, damit eine gesperrte Kurshistorie nur einmal festgestellt wird.
     await loadNext();
@@ -300,7 +349,7 @@ export async function runDailySync(
   // (`computeValuation`). Ein Abruf je Titel, nur aus dem Rest des Budgets.
   if (token !== null && !limitReached) {
     let spare = report.budget - planned.length;
-    const manualPayout = all.filter((s) => group(s) < 2 && db.manualInputs(s.id).some((i) => i.key === "payoutLevel"));
+    const manualPayout = all.filter((s) => !fromYahoo(s) && group(s) < 2 && db.manualInputs(s.id).some((i) => i.key === "payoutLevel"));
     for (const stock of manualPayout) {
       if (spare-- <= 0) break;
       try {

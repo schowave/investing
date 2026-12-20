@@ -1,14 +1,16 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { expectedFiscalYear, type Job } from "../../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, isJobKind, JOB_KINDS, refreshIds } from "../../jobs/registry.ts";
 import { SYNC_RESERVE } from "../../jobs/reserve.ts";
 import { FUNDAMENTALS_CALLS } from "../../jobs/stockpile.ts";
-import { planPrices } from "../../sync/dailySync.ts";
+import { failingYahooStocks, planPrices, YAHOO_WARN_AFTER } from "../../sync/dailySync.ts";
 import { cancelJob, setAutoSync, startHistory, startIndexImport, startRecompute, startRefresh, startSync } from "../actions.ts";
 import { AutoRefresh } from "../autoRefresh.tsx";
 import { eodhdBudget } from "../budget.ts";
 import { amount, isoDate } from "../format.ts";
+import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { database, today } from "../server.ts";
 
@@ -122,6 +124,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
   const auto = db.autoSync();
 
   // --- Datenstand und was jeder Schritt kostet ---
+  const yahooFailing = failingYahooStocks(db);
   const prices = planPrices(db, auto ? nextScheduledRun(new Date()) : new Date(), budget?.dailyRateLimit ?? null);
   const priceCalls = prices.bulkCalls + prices.singleCalls;
   const tracked = refreshIds(db, "watchlist", date);
@@ -189,6 +192,19 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
         </div>
       </div>
       {query.fehler && <div className="notice error">{query.fehler}</div>}
+      {yahooFailing.length > 0 && (
+        <div className="notice">
+          Yahoo liefert seit mindestens {YAHOO_WARN_AFTER} Abgleichen keinen Kurs für {yahooFailing.length} Titel:{" "}
+          {yahooFailing.slice(0, 8).map(({ stock }, index) => (
+            <span key={stock.id}>
+              {index > 0 ? ", " : ""}
+              <Link href={stockPath(stock.id, self)}>{stock.name}</Link>
+            </span>
+          ))}
+          {yahooFailing.length > 8 ? ` und ${yahooFailing.length - 8} weitere` : ""}. Fällt die Schnittstelle ganz aus, bleiben ihre Kurse
+          stehen und gelten nach 30 Tagen als veraltet; ein falsches Kürzel lässt sich auf der Aktienseite ändern.
+        </div>
+      )}
       {requested && (
         <div className="notice ok">
           {label(requested)} ist eingestellt (Lauf {requested.id}). Es läuft immer nur ein Lauf; weitere warten der Reihe nach.
@@ -213,6 +229,7 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
             {prices.bulkCalls > 0 ? " mit Sammelabruf je Börse" : ""}
             {prices.stragglers > 0 ? `, dazu bis zu ${n(prices.stragglers)} Nachzügler einzeln` : ""}
             {prices.stockpileSkipped > 0 ? `; ${n(prices.stockpileSkipped)} im Datenvorrat bleiben ohne Kurs (Budget zu klein)` : ""}
+            {prices.yahoo > 0 ? `; ${n(prices.yahoo)} weitere von Yahoo (ohne Budget)` : ""}
           </span>
         </div>
         <div className="figure">

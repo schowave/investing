@@ -59,7 +59,14 @@ export interface Stock {
   delistedOn?: string | null;
   /** ISIN laut Anbieter; `null`, solange sie nicht aus den Abschlüssen gelesen ist. */
   isin?: string | null;
+  /** Quelle von Kursen, Dividenden und Splits; ohne Angabe EODHD. */
+  source?: StockSource;
+  /** Kürzel bei Yahoo Finance, nur bei `source` "yahoo". */
+  yahooSymbol?: string | null;
 }
+
+/** Datenquelle eines Titels: EODHD oder, für Titel, die EODHD nicht führt, Yahoo Finance (Spezifikation 4.1). */
+type StockSource = "eodhd" | "yahoo";
 
 export interface Price {
   date: string;
@@ -361,6 +368,8 @@ function toStock(r: StockRow): Stock {
     securityType: r.securityType,
     delistedOn: r.delistedOn,
     isin: r.isin,
+    source: r.source === "yahoo" ? "yahoo" : "eodhd",
+    yahooSymbol: r.yahooSymbol,
   };
 }
 
@@ -1887,6 +1896,15 @@ export class Database {
   /** Art des Wertpapiers laut Anbieter, z. B. "Common Stock". */
   setSecurityType(id: string, type: string): void {
     this.#db.update(t.stocks).set({ securityType: type }).where(eq(t.stocks.id, id)).run();
+  }
+
+  /** Ändert das Kürzel eines Titels von Yahoo (Aktienseite), z. B. nach einer falsch gefundenen Notiz. */
+  setYahooSymbol(id: string, symbol: string): void {
+    this.#db
+      .update(t.stocks)
+      .set({ yahooSymbol: symbol })
+      .where(and(eq(t.stocks.id, id), eq(t.stocks.source, "yahoo")))
+      .run();
   }
 
   /** ISIN einer Notiz (aus den Stammdaten des Anbieters oder der Aufnahme über die ISIN). */

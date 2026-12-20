@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EodhdError } from "../data/eodhd.ts";
 import { fetchEodhdFundamentalsRaw, searchEodhd } from "../data/eodhdFundamentals.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { addFromYahoo } from "../data/yahoo.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { eachParallel, isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
 import { ingestFundamentals, NoAnnualReportsError } from "./fundamentals.ts";
@@ -210,7 +211,6 @@ export async function addByIsin(
     if (ctx.shouldStop()) return { summary: `abgebrochen nach ${index} von ${isins.length} ISINs`, ok: false };
     try {
       const hits = (await searchEodhd(isin, token, ctx.fetchFn)).filter((h) => h.isin === isin && h.type === "Common Stock");
-      if (hits.length === 0) throw new NoListingError("beim Anbieter nicht gefunden");
       // Zuerst eine Notiz, die schon gespeichert ist, dann die Hauptnotiz, dann die übrigen.
       hits.sort((a, b) => Number(known.has(b.symbol)) - Number(known.has(a.symbol)) || Number(b.isPrimary) - Number(a.isPrimary));
       let stored: string | null = null;
@@ -233,7 +233,15 @@ export async function addByIsin(
           if (!(error instanceof EodhdError && error.status === 404)) throw error;
         }
       }
-      if (!stored) throw new NoListingError("keine Notiz mit Jahresabschlüssen");
+      // EODHD führt den Titel nicht oder ohne Abschlüsse: Kurse, Dividenden und Splits von Yahoo (Spezifikation 4.1).
+      if (!stored) {
+        stored = await addFromYahoo(ctx.db, isin, ctx.today, ctx.fetchFn);
+        if (!stored)
+          throw new NoListingError(
+            hits.length ? "keine Notiz mit Jahresabschlüssen, bei Yahoo nicht gefunden" : "weder bei EODHD noch bei Yahoo gefunden",
+          );
+        ctx.log(`yahoo  ${isin}  ${stored} (nur Kurse, Dividenden und Splits)`);
+      }
       ctx.db.setIsin(stored, isin);
       markIsin(ctx.db, isin, null);
       if (options.watch ?? true) ctx.db.setWatched(options.watchlist ?? STRATEGY_IDS[0]!, stored, true);

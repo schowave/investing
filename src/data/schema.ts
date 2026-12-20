@@ -25,6 +25,13 @@ export const stocks = sqliteTable(
     isin: text("isin"),
     /** Letzter Kurstag eines eingestellten Titels (Übernahme, Insolvenz, Rückzug). Nur der Rückblick lädt solche Titel; Abgleich und Bewertung überspringen sie. */
     delistedOn: text("delisted_on"),
+    /**
+     * Woher Kurse, Dividenden und Splits kommen: "eodhd" oder "yahoo" für Titel, die EODHD nicht führt (Spezifikation 4.1).
+     * Ein Titel von Yahoo hat keine Abschlüsse vom Anbieter; seine Kennung endet auf `.YAHOO`.
+     */
+    source: text("source").notNull().default("eodhd"),
+    /** Kürzel bei Yahoo Finance (z. B. 7203.T), nur bei `source` "yahoo"; auf der Aktienseite änderbar. */
+    yahooSymbol: text("yahoo_symbol"),
   },
   (t) => [index("stocks_isin").on(t.isin)],
 );

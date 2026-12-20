@@ -59,7 +59,7 @@ import { guideFor } from "./guide.ts";
 import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
-import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView } from "./strategyView.tsx";
+import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView, YahooSource } from "./strategyView.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -639,6 +639,7 @@ export default async function StockPage(props: {
       </div>
 
       {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
+      <YahooSource stock={stock} von={von} />
       {query.gespeichert && (
         <div className="notice ok" role="status">
           {savedBefore ? (
