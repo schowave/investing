@@ -42,7 +42,8 @@ eine Strategie nur über das Verzeichnis zu.
 6. **Tests** in `src/strategies/<kennung>/index.test.ts`: die Kennzahl an Beispielen, der Abgleich mit der Tabelle des
    Dokuments, ein Portfolio nach der Strategie.
 7. **Szenarien** in `docs/strategien/<kennung>/szenarien/*.feature` (Gherkin auf Deutsch, `# language: de`, je Thema eine
-   Datei mit Nummer vorn, Zeile „Abschnitte:“ mit den belegten Abschnitten des Dokuments) und die Schritte dazu in
+   Datei mit Nummer vorn, Zeile „Abschnitte:“ mit den belegten Abschnitten des Dokuments, „Regel:“ als kurze Überschrift ohne Werte mit
+   ihren Abschnitten in Klammern) und die Schritte dazu in
    `src/strategies/<kennung>/szenarien.test.ts` mit `runScenarios` und `portfolioSteps` aus `src/test/scenarios.ts`. Die
    Seite „Szenarien“ unter `/strategie` zeigt sie ohne weiteres Zutun. Vorlage: `src/strategies/dividendenrendite/`.
 8. **Abdruck**: `mise run strategy:imprint` schreibt `src/strategies/<kennung>/imprints/strategie-1.0.json`.

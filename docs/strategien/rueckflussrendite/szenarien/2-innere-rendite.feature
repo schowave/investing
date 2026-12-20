@@ -5,7 +5,7 @@ Funktionalität: Innere Rendite
   die Strategie die Kandidaten. In diesen Beispielen wächst der Rückfluss nicht schneller als das Dauerwachstum von 3 %, und
   die Ausschüttungsquote bleibt fest; dann gilt r = R0 · (1 − p) / P + (1 + g) · (1 − p) − 1.
 
-  Regel: Die Rechnung trifft das Beispiel der Folien
+  Regel: Das Beispiel der Folien (5.1)
     Imperial Brands auf Folie 7: Dividende 1,59 und Rückkäufe 1,50 GBP je Aktie, Wachstum 2,3 %, Ausfallwahrscheinlichkeit
     1,8 % (das entspricht einem Risikowert von 26 %). Die Folie nennt 10,6 % bei 30 GBP und 12,7 % bei 25 GBP.
 
@@ -23,7 +23,7 @@ Funktionalität: Innere Rendite
       Wenn die innere Rendite berechnet wird
       Dann beträgt die innere Rendite etwa 12,6 %
 
-  Regel: Je niedriger der Kurs, desto höher die innere Rendite
+  Regel: Kurs und innere Rendite (5.1)
 
     Szenario: Rückfluss von 5 bei einem Kurs von 100
       Angenommen eine Aktie hat ein Rückflussniveau von 5 je Aktie, ein Wachstum von 2 % und einen Risikowert von 0 %
@@ -43,7 +43,7 @@ Funktionalität: Innere Rendite
       Wenn die innere Rendite berechnet wird
       Dann gibt es keine innere Rendite
 
-  Regel: Ein riskanter Titel muss mehr abwerfen
+  Regel: Ausfallwahrscheinlichkeit (6.5)
 
     Szenario: Die Ausfallwahrscheinlichkeit wächst mit dem Risikowert
       Dann gelten diese Ausfallwahrscheinlichkeiten pro Jahr:
@@ -58,7 +58,7 @@ Funktionalität: Innere Rendite
       Wenn die innere Rendite berechnet wird
       Dann beträgt die innere Rendite etwa 3,8 %
 
-  Regel: Renditen in Währungen mit höherer Inflation werden vergleichbar gemacht
+  Regel: Vergleich über Währungen (5.3)
 
     Szenario: Eine Währung mit 4,3 % mehr Inflation als der Euro
       Angenommen eine Aktie hat in ihrer Berichtswährung eine innere Rendite von 10 %

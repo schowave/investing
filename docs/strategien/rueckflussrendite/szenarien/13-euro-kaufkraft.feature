@@ -4,7 +4,7 @@ Funktionalität: Wachstumsgrenzen in Euro-Kaufkraft
   In einer Währung mit höherer Inflation als der Euro werden alle Wachstumsgrenzen verschoben:
   Grenze lokal = (1 + Grenze) · (1 + Abstand) − 1.
 
-  Regel: Alle Grenzen gelten in Euro-Kaufkraft
+  Regel: Grenzen in Euro-Kaufkraft (4.6)
 
     Szenario: Türkische Lira mit 17,5 Punkten Inflationsabstand
       Angenommen die Berichtswährung hat einen Inflationsabstand von 17,5 %

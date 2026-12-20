@@ -4,7 +4,7 @@ Funktionalität: Dividendenrendite im Rückblick
   Der Rückblick bewertet jeden Titel zum Stichtag mit derselben Kennzahl wie die Rangliste, aus dem Schlusskurs und den bis
   dahin gezahlten Dividenden. Kandidat ist nur, wer zum Stichtag eine Dividendenrendite über null hat.
 
-  Regel: Zum Stichtag zählt dieselbe Kennzahl wie in der Rangliste
+  Regel: Kennzahl zum Stichtag (3)
 
     Szenario: Vier Quartalsdividenden zum Stichtag
       Angenommen der Stichtag ist der 15.12.2026
@@ -13,7 +13,7 @@ Funktionalität: Dividendenrendite im Rückblick
       Wenn der Rückblick die Aktie bewertet
       Dann beträgt die Kennzahl im Rückblick 4 %
 
-  Regel: Ohne Dividende kein Kandidat
+  Regel: Titel ohne Dividende (2.2)
 
     Szenario: Eine Aktie ohne Dividende fällt heraus
       Sonst verdrängte im Rückblick eine Zweitnotiz ohne Dividende die zahlende Notiz desselben Unternehmens.

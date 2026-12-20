@@ -63,6 +63,12 @@ export default async function StrategyFeature(props: {
         <section key={rule.name} className="rule">
           <h2>
             <span className="meta">Regel</span> {rule.name}
+            {rule.sections.length > 0 && (
+              <span className="meta rule-sections">
+                {" "}
+                · <SectionLinks strategy={strategy} sections={rule.sections} />
+              </span>
+            )}
           </h2>
           {rule.description.length > 0 && <p className="hint rule-note">{rule.description.join(" ")}</p>}
           {rule.scenarios.map(card)}

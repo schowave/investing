@@ -4,7 +4,7 @@ Funktionalität: Finanzwerte
   Banken, Versicherer und andere Finanzdienstleister. Grundlage ist das ruhige Unternehmen aus der Datengrundlage, hier als
   Finanzwert: Gewinnniveau 5,90, Dividende 2,00, Gewinn jedes Jahr gestiegen (Faktor 1: 10 % Bonus).
 
-  Regel: Finanzierung, Kapitalrendite und EBIT-Marge sind ein Urteil; bis dahin zählt ein Ersatzabzug
+  Regel: Ersatzabzug bis zum Urteil (6.4)
 
     Szenario: Keine Vorschläge, aber Ersatzabzüge
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
@@ -45,7 +45,7 @@ Funktionalität: Finanzwerte
       Dann beträgt der vorläufige Risikowert 10 %
       Und ist die Bewertung der Aktie vollständig
 
-  Regel: Der Rückflussdeckel eines Finanzwerts ist das Gewinnniveau
+  Regel: Rückflussdeckel eines Finanzwerts (6.4)
 
     Szenario: Deckel aus dem Gewinn
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren

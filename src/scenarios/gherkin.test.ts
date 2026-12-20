@@ -20,7 +20,7 @@ Funktionalität: Probe
     Angenommen etwas
     Dann gilt es
 
-  Regel: Erste Regel
+  Regel: Erste Regel (2.1, 7.4)
 
     Beispiel: Mit Tabelle
       Angenommen diese Zahlen:
@@ -35,6 +35,7 @@ Funktionalität: Probe
     expect(feature.description).toEqual(["Freitext darunter."]);
     expect(feature.scenarios.map((s) => s.name)).toEqual(["Ohne Regel"]);
     expect(feature.rules).toHaveLength(1);
+    expect(feature.rules[0]).toMatchObject({ name: "Erste Regel", sections: ["2.1", "7.4"] });
     const [scenario] = feature.rules[0]!.scenarios;
     expect(scenario!.steps.map((s) => s.keyword)).toEqual(["Angenommen", "Wenn", "Dann", "Aber"]);
     expect(scenario!.steps[0]!.table).toEqual([
@@ -107,6 +108,17 @@ describe.each(STRATEGIES.map((s) => [s.name, s] as const))("Szenarien der Strate
       const feature = parseFeature(text);
       expect(feature.sections.length).toBeGreaterThan(0);
       for (const section of feature.sections) expect(headings, `Abschnitt ${section}`).toContain(section);
+      // Regeln sind kurze Überschriften mit ihren Abschnitten; der Regeltext und seine Werte stehen im Dokument.
+      for (const rule of feature.rules) {
+        expect(rule.sections, `Regel „${rule.name}“ ohne Abschnitt in Klammern`).not.toEqual([]);
+        for (const section of rule.sections) expect(feature.sections, `Regel „${rule.name}“`).toContain(section);
+        expect(rule.name, `Regel „${rule.name}“ nennt einen Wert`).not.toMatch(/\d\s*%/);
+        expect(rule.name.length, `Regel „${rule.name}“ ist länger als eine Überschrift`).toBeLessThanOrEqual(60);
+      }
+      // Ohne Szenarien außerhalb von Regeln nennt die Funktionalität genau die Abschnitte ihrer Regeln.
+      if (feature.scenarios.length === 0) {
+        expect(new Set(feature.rules.flatMap((r) => r.sections))).toEqual(new Set(feature.sections));
+      }
       // Die Oberfläche zeigt dieselben Szenarien und Schritte, die vitest-cucumber ausführt.
       const executed = loadFeatureFromText(text, { language: "de" });
       expect(feature.name).toBe(executed.name);

@@ -18,7 +18,10 @@ export interface Scenario {
 }
 
 interface Rule {
+  /** Kurze Überschrift ohne den Regeltext; der steht im Dokument. */
   name: string;
+  /** Abschnitte des Dokuments, die die Regel belegt, aus der Klammer am Ende („Regel: Nach einer Kürzung (3.4)“). */
+  sections: string[];
   /** Freitext unter dem Namen der Regel, vor dem ersten Szenario. */
   description: string[];
   scenarios: Scenario[];
@@ -37,6 +40,7 @@ export interface Feature {
 
 const STEP = /^(Angenommen|Wenn|Dann|Und|Aber) (.+)$/;
 const SECTIONS = /^Abschnitte?: (.+)$/;
+const RULE_SECTIONS = /^(.*?)\s*\((\d{1,2}(?:\.\d{1,2})?(?:,\s*\d{1,2}(?:\.\d{1,2})?)*)\)$/;
 
 function header(line: string, keywords: readonly string[]): string | null {
   for (const keyword of keywords) {
@@ -71,7 +75,10 @@ export function parseFeature(text: string): Feature {
 
     const ruleName = header(line, ["Regel"]);
     if (ruleName !== null) {
-      rule = { name: ruleName, description: [], scenarios: [] };
+      const numbered = RULE_SECTIONS.exec(ruleName);
+      rule = numbered
+        ? { name: numbered[1]!, sections: numbered[2]!.split(/,\s*/), description: [], scenarios: [] }
+        : { name: ruleName, sections: [], description: [], scenarios: [] };
       current.rules.push(rule);
       scenario = null;
       step = null;

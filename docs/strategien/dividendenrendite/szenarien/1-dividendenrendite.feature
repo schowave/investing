@@ -4,7 +4,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
   Wie die Kennzahl entsteht, nach der die Strategie ihre Titel ordnet: regelmäßige Dividenden mit Ex-Tag in den letzten
   zwölf Monaten, geteilt durch den letzten Kurs.
 
-  Regel: Es zählen die Zahlungen der letzten zwölf Monate in der Kurswährung
+  Regel: Welche Zahlungen zählen (2.1)
 
     Szenario: Vier Quartalsdividenden geteilt durch den Kurs
       Angenommen der Stichtag ist der 15.12.2026
@@ -51,7 +51,7 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Wenn die Dividendenrendite berechnet wird
       Dann beträgt die Dividendenrendite 3 %
 
-  Regel: Ohne Kurs oder ohne Zahlung in der Kurswährung gibt es keine Dividendenrendite
+  Regel: Keine Rendite ohne Kurs oder Zahlung (2.1)
 
     Szenario: Nur Zahlungen in einer anderen Währung
       Angenommen der Stichtag ist der 15.12.2026

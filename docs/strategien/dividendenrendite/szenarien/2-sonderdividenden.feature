@@ -4,7 +4,7 @@ Funktionalität: Sonderdividenden und Obergrenze
   Eine einmalige Ausschüttung wiederholt sich nicht. Zählte sie mit, stünde der Titel ein Jahr lang an der Spitze, und das
   Portfolio kaufte eine Rendite, die es nie bekommt.
 
-  Regel: Was die Datenquelle als Sonderzahlung führt, zählt nicht
+  Regel: Gekennzeichnete Sonderzahlungen (2.3)
 
     Szenario: Eine als „Special“ gekennzeichnete Zahlung
       Angenommen der Stichtag ist der 15.12.2026
@@ -18,7 +18,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Dann zählen Dividenden von 2 USD
       Und die Dividendenrendite beträgt 4 %
 
-  Regel: Eine Zahlung über dem Dreifachen des Medians der drei Jahre davor zählt nicht
+  Regel: Ungewöhnlich hohe Zahlungen (2.3)
 
     Szenario: Eine einmalige hohe Zahlung neben den Quartalsdividenden
       Angenommen der Stichtag ist der 15.12.2026
@@ -50,7 +50,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Dann zählen Dividenden von 5 EUR
       Und die Dividendenrendite beträgt 5 %
 
-  Regel: Über 15 % gilt die Dividendenrendite als zweifelhaft
+  Regel: Zweifelhaft hohe Dividendenrendite (2.3)
 
     Szenario: Eine Rendite von 20 % deutet auf einen Sonderfall oder Datenfehler
       Angenommen der Stichtag ist der 15.12.2026
@@ -71,7 +71,7 @@ Funktionalität: Sonderdividenden und Obergrenze
       Wenn die Dividendenrendite berechnet wird
       Dann beträgt die Dividendenrendite 15 %
 
-  Regel: Die Aktienseite nennt jede Zahlung der zwölf Monate mit dem Grund, warum sie nicht zählt
+  Regel: Herleitung je Zahlung auf der Aktienseite (2.3)
 
     Szenario: Herleitung nennt jede Zahlung mit Grund
       Angenommen der Stichtag ist der 15.12.2026

@@ -4,7 +4,7 @@ Funktionalität: Kandidaten
   Welche Aktien der Watchlist überhaupt ins Zielportfolio kommen können. Die Rendite ist die vergleichbare innere Rendite im
   Basisfall; gerechnet wird mit dem fokussierten Profil.
 
-  Regel: Kandidat ist, wer vollständig bewertet ist, unter dem Ausschluss liegt und die Hürde erreicht
+  Regel: Wer Kandidat ist (7.1)
 
     Szenario: Die Hürde ist die Rendite der zehnjährigen Euro-Staatsanleihe
       Angenommen die zehnjährige Euro-Staatsanleihe rentiert 2,5 %

@@ -4,7 +4,7 @@ Funktionalität: Stufen der Zahlenfaktoren
   Wie die neun Risikofaktoren aus Zahlen ihren Vorschlag bekommen. Zwischen „ohne Abzug“ und „voller Abzug“ wird linear
   interpoliert, alle anderen Übergänge sind Sprünge.
 
-  Regel: Faktor 1 zählt Verlustjahre und Einbrüche, die das EBIT bestätigt
+  Regel: Faktor 1: Verlustjahre und Einbrüche (6.2)
 
     Szenario: Stetig steigender Gewinn
       Angenommen der Gewinn je Aktie der Geschäftsjahre ist:
@@ -54,7 +54,7 @@ Funktionalität: Stufen der Zahlenfaktoren
         | 100  | 110  | 120  | 125  | 140  | 150  | 160  | 170  | 180  | 190  |
       Dann ergibt die Gewinnentwicklung einen Abzug von 0 %
 
-  Regel: Faktor 2 misst die Schulden am operativen Cashflow und die Zinsdeckung, mit Nachlass für stetige Gewinne
+  Regel: Faktor 2: Schulden und Zinsdeckung (6.2)
 
     Szenario: Schulden, Zinsdeckung und Nachlass
       Dann gelten für die Finanzierung diese Abzüge:
@@ -71,7 +71,7 @@ Funktionalität: Stufen der Zahlenfaktoren
         | 450           | 100                 | 1000 | 0           | nein                             | stetig          | 10,5 %     |
         | 450           | 100                 | 1000 | 0           | nein                             | stetig steigend | 6 %        |
 
-  Regel: Größe und Existenzdauer werden zwischen zwei Stützpunkten interpoliert, die Größe im Logarithmus
+  Regel: Größe und Existenzdauer (6.2)
 
     Szenario: Größe nach Bilanzsumme
       Dann gelten für die Größe diese Abzüge:
@@ -90,7 +90,7 @@ Funktionalität: Stufen der Zahlenfaktoren
         | 11,5  | 15 %       |
         | 3     | 30 %       |
 
-  Regel: Land und Währung springen
+  Regel: Land und Währung (6.2)
 
     Szenario: Sitz des Unternehmens
       Dann gelten für das Land diese Abzüge:
@@ -112,7 +112,7 @@ Funktionalität: Stufen der Zahlenfaktoren
         | TRY             | 10 %       |
         | CNY             | 10 %       |
 
-  Regel: Kapitalrendite und EBIT-Marge: linear bis 10 %, ab 20 % Bonus
+  Regel: Kapitalrendite und EBIT-Marge (6.2)
 
     Szenario: Durchschnitt der letzten fünf Jahre
       Dann gelten für Kapitalrendite und EBIT-Marge diese Abzüge:
@@ -124,7 +124,7 @@ Funktionalität: Stufen der Zahlenfaktoren
         | 19 %         | ohne Abzug |
         | 20 %         | Bonus 5 %  |
 
-  Regel: Faktor 12 verlangt freien Cashflow in acht von zehn Jahren und eine Ausschüttung
+  Regel: Faktor 12: freier Cashflow und Ausschüttung (6.2)
 
     Szenario: Cashflow, Ausschüttung und Kürzung
       Dann gelten für Free Cashflow und Ausschüttung diese Abzüge:

@@ -945,6 +945,18 @@ table.plain td.num {
 .held-outside li small {
   opacity: 0.8;
 }
+.held-outside .add-all-inside {
+  display: none;
+}
+@media (max-width: 640px) {
+  .held-outside-head:has(details[open]) > .add-all {
+    display: none;
+  }
+  .held-outside details[open] .add-all-inside {
+    display: block;
+    margin-top: 4px;
+  }
+}
 .notice.error {
   background: var(--pill-negative-bg);
   color: var(--pill-negative-ink);

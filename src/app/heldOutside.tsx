@@ -26,6 +26,8 @@ export function HeldOutsideNotice({ db, strategyId, open }: { db: Database; stra
               : `${outside.length} Titel im Bestand stehen nicht auf dieser Watchlist`}
             ; für ihr Portfolio werden sie weiter gerechnet.
           </summary>
+          {/* Am Telefon steht „Alle aufnehmen“ aufgeklappt hier, damit es nicht unter der ganzen Liste landet. */}
+          <AddAll strategyId={strategyId} ids={outside.map(({ stock }) => stock.id)} className="add-all-inside" />
           <ul>
             {outside.map(({ stock, portfolios }) => (
               <li key={stock.id}>
@@ -39,18 +41,21 @@ export function HeldOutsideNotice({ db, strategyId, open }: { db: Database; stra
             ))}
           </ul>
         </details>
-        <form action={rewatchStocks}>
-          <input type="hidden" name="strategie" value={strategyId} />
-          {outside.map(({ stock }) => (
-            <input key={stock.id} type="hidden" name="ids" value={stock.id} />
-          ))}
-          <PendingButton
-            className="quiet"
-            label={outside.length === 1 ? "Aufnehmen" : "Alle aufnehmen"}
-            pendingLabel="Wird aufgenommen …"
-          />
-        </form>
+        <AddAll strategyId={strategyId} ids={outside.map(({ stock }) => stock.id)} className="add-all" />
       </div>
     </div>
+  );
+}
+
+/** „Alle aufnehmen“: nimmt alle genannten Titel auf die Watchlist der Strategie. */
+function AddAll({ strategyId, ids, className }: { strategyId: string; ids: string[]; className: string }) {
+  return (
+    <form action={rewatchStocks} className={className}>
+      <input type="hidden" name="strategie" value={strategyId} />
+      {ids.map((id) => (
+        <input key={id} type="hidden" name="ids" value={id} />
+      ))}
+      <PendingButton className="quiet" label={ids.length === 1 ? "Aufnehmen" : "Alle aufnehmen"} pendingLabel="Wird aufgenommen …" />
+    </form>
   );
 }

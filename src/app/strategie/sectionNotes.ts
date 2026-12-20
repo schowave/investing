@@ -1,7 +1,6 @@
 // Was das Dokument einer Strategie unter jedem Abschnitt verlinkt: die Szenarien, die sich auf ihn beziehen (Zeile
 // „Abschnitte:“ der Funktionalität), und die Einträge des Änderungsprotokolls, deren Zeile „Regel:“ ihn nennt.
 
-import { allScenarios } from "../../scenarios/gherkin.ts";
 import type { ScenarioFile } from "../documents.ts";
 import { renderMarkdown } from "../markdown.ts";
 
@@ -51,9 +50,24 @@ function noteFor(notes: Map<string, SectionNote>, id: string): SectionNote {
 export function sectionNotes(scenarios: readonly ScenarioFile[], changelog: string): Map<string, SectionNote> {
   const notes = new Map<string, SectionNote>();
   for (const { slug, feature } of scenarios) {
-    const names = allScenarios(feature).map((s) => s.name);
-    for (const section of feature.sections)
-      noteFor(notes, anchor(section)).examples.push({ slug, feature: feature.name, scenarios: names });
+    // Eine Regel mit Abschnitten belegt nur diese; Szenarien ohne solche Regel gelten für alle Abschnitte der Funktionalität.
+    const bySection = new Map<string, string[]>();
+    const add = (sections: readonly string[], names: string[]) => {
+      for (const section of sections) bySection.set(section, [...(bySection.get(section) ?? []), ...names]);
+    };
+    add(
+      feature.sections,
+      feature.scenarios.map((s) => s.name),
+    );
+    for (const rule of feature.rules) {
+      add(
+        rule.sections.length > 0 ? rule.sections : feature.sections,
+        rule.scenarios.map((s) => s.name),
+      );
+    }
+    for (const [section, names] of bySection) {
+      if (names.length > 0) noteFor(notes, anchor(section)).examples.push({ slug, feature: feature.name, scenarios: names });
+    }
   }
   // Überschriften zweiter Ordnung sind die Einträge; ihre Anker vergibt `renderMarkdown` wie auf der Seite „Änderungen“.
   const headings = renderMarkdown(changelog).headings.filter((h) => h.level === 2);

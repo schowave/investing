@@ -68,3 +68,23 @@ describe("HTML in Abschnitte teilen", () => {
     expect(parts.map((p) => p.html).join("")).toBe(html);
   });
 });
+
+describe("Beispiele je Regel", () => {
+  it("ordnet die Szenarien einer Regel nur ihren Abschnitten zu", () => {
+    const scenario = (name: string) => ({ name, description: [], steps: [] });
+    const feature = {
+      name: "Wachstum",
+      description: [],
+      sections: ["4.1", "4.2"],
+      scenarios: [],
+      rules: [
+        { name: "Wachsender Gewinn", sections: ["4.1"], description: [], scenarios: [scenario("A")] },
+        { name: "Schrumpfender Gewinn", sections: ["4.2"], description: [], scenarios: [scenario("B")] },
+        { name: "Ohne Abschnitt", sections: [], description: [], scenarios: [scenario("C")] },
+      ],
+    };
+    const notes = sectionNotes([{ slug: "wachstum", feature }], "");
+    expect(notes.get("abschnitt-4-1")?.examples[0]?.scenarios).toEqual(["A", "C"]);
+    expect(notes.get("abschnitt-4-2")?.examples[0]?.scenarios).toEqual(["B", "C"]);
+  });
+});

@@ -4,7 +4,7 @@ Funktionalität: Tausch, Halten und Verkaufen
   Umschichten kostet Gebühren, Spreads und Steuern, und kleine Renditeunterschiede liegen innerhalb der Unsicherheit. Gehaltene
   Titel erhalten deshalb in der Rangfolge einen Aufschlag in Höhe der Tauschschwelle, im fokussierten Profil 3 Prozentpunkte.
 
-  Regel: Ein neuer Titel verdrängt einen gehaltenen nur mit mehr als der Tauschschwelle Vorsprung
+  Regel: Tauschschwelle (7.4)
 
     Szenario: 2,5 Punkte Vorsprung reichen nicht
       Angenommen das Profil ist fokussiert
@@ -38,7 +38,7 @@ Funktionalität: Tausch, Halten und Verkaufen
       Dann wird H verkauft
       Und X wird um 10 % aufgestockt
 
-  Regel: Limits gelten beim Kauf; eine gewachsene Position wird nicht gekürzt
+  Regel: Gewachsene Positionen (7.4)
 
     Szenario: Eine Position ist durch Kursgewinne auf 20 % gewachsen
       Angenommen das Profil ist fokussiert
@@ -61,7 +61,7 @@ Funktionalität: Tausch, Halten und Verkaufen
       Wenn das Zielportfolio berechnet wird
       Dann wird H um 10 % aufgestockt
 
-  Regel: Wer kein Kandidat mehr ist, wird verkauft
+  Regel: Verkauf (7.4)
 
     Szenario: Der Risikowert eines gehaltenen Titels steigt auf 80 %
       Angenommen das Profil ist fokussiert

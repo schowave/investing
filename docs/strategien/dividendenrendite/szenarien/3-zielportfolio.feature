@@ -4,7 +4,7 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
   Welche Titel das Portfolio halten soll und mit welchem Gewicht. Jede Zeile ist ein Titel der Watchlist mit Kurs und den
   regelmäßigen Dividenden der letzten zwölf Monate.
 
-  Regel: Die zehn höchsten Dividendenrenditen kommen hinein, jede mit 10 %
+  Regel: Auswahl und Gewicht (2.2)
 
     Szenario: Aus zwölf Kandidaten werden die zehn besten gewählt
       Angenommen die Watchlist enthält:
@@ -49,7 +49,7 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | B     | 10 %    |
       Und es bleiben 80 % Bargeld
 
-  Regel: Ein zweifelhafter Titel wird kein Kandidat
+  Regel: Zweifelhafte Titel (2.2)
 
     Szenario: Eine Rendite über der Obergrenze bleibt draußen, auch wenn sie die höchste ist
       Angenommen die Watchlist enthält:
@@ -61,7 +61,7 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | Titel | Gewicht |
         | B     | 10 %    |
 
-  Regel: Wer aus den zehn fällt, wird verkauft; eine gewachsene Position wird nicht gekürzt
+  Regel: Verkauf und gewachsene Positionen (2.2)
 
     Szenario: Ein gehaltener Titel fällt auf Platz elf
       Angenommen die Watchlist enthält:

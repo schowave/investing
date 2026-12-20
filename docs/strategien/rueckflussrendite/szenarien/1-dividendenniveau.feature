@@ -4,7 +4,7 @@ Funktionalität: Dividendenniveau
   Welche Dividende je Aktie die Strategie als gesichert ansieht. Grundlage ist die regelmäßige Dividende jedes Geschäftsjahrs,
   ältestes zuerst.
 
-  Regel: Wurde die Dividende nie gekürzt, gilt die letzte
+  Regel: Ungekürzte Dividende (3.4)
 
     Szenario: Eine stetig steigende Dividende
       Angenommen die Dividenden je Aktie der Geschäftsjahre sind:
@@ -22,7 +22,7 @@ Funktionalität: Dividendenniveau
       Dann gilt die Dividende als nie gekürzt
       Und das Dividendenniveau beträgt 1,12
 
-  Regel: Nach einer Kürzung zählt höchstens die letzte Dividende, und nur so weit der Durchschnitt sie trägt
+  Regel: Nach einer Kürzung (3.4)
 
     Szenario: Halbierte Dividende, die sich langsam erholt
       Angenommen die Dividenden je Aktie der Geschäftsjahre sind:

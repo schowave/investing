@@ -4,7 +4,7 @@ Funktionalität: Risikowert und Risikoklassen
   Der Risikowert ist die Summe der Abzüge der 15 Risikofaktoren abzüglich ihrer Boni. Er bestimmt die Ausfallwahrscheinlichkeit,
   das Positionslimit und ob eine Aktie überhaupt in Frage kommt.
 
-  Regel: Abzüge und Boni werden addiert, der Risikowert ist mindestens 0
+  Regel: Risikowert aus Abzügen und Boni (6.1)
 
     Szenario: Drei gesetzte Faktoren
       Angenommen diese Risikofaktoren sind bewertet:
@@ -32,7 +32,7 @@ Funktionalität: Risikowert und Risikoklassen
       Wenn der Risikowert berechnet wird
       Dann wird die Bewertung abgelehnt
 
-  Regel: Die Einstufungen aus dem Buch (Kapitel 5.9) ergeben dieselbe Klasse
+  Regel: Einstufungen aus dem Buch (6.5)
 
     Szenario: Wal-Mart ist hervorragend
       Angenommen diese Risikofaktoren sind bewertet:
@@ -60,7 +60,7 @@ Funktionalität: Risikowert und Risikoklassen
       Dann beträgt der Risikowert 35 %
       Und die Risikoklasse ist durchschnittlich
 
-  Regel: Die Klasse folgt aus dem Risikowert; ab 75 % ist eine Aktie Spekulation
+  Regel: Risikoklassen und Ausschluss (6.5)
 
     Szenario: Grenzen der Klassen
       Dann gelten diese Risikoklassen:

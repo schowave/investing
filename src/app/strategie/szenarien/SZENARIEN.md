@@ -24,3 +24,6 @@ Ergänzt am 20.12.2026 (Wunsch des Nutzers): Szenario 3 geht auch umgekehrt. Unt
 aufklappbar die Szenarien, die ihn belegen, und die Einträge des Änderungsprotokolls, die ihn nennen (`sectionNotes`,
 `src/app/strategie/sectionNotes.ts`); ein Klick führt zum Szenario oder Eintrag. Abgrenzung: Das Dokument sagt, was gilt und
 warum, und trägt die Werte; die Szenarien zeigen Beispiele, die als Tests laufen; die Änderungen, wie es dazu kam.
+Die „Regel:“-Zeilen sind deshalb kurze Überschriften mit ihren Abschnitten in Klammern (`gherkin.test.ts` prüft: keine
+Werte, höchstens 60 Zeichen, Abschnitt der Funktionalität); „Beispiele“ unter einem Abschnitt zeigt nur die Szenarien
+seiner Regeln.

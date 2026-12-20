@@ -3,7 +3,7 @@ Funktionalität: Abschmelzen und steigende Ausschüttungsquote
   Abschnitte: 4.4, 4.5
   Wie sich Wachstum und Ausschüttungsquote über die fünfzehn Jahre der Rechnung entwickeln.
 
-  Regel: Das Wachstum schmilzt in 15 Jahren linear auf das Dauerwachstum von höchstens 3 % ab
+  Regel: Abschmelzen auf das Dauerwachstum (4.4)
 
     Szenario: Ein Wachstum an der Obergrenze
       Dann schmilzt ein Wachstum von 8,5 % so ab:
@@ -19,7 +19,7 @@ Funktionalität: Abschmelzen und steigende Ausschüttungsquote
         | 1    | 2 %      |
         | 15   | 2 %      |
 
-  Regel: Wer wächst und einbehält, schüttet später mehr aus, soweit das Einbehaltene Wachstum gebracht hat
+  Regel: Steigende Ausschüttungsquote (4.5)
 
     Szenario: Das Einbehaltene bringt 10 %, die Quote steigt voll auf das Ziel
       Heute 2 / 5 = 40 %. Ziel 1 − (3 % − 2 %) / 10 % = 90 %; Rendite des Einbehaltenen (8 % − 2 %) / 60 % = 10 %.

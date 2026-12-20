@@ -5,7 +5,7 @@ Funktionalität: Bewertung im Rückblick
   gibt keine Werte von Hand, fehlende Urteilsfaktoren zählen als 0. Grundlage ist das ruhige Unternehmen aus der
   Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %, Gewinnniveau 5,90).
 
-  Regel: Der Rückblick bewertet ohne Urteil
+  Regel: Rückblick ohne Urteil (8.1)
 
     Szenario: Das ruhige Unternehmen zum Stichtag
       Zum selben Kurs dieselbe innere Rendite wie in der Rangliste (Titel A dort, 5,3 %). Der Risikowert kommt nur aus den
@@ -16,7 +16,7 @@ Funktionalität: Bewertung im Rückblick
       Dann beträgt die Kennzahl im Rückblick etwa 5,3 %
       Und beträgt der Risikowert im Rückblick 0 %
 
-  Regel: Titel mit offensichtlich unplausiblen Zahlen kommen im Rückblick nicht vor
+  Regel: Unplausible Zahlen im Rückblick (8.1)
 
     Szenario: Der Rückfluss ist mehr als 30 % des Kurses
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren

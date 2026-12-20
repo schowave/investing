@@ -4,7 +4,7 @@ Funktionalität: Wachstum und Gewinnniveau
   Wie schnell der Gewinn je Aktie gewachsen ist und welchen Gewinn die Strategie als nachhaltig ansieht. Grundlage ist der
   Gewinn je Aktie jedes Geschäftsjahrs, ältestes zuerst; die Beispiele stammen aus dem Buch (Kapitel 5.2).
 
-  Regel: Das Wachstum vergleicht den Durchschnitt der ersten mit dem der letzten Hälfte der Reihe
+  Regel: Wachstum über die Reihe (3.2)
     Bei zehn Jahren: (Ø der letzten 5 / Ø der ersten 5) hoch 1/5, minus 1.
 
     Szenario: BASF, Gewinn je Aktie 2002 bis 2011
@@ -22,7 +22,7 @@ Funktionalität: Wachstum und Gewinnniveau
       Dann gibt es kein Wachstum
       Und es gibt kein Gewinnniveau
 
-  Regel: Sonst gilt der niedrigste Wert aus Hochrechnung, Kontrolle über fünf Jahre und höchstem Gewinn der letzten drei Jahre
+  Regel: Schwankender Gewinn (3.3)
     Hochrechnung: Ø der ganzen Reihe · (1 + Wachstum · 5); Kontrolle: Ø der letzten 5 Jahre · (1 + Wachstum · 2). Das Buch
     rundet das Wachstum vor der Hochrechnung auf 15,5 %; „etwa“ heißt hier auf 0,01 genau.
 
@@ -36,7 +36,7 @@ Funktionalität: Wachstum und Gewinnniveau
       Und ist der höchste Gewinn der letzten drei Jahre 6,74
       Und das Gewinnniveau beträgt etwa 5,38
 
-  Regel: Ist der Gewinn jedes Jahr gestiegen, gilt der letzte
+  Regel: Stetig steigender Gewinn (3.3)
 
     Szenario: Wal-Mart, ein stetig steigender Gewinn
       Die Hochrechnung ergäbe etwa 4,6; sie wird nicht gebraucht.

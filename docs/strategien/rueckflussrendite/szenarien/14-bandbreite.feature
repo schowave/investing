@@ -4,7 +4,7 @@ Funktionalität: Bandbreite der inneren Rendite
   Jede Aktie wird vorsichtig, im Basisfall und optimistisch gerechnet. Rang, Hürde und Zielportfolio verwenden den Basisfall;
   die Spanne zeigt, wie stark er an den Annahmen hängt.
 
-  Regel: Vorsichtig 10 % weniger Rückfluss und einen Prozentpunkt weniger Wachstum, optimistisch umgekehrt
+  Regel: Vorsichtiger und optimistischer Fall (5.2)
 
     Szenario: Eine Aktie mit 5 % Wachstum
       Angenommen eine Aktie hat ein Rückflussniveau von 4 je Aktie, ein Wachstum von 5 % und einen Risikowert von 20 %

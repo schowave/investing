@@ -6,7 +6,7 @@ Funktionalität: Bewertung aus dem Datenbestand
   Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %). „Bewertet am“ heißt: An diesem Tag wurden alle offenen Eingaben
   von Hand gesetzt, die Urteilsfaktoren mit 0 %, und die Vorschläge dieses Tages festgehalten.
 
-  Regel: Ein Betrag je Aktie von Hand folgt späteren Splits
+  Regel: Werte von Hand und Splits (3.8)
 
     Szenario: Rückflussniveau von Hand vor einem Split
       Der Wert von Hand 3,00 wurde vor dem Split gesetzt; nach dem Split im Verhältnis 2 zu 1 passt zum Kurs nur noch die Hälfte.
@@ -31,7 +31,7 @@ Funktionalität: Bewertung aus dem Datenbestand
       Und gelten die Zahlen nicht als zweifelhaft
       Und ist die Bewertung nicht zu prüfen
 
-  Regel: Verglichen wird mit dem Tagesstand vom Tag der Bewertung
+  Regel: Vergleich mit dem Tag der Bewertung (7.5)
 
     Szenario: Neue Abschlüsse verschieben das Rückflussniveau
       Bewertet wurde mit einer Dividende von 2,00 je Aktie. Der Abgleich bringt danach Abschlüsse, in denen sie in jedem Jahr
@@ -71,7 +71,7 @@ Funktionalität: Bewertung aus dem Datenbestand
       Dann ist die Bewertung zu prüfen
       Und meldet die Prüfung einen Kursrückgang um etwa 40 %
 
-  Regel: Eine Fremdwährung braucht eine Inflationsprognose
+  Regel: Inflationsprognose für Fremdwährungen (5.3)
 
     Szenario: Bericht in US-Dollar mit Prognose
       Die Prognose für den Euro ist 2 %, für den US-Dollar 3 %: Der Inflationsabstand von einem Punkt geht von der Rendite ab.
@@ -94,7 +94,7 @@ Funktionalität: Bewertung aus dem Datenbestand
       Dann beträgt der Inflationsabstand 0 %
       Und nennt ein Hinweis "Keine Inflationsprognose für USD"
 
-  Regel: Zahlen, die nicht zum Kurs passen, gelten als zweifelhaft, außer ein Mensch hat das Rückflussniveau gesetzt
+  Regel: Zahlen, die nicht zum Kurs passen (10.3)
 
     Szenario: Der Rückfluss ist mehr als 30 % des Kurses
       Rückflussniveau 2,00 bei einem Kurs von 6 sind 33 %, mehr als `plausibilitaet.rueckfluss` (10.3).
@@ -122,7 +122,7 @@ Funktionalität: Bewertung aus dem Datenbestand
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann gelten die Zahlen nicht als zweifelhaft
 
-  Regel: Aus der Dividendenhistorie zählen nur regelmäßige Dividenden
+  Regel: Nur regelmäßige Dividenden (3.4)
 
     Szenario: Eine Sonderdividende hebt das Dividendenniveau nicht
       Gezählt wird die regelmäßige Dividende je Geschäftsjahr (3.4). Mit der Sonderdividende von 5,00 wäre die letzte Dividende

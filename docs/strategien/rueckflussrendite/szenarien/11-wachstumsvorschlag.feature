@@ -5,7 +5,7 @@ Funktionalität: Wachstumsvorschlag
   je das niedrigere aus dem Wert je Aktie und dem des ganzen Unternehmens; die Grenze aus Einbehaltung ist
   Einbehaltungsquote mal Eigenkapitalrendite plus 2 % Preissteigerung.
 
-  Regel: Wächst der Gewinn, gilt das niedrigste aus Gewinnwachstum, Umsatzwachstum, 8,5 % und der Grenze aus Einbehaltung
+  Regel: Wachsender Gewinn (4.1)
 
     Szenario: Der Umsatz begrenzt
       Grenze aus Einbehaltung: (1 − 2 / 5) · 5 / 25 + 2 % = 14 %.
@@ -62,7 +62,7 @@ Funktionalität: Wachstumsvorschlag
       Und beträgt das Gewinnwachstum etwa 2,8 %
       Und beträgt der Vorschlag für das Wachstum etwa 2,8 %
 
-  Regel: Schrumpft der Gewinn, gilt das gemessene Wachstum, höchstens bis −5 %
+  Regel: Schrumpfender Gewinn (4.2)
 
     Szenario: Ein langsam schrumpfender Gewinn
       Angenommen das Gewinnwachstum ist -3 %
@@ -77,7 +77,7 @@ Funktionalität: Wachstumsvorschlag
       Wenn der Wachstumsvorschlag bestimmt wird
       Dann beträgt der Wachstumsvorschlag etwa -5 %
 
-  Regel: Ist das Gewinnwachstum nicht bestimmbar, kommt der Vorschlag aus dem Umsatz, zwischen −5 % und 3 %
+  Regel: Nicht bestimmbares Gewinnwachstum (4.3)
 
     Szenario: Verluste am Anfang der Reihe, der Umsatz wächst
       Angenommen das Gewinnwachstum ist nicht bestimmbar

@@ -5,7 +5,7 @@ Funktionalität: Rangliste der Dividendenrenditen
   gäbe. Jede Zeile ist ein Titel der Watchlist mit Kurs und den regelmäßigen Dividenden der letzten zwölf Monate; „–“ heißt,
   dass seine Dividenden nie geladen wurden.
 
-  Regel: Die höchste Rendite steht oben, zweifelhafte und unbekannte am Ende
+  Regel: Reihenfolge der Rangliste (2.2, 2.3)
 
     Szenario: Sechs Titel in der Rangliste
       A und E haben dieselbe Rendite und stehen nach dem Namen. C läge mit 30 % über der Obergrenze von 15 %: zweifelhaft, ohne
@@ -29,7 +29,7 @@ Funktionalität: Rangliste der Dividendenrenditen
         | C     | –       | ja          | 0 %         |
         | D     | –       | nein        | 0 %         |
 
-  Regel: Das Zielgewicht ist das eines leeren Portfolios
+  Regel: Zielgewicht in der Rangliste (2.2)
 
     Szenario: Der elfte Titel bekommt kein Gewicht
       Angenommen die Watchlist enthält:
@@ -60,7 +60,7 @@ Funktionalität: Rangliste der Dividendenrenditen
         | J     | 3 %     | nein        | 10 %        |
         | K     | 2 %     | nein        | 0 %         |
 
-  Regel: Die Aktienseite sagt in einem Satz, warum ein Titel eine Rendite hat oder keine
+  Regel: Befund auf der Aktienseite (2.3)
 
     Szenario: Befund der Aktienseite je Fall
       G zahlt in Dollar, notiert aber in Euro; von H ist kein Kurs bekannt.

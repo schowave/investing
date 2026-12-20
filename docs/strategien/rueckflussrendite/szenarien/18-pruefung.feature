@@ -5,7 +5,7 @@ Funktionalität: Prüfung der Bewertungen
   Bewertung mit denen von heute; die Schwellen sind die Bandbreite (5.2): 10 % beim Rückfluss- und Gewinnniveau, ein
   Prozentpunkt beim Wachstum, dazu 5 Punkte beim Risiko aus Zahlen.
 
-  Regel: Nach zwölf Monaten ist eine Bewertung zu prüfen
+  Regel: Alter der Bewertung (7.5)
 
     Szenario: Eine Bewertung von vor dreizehn Monaten
       Angenommen eine Bewertung vom 01.11.2025, heute ist der 01.12.2026
@@ -18,7 +18,7 @@ Funktionalität: Prüfung der Bewertungen
       Wenn die Prüfung läuft
       Dann ist die Bewertung nicht zu prüfen
 
-  Regel: Was sich über die Bandbreite hinaus verschiebt, löst die Prüfung aus
+  Regel: Verschiebung über die Bandbreite (7.5)
 
     Szenario: Verschiebungen innerhalb der Bandbreite
       Angenommen eine Bewertung vom 01.06.2026, heute ist der 01.12.2026
@@ -48,7 +48,7 @@ Funktionalität: Prüfung der Bewertungen
         | Wachstum 5,0 % → 6,5 %            |
         | Risiko aus Zahlen 10 % → 20 %     |
 
-  Regel: Ein Kursrückgang um mehr als 25 % löst die Prüfung aus
+  Regel: Kursrückgang (7.5)
 
     Szenario: Der Kurs fällt um 30 %
       Angenommen eine Bewertung vom 01.06.2026, heute ist der 01.12.2026
@@ -63,7 +63,7 @@ Funktionalität: Prüfung der Bewertungen
       Wenn die Prüfung läuft
       Dann ist die Bewertung nicht zu prüfen
 
-  Regel: Eine Gewinnschätzung, die sich um mehr als 20 % verschiebt, löst die Prüfung aus
+  Regel: Verschobene Gewinnschätzung (7.5)
 
     Szenario: Die Schätzung fällt seit der Bewertung um ein Viertel
       Die Bewertung ist 61 Tage alt; verglichen wird mit dem Stand vor 60 Tagen. Die Schätzung für das nächste Jahr stützen

@@ -4,7 +4,7 @@ Funktionalität: Zielportfolio
   Wie die Kandidaten ins Zielportfolio kommen: nach Rendite geordnet, jeder bis zu seinem Positionslimit, bis das Portfolio voll
   ist. Positionslimit = Basislimit · (1 − Risikowert); das fokussierte Profil hat ein Basislimit von 15 %, das globale von 6,5 %.
 
-  Regel: Das Risiko begrenzt die Größe einer Position
+  Regel: Positionslimit (7.2)
 
     Szenario: Drei Kandidaten im fokussierten Profil
       Angenommen das Profil ist fokussiert
@@ -21,7 +21,7 @@ Funktionalität: Zielportfolio
         | C     | 6 %     |
       Und es bleiben 67 % Bargeld
 
-  Regel: Die höchste Rendite zuerst, bis das Portfolio voll ist
+  Regel: Reihenfolge der Auswahl (7.2)
 
     Szenario: Acht Kandidaten, aber nur Platz für knapp sieben
       Angenommen das Profil ist fokussiert
@@ -47,7 +47,7 @@ Funktionalität: Zielportfolio
         | G     | 10 %    |
       Und es bleiben 0 % Bargeld
 
-  Regel: Ein neuer Titel unter der Mindestposition wird übersprungen
+  Regel: Mindestposition (7.2, 7.3)
     Positionslimit = Basislimit · (1 − Risikowert); im globalen Profil (6,5 %, Mindestposition 2 %) liegt die Grenze bei
     1 − 2 / 6,5, also etwa 69 %.
 
@@ -75,7 +75,7 @@ Funktionalität: Zielportfolio
         | A     | 6,5 %   |
       Und ist B nicht im Zielportfolio
 
-  Regel: Im globalen Profil höchstens zwei neue Titel je Branche und Region und höchstens 20 % je Branche
+  Regel: Grenzen je Branche und Region (7.2, 7.3)
 
     Szenario: Der dritte Versorger aus Europa bleibt draußen
       Angenommen das Profil ist global

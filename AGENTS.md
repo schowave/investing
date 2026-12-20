@@ -67,7 +67,8 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
   `.feature` der Strategie, außer mit `Strategie: ohne Wirkung`. Eine neue Strategie bringt ihre Szenarien mit
   (`src/scenarios/gherkin.test.ts`). Regeln ohne Szenario stehen dort in `KNOWN_GAPS`; die Liste schrumpft nur. `mise run szenarien:abdeckung` zeigt je Strategie die Regeln ohne
   Szenario und den Code, der allein durch die Szenarien läuft; dessen Schwellen in `vitest.scenarios.config.ts` sind eine
-  Sperrklinke wie `KNOWN_GAPS` (Teil von `check`): mit neuen Szenarien anheben. Schritte rufen
+  Sperrklinke wie `KNOWN_GAPS` (Teil von `check`): mit neuen Szenarien anheben. „Regel:“ ist eine kurze Überschrift ohne Werte mit ihren Abschnitten in
+  Klammern (`Regel: Nach einer Kürzung (3.4)`); den Regeltext hat nur das Dokument. Schritte rufen
   die Funktionen der Anwendung, nicht das HTML; Beispiele als Tabelle im Schritt statt Szenariogrundriss. Leser geben auf der Seite Rückmeldungen (Tabelle `scenario_feedback`); eingearbeitet und
   beantwortet werden sie mit dem Skill `szenario-rueckmeldungen`.
 - Neue Logik bekommt Tests; `mise run check` bricht, wenn die Abdeckung unter die Schwellen in `vitest.config.ts` fällt.

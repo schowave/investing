@@ -5,7 +5,7 @@ Funktionalität: Eingaben von Hand
   ruhige Unternehmen aus der Datengrundlage: Vorschlag für das Rückflussniveau 2,00, für das Wachstum etwa 1,9 %,
   Gewinnniveau 5,90.
 
-  Regel: Der Wert von Hand geht dem Vorschlag vor
+  Regel: Vorrang des Werts von Hand (3.8, 6.1)
 
     Szenario: Ein Wachstum von Hand
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
@@ -28,7 +28,7 @@ Funktionalität: Eingaben von Hand
       Dann schlägt Faktor 1 10 % Bonus vor
       Und gilt für Faktor 1 5 %
 
-  Regel: Einem Rückflussniveau von Hand folgt das Wachstum nicht, wohl aber die Ausschüttungsquote
+  Regel: Rückflussniveau von Hand (3.8)
 
     Szenario: Rückflussniveau von Hand
       Die Ausschüttungsquote ist der Wert von Hand geteilt durch das Gewinnniveau: 3,00 / 5,90.
@@ -56,7 +56,7 @@ Funktionalität: Eingaben von Hand
       Und die Bewertung gerechnet wird
       Dann beträgt die Ausschüttungsquote heute etwa 50,8 %
 
-  Regel: Ein leeres Feld übernimmt den Vorschlag, ein gefülltes gilt als Wert von Hand
+  Regel: Leere und gefüllte Felder (3.8, 6.1)
 
     Szenario: Nur ein Faktor ist eingetragen
       So rechnen Speichern und die Vorschau beim Tippen auf der Aktienseite.
@@ -70,7 +70,7 @@ Funktionalität: Eingaben von Hand
       Dann folgt das Wachstum dem Vorschlag
       Und gilt für Faktor 2 12,5 %
 
-  Regel: Eingaben von Hand bleiben in ihren Grenzen
+  Regel: Grenzen der Eingaben von Hand (10.3)
 
     Szenario: Das Wachstum darf höchstens 30 % betragen
       Die Grenzen `handwert.wachstum_min` und `handwert.wachstum_max` sind ein Eingabeschutz (10.3), keine Regel der Rechnung.

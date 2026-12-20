@@ -6,7 +6,7 @@ Funktionalität: Datengrundlage
   2,00 je Aktie, keine Rückkäufe, freier Cashflow 4,00 je Aktie, Eigenkapital 25,00 je Aktie, Umsatz jedes Jahr 3 % mehr.
   Ein Szenario ändert nur, was in seiner Tabelle steht.
 
-  Regel: Gerechnet wird aus den letzten zehn Geschäftsjahren, zur Not aus mindestens fünf
+  Regel: Länge der Reihe (3.1)
 
     Szenario: Zehn Jahre tragen alle Vorschläge
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
@@ -28,7 +28,7 @@ Funktionalität: Datengrundlage
       Wenn die Vorschläge bestimmt werden
       Dann gibt es keinen Vorschlag für Rückflussniveau und Wachstum
 
-  Regel: Fehlt der Gewinn eines Jahres, gibt es keinen Vorschlag; fehlende Ausschüttungen zählen als 0
+  Regel: Fehlende Werte (3.1)
 
     Szenario: Ein Jahr ohne Gewinn je Aktie
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren

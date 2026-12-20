@@ -5,7 +5,7 @@ Funktionalität: Portfolio aus dem Datenbestand
   die Strategie des Portfolios. Grundlage sind ruhige Unternehmen aus der Datengrundlage zum Kurs 40 (innere Rendite etwa 6,3 %,
   über der Hürde), alle Urteilsfaktoren mit 0 % bewertet, wo „bewertet am“ ein Datum nennt.
 
-  Regel: Eine unvollständige Bewertung ist für sich kein Verkaufsgrund
+  Regel: Unvollständige Bewertung gehaltener Titel (7.1, 7.4)
 
     Szenario: Ein gehaltener Titel ohne Urteil wird erst bewertet
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
@@ -18,7 +18,7 @@ Funktionalität: Portfolio aus dem Datenbestand
       Dann schlägt das Portfolio für B "bewerten" vor
       Und schlägt das Portfolio für A "kaufen" vor
 
-  Regel: Ein Portfolio rechnet nach seinem Profil
+  Regel: Profil des Portfolios (7.3)
 
     Szenario: Ein Profil, das die Strategie nicht kennt, wird ihr erstes
       Ein Portfolio aus einer früheren Version kann ein Profil nennen, das es nicht mehr gibt; es rechnet dann nach dem ersten

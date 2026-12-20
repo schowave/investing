@@ -4,7 +4,7 @@ Funktionalität: Stufen der Urteilsfaktoren
   Für die sechs Urteilsfaktoren gibt es feste Stufen, vom besten zum schlechtesten Fall. Jev schätzt für jede Stufe eine
   Wahrscheinlichkeit; sein Vorschlag ist der danach gewichtete Abzug, auf einen halben Prozentpunkt gerundet.
 
-  Regel: Jeder Urteilsfaktor hat feste Stufen
+  Regel: Feste Stufen (6.3)
 
     Szenario: Die Stufen der sechs Faktoren
       Dann hat der Urteilsfaktor "Branche" diese Stufen:
@@ -46,7 +46,7 @@ Funktionalität: Stufen der Urteilsfaktoren
         | 3     | 20 %       |
         | 4     | 30 %       |
 
-  Regel: Liegen die Belege zwischen zwei Stufen, liegt auch der Wert dazwischen
+  Regel: Werte zwischen zwei Stufen (6.3)
 
     Szenario: Zwischen gewöhnlicher und wechselhafter Branche
       Angenommen Jev hält für den Faktor "Branche" diese Stufen für wahrscheinlich:

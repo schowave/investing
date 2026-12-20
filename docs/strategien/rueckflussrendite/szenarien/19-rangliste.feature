@@ -6,7 +6,7 @@ Funktionalität: Rangliste
   Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %), nur der Kurs unterscheidet sich. „Bewertet am“ heißt: An diesem
   Tag wurden alle offenen Eingaben von Hand gesetzt, die Urteilsfaktoren mit 0 %. Die Hürde ist die des fokussierten Profils.
 
-  Regel: Die höchste Rendite steht oben, zweifelhafte Zahlen hinter allen belastbaren
+  Regel: Reihenfolge der Rangliste (7.1)
 
     Szenario: Fünf Titel in der Rangliste
       Titel D notiert zu 5: Der Rückfluss von 2,00 wäre 40 % des Kurses, die Zahlen passen nicht zum Kurs. Seine Rendite ist die
@@ -49,7 +49,7 @@ Funktionalität: Rangliste
         | B     |
         | A     |
 
-  Regel: Als Nächstes zu bewerten ist der beste Titel, der vorläufig über der Hürde liegt
+  Regel: Was als Nächstes zu bewerten ist (7.1)
 
     Szenario: Ein vorläufig aussichtsreicher Titel geht vor
       C und F sind noch nicht bewertet. C liegt vorläufig über der Hürde, F darunter; beide zählen als offen.
@@ -74,7 +74,7 @@ Funktionalität: Rangliste
       Dann ist als Nächstes F zu bewerten
       Und zählt die Navigation 1 offene Bewertungen
 
-  Regel: Eine zu prüfende Bewertung bleibt Kandidat und zählt als offen
+  Regel: Zu prüfende Bewertungen (7.1)
 
     Szenario: Eine Bewertung von vor achtzehn Monaten
       Angenommen die zehnjährige Euro-Staatsanleihe rentiert 2,5 %
