@@ -20,7 +20,14 @@ export function fieldValue(value: number | undefined, asPercent: boolean): strin
 }
 
 /** Bezeichnung der Herkunft einer Bewertung (Datenvorrat, Aktienseite). */
-export const SOURCE_LABEL = { opus: "Opus", haiku: "Haiku", jev: "Jev", hand: "von Hand", vorschlag: "Jev-Vorschlag" } as const;
+export const SOURCE_LABEL = {
+  opus: "Opus",
+  haiku: "Haiku",
+  gemini: "Gemini",
+  jev: "Jev",
+  hand: "von Hand",
+  vorschlag: "Vorschlag",
+} as const;
 
 export function isoDate(date: string | null): string {
   if (!date) return MISSING;

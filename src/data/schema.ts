@@ -332,21 +332,31 @@ export const rawDocuments = sqliteTable(
   (t) => [primaryKey({ columns: [t.stockId, t.kind] }), index("raw_documents_kind").on(t.kind)],
 );
 
-/** Jüngste Vorschläge von Jev für die Urteilsfaktoren einer Aktie, mit Recherche und Quellen. */
+/** Jüngste Vorschläge des Einstufers (Gemini oder Jev) für die Urteilsfaktoren einer Aktie, mit Recherche und Quellen. */
 export const judgements = sqliteTable("judgements", {
   stockId: text("stock_id")
     .primaryKey()
     .references(() => stocks.id),
   createdAt: text("created_at").notNull(),
-  jevModel: text("jev_model").notNull(),
+  /** Modell des Einstufers; die Spalte heißt noch nach Jev, dem ersten Einstufer. */
+  judgeModel: text("jev_model").notNull(),
   researchModel: text("research_model"),
   research: text("research"),
   /** Tag der Recherche (YYYY-MM-DD); älter als `createdAt`, wenn eine gespeicherte Recherche wiederverwendet wurde. */
   researchedAt: text("researched_at"),
   sources: text("sources", { mode: "json" }).notNull().$type<{ url: string; title: string; pageAge: string | null; kind?: "sec" }[]>(),
-  proposals: text("proposals", { mode: "json" })
-    .notNull()
-    .$type<Record<string, { value: number; confidence: number; probabilities: Record<string, number> }>>(),
+  proposals: text("proposals", { mode: "json" }).notNull().$type<
+    Record<
+      string,
+      {
+        value: number;
+        confidence: number;
+        probabilities: Record<string, number>;
+        reason?: string;
+        evidence?: { fact: string; date: string | null; source: string | null }[];
+      }
+    >
+  >(),
   /** Fassung der Stufen (`LEVELS_VERSION`), nach der eingestuft wurde; Vorschläge einer älteren Fassung gelten nicht mehr. */
   levelsVersion: integer("levels_version").notNull().default(1),
 });

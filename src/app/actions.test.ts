@@ -252,7 +252,7 @@ describe("Server Actions", () => {
   it("vermerkt einen unverändert übernommenen Jev-Vorschlag in der Notiz", async () => {
     db.saveJudgement("IMB.LSE", {
       createdAt: "2026-11-18T10:00:00.000Z",
-      jevModel: "jev-test",
+      judgeModel: "jev-test",
       researchModel: null,
       research: null,
       researchedAt: null,
@@ -273,7 +273,7 @@ describe("Server Actions", () => {
   it("vermerkt nichts, wenn die Einstufung nach älteren Stufen entstand", async () => {
     db.saveJudgement("IMB.LSE", {
       createdAt: "2026-11-18T10:00:00.000Z",
-      jevModel: "jev-test",
+      judgeModel: "jev-test",
       researchModel: null,
       research: null,
       researchedAt: null,

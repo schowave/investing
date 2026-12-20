@@ -34,7 +34,7 @@ function AssessmentTag({ value }: { value: { source: keyof typeof SOURCE_LABEL; 
   const label = SOURCE_LABEL[value.source];
   if (value.source === "vorschlag")
     return (
-      <span className="meta" title="Jev hat eingestuft, übernommen ist nichts">
+      <span className="meta" title="Eingestuft, übernommen ist nichts">
         {label}
       </span>
     );

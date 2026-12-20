@@ -33,9 +33,9 @@ Geschäftsbericht: `docs/webinar.md`, `docs/Interview.md` und `docs/podcast.md` 
 
 Dossier `<ID>.json` im genannten Verzeichnis (von `pnpm run bewertung:dossier`): stock (Stammdaten, Berichts- und Kurswährung, isFinancial), price, valuation
 (geltende Eingaben `inputs`, welche von Hand `manual`, Rendite `returns`), proposals (Vorschläge aus den Zahlen mit
-`details`/`notes`: Dividendenniveau, Netto-Rückkäufe, Deckel, Gewinnniveau), manualInputs, jev (Vorschläge des Modells Jev je
-Urteilsfaktor, falls vorhanden), research (Recherche im Netz mit Modell und Tag, falls vorhanden; meist Claude), fundamentals (letzte Geschäftsjahre),
-dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Jev noch Recherche.
+`details`/`notes`: Dividendenniveau, Netto-Rückkäufe, Deckel, Gewinnniveau), manualInputs, judge (Vorschläge des Einstufers je
+Urteilsfaktor, falls vorhanden: Modell, Abzug, Sicherheit; bei Gemini mit Begründung `reason` und Belegen `evidence`), research (Recherche im Netz mit Modell und Tag, falls vorhanden; meist Claude), fundamentals (letzte Geschäftsjahre),
+dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Vorschläge noch Recherche.
 
 ## Werte
 
@@ -54,7 +54,7 @@ dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Jev
    Datenfehler) und begründe Abweichungen.
 3. Bis zu 3 Websuchen je Titel für aktuelle Fakten (Dividendenpolitik, Rückkäufe, Lage); Quellen nennen. Melde Datenfehler,
    die du findest (falsche Aktienzahl, nicht bereinigter Split, Dividende in falscher Einheit).
-4. Wo Jev-Vorschläge oder eine Recherche vorliegen: kurz vergleichen.
+4. Wo Vorschläge des Einstufers oder eine Recherche vorliegen: kurz vergleichen; bei Gemini die Begründung je Faktor prüfen.
 
 ## Ergebnis
 
@@ -69,7 +69,7 @@ melden); sonst wird die Datei abgewiesen. Faktoren als `sector`, `moat` usw. (`r
   "judgement": { "<faktor>": { "value": 0.05, "reason": "<1-2 Sätze, deutsch>" } },
   "payoutLevel": { "value": 1.23, "proposal": 1.1, "reason": "..." },
   "growth": null,
-  "vsJev": {},
+  "vsJudge": {},
   "vsResearch": "keine Recherche",
   "dataIssues": ["..."],
   "sources": ["url"],

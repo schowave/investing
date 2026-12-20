@@ -2172,3 +2172,10 @@ table.derivation tr.excluded td:not(:last-child) {
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--muted) 60%, transparent);
 }
+
+/* Begründung des Einstufers unter der Anforderung eines Urteilsfaktors (Szenario C1, Vorstufe zum Umbau). */
+.hint.proposal-reason {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+}

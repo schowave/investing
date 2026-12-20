@@ -1,13 +1,15 @@
 // Holt Vorschläge für die Urteilsfaktoren: erst die Lage am Markt und die Mitteilungen an die SEC (bei US-Werten), dann die
-// Recherche im Netz (falls möglich), die beides kennt, dann Einstufung durch Jev.
+// Recherche im Netz (falls möglich), die beides kennt, dann die Einstufung. Einstufer ist Gemini, wenn GEMINI_API_KEY gesetzt ist
+// (mit Begründung und Belegen je Faktor), sonst Jev; `JUDGE_LLM=jev` oder `gemini` legt ihn fest (Spezifikation 3).
 
 import type { Database, Stock, StoredJudgement } from "../../../data/db.ts";
 import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
-import { buildEvidence } from "./evidence.ts";
-import { FACTOR_QUESTIONS, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
+import { buildEvidence, type Evidence } from "./evidence.ts";
+import { FACTOR_QUESTIONS, type FactorProposal, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
+import { askGeminiJudge } from "./geminiJudge.ts";
 import type { ScoreQuestion } from "./jev.ts";
 import { askJev } from "./jev.ts";
 import type { Research, ResearchSubject } from "./research.ts";
@@ -73,6 +75,45 @@ export function researchSubject(stock: Stock, context: Context, asOf: string): R
   };
 }
 
+type Judge = "gemini" | "jev";
+
+/** Wer einstuft: `JUDGE_LLM`, sonst Gemini, wenn sein Schlüssel gesetzt ist, sonst Jev. */
+export function chosenJudge(): Judge {
+  const chosen = process.env.JUDGE_LLM?.toLowerCase();
+  if (chosen === "gemini" || chosen === "jev") return chosen;
+  return process.env.GEMINI_API_KEY ? "gemini" : "jev";
+}
+
+/** Name des heute gewählten Einstufers für die Oberfläche. */
+export const chosenJudgeName = () => (chosenJudge() === "gemini" ? "Gemini" : "Jev");
+
+/** Ob der gewählte Einstufer seinen Schlüssel hat. */
+export function judgeAvailable(): boolean {
+  return chosenJudge() === "gemini" ? Boolean(process.env.GEMINI_API_KEY) : Boolean(process.env.TYPESAFE_API_KEY);
+}
+
+/** Schlüssel des gewählten Einstufers, für den Hinweis, wenn er fehlt. */
+export const judgeKeyName = () => (chosenJudge() === "gemini" ? "GEMINI_API_KEY" : "TYPESAFE_API_KEY");
+
+/** Fragt den gewählten Einstufer und macht aus seinen Antworten die Vorschläge je Faktor. */
+async function askJudge(evidence: Evidence): Promise<{ model: string; proposals: Record<string, FactorProposal> }> {
+  const proposals: Record<string, FactorProposal> = {};
+  if (chosenJudge() === "gemini") {
+    const result = await askGeminiJudge(evidence, QUESTIONS);
+    for (const factor of JUDGED_FACTORS) {
+      const { probabilities, confidence, reason, evidence: citations } = result.answers[factor]!;
+      proposals[factor] = { ...proposalFromScore(factor, probabilities, confidence), reason, evidence: citations };
+    }
+    return { model: result.model, proposals };
+  }
+  const result = await askJev(evidence, QUESTIONS);
+  for (const factor of JUDGED_FACTORS) {
+    const answer = result.answers[factor]!;
+    proposals[factor] = proposalFromScore(factor, answer.probabilities, answer.confidence);
+  }
+  return { model: result.model, proposals };
+}
+
 /** So viele Tage alt darf eine gespeicherte Recherche sein, um sie für ein neues Urteil wiederzuverwenden. */
 export const RESEARCH_MAX_AGE_DAYS = 30;
 
@@ -93,7 +134,7 @@ function recentResearch(previous: StoredJudgement | null, asOf: string): { resea
 }
 
 /**
- * Stuft die Urteilsfaktoren einer Aktie ein und speichert die Vorschläge.
+ * Stuft die Urteilsfaktoren einer Aktie ein (Gemini oder Jev, `chosenJudge`) und speichert die Vorschläge.
  * Eine Recherche, die höchstens `RESEARCH_MAX_AGE_DAYS` alt ist, wird wiederverwendet; das spart Suchen und Tokens.
  * @param options.research `false`: nur mit den gespeicherten Daten, ohne Suche im Netz.
  * @param options.freshResearch `true`: auch eine junge Recherche nicht wiederverwenden.
@@ -126,16 +167,10 @@ export async function judgeStock(
     secFilings: filings,
     asOf,
   });
-  const result = await askJev(evidence, QUESTIONS);
-
-  const proposals: StoredJudgement["proposals"] = {};
-  for (const factor of JUDGED_FACTORS) {
-    const answer = result.answers[factor]!;
-    proposals[factor] = proposalFromScore(factor, answer.probabilities, answer.confidence);
-  }
+  const { model, proposals } = await askJudge(evidence);
   const judgement: StoredJudgement = {
     createdAt: new Date().toISOString(),
-    jevModel: result.model,
+    judgeModel: model,
     researchModel: research?.model ?? null,
     research: research?.text ?? null,
     researchedAt,

@@ -1,4 +1,4 @@
-// Holt Jev-Vorschläge für die Urteilsfaktoren.
+// Holt Vorschläge des Einstufers (Gemini, sonst Jev; Spezifikation 3) für die Urteilsfaktoren.
 // Aufruf: ppnpm run judge IMXI.US IMB.LSE          diese Titel
 //         ppnpm run judge --offen                  alle Titel der Watchlist ohne Vorschläge nach den heutigen Stufen
 //         ppnpm run judge IMXI.US --ohne-recherche  nur aus den gespeicherten Daten, ohne Suche im Netz
@@ -7,7 +7,7 @@
 
 import { Database } from "../src/data/db.ts";
 import { LEVELS_VERSION } from "../src/strategies/rueckflussrendite/judgement/factors.ts";
-import { judgeStock } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
+import { chosenJudgeName, judgeAvailable, judgeKeyName, judgeStock } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
 const args = process.argv.slice(2);
@@ -26,8 +26,12 @@ if (ids.length === 0) {
   console.error("Aufruf: ppnpm run judge <Aktie> [weitere] | --offen [--ohne-recherche]");
   process.exit(1);
 }
+if (!judgeAvailable()) {
+  console.error(`${judgeKeyName()} fehlt; ohne ihn kann ${chosenJudgeName()} nicht einstufen.`);
+  process.exit(1);
+}
 if (research && !researchAvailable()) {
-  // Ohne Recherche sieht Jev keine Nachrichten; das soll eine bewusste Wahl sein, kein stiller Rückfall.
+  // Ohne Recherche sieht der Einstufer keine Nachrichten; das soll eine bewusste Wahl sein, kein stiller Rückfall.
   console.error(`${researchKeyName()} fehlt. Schlüssel setzen (im LXC: mise run deploy:env) oder --ohne-recherche angeben.`);
   process.exit(1);
 }

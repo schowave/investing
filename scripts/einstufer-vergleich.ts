@@ -111,7 +111,7 @@ for (const id of ids) {
       stockId: id,
       factor,
       // Ein übernommener Jev-Vorschlag ist kein unabhängiger Maßstab.
-      saved: manual.get(`risk.${factor}`)?.note.startsWith("Jev") ? null : (manual.get(`risk.${factor}`)?.value ?? null),
+      saved: /^(Jev|Gemini)/.test(manual.get(`risk.${factor}`)?.note ?? "") ? null : (manual.get(`risk.${factor}`)?.value ?? null),
       savedNote: manual.get(`risk.${factor}`)?.note ?? null,
       jev: stored?.levelsVersion === LEVELS_VERSION ? (stored.proposals[factor]?.value ?? null) : null,
       jevNew: jevAnswer ? proposalFromScore(factor, jevAnswer.probabilities, jevAnswer.confidence).value : null,
@@ -141,7 +141,7 @@ const compared = (pick: (r: Row) => number | null) => {
 };
 const firstGemini = (r: Row) => r.gemini[0] ?? null;
 console.log("\nAbweichung vom gespeicherten Urteil:");
-console.log(`  Jev (gespeichert): ${compared((r) => r.jev)}`);
+console.log(`  Vorschlag (gespeichert): ${compared((r) => r.jev)}`);
 if (askJevAgain) console.log(`  Jev (neu):         ${compared((r) => r.jevNew)}`);
 console.log(`  Gemini:            ${compared(firstGemini)}`);
 for (const factor of JUDGED_FACTORS) {

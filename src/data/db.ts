@@ -122,19 +122,25 @@ export interface WikifolioState {
 export type PortfolioSelection = "watchlist" | "bestand";
 
 /** Herkunft der Werte von Hand eines Titels im Datenvorrat (`assessmentSources`). */
-export type AssessmentSource = "opus" | "hand" | "haiku" | "jev" | "vorschlag";
+export type AssessmentSource = "opus" | "hand" | "haiku" | "gemini" | "jev" | "vorschlag";
 
 /**
- * Anfang der Notizen, die Modelle und Jev an Werte von Hand schreiben; daran erkennt die Anwendung ihre Herkunft. Opus wird nur am
+ * Anfang der Notizen, die Modelle und Einstufer (Gemini, Jev) an Werte von Hand schreiben; daran erkennt die Anwendung ihre Herkunft. Opus wird nur am
  * Wort erkannt, weil ältere Notizen auch „Opus: …“ lauten.
  */
-export const MODEL_NOTE = { opus: "Opus-Einschätzung", haiku: "Haiku-Einschätzung", jev: "Jev-Vorschlag" } as const;
+export const MODEL_NOTE = {
+  opus: "Opus-Einschätzung",
+  haiku: "Haiku-Einschätzung",
+  gemini: "Gemini-Vorschlag",
+  jev: "Jev-Vorschlag",
+} as const;
 const OPUS_MARK = "Opus";
 
-/** Wer einen Wert von Hand gesetzt hat, an seiner Notiz erkannt: Opus, Haiku (Vorfilter), ein übernommener Jev-Vorschlag oder ein Mensch. */
+/** Wer einen Wert von Hand gesetzt hat, an seiner Notiz erkannt: Opus, Haiku (Vorfilter), ein übernommener Vorschlag von Gemini oder Jev, oder ein Mensch. */
 export function sourceOfNote(note: string): Exclude<AssessmentSource, "vorschlag"> {
   if (note.startsWith(OPUS_MARK)) return "opus";
   if (note.startsWith(MODEL_NOTE.haiku)) return "haiku";
+  if (note.startsWith(MODEL_NOTE.gemini)) return "gemini";
   if (note.startsWith(MODEL_NOTE.jev)) return "jev";
   return "hand";
 }
@@ -259,10 +265,11 @@ export interface StoredValuation {
   details: unknown;
 }
 
-/** Vorschläge von Jev für die Urteilsfaktoren einer Aktie, mit den Belegen dazu. */
+/** Vorschläge des Einstufers (Gemini oder Jev) für die Urteilsfaktoren einer Aktie, mit den Belegen dazu. */
 export interface StoredJudgement {
   createdAt: string;
-  jevModel: string;
+  /** Modell des Einstufers, z. B. „gemini-3.8-flash“ oder „jev-latest“. */
+  judgeModel: string;
   /** `null`, wenn ohne Recherche im Netz eingestuft wurde. */
   researchModel: string | null;
   research: string | null;
@@ -270,8 +277,17 @@ export interface StoredJudgement {
   researchedAt: string | null;
   /** Quellen der Recherche und, mit `kind: "sec"`, die Mitteilungen an die SEC (`pageAge` ist dann das Datum). */
   sources: { url: string; title: string; pageAge: string | null; kind?: "sec" }[];
-  /** Je Faktor (z. B. "moat"): Abzug, Sicherheit und Wahrscheinlichkeit je Stufe. */
-  proposals: Record<string, { value: number; confidence: number; probabilities: Record<string, number> }>;
+  /** Je Faktor (z. B. "moat"): Abzug, Sicherheit und Wahrscheinlichkeit je Stufe; bei Gemini auch Begründung und Belege. */
+  proposals: Record<
+    string,
+    {
+      value: number;
+      confidence: number;
+      probabilities: Record<string, number>;
+      reason?: string;
+      evidence?: { fact: string; date: string | null; source: string | null }[];
+    }
+  >;
   /** Fassung der Stufen, nach der eingestuft wurde (`LEVELS_VERSION` in `src/strategies/rueckflussrendite/judgement/factors.ts`). */
   levelsVersion: number;
 }
@@ -835,8 +851,8 @@ export class Database {
 
   /**
    * Wer die Werte von Hand eines Titels gesetzt hat, für die Liste des Datenvorrats: „opus“ (Notiz „Opus-Einschätzung“), „hand“
-   * (eigene Notiz), „haiku“ (Notiz „Haiku-Einschätzung“, vom Vorfilter), „jev“ (übernommene Jev-Vorschläge), „vorschlag“ (Jev hat
-   * eingestuft, nichts übernommen). Titel ohne beides fehlen.
+   * (eigene Notiz), „haiku“ (Notiz „Haiku-Einschätzung“, vom Vorfilter), „gemini“ und „jev“ (übernommene Vorschläge des Einstufers),
+   * „vorschlag“ (eingestuft, nichts übernommen). Titel ohne beides fehlen.
    */
   assessmentSources(stockIds: readonly string[], levelsVersion: number): Map<string, { source: AssessmentSource; date: string | null }> {
     const result = new Map<string, { source: AssessmentSource; date: string | null }>();
@@ -847,7 +863,7 @@ export class Database {
       .from(t.manualInputs)
       .where(inArray(t.manualInputs.stockId, ids))
       .all();
-    const rank = { opus: 4, hand: 3, haiku: 2, jev: 1, vorschlag: 0 } as const;
+    const rank = { opus: 4, hand: 3, haiku: 2, gemini: 1, jev: 1, vorschlag: 0 } as const;
     for (const row of rows) {
       const source = sourceOfNote(row.note);
       const date = row.updatedAt.slice(0, 10);
@@ -1535,7 +1551,7 @@ export class Database {
     return orphans.length;
   }
 
-  /** Speichert die jüngsten Jev-Vorschläge einer Aktie; ältere werden ersetzt. */
+  /** Speichert die jüngsten Vorschläge des Einstufers für eine Aktie; ältere werden ersetzt. */
   saveJudgement(stockId: string, judgement: StoredJudgement): void {
     this.#db
       .insert(t.judgements)

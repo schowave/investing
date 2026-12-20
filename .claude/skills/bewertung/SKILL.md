@@ -1,7 +1,7 @@
 ---
 
 name: bewertung
-description: Aktien nach der Strategie bewerten und die Werte setzen – Urteilsfaktoren, Rückflussniveau, Wachstum –, mit Haiku als Vorfilter und Opus für die eigentliche Bewertung. Use when der Nutzer Titel bewerten lassen will (Depot, Portfolio, Watchlist, obere N des Datenvorrats), Jev-Vorschläge oder die Recherche überprüfen oder Opus mit Jev vergleichen will.
+description: Aktien nach der Strategie bewerten und die Werte setzen – Urteilsfaktoren, Rückflussniveau, Wachstum –, mit Haiku als Vorfilter und Opus für die eigentliche Bewertung. Use when der Nutzer Titel bewerten lassen will (Depot, Portfolio, Watchlist, obere N des Datenvorrats), Vorschläge des Einstufers (Gemini oder Jev) oder die Recherche überprüfen oder Opus mit dem Einstufer vergleichen will.
 ---
 
 # Bewertung
@@ -36,7 +36,7 @@ auf der Aktienseite.
    `*.opus.json`; Haiku-Werte, die Opus nicht überschreibt, fallen weg). Das Skript prüft Berichtswährung und Grenzen und rechnet danach Datenvorrat und Portfolios neu. Abgewiesene
    Titel (meist Wachstum unter der Untergrenze, etwa bei auslaufendem Geschäft) dem Nutzer mit Vorschlag vorlegen, nicht
    stillschweigend anpassen. Fertig, wenn jede ID `ok` meldet oder vorgelegt ist.
-7. **Berichten:** Tabelle Urteil Jev → Opus, Risikowert und Rendite vorher → nachher, Rückflussniveau vorher → nachher; dazu
+7. **Berichten:** Tabelle Urteil Einstufer → Opus, Risikowert und Rendite vorher → nachher, Rückflussniveau vorher → nachher; dazu
    die Datenfehler, die die Agenten gemeldet haben (`dataIssues`), gesammelt nach Muster, und wie viele Titel der Vorfilter
    verworfen hat.
 

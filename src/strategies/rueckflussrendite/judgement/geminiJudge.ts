@@ -1,5 +1,5 @@
-// Einstufung der Urteilsfaktoren mit Gemini, versuchsweise als Alternative zu Jev (scripts/einstufer-vergleich.ts).
-// Gleiche Fragen, gleiche Evidence, gleiche Antwortform (Wahrscheinlichkeit je Stufe, Sicherheit); dazu je Faktor eine
+// Einstufung der Urteilsfaktoren mit Gemini, der Standard-Einstufer (judge.ts); gemessen gegen Jev mit
+// scripts/einstufer-vergleich.ts. Gleiche Fragen, gleiche Evidence, gleiche Antwortform (Wahrscheinlichkeit je Stufe, Sicherheit); dazu je Faktor eine
 // Begründung und die Belege aus der Evidence, auf die sie sich stützt. Gesucht wird nicht: Was nicht in der Evidence
 // steht, gibt es für die Einstufung nicht.
 

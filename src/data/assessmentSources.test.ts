@@ -18,7 +18,7 @@ describe("Herkunft der Bewertung für den Datenvorrat", () => {
     db.setManualInput("HAND.US", "growth", 0.03, "");
     db.saveJudgement("VORSCHLAG.US", {
       createdAt: "2026-11-21T10:00:00Z",
-      jevModel: "jev",
+      judgeModel: "jev",
       researchModel: null,
       research: null,
       researchedAt: null,

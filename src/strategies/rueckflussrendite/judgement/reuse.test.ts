@@ -27,7 +27,7 @@ const stock: Stock = {
 };
 const previous = (researchedAt: string | null, createdAt = "2026-11-01T08:00:00.000Z"): StoredJudgement => ({
   createdAt,
-  jevModel: "jev-test",
+  judgeModel: "jev-test",
   researchModel: "recherche-alt",
   research: "Alte Recherche.",
   researchedAt,

@@ -32,9 +32,9 @@ export function dossier(db: Database, stockId: string, date: string): unknown {
     },
     proposals,
     manualInputs: db.manualInputs(stockId),
-    jev: judgement
+    judge: judgement
       ? {
-          model: judgement.jevModel,
+          model: judgement.judgeModel,
           createdAt: judgement.createdAt,
           levelsVersion: judgement.levelsVersion,
           proposals: judgement.proposals,

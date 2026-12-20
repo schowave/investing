@@ -157,6 +157,9 @@ export function currentProposals<P>(judgement: { levelsVersion: number; proposal
   return judgement !== null && judgement.levelsVersion === LEVELS_VERSION ? judgement.proposals : {};
 }
 
+/** Name des Einstufers einer gespeicherten Einstufung, aus ihrem Modell („gemini-3.8-flash“ → Gemini, sonst Jev). */
+export const judgeName = (model: string): "Gemini" | "Jev" => (model.toLowerCase().startsWith("gemini") ? "Gemini" : "Jev");
+
 export interface FactorProposal {
   /** Gewichteter Abzug, auf 0,5 Prozentpunkte gerundet. */
   value: number;
@@ -164,6 +167,9 @@ export interface FactorProposal {
   confidence: number;
   /** Wahrscheinlichkeit je Stufe, Schlüssel wie bei Jev ("0", "1", …). */
   probabilities: Record<string, number>;
+  /** Begründung in einem oder zwei Sätzen und die Belege dazu; nur von Gemini (Jev begründet nicht). */
+  reason?: string;
+  evidence?: { fact: string; date: string | null; source: string | null }[];
 }
 
 /**

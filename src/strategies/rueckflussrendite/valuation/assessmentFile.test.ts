@@ -148,7 +148,7 @@ describe("Bewertung als Datei", () => {
   it("stellt ein Dossier aus allem zusammen, was zur Bewertung gehört", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
-    expect(dossier(db, stock.id, "2026-11-23")).toMatchObject({ stock: { id: stock.id }, jev: null, research: null, fundamentals: [] });
+    expect(dossier(db, stock.id, "2026-11-23")).toMatchObject({ stock: { id: stock.id }, judge: null, research: null, fundamentals: [] });
     expect(() => dossier(db, "FEHLT.US", "2026-11-23")).toThrow(/Unbekannte Aktie/);
   });
 });

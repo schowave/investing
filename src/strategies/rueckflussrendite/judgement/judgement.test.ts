@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Stock } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 import { parseEodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
@@ -128,6 +128,10 @@ describe("buildEvidence", () => {
 });
 
 describe("judgeStock", () => {
+  // Diese Fälle prüfen Jev; ein lokal gesetzter GEMINI_API_KEY machte sonst Gemini zum Einstufer.
+  beforeEach(() => {
+    vi.stubEnv("JUDGE_LLM", "jev");
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -162,7 +166,7 @@ describe("judgeStock", () => {
     expect(Object.keys(judgement.proposals).sort()).toEqual([...JUDGED_FACTORS].sort());
     expect(judgement.proposals.moat!.value).toBeCloseTo(-0.2);
     expect(judgement.proposals.management!.value).toBeCloseTo(-0.1);
-    expect(db.judgement(stock.id)?.jevModel).toBe("jev-test");
+    expect(db.judgement(stock.id)?.judgeModel).toBe("jev-test");
     expect(db.judgement(stock.id)?.levelsVersion).toBe(LEVELS_VERSION);
     expect(db.judgement(stock.id)?.research).toBeNull();
   });

@@ -15,8 +15,14 @@ import {
   returnParamsFor,
 } from "../../../strategies/rueckflussrendite/calc/index.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
-import { currentProposals, LEVELS_VERSION } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
-import { RESEARCH_MAX_AGE_DAYS, reusableResearchDate } from "../../../strategies/rueckflussrendite/judgement/judge.ts";
+import { currentProposals, judgeName, LEVELS_VERSION } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
+import {
+  chosenJudgeName,
+  judgeAvailable,
+  judgeKeyName,
+  RESEARCH_MAX_AGE_DAYS,
+  reusableResearchDate,
+} from "../../../strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchKeyName, researchModelLabel } from "../../../strategies/rueckflussrendite/judgement/research.ts";
 import { situationSignals } from "../../../strategies/rueckflussrendite/judgement/situation.ts";
 import { rankingHurdle } from "../../../strategies/rueckflussrendite/valuation/ranking.ts";
@@ -213,14 +219,14 @@ export default async function StockPage(props: {
     return stockPath(stock.id, von, params);
   };
   const judgement = db.judgement(stock.id);
-  // Woher jeder Wert von Hand stammt (Opus, Haiku, Jev, Mensch), an der Notiz erkannt; nur Eingaben, die die Rechnung kennt.
+  // Woher jeder Wert von Hand stammt (Opus, Haiku, Gemini, Jev, Mensch), an der Notiz erkannt; nur Eingaben, die die Rechnung kennt.
   const manualSources = new Map(
     db
       .manualInputs(stock.id)
       .filter((input) => (INPUT_KEYS as readonly string[]).includes(input.key))
       .map((input) => [input.key, { source: sourceOfNote(input.note), note: input.note, date: input.updatedAt.slice(0, 10) }]),
   );
-  const sourceSummary = (["opus", "haiku", "jev", "hand"] as const)
+  const sourceSummary = (["opus", "haiku", "gemini", "jev", "hand"] as const)
     .map((source) => {
       const entries = [...manualSources.values()].filter((entry) => entry.source === source);
       const dates = entries.map((entry) => entry.date).sort();
@@ -232,6 +238,9 @@ export default async function StockPage(props: {
   const jevProposals = currentProposals(judgement);
   const jevFor = (key: InputKey) => jevProposals[key.replace(/^risk\./, "")];
   const canResearch = researchAvailable();
+  // Wer die gespeicherten Vorschläge gemacht hat; ohne Einstufung, wer sie heute machen würde.
+  const judge = judgement ? judgeName(judgement.judgeModel) : chosenJudgeName();
+  const canJudge = judgeAvailable();
   const secFilings = judgement?.sources.filter((source) => source.kind === "sec") ?? [];
   const reusableResearch = reusableResearchDate(judgement, today());
   const researchDate = judgement?.research ? (judgement.researchedAt ?? judgement.createdAt.slice(0, 10)) : null;
@@ -268,7 +277,7 @@ export default async function StockPage(props: {
   const terminalGrowthLimit = returnParamsFor(v.inflationGap).maxTerminalGrowth;
   const cautious = v.returns?.cautious ?? null;
   const base = v.returns?.base ?? null;
-  // Vorschau beim Tippen: was Speichern ergäbe. Anfangs sind das die vorausgefüllten Jev-Vorschläge.
+  // Vorschau beim Tippen: was Speichern ergäbe. Anfangs sind das die vorausgefüllten Vorschläge des Einstufers.
   const summary = (valuation: typeof v) => ({
     base: valuation.returns?.base ?? null,
     riskScore: valuation.riskScore,
@@ -352,9 +361,12 @@ export default async function StockPage(props: {
     // Pflicht: ohne diesen Wert gibt es keine innere Rendite (Rückfluss über 0, Wachstum). Urteile sind keine Pflicht dafür.
     const required =
       base === null && ((key === "payoutLevel" && (isOpen || (v.inputs.payoutLevel ?? 0) <= 0)) || (key === "growth" && isOpen));
-    // Jev-Vorschläge gibt es nur für Urteilsfaktoren; sie füllen das leere Feld vor, gelten aber erst nach dem Speichern.
-    const jev = isOpen ? jevFor(key) : undefined;
-    const prefill = isManual ? fieldNumber(v.inputs[key], opts.asPercent) : jev ? fieldNumber(jev.value, true) : "";
+    // Vorschläge des Einstufers gibt es nur für Urteilsfaktoren; sie füllen das leere Feld vor, gelten aber erst nach dem Speichern.
+    // Die Begründung (nur von Gemini) bleibt sichtbar, auch wenn der Wert schon gesetzt ist.
+    const reason = jevFor(key)?.reason;
+    // Der Vorschlag bleibt in seiner Spalte sichtbar, auch wenn ein Wert gesetzt ist (Szenario C6); vorausgefüllt wird nur ein offenes Feld.
+    const jev = jevFor(key);
+    const prefill = isManual ? fieldNumber(v.inputs[key], opts.asPercent) : isOpen && jev ? fieldNumber(jev.value, true) : "";
     const guide = guideFor(key, !key.startsWith("risk.") || isJudgement(key.slice("risk.".length) as RiskFactorId));
     const state = required ? "required" : isOpen ? "open" : isManual ? "manual" : "";
     return (
@@ -365,14 +377,19 @@ export default async function StockPage(props: {
               {label}
             </label>
             <span className="hint">{hint}</span>
+            {reason && (
+              <span className="hint proposal-reason">
+                <strong>{judge}:</strong> {reason}
+              </span>
+            )}
           </td>
           <td className="num wide-only">{opts.range}</td>
           <td className="num wide-only">
             {jev ? (
               <>
                 {show(jev.value)}
-                <small className={jev.confidence < 0.5 ? "unsure" : ""} title="Vorschlag von Jev und wie sicher Jev sich ist">
-                  Jev · {percent(jev.confidence, 0)}
+                <small className={jev.confidence < 0.5 ? "unsure" : ""} title={`Vorschlag von ${judge} und wie sicher ${judge} sich ist`}>
+                  {judge} · {percent(jev.confidence, 0)}
                 </small>
               </>
             ) : proposals.values[key] === undefined ? (
@@ -491,7 +508,7 @@ export default async function StockPage(props: {
       )}
       <span className="meta">
         {openWithJev > 0
-          ? `Speichern übernimmt ${openWithJev === 1 ? "den vorausgefüllten Jev-Vorschlag" : `${openWithJev} vorausgefüllte Jev-Vorschläge`}.`
+          ? `Speichern übernimmt ${openWithJev === 1 ? `den vorausgefüllten Vorschlag von ${judge}` : `${openWithJev} vorausgefüllte Vorschläge von ${judge}`}.`
           : openJudgements > 0
             ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
             : "Leere Felder übernehmen den Vorschlag."}
@@ -778,12 +795,13 @@ export default async function StockPage(props: {
                 Diese Faktoren lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt. Je schlechter, desto höher der Abzug; ein
                 Bonus ist negativ.
                 {openWithJev > 0 &&
-                  " Felder mit Jev-Vorschlag sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann Jev nicht beurteilen."}
+                  ` Felder mit Vorschlag von ${judge} sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann ${judge} nicht beurteilen.`}
               </span>
               {signals.length > 0 && (
                 <div className="notice" style={{ marginTop: 12 }}>
                   <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor
-                  du die aktuelle Situation einschätzt{judgement ? "; Jev sieht Nachrichten nur, soweit sie in den Unterlagen stehen" : ""}.
+                  du die aktuelle Situation einschätzt
+                  {judgement ? `; ${judge} sieht Nachrichten nur, soweit sie in den Unterlagen stehen` : ""}.
                 </div>
               )}
               <div className="scroll">
@@ -876,17 +894,18 @@ export default async function StockPage(props: {
 
               <section className="card">
                 <div className="card-head">
-                  <h2>Vorschläge von Jev</h2>
+                  <h2>Vorschläge von {judge}</h2>
                   {judgement && <span className="meta">{isoDate(judgement.createdAt.slice(0, 10))}</span>}
                 </div>
                 <div className="card-body">
                   <p className="meta">
                     {judgement
                       ? judgement.research
-                        ? `Eingestuft von ${judgement.jevModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
-                        : `Eingestuft von ${judgement.jevModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
-                      : `Jev stuft die sechs Urteilsfaktoren ein.${canResearch ? ` Vorher sucht ${researchModelLabel()} im Netz nach Belegen zu Management, Prognosen und aktueller Lage.` : ""}`}
+                        ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
+                        : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
+                      : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet jeden Vorschlag" : ""}.${canResearch ? ` Vorher sucht ${researchModelLabel()} im Netz nach Belegen zu Management, Prognosen und aktueller Lage.` : ""}`}
                     {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
+                    {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
                     {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
                     {canResearch &&
                       reusableResearch &&
