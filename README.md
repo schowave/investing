@@ -151,7 +151,8 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
 - **Zugangsdaten** (`EODHD_API_TOKEN`, optional `WIKIFOLIO_CLIENT_API_KEY` und `WIKIFOLIO_USER_API_KEY`, `TYPESAFE_API_KEY`,
   `ANTHROPIC_API_KEY`) stehen in `/opt/investing/.env`; `mise run deploy:env` kopiert sie aus `.env.local` und startet App und
   Worker neu.
-- **Von außen** über den Cloudflare Tunnel (LXC 102) mit Cloudflare Access, Anwendung `familie-dienste`.
+- **Von außen** über den Cloudflare Tunnel (LXC 102) mit Cloudflare Access, eigene Anwendung `investing` mit Policy
+  `investing` (seit 2026-12-20; Mailcode oder Google, ohne TOTP, Anmeldung gilt einen Monat).
   Die App selbst hat keine Anmeldung.
 
 | Befehl (auf dem Mac)                    | Zweck                                                                                      |
