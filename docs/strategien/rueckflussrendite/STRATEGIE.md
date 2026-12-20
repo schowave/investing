@@ -1288,7 +1288,10 @@ besten Unternehmen etwa fünfmal über den Ausfallraten, die Spanne (Faktor 8,5 
 enger als in den Daten (Faktor 25 zwischen den Klassen A und B). Eine konvexe Zuordnung passt aber nicht zum einzigen bekannten
 Wert des Autors (Imperial Brands in den Folien); deshalb noch nicht geprüft. Gegen die Eichung an Ausfallraten von Anleihen
 spricht auch das Webinar: Für den Aktionär zählen neben der Insolvenz das Unternehmen, das überlebt und nichts mehr
-ausschüttet, und die Verwässerung in der Not (6.5). Der hohe Sockel ist danach gewollt.
+ausschüttet, und die Verwässerung in der Not (6.5). Der hohe Sockel ist danach gewollt. Geprüft am 20.12.2026 (Änderungsprotokoll): Quadratische
+und exponentielle Zuordnung durch Imperial Brands, ein niedrigerer Sockel mit steilerem Anstieg und ein doppelt so steiler
+Anstieg schlagen die lineare nicht über die Fenster und beide Profile hinweg; verworfen. Offen bleibt die Prüfung mit
+Urteilsfaktoren, die nur das Vorwärtsprotokoll leisten kann (8.4).
 
 ### 11.2 Sicherheitsmarge in der Hürde
 

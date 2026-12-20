@@ -12,6 +12,31 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 20.12.2026 · verworfen · Konvexe oder flachere Ausfallwahrscheinlichkeit
+
+- **Anlass:** offene Frage 11.1: Quelle R zeigt einen zu hohen Sockel und eine zu enge Spanne gegenüber Ausfallraten nach
+  Bonitätsklasse; eine konvexe Zuordnung könnte besser ordnen.
+- **Regel:** Strategie 6.5, offene Frage 11.1.
+- **Vorher:** `p = 0,5 % + 5 % · Risikowert`. **Geprüft,** alles andere gleich: quadratisch `0,5 % + 19,2 % · Risikowert²`
+  und exponentiell `0,5 % · e^(4,93 · Risikowert)`, beide durch Imperial Brands (26 % → 1,8 %); linear mit niedrigerem Sockel
+  und steilerem Anstieg, ebenfalls durch Imperial Brands (0,1 % + 6,54 %, 0,2 % + 6,15 %, 0,3 % + 5,77 %); linear doppelt so
+  steil (0,5 % + 10 %).
+- **Kennzahlen:** Rückblick vom 20.12.2026 auf einer Kopie der Datenbank im LXC mit allen eingestellten Titeln (8.3),
+  2016-10 bis 2026-12, nach Kosten, schnelle Fassung ohne Zufallsauswahl und Index. Fokussiert, Stand: +12,7 % im Jahr,
+  Fenstermedian +37 %, Güte 0,53 (Fenster 0,59, schwaches Viertel 0,27), Umschlag 65 %, größter Rückgang −30 %, 9,4 Titel.
+  Quadratisch: +14,1 %, Fenstermedian +36 %, besser in 55 % der Fenster, Güte 0,59 (Fenster 0,47, schwaches Viertel 0,28),
+  Umschlag 61 %, Rückgang −28 %, 8,5 Titel. Exponentiell: +13,6 %, +35 %, besser in 55 %, Güte 0,56 (0,54, 0,18), 59 %, −28 %,
+  8,4 Titel. Linear 0,2 % + 6,15 %: +13,9 %, +41 %, besser in 52 % (Median der Differenz +0,2 Punkte), Güte 0,60 (0,59, 0,30),
+  63 %, −28 %, 9,3 Titel; die Nachbarn 0,1 % und 0,3 % besser in nur 45 % der Fenster, im schwachen Viertel 0,23 und 0,25.
+  Doppelt steil: +13,1 %, +39 %, besser in 45 %, Güte 0,54 (0,59, 0,22). Global, Stand: +12,4 %, Fenstermedian +43 %, Güte 0,62
+  (0,73, 0,22), Umschlag 49 %, Rückgang −30 %, 21,5 Titel. Quadratisch: +12,2 %, +33 %, besser in 34 % (−5,9 Punkte), Güte 0,60
+  (0,63, 0,12), Rückgang −32 %. Linear 0,2 % + 6,15 %: +12,1 %, +42 %, besser in 41 %, Güte 0,60 (0,68, 0,22), Rückgang −31 %.
+- **Entscheidung:** verworfen, die lineare Zuordnung bleibt. Alle Varianten gewinnen fast nur 2016 bis 2020 (fokussiert +8 bis
+  +17 % statt +1 %) und verlieren 2020 bis 2023; das ist ein Zeitraum, kein Vorsprung (8.3). Die konvexen Zuordnungen sind im
+  globalen Profil in zwei Dritteln der Fenster schlechter und halbieren dort die Güte im schwachen Viertel. Die flachere
+  lineare liegt nur auf einem Wert knapp vorn, ihre Nachbarn und das globale Profil nicht. Der Rückblick rechnet den
+  Risikowert nur aus Zahlenfaktoren (8.3); mit Urteilen kann die Form anders wirken.
+
 ## 20.12.2026 · Textänderung · Rechenbeispiele in die Szenarien
 
 - **Anlass:** Zahlen in Beispielen des Dokuments prüfte kein Test; die Szenarien prüfen ihre.
