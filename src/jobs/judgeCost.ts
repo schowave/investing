@@ -81,7 +81,10 @@ export function nextPriceChange(model: string, today: string): string | null {
 
 /** Betrag für die Oberfläche: unter einem Dollar in Cent, sonst in Dollar. */
 export function costLabel(usdValue: number): string {
-  if (usdValue < 1) return `${(usdValue * 100).toLocaleString("de-DE", { maximumFractionDigits: usdValue < 0.1 ? 1 : 0 })} Cent`;
+  // Erst runden, dann die Einheit wählen: 0,996 $ ist „1,00 $“, nicht „100 Cent“, 0,0996 $ ist „10 Cent“, nicht „10,0 Cent“.
+  const cents = Math.round(usdValue * 1000) / 10;
+  if (cents < 10) return `${cents.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Cent`;
+  if (Math.round(cents) < 100) return `${Math.round(cents).toLocaleString("de-DE")} Cent`;
   return `${usdValue.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 }
 

@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const db = database();
   const remembered = (await chosenStrategy()).id;
   const strategies = STRATEGIES.map(({ id, name }) => ({ id, name }));
-  const { open, rows: watchlist } = watchlistRanking();
+  const { open } = watchlistRanking();
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
     { href: "/", label: "Watchlist", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
@@ -46,7 +46,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       countLabel: "laufende oder wartende Läufe",
     },
   ];
-  const scope = `Watchlist mit ${watchlist.length} ${watchlist.length === 1 ? "Titel" : "Titeln"}`;
+  // Jede Strategie hat ihre eigene Watchlist; gezählt wird die der gemerkten.
+  const watchCount = db.watchlistIds(remembered).size;
+  const scope = `Watchlist mit ${watchCount} ${watchCount === 1 ? "Titel" : "Titeln"}`;
 
   return (
     <html lang="de" className={geist.variable}>

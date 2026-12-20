@@ -16,8 +16,11 @@ export interface Suggestion {
 export function GET(request: Request): Response {
   const query = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 80);
   if (query.length < 2) return Response.json([]);
-  const hits: Suggestion[] = database()
+  const db = database();
+  // „Watchlist“ heißt hier: auf irgendeiner; welche Strategie gerade gilt, weiß die Kopfleiste nicht.
+  const watched = db.watchlistIds();
+  const hits: Suggestion[] = db
     .searchStocks(query, SUGGESTIONS)
-    .map(({ stock }) => ({ id: stock.id, name: stock.name, isin: stock.isin ?? null, watched: stock.watched }));
+    .map(({ stock }) => ({ id: stock.id, name: stock.name, isin: stock.isin ?? null, watched: watched.has(stock.id) }));
   return Response.json(hits, { headers: { "cache-control": "no-store" } });
 }

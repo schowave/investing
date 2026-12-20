@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Stock } from "../../../data/db.ts";
+import type { NewStock } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 import { parseEodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { RISK_FACTORS } from "../calc/risk.ts";
@@ -7,7 +7,7 @@ import { buildEvidence } from "./evidence.ts";
 import { currentProposals, FACTOR_QUESTIONS, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
 import { judgeStock } from "./judge.ts";
 
-const stock: Stock = {
+const stock: NewStock = {
   id: "TEST.US",
   name: "Test",
   sector: "Technology",

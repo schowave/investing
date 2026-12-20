@@ -94,6 +94,8 @@ export function StrategyStockView(props: {
   const { stock, strategy, query, numbersTable } = props;
   const db = database();
   const day = today();
+  // Watchlist der gezeigten Strategie: Jede hat ihre eigene.
+  const watched = db.watchlistIds(strategy.id).has(stock.id);
   const tabs = [
     { key: "ueberblick", label: "Überblick" },
     { key: "zahlen", label: "Zahlen" },
@@ -233,7 +235,7 @@ export function StrategyStockView(props: {
           </p>
           <p className="meta">
             {stock.id} · {stock.sector} · {stock.region} · notiert in {stock.priceCurrency}
-            {stock.watched ? "" : " · im Datenvorrat, nicht auf der Watchlist"}
+            {watched ? "" : ` · nicht auf der Watchlist der ${strategy.name}`}
           </p>
           <p className="meta">
             Nach {other.name}: {otherText} · <Link href={stockPath(stock.id, von, { strategie: other.id })}>Ansicht wechseln</Link>
@@ -244,9 +246,9 @@ export function StrategyStockView(props: {
             <input type="hidden" name="von" value={von} />
             <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
           </form>
-          <form action={setWatched.bind(null, stock.id, !stock.watched, self)}>
-            <button className={stock.watched ? "quiet" : ""} type="submit">
-              {stock.watched ? "Von der Watchlist nehmen" : "Auf die Watchlist"}
+          <form action={setWatched.bind(null, strategy.id, stock.id, !watched, self)}>
+            <button className={watched ? "quiet" : ""} type="submit">
+              {watched ? "Von der Watchlist nehmen" : "Auf die Watchlist"}
             </button>
           </form>
         </div>

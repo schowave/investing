@@ -51,7 +51,7 @@ export function StrategyLine({ strategy }: { strategy: Strategy }) {
   );
 }
 
-export function StrategyRanking({ strategy }: { strategy: Strategy }) {
+export function StrategyRanking({ strategy, heldOpen }: { strategy: Strategy; heldOpen?: boolean }) {
   const db = database();
   const rows = strategyRanking(db, strategy, today());
   const chosen = rows.filter((r) => r.targetWeight > 0);
@@ -70,7 +70,7 @@ export function StrategyRanking({ strategy }: { strategy: Strategy }) {
           <StrategyLine strategy={strategy} />
         </div>
       </div>
-      <HeldOutsideNotice db={db} />
+      <HeldOutsideNotice db={db} strategyId={strategy.id} open={heldOpen} />
       <section className="card">
         <div className="card-head">
           <h2>Nach {strategy.metricLabel} geordnet</h2>

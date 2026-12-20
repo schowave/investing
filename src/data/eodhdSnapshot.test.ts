@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { stock } from "../test/fixtures.ts";
 import { Database } from "./db.ts";
-import { FUNDAMENTALS_KIND, parseEodhdSnapshot, storedEstimateTrend, storedSnapshot } from "./eodhdSnapshot.ts";
+import { FUNDAMENTALS_KIND, parseEodhdSnapshot, SNAPSHOT_CACHE_MAX, storedEstimateTrend, storedSnapshot } from "./eodhdSnapshot.ts";
 
 describe("parseEodhdSnapshot", () => {
   it("liest Zahlen aus Text, verwirft Einträge in fremder Form und nimmt die Branche ersatzweise aus GIC", () => {
@@ -84,5 +84,24 @@ describe("parseEodhdSnapshot", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("merkt sich nur die zuletzt gelesenen Antworten", () => {
+    const db = new Database(":memory:");
+    const ids = Array.from({ length: SNAPSHOT_CACHE_MAX + 1 }, (_, i) => `S${i}.US`);
+    for (const id of ids) {
+      db.addStockIfMissing({ ...stock, id });
+      db.saveRawDocument(id, FUNDAMENTALS_KIND, JSON.stringify({ General: { CIK: id } }));
+    }
+    storedSnapshot(db, ids[0]!);
+    for (const id of ids.slice(2)) storedSnapshot(db, id);
+    storedSnapshot(db, ids[0]!); // eben noch einmal gelesen: bleibt
+    storedSnapshot(db, ids[1]!); // verdrängt den ältesten (S2)
+    const read = vi.spyOn(db, "rawDocument");
+    expect(storedSnapshot(db, ids[0]!)?.cik).toBe(ids[0]);
+    expect(read).toHaveBeenCalledTimes(0);
+    expect(storedSnapshot(db, ids[2]!)?.cik).toBe(ids[2]);
+    expect(read).toHaveBeenCalledTimes(1);
+    db.close();
   });
 });

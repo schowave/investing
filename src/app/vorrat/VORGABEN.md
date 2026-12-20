@@ -2,6 +2,12 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **20.12.2026 · Empfehlung zum Aufnehmen.** Im Datenvorrat sehen, welche Aktie nach innerer Rendite und Risiko auf die
+  Watchlist gehört, und vorne einen Chip, ob sie schon darauf steht.
+
+- **20.12.2026 · Sehen, dass eingestuft wird.** Nach „Auswahl mit Gemini einstufen“ soll an jedem gewählten Titel ein Spinner
+  laufen und danach ein Symbol am Namen zeigen, dass ein neuer Vorschlag vorliegt; im Datenvorrat und auf der Watchlist.
+
 - **20.12.2026 · Merker und Filter.** Auf einen Blick sehen, was schon auf der Watchlist steht oder gehalten wird: Merker
   hinter dem Namen und ein Filter „nur Titel außerhalb der Watchlist“.
 

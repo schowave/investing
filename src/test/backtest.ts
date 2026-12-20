@@ -33,7 +33,7 @@ export function monthBars(months: readonly string[], close = 40): Map<string, Ba
 
 export function stockData(id: string, months: readonly string[], over: Partial<StockData> = {}, shares = 1e9): StockData {
   return {
-    stock: { ...stock, id, watched: false },
+    stock: { ...stock, id },
     fundamentals: scaledYears(shares),
     dividends: null,
     splits: [],

@@ -64,7 +64,8 @@ function priceQueue(db: Database, now: Date) {
   const all = db.stocks({ includeStockpile: true });
   const held = db.heldStockIds();
   const priceDates = db.latestPriceDates();
-  const group = (s: Stock) => (held.has(s.id) ? 0 : s.watched ? 1 : 2);
+  const watched = db.watchlistIds();
+  const group = (s: Stock) => (held.has(s.id) ? 0 : watched.has(s.id) ? 1 : 2);
   // Titel im Datenvorrat, deren Kurs wiederholt nicht kam (eingestellt, Symbol unbekannt), kosten sonst jeden Tag Budget.
   const failures = db.priceFailures();
   const retryFrom = isoDay(now.getTime() - RETRY_AFTER_DAYS * 86_400_000);

@@ -1,18 +1,22 @@
 import Link from "next/link";
 import type { RatingGap } from "../../data/db.ts";
-import { judgeEstimate } from "../../jobs/judge.ts";
+import { judgeEstimates, judgeStates } from "../../jobs/judge.ts";
 import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/risk.ts";
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { addStocks, setWatched, startJudging } from "../actions.ts";
+import { admissionBar, suggestsAdmission } from "../admission.ts";
+import { AutoRefresh } from "../autoRefresh.tsx";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
 import { JudgeControls, JudgingNotice } from "../judgeControls.tsx";
+import { JudgeMark } from "../judgeMark.tsx";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
 import { SelectAll } from "../selectAll.tsx";
-import { chosenStrategy, database, today } from "../server.ts";
+import { chosenStrategy, database, today, watchlistRanking } from "../server.ts";
 import { StockMarks } from "../stockMarks.tsx";
+import { WatchChip } from "../watchChip.tsx";
 import { ASSESSED_OPTIONS, LIMIT, RETURN_OPTIONS, RISK_OPTIONS, stockpileFilter } from "./filter.ts";
 import { StockpileTabs } from "./stockpileTabs.tsx";
 
@@ -71,7 +75,7 @@ export default async function Stockpile(props: {
 }) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy();
-  const { query, region, filter, assessed } = stockpileFilter(params);
+  const { query, region, filter, assessed } = stockpileFilter(params, strategy.id);
   const db = database();
   const activeFilters = [
     region,
@@ -82,6 +86,7 @@ export default async function Stockpile(props: {
     filter.outsideWatchlist ? "1" : "",
   ].filter(Boolean).length;
   const held = db.heldStockIds();
+  const watched = db.watchlistIds(strategy.id);
   // Die Rückflussrendite reiht mit ihren Eingaben und Lücken (`screening`), jede andere Strategie nach ihrer Kennzahl.
   const own = strategy.id === "rueckflussrendite";
   const gap = own && isGap(params.luecke) ? params.luecke : undefined;
@@ -95,6 +100,17 @@ export default async function Stockpile(props: {
     ranked.map((r) => r.stock.id),
     LEVELS_VERSION,
   );
+  const judging = judgeStates(
+    db,
+    ranked.map((r) => r.stock.id),
+  );
+  // Empfehlung „Aufnehmen?“ (Szenario V7): schlägt den schwächsten Titel des Zielportfolios aus der Watchlist.
+  const profile = strategy.profiles[0]!.values;
+  const bar = own ? admissionBar(watchlistRanking(), profile) : null;
+  const barHint =
+    bar === null
+      ? undefined
+      : `Vorläufige innere Rendite über ${percent(bar)}, dem schwächsten Titel im Zielportfolio aus der Watchlist; das bisherige Risiko ließe eine Position zu`;
   // Die Listen ohne Rendite gehören zur Rückflussrendite; für jede andere Strategie bleibt die Zählung über den Datenvorrat aus.
   const gaps = own ? db.ratingGaps(filter) : (Object.fromEntries(GAP_ORDER.map((key) => [key, 0])) as ReturnType<typeof db.ratingGaps>);
   const gapTotal = GAP_ORDER.reduce((sum, key) => sum + gaps[key], 0);
@@ -258,7 +274,8 @@ export default async function Stockpile(props: {
               </label>
             )}
             <label className="meta">
-              <input type="checkbox" name="neu" value="1" defaultChecked={filter.outsideWatchlist} /> nur Titel außerhalb der Watchlist
+              <input type="checkbox" name="neu" value="1" defaultChecked={filter.outsideWatchlist !== undefined} /> nur Titel außerhalb der
+              Watchlist
             </label>
           </div>
         </details>
@@ -291,10 +308,11 @@ export default async function Stockpile(props: {
                 {gapPage.map(({ stock, row }) => (
                   <tr key={stock.id}>
                     <td>
+                      <WatchChip watched={watched.has(stock.id)} />
                       <Link className="name" href={stockPath(stock.id, returnTo)}>
                         {stock.name}
                       </Link>
-                      <StockMarks watched={stock.watched} held={held.has(stock.id)} />
+                      <StockMarks held={held.has(stock.id)} />
                       <small>
                         {stock.id} · {stock.region}
                       </small>
@@ -302,9 +320,9 @@ export default async function Stockpile(props: {
                     <td>{stock.sector}</td>
                     <td className="num">{amount(row.price)}</td>
                     <td>
-                      <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
+                      <form action={setWatched.bind(null, strategy.id, stock.id, !watched.has(stock.id), returnTo)}>
                         <button className="quiet small" type="submit">
-                          {stock.watched ? "Entfernen" : "Aufnehmen"}
+                          {watched.has(stock.id) ? "Entfernen" : "Aufnehmen"}
                         </button>
                       </form>
                     </td>
@@ -349,10 +367,11 @@ export default async function Stockpile(props: {
                       return (
                         <tr key={stock.id}>
                           <td>
+                            <WatchChip watched={watched.has(stock.id)} />
                             <Link className="name" href={stockPath(stock.id, returnTo)}>
                               {stock.name}
                             </Link>
-                            <StockMarks watched={stock.watched} held={held.has(stock.id)} />
+                            <StockMarks held={held.has(stock.id)} />
                             <small>
                               {stock.id} · {stock.sector} · {stock.region}
                             </small>
@@ -370,9 +389,9 @@ export default async function Stockpile(props: {
                             )}
                           </td>
                           <td>
-                            <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
+                            <form action={setWatched.bind(null, strategy.id, stock.id, !watched.has(stock.id), returnTo)}>
                               <button className="quiet small" type="submit">
-                                {stock.watched ? "Entfernen" : "Aufnehmen"}
+                                {watched.has(stock.id) ? "Entfernen" : "Aufnehmen"}
                               </button>
                             </form>
                           </td>
@@ -407,11 +426,9 @@ export default async function Stockpile(props: {
               <div className="scroll">
                 {/* Die Zeilen haben eigene Formulare (Watchlist); die Kästchen gehören über `form` zu diesem (Szenario V6). */}
                 <form id="einstufen" action={startJudging} />
-                <JudgeControls
-                  form="einstufen"
-                  returnTo={returnTo}
-                  estimate={{ withResearch: judgeEstimate(db, [], true, today()), withoutResearch: judgeEstimate(db, [], false, today()) }}
-                />
+                <JudgeControls form="einstufen" returnTo={returnTo} estimate={judgeEstimates(db, [], today())} />
+                {/* Solange ein Lauf Titel dieser Seite einstuft, lädt sie sich neu: Spinner weg, Funkeln da. */}
+                <AutoRefresh active={[...judging.values()].includes("läuft")} seconds={5} />
                 <table>
                   <thead>
                     <tr>
@@ -435,10 +452,12 @@ export default async function Stockpile(props: {
                           <input type="checkbox" name="ids" value={stock.id} form="einstufen" aria-label={`${stock.name} auswählen`} />
                         </td>
                         <td>
+                          <WatchChip watched={watched.has(stock.id)} suggested={suggestsAdmission(row, bar, profile)} hint={barHint} />
                           <Link className="name" href={stockPath(stock.id, returnTo)}>
                             {stock.name}
                           </Link>
-                          <StockMarks watched={stock.watched} held={held.has(stock.id)} />
+                          <JudgeMark state={judging.get(stock.id)} />
+                          <StockMarks held={held.has(stock.id)} />
                           <small>
                             {stock.id} · {stock.sector} · {stock.region}
                           </small>
@@ -460,9 +479,12 @@ export default async function Stockpile(props: {
                           <AssessmentTag value={sources.get(stock.id)} />
                         </td>
                         <td>
-                          <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
-                            <button className="quiet small" type="submit">
-                              {stock.watched ? "Entfernen" : "Aufnehmen"}
+                          <form action={setWatched.bind(null, strategy.id, stock.id, !watched.has(stock.id), returnTo)}>
+                            <button
+                              className={!watched.has(stock.id) && suggestsAdmission(row, bar, profile) ? "small" : "quiet small"}
+                              type="submit"
+                            >
+                              {watched.has(stock.id) ? "Entfernen" : "Aufnehmen"}
                             </button>
                           </form>
                         </td>
@@ -505,10 +527,11 @@ export default async function Stockpile(props: {
                 {others.map(({ stock, fiscalYears }) => (
                   <tr key={stock.id}>
                     <td>
+                      <WatchChip watched={watched.has(stock.id)} />
                       <Link className="name" href={stockPath(stock.id, returnTo)}>
                         {stock.name}
                       </Link>
-                      <StockMarks watched={stock.watched} held={held.has(stock.id)} />
+                      <StockMarks held={held.has(stock.id)} />
                       <small>
                         {stock.id} · {stock.region}
                       </small>
@@ -516,9 +539,9 @@ export default async function Stockpile(props: {
                     <td>{stock.sector}</td>
                     {own && <td className="num">{fiscalYears < 10 ? <span className="tag warn">{fiscalYears}</span> : fiscalYears}</td>}
                     <td>
-                      <form action={setWatched.bind(null, stock.id, !stock.watched, returnTo)}>
+                      <form action={setWatched.bind(null, strategy.id, stock.id, !watched.has(stock.id), returnTo)}>
                         <button className="quiet small" type="submit">
-                          {stock.watched ? "Entfernen" : "Aufnehmen"}
+                          {watched.has(stock.id) ? "Entfernen" : "Aufnehmen"}
                         </button>
                       </form>
                     </td>

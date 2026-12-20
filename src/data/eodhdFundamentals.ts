@@ -259,7 +259,6 @@ export function stockFromEodhd(symbol: string, parsed: EodhdFundamentals): Stock
     priceDivisor: minor?.divisor ?? 1,
     foundedYear: parsed.foundedYear,
     isFinancial: parsed.sector === "Financial Services",
-    watched: false,
   };
 }
 

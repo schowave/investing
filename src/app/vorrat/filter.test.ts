@@ -25,7 +25,7 @@ function withScreening(): { db: Database; ids: string[] } {
 
 describe("Filter des Datenvorrats", () => {
   it("liest nur bekannte Werte aus den Suchparametern", () => {
-    expect(stockpileFilter({ q: " ko ", risiko: "0.2", rendite: "9", bewertung: "opus", alle: "1" })).toEqual({
+    expect(stockpileFilter({ q: " ko ", risiko: "0.2", rendite: "9", bewertung: "opus", alle: "1" }, "rueckflussrendite")).toEqual({
       query: "ko",
       region: "",
       assessed: "opus",
@@ -36,11 +36,11 @@ describe("Filter des Datenvorrats", () => {
         maxReturn: undefined,
         includeImplausible: true,
         assessed: "opus",
-        outsideWatchlist: false,
+        outsideWatchlist: undefined,
       },
     });
-    expect(stockpileFilter({}).filter.query).toBeUndefined();
-    expect(stockpileFilter({ neu: "1" }).filter.outsideWatchlist).toBe(true);
+    expect(stockpileFilter({}, "rueckflussrendite").filter.query).toBeUndefined();
+    expect(stockpileFilter({ neu: "1" }, "dividendenrendite").filter.outsideWatchlist).toBe("dividendenrendite");
   });
 
   it("findet Vorgänger und Nachfolger in derselben Liste", () => {

@@ -1,8 +1,9 @@
 // Gemeinsame Testdaten: eine ruhige Beispielaktie mit zehn Geschäftsjahren.
 
-import type { FundamentalsYear, Stock } from "../data/db.ts";
+import type { FundamentalsYear, NewStock } from "../data/db.ts";
 
-export const stock: Stock = {
+/** Steht beim Anlegen auf der Watchlist jeder Strategie (`watched`). */
+export const stock: NewStock = {
   id: "TEST.US",
   name: "Test",
   sector: "Basic Materials",

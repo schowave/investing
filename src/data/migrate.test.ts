@@ -58,7 +58,12 @@ describe("Migrationen", () => {
     legacy.close();
 
     const db = new Database(path);
-    expect(db.stock("IMB.LSE")).toMatchObject({ name: "Imperial Brands", priceDivisor: 100, foundedYear: 1901, watched: true });
+    expect(db.stock("IMB.LSE")).toMatchObject({ name: "Imperial Brands", priceDivisor: 100, foundedYear: 1901 });
+    // Die frühere gemeinsame Watchlist gilt danach für jede Strategie.
+    expect([db.watchlistIds("rueckflussrendite").has("IMB.LSE"), db.watchlistIds("dividendenrendite").has("IMB.LSE")]).toEqual([
+      true,
+      true,
+    ]);
     expect(db.rawDocument("IMB.LSE", "eodhd-fundamentals")?.body).toBe('{"General":{}}');
     db.close();
 

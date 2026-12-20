@@ -31,6 +31,7 @@ export function pickListing(listings: readonly Listing[], held: ReadonlyMap<stri
 /** Notizen je ISIN mit allem, was `pickListing` braucht. Unbekannte ISINs fehlen in der Antwort. */
 export function listingsFor(db: Database, isins: readonly string[]): Map<string, Listing[]> {
   const ids = db.stockIdsByIsin(isins);
+  const watched = db.watchlistIds();
   return new Map(
     [...ids].map(([isin, list]) => [
       isin,
@@ -39,7 +40,7 @@ export function listingsFor(db: Database, isins: readonly string[]): Map<string,
         const type = stock?.securityType ?? null;
         return {
           id,
-          watched: stock?.watched ?? false,
+          watched: watched.has(id),
           common: type === null || type === "Common Stock",
           priced: db.latestPrice(id) !== null,
         };

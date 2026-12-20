@@ -2,6 +2,15 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **20.12.2026 · Watchlist je Strategie.** Die gemeinsame Watchlist passte nicht: was die Rückflussrendite aussortiert, kann
+  für die Dividendenrendite Kandidat sein. Gewählt: jede Strategie hat ihre eigene; Aufnehmen, Entfernen und Ausmisten wirken
+  nur auf die gewählte. Die bisherige Liste wurde in jede Strategie kopiert. Der Hinweis auf gehaltene Titel außerhalb der
+  Watchlist klappt auf (zu Beginn nur die Zahl); aufgeklappt hat jeder Titel „Aufnehmen“, daneben steht „Alle aufnehmen“. Ersetzt den Satz „Die Watchlist bleibt für alle
+  Strategien dieselbe“ der Vorgabe „Überblick über Watchlist und Bestand“.
+
+- **20.12.2026 · Sehen, dass eingestuft wird.** Nach „Auswahl mit Gemini einstufen“ soll an jedem gewählten Titel ein Spinner
+  laufen und danach ein Symbol am Namen zeigen, dass ein neuer Vorschlag vorliegt; im Datenvorrat und auf der Watchlist.
+
 - **20.12.2026 · Gewählte Strategie am Telefon sichtbar.** In der zugeklappten Kopfleiste stand nur „Suche und Strategie“;
   welche Strategie gilt, sah man erst nach dem Öffnen. Jetzt steht dort die gewählte Strategie als Pille mit Pfeil und eine
   Lupe für die Suche; ein Tipp darauf öffnet das Menü wie bisher.

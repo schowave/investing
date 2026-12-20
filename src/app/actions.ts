@@ -11,6 +11,7 @@ import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKin
 import { isinsIn } from "../jobs/stockpile.ts";
 import { DEFAULT_START_EUR } from "../portfolio/musterportfolio.ts";
 import { allScenarios, scenarioAnchor } from "../scenarios/gherkin.ts";
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyById, strategyOf } from "../strategies/index.ts";
 import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflussrendite/valuation/run.ts";
@@ -20,7 +21,7 @@ import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
 import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
-import { database, today, watchlistRanking } from "./server.ts";
+import { chosenStrategy, database, today, watchlistRanking } from "./server.ts";
 
 /** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
 export async function saveInputs(stockId: string, form: FormData): Promise<void> {
@@ -127,9 +128,12 @@ function sourceOf(form: FormData, back: string) {
 /** Nur Rücksprünge innerhalb der Anwendung, nie auf fremde Seiten. */
 const LocalPath = z.string().regex(/^\/(?![/\\])/);
 
-/** Nimmt eine Aktie auf die Watchlist oder legt sie zurück in den Datenvorrat. */
-export async function setWatched(stockId: string, watched: boolean, returnTo: string): Promise<void> {
-  database().setWatched(stockId, watched);
+/** Kennung einer Strategie aus einem Formular oder gebundenen Argument; unbekannte gibt es nicht. */
+const StrategyId = z.enum(STRATEGY_IDS as [string, ...string[]]);
+
+/** Nimmt eine Aktie auf die Watchlist einer Strategie oder legt sie dort zurück in den Datenvorrat. */
+export async function setWatched(strategyId: string, stockId: string, watched: boolean, returnTo: string): Promise<void> {
+  database().setWatched(StrategyId.parse(strategyId), stockId, watched);
   revalidatePath("/");
   redirect(LocalPath.safeParse(returnTo).success ? returnTo : "/");
 }
@@ -142,9 +146,11 @@ const StockIds = z.array(z.string().min(1).max(40)).max(1000);
  */
 export async function unwatchStocks(form: FormData): Promise<void> {
   const ids = StockIds.safeParse(form.getAll("ids"));
+  const strategyId = StrategyId.parse(form.get("strategie"));
   const db = database();
-  const removed = ids.success ? [...new Set(ids.data)].filter((id) => db.stock(id)?.watched) : [];
-  for (const id of removed) db.setWatched(id, false);
+  const watched = db.watchlistIds(strategyId);
+  const removed = ids.success ? [...new Set(ids.data)].filter((id) => watched.has(id)) : [];
+  for (const id of removed) db.setWatched(strategyId, id, false);
   revalidatePath("/");
   if (removed.length === 0) redirect("/");
   const params = new URLSearchParams({ entfernt: removed.length <= UNDO_MAX ? removed.join(",") : String(removed.length) });
@@ -154,8 +160,9 @@ export async function unwatchStocks(form: FormData): Promise<void> {
 /** Nimmt gerade entfernte Titel wieder auf die Watchlist („Rückgängig“ auf der Seite Watchlist). */
 export async function rewatchStocks(form: FormData): Promise<void> {
   const ids = StockIds.safeParse(form.getAll("ids"));
+  const strategyId = StrategyId.parse(form.get("strategie"));
   const db = database();
-  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(id, true);
+  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(strategyId, id, true);
   revalidatePath("/");
   redirect("/");
 }
@@ -273,7 +280,7 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   };
   const cash = read("cash", "Barbestand");
   const other = read("other", "Sonstige Anlagen");
-  const ids = new Set([...db.stocks().map((stock) => stock.id), ...db.holdings(id).keys()]);
+  const ids = new Set([...db.stocks({ watchlist: portfolio.strategy }).map((stock) => stock.id), ...db.holdings(id).keys()]);
   const entries = [...ids].map((stockId) => ({ id: stockId, shares: read(`shares:${stockId}`, stockId) }));
 
   db.setCash(id, cash);
@@ -361,7 +368,8 @@ export async function addStocks(form: FormData): Promise<void> {
   const text = field(form.get("titel"));
   const isins = isinsIn(text);
   const symbols = [...new Set(text.toUpperCase().split(/[\s,;]+/))].filter((token) => token.includes(".") && !isins.includes(token));
-  enqueue("add-stocks", { isins, symbols }, "/vorrat");
+  // Aufgenommene Titel kommen auf die Watchlist der gewählten Strategie.
+  enqueue("add-stocks", { isins, symbols, watchlist: (await chosenStrategy()).id }, "/vorrat");
 }
 
 const HistoryScope = z.enum(["watchlist", "rechenbar", "alle"]);

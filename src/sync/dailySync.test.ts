@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FundamentalsYear, Stock } from "../data/db.ts";
+import type { FundamentalsYear, NewStock } from "../data/db.ts";
 import { Database } from "../data/db.ts";
 import { computeValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { looksImplausible } from "../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -8,7 +8,7 @@ import { planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
 const ECB = `<Cube><Cube time="2026-11-19"><Cube currency="USD" rate="1.25"/><Cube currency="GBP" rate="0.8"/></Cube></Cube>`;
 const NOW = new Date("2026-11-19T22:15:00Z");
 
-const stock = (id: string, change: Partial<Stock> = {}): Stock => ({
+const stock = (id: string, change: Partial<NewStock> = {}): NewStock => ({
   id,
   name: id,
   sector: "Chemie",

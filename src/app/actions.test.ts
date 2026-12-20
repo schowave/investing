@@ -19,6 +19,7 @@ vi.mock("./server.ts", () => ({
   database: () => db,
   today: () => "2026-11-19",
   watchlistRanking: () => ({ incomplete: openIds.map((id) => ({ stock: { id } })) }),
+  chosenStrategy: async () => ({ id: "rueckflussrendite" }),
 }));
 // Jev und die Recherche laufen nicht wirklich; der Test entscheidet, ob die Einstufung gelingt.
 const judgeStock = vi.fn();
@@ -184,23 +185,31 @@ describe("Server Actions", () => {
   it("nimmt ausgewählte Titel aus der Watchlist und übergeht unbekannte", async () => {
     db.addStockIfMissing({ ...stock, id: "B.US", watched: true });
     db.addStockIfMissing({ ...stock, id: "C.US", watched: true });
-    db.setWatched("IMB.LSE", true);
+    db.setWatched("rueckflussrendite", "IMB.LSE", true);
+    const own = () => db.watchlistIds("rueckflussrendite");
     const data = new FormData();
+    data.append("strategie", "rueckflussrendite");
     for (const id of ["IMB.LSE", "B.US", "FEHLT.US"]) data.append("ids", id);
     await expect(unwatchStocks(data)).rejects.toThrow("redirect:/?entfernt=IMB.LSE%2CB.US");
-    expect(["IMB.LSE", "B.US", "C.US"].map((id) => db.stock(id)?.watched)).toEqual([false, false, true]);
-    await expect(unwatchStocks(new FormData())).rejects.toThrow(/^redirect:\/$/);
-    expect(db.stock("C.US")?.watched).toBe(true);
+    expect(["IMB.LSE", "B.US", "C.US"].map((id) => own().has(id))).toEqual([false, false, true]);
+    // Die Watchlist der anderen Strategie bleibt, wie sie war.
+    expect(db.watchlistIds("dividendenrendite").has("B.US")).toBe(true);
+    const empty = new FormData();
+    empty.append("strategie", "rueckflussrendite");
+    await expect(unwatchStocks(empty)).rejects.toThrow(/^redirect:\/$/);
+    expect(own().has("C.US")).toBe(true);
 
     // Rückgängig bringt genau die entfernten zurück.
     const undo = new FormData();
+    undo.append("strategie", "rueckflussrendite");
     for (const id of ["IMB.LSE", "B.US", "FEHLT.US"]) undo.append("ids", id);
     await expect(rewatchStocks(undo)).rejects.toThrow(/^redirect:\/$/);
-    expect(["IMB.LSE", "B.US", "C.US"].map((id) => db.stock(id)?.watched)).toEqual([true, true, true]);
+    expect(["IMB.LSE", "B.US", "C.US"].map((id) => own().has(id))).toEqual([true, true, true]);
   });
 
   it("trägt beim Ausmisten vieler Titel nur die Zahl weiter", async () => {
     const data = new FormData();
+    data.append("strategie", "rueckflussrendite");
     for (let i = 0; i <= UNDO_MAX; i++) {
       db.addStockIfMissing({ ...stock, id: `T${i}.US`, watched: true });
       data.append("ids", `T${i}.US`);
@@ -209,11 +218,14 @@ describe("Server Actions", () => {
   });
 
   it("springt nach dem Merken nur innerhalb der Anwendung zurück", async () => {
-    await expect(setWatched("IMB.LSE", false, "/vorrat?q=imb")).rejects.toThrow("redirect:/vorrat?q=imb");
-    expect(db.stock("IMB.LSE")?.watched).toBe(false);
-    await expect(setWatched("IMB.LSE", true, "https://example.com")).rejects.toThrow(/^redirect:\/$/);
-    await expect(setWatched("IMB.LSE", true, "//example.com")).rejects.toThrow(/^redirect:\/$/);
-    await expect(setWatched("IMB.LSE", true, "/\\example.com")).rejects.toThrow(/^redirect:\/$/);
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", false, "/vorrat?q=imb")).rejects.toThrow("redirect:/vorrat?q=imb");
+    expect(db.watchlistIds("rueckflussrendite").has("IMB.LSE")).toBe(false);
+    // Nur die Watchlist dieser Strategie.
+    expect(db.watchlistIds("dividendenrendite").has("IMB.LSE")).toBe(true);
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "https://example.com")).rejects.toThrow(/^redirect:\/$/);
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "//example.com")).rejects.toThrow(/^redirect:\/$/);
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "/\\example.com")).rejects.toThrow(/^redirect:\/$/);
+    await expect(setWatched("erfunden", "IMB.LSE", true, "/")).rejects.toThrow();
   });
 
   it("speichert Eingaben, leert manuelle Werte und meldet ungültige", async () => {
@@ -404,7 +416,12 @@ describe("Server Actions", () => {
 
   it("liest ISINs und Symbole aus dem Textfeld", async () => {
     await expect(addStocks(form({ titel: "Depot: GB0004544929 5 Stück; kap.il, KSPI.US" }))).rejects.toThrow("redirect:/vorrat?lauf=1");
-    expect(db.job(1)!.args).toEqual({ isins: ["GB0004544929"], symbols: ["KAP.IL", "KSPI.US"], watch: true });
+    expect(db.job(1)!.args).toEqual({
+      isins: ["GB0004544929"],
+      symbols: ["KAP.IL", "KSPI.US"],
+      watch: true,
+      watchlist: "rueckflussrendite",
+    });
     await expect(addStocks(form({ titel: "nichts Brauchbares" }))).rejects.toThrow(/redirect:\/vorrat\?fehler=Bitte%20mindestens/);
   });
 

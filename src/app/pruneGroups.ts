@@ -38,7 +38,9 @@ export function pruneCounts(rows: Row[]): { key: PruneGroup; label: string; hint
  * Nach dem Ausmisten: wie viele Titel entfernt wurden und welche „Rückgängig“ zurückholt. Die Adresse trägt die Kennungen oder,
  * bei sehr vielen, nur die Zahl (dann ohne Rückgängig). Unbekannte Kennungen fallen weg.
  */
-export function removedOf(param: string | undefined, known: (id: string) => boolean): { count: number; ids: string[] } | null {
+export function removedOf(value: string | string[] | undefined, known: (id: string) => boolean): { count: number; ids: string[] } | null {
+  // Ein doppelter Parameter kommt als Liste; es gilt der erste.
+  const param = Array.isArray(value) ? value[0] : value;
   if (!param) return null;
   if (/^\d+$/.test(param)) return { count: Number(param), ids: [] };
   const ids = param.split(",").filter((id) => id.length > 0 && id.length <= 40 && known(id));

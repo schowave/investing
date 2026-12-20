@@ -56,7 +56,7 @@ describe("loadPortfolio", () => {
   it("nimmt mit der Auswahl „bestand“ nur gehaltene Titel ins Ziel", () => {
     const db = prepared();
     db.addStockIfMissing({ ...stock, id: "HALT.US" });
-    db.setWatched("HALT.US", false);
+    for (const id of ["rueckflussrendite", "dividendenrendite"]) db.setWatched(id, "HALT.US", false);
     const id = db.createPortfolio("Wikifolio", "fokussiert");
     db.setHolding(id, "HALT.US", 1);
     const all = loadPortfolio(db, db.portfolio(id)!, "2026-11-19");

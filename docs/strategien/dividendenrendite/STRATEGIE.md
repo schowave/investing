@@ -36,7 +36,7 @@ Heimatwährung meldet, fallen heraus.
 
 ### 2.2 Zielportfolio
 
-**Regel.** Kandidat ist jeder Titel der Watchlist und jeder Titel, den das Portfolio hält, mit einer Dividendenrendite über
+**Regel.** Kandidat ist jeder Titel der Watchlist dieser Strategie und jeder Titel, den das Portfolio hält, mit einer Dividendenrendite über
 null, die nicht zweifelhaft ist (2.3). Die
 zehn mit der höchsten kommen hinein, jeder mit 10 %. Gibt es weniger als zehn, bleibt der Rest Bargeld. Ein gehaltener Titel,
 der aus den zehn fällt, wird verkauft; eine gewachsene Position wird nicht gekürzt.

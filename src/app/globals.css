@@ -675,6 +675,62 @@ td small,
   background: var(--data-soft);
   color: var(--text);
 }
+/* Chip vor dem Namen im Datenvorrat (watchChip.tsx): schon auf der Watchlist oder nach vorläufiger Rechnung aufzunehmen. */
+.watch-chip {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-ink);
+}
+/* Am Telefon bricht der Name ohnehin um: der Chip steht dann immer in einer eigenen Zeile darüber. */
+@media (max-width: 820px) {
+  .watch-chip {
+    display: table;
+    margin-bottom: 2px;
+  }
+}
+.watch-chip.suggest {
+  background: var(--pill-positive-bg);
+  color: var(--pill-positive-ink);
+}
+/* Einstufen am Namen (judgeMark.tsx): Spinner, solange der Titel in einem Lauf ist, danach ein Funkeln für den neuen Vorschlag. */
+.judge-mark {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: var(--data);
+}
+.judge-mark .spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: judge-spin 0.8s linear infinite;
+}
+.judge-mark.fresh svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+@keyframes judge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .judge-mark .spinner {
+    animation-duration: 2.4s;
+  }
+}
 /* Watchlist: Punkt vor dem Namen, wenn an der Bewertung noch etwas zu tun ist (offen oder zu prüfen). */
 .name:has(.todo-dot) {
   position: relative;
@@ -855,6 +911,39 @@ table.plain td.num {
 /* Vorschau einer anderen Strategie auf der Portfolioseite: Text links, Knöpfe rechts daneben. */
 .notice.row span {
   flex: 1 1 320px;
+}
+/* Gehaltene Titel außerhalb der Watchlist: zugeklappt die Zahl, aufgeklappt je Titel „Aufnehmen“; „Alle aufnehmen“ rechts. */
+.held-outside-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+.held-outside details {
+  flex: 1 1 320px;
+}
+.held-outside summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.held-outside ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 4px 24px;
+}
+.held-outside li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.held-outside li small {
+  opacity: 0.8;
 }
 .notice.error {
   background: var(--pill-negative-bg);

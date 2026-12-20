@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Database, type Stock } from "../data/db.ts";
+import { Database, type NewStock } from "../data/db.ts";
 import type { Listing } from "../data/listings.ts";
 import { testContext } from "../test/eodhd.ts";
 import { stock } from "../test/fixtures.ts";
@@ -11,7 +11,7 @@ const IMB = "GB0004544929";
 const BAT = "GB0002875804";
 const ETF = "IE00B4L5Y983";
 
-const listing = (id: string, isin: string, change: Partial<Stock> = {}): Stock => ({ ...stock, id, name: id, isin, ...change });
+const listing = (id: string, isin: string, change: Partial<NewStock> = {}): NewStock => ({ ...stock, id, name: id, isin, ...change });
 
 /** Trading-API mit einem Wikifolio; `universe` sind die Seiten des Anlageuniversums. */
 function fakeWikifolio(answer: object, universe: string[][] = [[IMB, BAT]]) {

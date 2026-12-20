@@ -76,7 +76,7 @@ export function rank(valued: readonly StockValuation[], hurdle: number): Ranking
 /** Bewertet die Watchlist und ordnet sie. */
 export function rankWatchlist(db: Database, date: string): Ranking {
   return rank(
-    db.stocks().map((stock) => computeValuation(db, stock, date)),
+    db.stocks({ watchlist: "rueckflussrendite" }).map((stock) => computeValuation(db, stock, date)),
     rankingHurdle(db),
   );
 }

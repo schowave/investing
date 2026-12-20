@@ -172,9 +172,9 @@ describe("Datenvorrat", () => {
     const { ctx, log } = testContext(db, fetchFn);
     const result = await importStockpile(ctx, { indices: ["TEST.INDX"], symbols: [], exchanges: ["IL"], refreshAll: false, watch: false });
     expect(result).toEqual({ summary: "2 Aktien geladen, 1 fehlgeschlagen", ok: false });
+    expect(db.watchlistIds().has("NEU.US")).toBe(false);
     expect(db.stock("NEU.US")).toMatchObject({
       name: "Neu Corp",
-      watched: false,
       region: "Nordamerika",
       gicSector: "Information Technology",
     });
@@ -214,14 +214,23 @@ describe("Datenvorrat", () => {
       "search/GB0000000002": [],
     });
     const { ctx } = testContext(db, fetchFn);
-    const symbols = await importStockpile(ctx, { indices: [], symbols: ["NEU.US"], exchanges: [], refreshAll: false, watch: true });
+    const symbols = await importStockpile(ctx, {
+      indices: [],
+      symbols: ["NEU.US"],
+      exchanges: [],
+      refreshAll: false,
+      watch: true,
+      watchlist: "dividendenrendite",
+    });
     expect(symbols.ok).toBe(true);
-    expect(db.stock("NEU.US")!.watched).toBe(true);
+    // Auf die Watchlist der Strategie, aus der aufgenommen wurde, nicht auf die der anderen.
+    expect(db.watchlistIds("dividendenrendite").has("NEU.US")).toBe(true);
+    expect(db.watchlistIds("rueckflussrendite").has("NEU.US")).toBe(false);
 
     expect(isinsIn("Pos. us0000000001 Stück 5; GB0000000002, US0000000001")).toEqual(["US0000000001", "GB0000000002"]);
     const isins = await addByIsin(ctx, ["US0000000001", "GB0000000002"]);
     expect(isins).toEqual({ summary: "1 von 2 Titeln aufgenommen, 1 fehlgeschlagen", ok: false });
-    expect(db.stock("ISN.US")).toMatchObject({ watched: true });
+    expect(db.watchlistIds("rueckflussrendite").has("ISN.US")).toBe(true);
     expect(db.latestPrice("ISN.US")).toEqual({ date: "2026-11-18", close: 12 });
     // Schon gespeichert: kein neuer Abruf der Fundamentaldaten.
     const again = fakeEodhd({
@@ -301,8 +310,7 @@ describe("Fundamentaldaten aufnehmen", () => {
     await refreshFundamentals(testContext(viaRefresh, fakeEodhd({ "fundamentals/GLC.US": answer })).ctx, [viaRefresh.stock("GLC.US")!]);
 
     const row = (db: Database) => {
-      const { watched: _, ...rest } = db.stock("GLC.US")!;
-      return rest;
+      return db.stock("GLC.US")!;
     };
     expect(row(viaSymbol)).toMatchObject({ foundedYear: 1901, country: "US", region: "Nordamerika", isin: "US0000000009" });
     expect(row(viaIsin)).toEqual(row(viaSymbol));
@@ -354,7 +362,7 @@ describe("Fundamentaldaten aufnehmen", () => {
     });
     expect((await addByIsin(testContext(db, fetchFn).ctx, ["US0000000009"])).ok).toBe(true);
     expect(db.stock("LEER.US")).toBeNull();
-    expect(db.stock("GLC.F")?.watched).toBe(true);
+    expect(db.watchlistIds("rueckflussrendite").has("GLC.F")).toBe(true);
   });
 });
 
@@ -415,7 +423,7 @@ describe("Registry", () => {
     });
     const result = await runJob(testContext(db, fetchFn).ctx, "add-stocks", { isins: ["US0000000001"], symbols: [], watch: false });
     expect(result.ok).toBe(true);
-    expect(db.stock("ISN.US")!.watched).toBe(false);
+    expect(db.watchlistIds().has("ISN.US")).toBe(false);
     // Die gesuchte ISIN gewinnt vor der aus den Stammdaten; die aus den Stammdaten wird beim Einlesen gesäubert.
     expect(db.stockIdsByIsin(["US0000000001", "US0000000002"])).toEqual(new Map([["US0000000001", ["ISN.US"]]]));
     db.setIsin("ISN.US", "US0000000002");

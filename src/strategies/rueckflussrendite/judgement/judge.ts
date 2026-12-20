@@ -127,7 +127,10 @@ async function askJudge(evidence: Evidence): Promise<{
 export const RESEARCH_MAX_AGE_DAYS = 30;
 
 /** Tag der Recherche eines Urteils, wenn sie höchstens `RESEARCH_MAX_AGE_DAYS` alt ist und wiederverwendet würde. */
-export function reusableResearchDate(judgement: StoredJudgement | null, asOf: string): string | null {
+export function reusableResearchDate(
+  judgement: (Pick<StoredJudgement, "researchModel" | "researchedAt" | "createdAt"> & { research: unknown }) | null,
+  asOf: string,
+): string | null {
   if (!judgement?.research || !judgement.researchModel) return null;
   // Urteile von vor der Spalte researched_at haben im selben Lauf recherchiert.
   const researchedAt = judgement.researchedAt ?? judgement.createdAt.slice(0, 10);
@@ -158,12 +161,16 @@ export async function judgeStock(
   const filings = context.filings;
   let research: Research | null = null;
   let researchedAt: string | null = null;
-  // Eine wiederverwendete Recherche kostet nichts; gemessen wird nur eine neue.
+  // Eine wiederverwendete Recherche kostet in diesem Lauf nichts (der Lauf zählt sie nicht, `researchedAt` liegt zurück); ihre
+  // Messung von damals bleibt aber stehen, sonst verlöre die Kostenschätzung mit jeder erneuten Einstufung eine Messung.
   let researchUsage: ResearchUsage | null = null;
   if (options.research !== false) {
-    const recent = options.freshResearch ? null : recentResearch(db.judgement(stock.id), asOf);
-    if (recent) ({ research, researchedAt } = recent);
-    else if (researchAvailable()) {
+    const previous = db.judgement(stock.id);
+    const recent = options.freshResearch ? null : recentResearch(previous, asOf);
+    if (recent) {
+      ({ research, researchedAt } = recent);
+      researchUsage = previous?.usage?.research ?? null;
+    } else if (researchAvailable()) {
       research = await researchCompany(researchSubject(stock, context, asOf));
       researchedAt = asOf;
       researchUsage = research.usage ?? null;

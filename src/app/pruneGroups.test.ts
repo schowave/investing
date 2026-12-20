@@ -31,5 +31,6 @@ describe("Ausmisten der Watchlist", () => {
     expect(removedOf("A.US,WEG.US,,B.US", known)).toEqual({ count: 2, ids: ["A.US", "B.US"] });
     expect(removedOf("WEG.US", known)).toBeNull();
     expect(removedOf("250", known)).toEqual({ count: 250, ids: [] });
+    expect(removedOf(["A.US", "B.US"], known)).toEqual({ count: 1, ids: ["A.US"] });
   });
 });

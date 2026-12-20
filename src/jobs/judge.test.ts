@@ -9,7 +9,7 @@ vi.mock("../strategies/rueckflussrendite/judgement/judge.ts", async (importOrigi
   ...(await importOriginal<typeof import("../strategies/rueckflussrendite/judgement/judge.ts")>()),
   judgeStock: (...args: unknown[]) => judgeStock(...args),
 }));
-const { judgeBlocker, judgeEstimate, judgeStocks, withoutProposals } = await import("./judge.ts");
+const { judgeBlocker, judgeEstimates, judgeStates, judgeStocks, withoutProposals } = await import("./judge.ts");
 const { runJob } = await import("./registry.ts");
 
 const judgement = (researchedAt: string | null): StoredJudgement => ({
@@ -122,18 +122,76 @@ describe("Lauf „Einstufen“", () => {
         research: researchedAt ? { inputTokens: 100_000, outputTokens: 4_000, searches: 5 } : null,
       },
     });
-    expect(judgeEstimate(db, ["A.US"], true, "2026-12-20")).toMatchObject({ total: null, perTitle: { samples: 0 } });
+    expect(judgeEstimates(db, ["A.US"], "2026-12-20").withResearch).toMatchObject({ total: null, perTitle: { samples: 0 } });
 
     db.saveJudgement("A.US", measured("2026-12-20"));
-    const estimate = judgeEstimate(db, ["A.US", "B.US", "C.US"], true, "2026-12-20");
+    const estimate = judgeEstimates(db, ["A.US", "B.US", "C.US"], "2026-12-20").withResearch;
     // A hat eine junge Recherche, B und C bräuchten eine neue.
     expect(estimate.researching).toBe(2);
     expect(estimate.total).toBeCloseTo(3 * 0.0375 + 2 * 0.16, 9);
     expect(estimate.priceChange).toBe("2027-01-01");
-    expect(judgeEstimate(db, ["B.US"], false, "2026-12-20")).toMatchObject({ researching: 0 });
+    expect(judgeEstimates(db, ["B.US"], "2026-12-20").withoutResearch).toMatchObject({ researching: 0 });
 
     judgeStock.mockResolvedValue(measured("2026-12-20"));
     const result = await judgeStocks(context(db).ctx, { ids: ["B.US"], research: true });
     expect(result.summary).toBe("1 von 1 Titeln eingestuft, etwa 20 Cent laut Listenpreis; Vorschläge gelten erst nach dem Speichern");
+  });
+
+  it("nimmt je Teil die jüngsten Messungen des Modells, auch wenn neuere Läufe ohne Recherche dazwischen liegen", () => {
+    const ids = Array.from({ length: 22 }, (_, i) => `S${i}.US`);
+    const db = database(...ids);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+      db.saveJudgement(ids[0]!, {
+        ...judgement("2026-12-01"),
+        createdAt: new Date().toISOString(),
+        usage: { judge: null, research: { inputTokens: 100_000, outputTokens: 4_000, searches: 5 } },
+      });
+      for (const [i, id] of ids.slice(1).entries()) {
+        vi.setSystemTime(new Date(Date.UTC(2026, 11, 2 + i)));
+        db.saveJudgement(id, {
+          ...judgement(null),
+          createdAt: new Date().toISOString(),
+          usage: { judge: { inputTokens: 40_000, outputTokens: 2_000 }, research: null },
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    const { perTitle } = judgeEstimates(db, [], "2026-12-20").withResearch;
+    expect(perTitle.research).not.toBeNull();
+    expect(perTitle.judge).toBeCloseTo(0.0375, 9);
+  });
+
+  it("zählt eine wiederverwendete Recherche nicht als bezahlt und nennt eine unvollständige Summe „mindestens“", async () => {
+    const db = database("A.US", "B.US");
+    const reused: StoredJudgement = {
+      ...judgement("2026-12-01"),
+      usage: { judge: { inputTokens: 40_000, outputTokens: 2_000 }, research: { inputTokens: 100_000, outputTokens: 4_000, searches: 5 } },
+    };
+    judgeStock.mockResolvedValueOnce(reused).mockRejectedValueOnce(new Error("kaputt"));
+    const result = await judgeStocks(context(db).ctx, { ids: ["A.US", "B.US"], research: true });
+    expect(result.summary).toBe(
+      "1 von 2 Titeln eingestuft, 1 fehlgeschlagen, mindestens 3,8 Cent laut Listenpreis; Vorschläge gelten erst nach dem Speichern",
+    );
+  });
+
+  it("zeigt am Namen, was der Einstufer tut: in einem Lauf ein Spinner, danach der neue Vorschlag bis zum Speichern", () => {
+    const db = database("A.US", "B.US", "C.US", "D.US", "E.US", "F.US");
+    db.saveJudgement("B.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z" });
+    db.saveJudgement("C.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z" });
+    db.markAssessed("C.US", "2026-12-02");
+    db.saveJudgement("D.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z", levelsVersion: LEVELS_VERSION - 1 });
+    // F stammt von vor der Tabelle der Bewertungen: Es gilt der jüngste Tag seiner Werte von Hand.
+    db.saveJudgement("F.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z" });
+    db.setManualInput("F.US", "risk.moat", 0.1);
+    db.enqueueJob("judge", { ids: ["A.US", "B.US", "E.US"], research: true });
+    // E ist im Lauf schon dran gewesen: sein Vorschlag ist jünger als der Lauf.
+    db.saveJudgement("E.US", { ...judgement(null), createdAt: new Date(Date.now() + 1000).toISOString() });
+
+    const states = judgeStates(db, ["A.US", "B.US", "C.US", "D.US", "E.US", "F.US"]);
+    expect(Object.fromEntries(states)).toEqual({ "A.US": "läuft", "B.US": "läuft", "E.US": "neu" });
+    expect(judgeStates(db, ["C.US"]).size).toBe(0);
   });
 });

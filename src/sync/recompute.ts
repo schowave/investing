@@ -82,8 +82,10 @@ export function recomputeAll(
   // Mit Verlauf für beobachtete Titel, als Momentaufnahme für den Datenvorrat.
   const screening: ScreeningRow[] = [];
   const valued = new Map<string, StockValuation>();
+  // Beobachtet: auf irgendeiner Watchlist oder gehalten.
+  const watched = db.watchlistIds();
   for (const stock of db.stocks({ includeStockpile: true })) {
-    const tracked = stock.watched || held.has(stock.id);
+    const tracked = watched.has(stock.id) || held.has(stock.id);
     const keep = tracked && olderCalcToday(db, stock.id, date);
     let result: StockValuation;
     try {

@@ -27,9 +27,13 @@ describe("Watchlist und Bestand", () => {
     db.setHolding(depot, "B.US", 3);
     db.setHolding(depot, "C.US", 0);
 
-    expect(db.heldOutsideWatchlist().map(({ stock, portfolios }) => [stock.id, portfolios])).toEqual([["A.US", ["Depot", "Wikifolio"]]]);
-    db.setWatched("A.US", true);
-    expect(db.heldOutsideWatchlist()).toEqual([]);
+    expect(db.heldOutsideWatchlist("rueckflussrendite").map(({ stock, portfolios }) => [stock.id, portfolios])).toEqual([
+      ["A.US", ["Depot", "Wikifolio"]],
+    ]);
+    db.setWatched("rueckflussrendite", "A.US", true);
+    expect(db.heldOutsideWatchlist("rueckflussrendite")).toEqual([]);
+    // Jede Strategie hat ihre eigene Watchlist.
+    expect(db.heldOutsideWatchlist("dividendenrendite").map(({ stock }) => stock.id)).toEqual(["A.US"]);
     db.close();
   });
 
@@ -40,14 +44,19 @@ describe("Watchlist und Bestand", () => {
     db.saveScreening([screened("A.US"), screened("B.US")]);
 
     expect(db.countScreening({})).toBe(2);
-    expect(db.screening({ outsideWatchlist: true }, 10).map((r) => r.stock.id)).toEqual(["B.US"]);
-    expect(db.countScreening({ outsideWatchlist: true })).toBe(1);
+    expect(db.screening({ outsideWatchlist: "rueckflussrendite" }, 10).map((r) => r.stock.id)).toEqual(["B.US"]);
+    expect(db.countScreening({ outsideWatchlist: "rueckflussrendite" })).toBe(1);
+    db.setWatched("dividendenrendite", "A.US", false);
+    expect(db.countScreening({ outsideWatchlist: "dividendenrendite" })).toBe(2);
+    db.setWatched("dividendenrendite", "A.US", true);
 
     db.saveStrategyScreening("dividendenrendite", "2026-12-20", [
       { stockId: "A.US", metric: 0.05, doubtful: null },
       { stockId: "B.US", metric: 0.04, doubtful: null },
     ]);
-    expect(db.strategyScreening("dividendenrendite", { outsideWatchlist: true }, 10).map((r) => r.stock.id)).toEqual(["B.US"]);
+    expect(db.strategyScreening("dividendenrendite", { outsideWatchlist: "dividendenrendite" }, 10).map((r) => r.stock.id)).toEqual([
+      "B.US",
+    ]);
     db.close();
   });
 });

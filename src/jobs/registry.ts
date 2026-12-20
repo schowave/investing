@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Database } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { wikifolioCredentials } from "../data/wikifolio.ts";
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
 import type { JobContext, JobResult } from "./context.ts";
 import { refreshStock } from "./fundamentals.ts";
@@ -67,15 +68,24 @@ export const JOB_KINDS = {
         symbols: z.array(TickerSymbol).max(200),
         // Positionen aus dem Depot kommen in den Datenvorrat, nicht auf die Watchlist. Ältere Läufe kennen das Feld nicht.
         watch: z.boolean().default(true),
+        // Auf die Watchlist dieser Strategie; ältere Läufe ohne das Feld nehmen die erste.
+        watchlist: z.enum(STRATEGY_IDS as [string, ...string[]]).default(STRATEGY_IDS[0]!),
       })
       .refine((a) => a.isins.length + a.symbols.length > 0, "Bitte mindestens eine ISIN oder ein Symbol angeben."),
     cancellable: true,
-    run: async (ctx: JobContext, args: { isins: string[]; symbols: string[]; watch: boolean }) => {
+    run: async (ctx: JobContext, args: { isins: string[]; symbols: string[]; watch: boolean; watchlist: string }) => {
       const results: JobResult[] = [];
-      if (args.isins.length) results.push(await addByIsin(ctx, args.isins, { watch: args.watch }));
+      if (args.isins.length) results.push(await addByIsin(ctx, args.isins, { watch: args.watch, watchlist: args.watchlist }));
       if (args.symbols.length && !ctx.shouldStop()) {
         results.push(
-          await importStockpile(ctx, { indices: [], symbols: args.symbols, exchanges: [], refreshAll: false, watch: args.watch }),
+          await importStockpile(ctx, {
+            indices: [],
+            symbols: args.symbols,
+            exchanges: [],
+            refreshAll: false,
+            watch: args.watch,
+            watchlist: args.watchlist,
+          }),
         );
       }
       return { summary: results.map((r) => r.summary).join("; "), ok: results.every((r) => r.ok) };

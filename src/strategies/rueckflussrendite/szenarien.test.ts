@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { expect, vi } from "vitest";
-import { BOND_KEY, type Stock as Company, Database, type FundamentalsYear } from "../../data/db.ts";
+import { BOND_KEY, type NewStock as Company, Database, type FundamentalsYear } from "../../data/db.ts";
 import { type LoadedPortfolio, loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";

@@ -140,7 +140,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
     expect(db.searchStocks("100%", 10)).toEqual([]);
     db.setIsin("BATS.LSE", "GB0002875804");
     expect(db.searchStocks("gb00028", 10).map((h) => h.stock.id)).toEqual(["BATS.LSE"]);
-    db.setWatched("BATS.LSE", true);
+    db.setWatched("rueckflussrendite", "BATS.LSE", true);
     expect(db.stocks()).toHaveLength(2);
 
     // Positionen ohne Aktie: dieselbe Kennung aus zwei Lagerstellen zusammengezählt, ohne Wert bleibt der bekannte.

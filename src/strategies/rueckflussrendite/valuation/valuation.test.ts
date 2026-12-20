@@ -445,7 +445,6 @@ describe("stockFromEodhd", () => {
       priceCurrency: "GBP",
       priceDivisor: 100,
       isFinancial: true,
-      watched: false,
       foundedYear: null,
     });
   });

@@ -58,6 +58,11 @@ export function JudgingNotice() {
 function CostLine(props: { judge: string; open?: number; estimate: { withResearch: JudgeEstimate; withoutResearch: JudgeEstimate } }) {
   const { withResearch, withoutResearch } = props.estimate;
   const per = withResearch.perTitle;
+  if (!withResearch.priced) {
+    return (
+      <span className="meta cost-line">Für {props.judge} ist kein Listenpreis hinterlegt; die Kosten lassen sich nicht schätzen.</span>
+    );
+  }
   if (per.judge === null) {
     return (
       <span className="meta cost-line">

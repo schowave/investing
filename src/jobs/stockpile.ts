@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EodhdError } from "../data/eodhd.ts";
 import { fetchEodhdFundamentalsRaw, searchEodhd } from "../data/eodhdFundamentals.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { eachParallel, isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
 import { ingestFundamentals, NoAnnualReportsError } from "./fundamentals.ts";
 import { capToBudget } from "./reserve.ts";
@@ -42,6 +43,8 @@ export interface StockpileRequest {
   reload?: boolean;
   /** Geladene Titel auf die Watchlist nehmen. */
   watch: boolean;
+  /** Strategie, auf deren Watchlist `watch` die Titel setzt; ohne Angabe die erste. */
+  watchlist?: string;
 }
 
 /** Alle gespeicherten Rohantworten ohne Abruf neu auswerten (nach einer Änderung an der Auswertung). */
@@ -147,7 +150,7 @@ export async function importStockpile(ctx: JobContext, request: StockpileRequest
   });
   if (request.watch) {
     for (const id of stored) {
-      ctx.db.setWatched(id, true);
+      ctx.db.setWatched(request.watchlist ?? STRATEGY_IDS[0]!, id, true);
       ctx.log(`ok     ${id.padEnd(12)} ${ctx.db.stock(id)?.name ?? ""} auf der Watchlist`);
     }
   }
@@ -194,7 +197,11 @@ export const isinsIn = (text: string) => [...new Set(text.toUpperCase().match(IS
  * Lädt Titel über ihre ISIN (Suche plus 10 Abrufe), merkt die ISIN an der Notiz und nimmt sie auf die Watchlist; mit
  * `watch: false` bleiben sie im Datenvorrat (Positionen aus dem Depot).
  */
-export async function addByIsin(ctx: JobContext, isins: readonly string[], options: { watch?: boolean } = {}): Promise<JobResult> {
+export async function addByIsin(
+  ctx: JobContext,
+  isins: readonly string[],
+  options: { watch?: boolean; watchlist?: string } = {},
+): Promise<JobResult> {
   const token = requireToken(ctx);
   const known = ctx.db.stockIdsWithRawDocument(FUNDAMENTALS_KIND);
   let failed = 0;
@@ -229,7 +236,7 @@ export async function addByIsin(ctx: JobContext, isins: readonly string[], optio
       if (!stored) throw new NoListingError("keine Notiz mit Jahresabschlüssen");
       ctx.db.setIsin(stored, isin);
       markIsin(ctx.db, isin, null);
-      if (options.watch ?? true) ctx.db.setWatched(stored, true);
+      if (options.watch ?? true) ctx.db.setWatched(options.watchlist ?? STRATEGY_IDS[0]!, stored, true);
       ctx.log(`ok     ${isin}  ${stored.padEnd(12)} ${ctx.db.stock(stored)!.name} (${ctx.db.fundamentals(stored).length} Jahre)`);
     } catch (error) {
       if (isDailyLimit(error)) return { summary: `Tageslimit erreicht nach ${index} von ${isins.length} ISINs`, ok: false };

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BOND_KEY } from "../data/db.ts";
-import { JUDGE_MAX, judgeEstimate, withoutProposals } from "../jobs/judge.ts";
+import { JUDGE_MAX, judgeEstimates, judgeStates, withoutProposals } from "../jobs/judge.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
@@ -8,9 +8,11 @@ import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { rewatchStocks, unwatchStocks } from "./actions.ts";
+import { AutoRefresh } from "./autoRefresh.tsx";
 import { amount, isoDate, percent } from "./format.ts";
-import { HeldOutsideNotice } from "./heldOutside.tsx";
+import { HELD_OPEN, HeldOutsideNotice } from "./heldOutside.tsx";
 import { JudgeControls, JudgingNotice } from "./judgeControls.tsx";
+import { JudgeMark } from "./judgeMark.tsx";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { PendingButton } from "./pendingButton.tsx";
@@ -34,11 +36,11 @@ function syncProblem(report: SyncReport): string {
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export default async function Ranking(props: {
-  searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string; entfernt?: string }>;
+  searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string; entfernt?: string | string[]; bestand?: string }>;
 }) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy(params.strategie);
-  if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} />;
+  if (strategy.id !== "rueckflussrendite") return <StrategyRanking strategy={strategy} heldOpen={params.bestand === HELD_OPEN} />;
   const db = database();
   const bondYield = db.referenceRate(BOND_KEY);
   const { hurdle, rows, candidates, incomplete, promising, toReview, firstBelow } = watchlistRanking();
@@ -52,10 +54,7 @@ export default async function Ranking(props: {
     incomplete.map((row) => row.stock.id),
   ).slice(0, JUDGE_MAX);
   const openWithout = openIds.length;
-  const estimate = {
-    withResearch: judgeEstimate(db, openIds, true, today()),
-    withoutResearch: judgeEstimate(db, openIds, false, today()),
-  };
+  const estimate = judgeEstimates(db, openIds, today());
   const judged = db.judgedIds(
     rows.map((row) => row.stock.id),
     LEVELS_VERSION,
@@ -63,8 +62,14 @@ export default async function Ranking(props: {
   const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   // Ausmisten (Szenario R7): Gruppen für die Leiste, Bestand je Zeile, und nach dem Entfernen die Meldung mit „Rückgängig“.
   const held = db.heldStockIds();
+  const judging = judgeStates(
+    db,
+    rows.map((row) => row.stock.id),
+  );
   const groups = pruneCounts(rows);
-  const removed = removedOf(params.entfernt, (id) => db.stock(id) !== null);
+  // Nur Titel, die noch draußen sind: nach „Rückgängig“ und Zurück im Browser bietet die Seite nichts mehr an.
+  const watched = db.watchlistIds(strategy.id);
+  const removed = removedOf(params.entfernt, (id) => db.stock(id) !== null && !watched.has(id));
   const lastSync = db.latestSyncRun();
   const problem = lastSync && !lastSync.ok ? syncProblem(lastSync.report as SyncReport) : "";
   const scaleMax = scaleFor(
@@ -96,10 +101,11 @@ export default async function Ranking(props: {
       </div>
 
       {params.fehler && <div className="notice error">{params.fehler}</div>}
-      <HeldOutsideNotice db={db} />
+      <HeldOutsideNotice db={db} strategyId={strategy.id} open={params.bestand === HELD_OPEN} />
       {removed && (
         <form action={rewatchStocks} className="notice ok row">
           <span>{plural(removed.count, "Titel ist", "Titel sind")} zurück im Datenvorrat; ihre Bewertungen bleiben erhalten.</span>
+          <input type="hidden" name="strategie" value={strategy.id} />
           {removed.ids.map((id) => (
             <input key={id} type="hidden" name="ids" value={id} />
           ))}
@@ -157,7 +163,10 @@ export default async function Ranking(props: {
           <p className="empty">Noch keine Titel auf der Watchlist.</p>
         ) : (
           <form action={unwatchStocks}>
+            <input type="hidden" name="strategie" value={strategy.id} />
             <JudgeControls returnTo="/" open={openWithout} estimate={estimate} />
+            {/* Solange ein Lauf Titel dieser Seite einstuft, lädt sie sich neu: Spinner weg, Funkeln da. */}
+            <AutoRefresh active={[...judging.values()].includes("läuft")} seconds={5} />
             <PruneBar name="ids" groups={groups} />
             <div className="scroll">
               <table className="ranking">
@@ -215,6 +224,7 @@ export default async function Ranking(props: {
                             )}
                             {stock.name}
                           </Link>
+                          <JudgeMark state={judging.get(stock.id)} />
                           <StockMarks held={held.has(stock.id)} />
                           <small>
                             {stock.sector} · {stock.region}

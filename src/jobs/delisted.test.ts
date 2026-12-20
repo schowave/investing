@@ -34,7 +34,8 @@ describe("importDelisted", () => {
     const { ctx } = testContext(db, fetchFn);
     const result = await importDelisted(ctx, [candidate("AAA")]);
     expect(result).toMatchObject({ ok: true, summary: expect.stringContaining("1 eingestellte Titel geladen") });
-    expect(db.stock("AAA.US")).toMatchObject({ delistedOn: "2022-06-30", watched: false });
+    expect(db.stock("AAA.US")).toMatchObject({ delistedOn: "2022-06-30" });
+    expect(db.watchlistIds().has("AAA.US")).toBe(false);
     expect(db.monthlyPrices("AAA.US").map((r) => r.month)).toEqual(["2022-05", "2022-06"]);
     expect(db.dividends("AAA.US")).toHaveLength(1);
     expect(db.fundamentals("AAA.US").length).toBeGreaterThan(0);

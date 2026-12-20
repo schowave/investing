@@ -190,6 +190,7 @@ export default async function StockPage(props: {
     );
 
   const { proposals, valuation: v, priceDate, review } = computeValuation(db, stock, today());
+  const watched = db.watchlistIds(strategy.id).has(stock.id);
   const doubtful = doubtfulNumbers(v, proposals);
   const history = db.valuationHistory(stock.id, 12);
   const d = proposals.details;
@@ -618,7 +619,7 @@ export default async function StockPage(props: {
           <p className="meta">
             {stock.id} · {stock.sector} · {stock.region} · berichtet in {currency}
             {stock.isFinancial ? " · Finanzwert" : ""}
-            {stock.watched ? "" : " · im Datenvorrat, nicht auf der Watchlist"}
+            {watched ? "" : ` · nicht auf der Watchlist der ${strategy.name}`}
           </p>
         </div>
         <div className="title-actions">
@@ -631,9 +632,9 @@ export default async function StockPage(props: {
             {origin}
             <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
           </form>
-          <form action={setWatched.bind(null, stock.id, !stock.watched, self)}>
-            <button className={stock.watched ? "quiet" : ""} type="submit">
-              {stock.watched ? "Von der Watchlist nehmen" : "Auf die Watchlist"}
+          <form action={setWatched.bind(null, strategy.id, stock.id, !watched, self)}>
+            <button className={watched ? "quiet" : ""} type="submit">
+              {watched ? "Von der Watchlist nehmen" : "Auf die Watchlist"}
             </button>
           </form>
         </div>

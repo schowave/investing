@@ -23,8 +23,9 @@ _Avoid_: Simulation, Papierdepot, Testdepot
 ## Aktien
 
 **Watchlist**:
-Die Titel, die der Nutzer beobachtet und aus denen das Zielportfolio gewählt wird; auch die Seite (`/`), die sie in der
-Reihenfolge der Rangliste zeigt, mit den Kandidaten fürs Portfolio. Der tägliche Einstieg.
+Die Titel, die der Nutzer für eine Strategie beobachtet und aus denen deren Zielportfolio gewählt wird; jede Strategie hat
+ihre eigene. Auch die Seite (`/`), die die Watchlist der gewählten Strategie in der Reihenfolge der Rangliste zeigt, mit den
+Kandidaten fürs Portfolio. Der tägliche Einstieg.
 
 **Rangliste**:
 Die Reihenfolge der Watchlist nach der Kennzahl einer Strategie (bei der Rückflussrendite: innere Rendite). Jede Strategie

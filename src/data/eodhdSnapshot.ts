@@ -174,6 +174,9 @@ export function parseEodhdSnapshot(json: string): EodhdSnapshot {
 // und damit den Eintrag.
 const parsed = new WeakMap<Database, Map<string, { fetchedAt: string; snapshot: EodhdSnapshot }>>();
 
+/** Höchstzahl gemerkter Momentaufnahmen je Datenbank; die Watchlist hat heute rund 200 Titel. */
+export const SNAPSHOT_CACHE_MAX = 400;
+
 function stored(db: Database, stockId: string): { fetchedAt: string; snapshot: EodhdSnapshot } | null {
   const fetchedAt = db.rawDocumentFetchedAt(stockId, FUNDAMENTALS_KIND);
   if (fetchedAt === null) return null;
@@ -183,11 +186,18 @@ function stored(db: Database, stockId: string): { fetchedAt: string; snapshot: E
     parsed.set(db, byStock);
   }
   const known = byStock.get(stockId);
-  if (known?.fetchedAt === fetchedAt) return known;
+  byStock.delete(stockId);
+  if (known?.fetchedAt === fetchedAt) {
+    byStock.set(stockId, known);
+    return known;
+  }
   const document = db.rawDocument(stockId, FUNDAMENTALS_KIND);
   if (!document) return null;
   const entry = { fetchedAt: document.fetchedAt, snapshot: parseEodhdSnapshot(document.body) };
   byStock.set(stockId, entry);
+  // Zuletzt gelesene zuerst behalten (Map hält die Reihenfolge des Einfügens): Watchlist und Bestand passen hinein, ein
+  // Einstufungslauf über den Datenvorrat bläht den Speicher des Servers nicht auf.
+  if (byStock.size > SNAPSHOT_CACHE_MAX) byStock.delete(byStock.keys().next().value!);
   return entry;
 }
 

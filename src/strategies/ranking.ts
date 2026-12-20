@@ -16,7 +16,7 @@ export interface StrategyRankingRow {
 /** Höchste Kennzahl zuerst, zweifelhafte und Titel ohne Kennzahl am Ende. */
 export function strategyRanking(db: Database, strategy: Strategy, date: string): StrategyRankingRow[] {
   const profile = dailyProfile(db, { strategy, profile: strategy.profiles[0]! });
-  const scored = db.stocks().map((stock) => ({ stock, score: strategy.score(db, stock, date) }));
+  const scored = db.stocks({ watchlist: strategy.id }).map((stock) => ({ stock, score: strategy.score(db, stock, date) }));
   const usable = (score: StockScore) => (score.doubtful ? null : score.metric);
   const target = targetPortfolio(
     scored.map(({ stock, score }) => ({

@@ -2,8 +2,9 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, lte, max, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
+import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { migrateDatabase } from "./migrate.ts";
 import type { JudgementUsage } from "./schema.ts";
 import * as t from "./schema.ts";
@@ -50,8 +51,6 @@ export interface Stock {
   foundedYear: number | null;
   /** Bank oder Versicherer: Risikofaktoren 2, 8 und 9 ohne Vorschlag. */
   isFinancial: boolean;
-  /** `true`: auf der Watchlist. `false`: nur Datenvorrat für späteres Screening, ohne Kursabgleich. */
-  watched: boolean;
   /** Sektor nach GICS laut Anbieter; fehlt bei Titeln ohne Anbieterdaten. */
   gicSector?: string | null;
   /** Art des Wertpapiers laut Anbieter, z. B. "Common Stock"; `null`, wenn unbekannt. */
@@ -173,7 +172,8 @@ export interface ScreeningFilter {
    */
   assessed?: "bewertet" | "opus" | "haiku" | "offen";
   /** Nur Titel, die nicht auf der Watchlist stehen. */
-  outsideWatchlist?: boolean;
+  /** Nur Titel, die nicht auf der Watchlist dieser Strategie stehen. */
+  outsideWatchlist?: string;
 }
 
 /** Warum für einen Titel keine innere Rendite gerechnet werden kann. */
@@ -241,6 +241,9 @@ export interface ScreeningRow {
   /** Zahlen passen nicht zum Kurs (z. B. Hinterlegungsschein mit anderem Verhältnis). */
   implausible: boolean;
 }
+
+/** Titel zum Anlegen; `watched: true` setzt ihn auf die Watchlist jeder Strategie (Beispieldaten, Tests). */
+export type NewStock = Stock & { watched?: boolean };
 
 /** Kennzahl einer Strategie für einen Titel im Datenvorrat (`Strategy.score`). */
 export interface StrategyScreeningRow {
@@ -346,7 +349,6 @@ function toStock(r: StockRow): Stock {
     priceDivisor: r.priceDivisor,
     foundedYear: r.foundedYear,
     isFinancial: r.isFinancial,
-    watched: r.watched,
     gicSector: r.gicSector,
     securityType: r.securityType,
     delistedOn: r.delistedOn,
@@ -486,21 +488,24 @@ export class Database {
   }
 
   /** Legt eine Aktie an; vorhandene Einträge bleiben unverändert. */
-  addStockIfMissing(stock: Stock): void {
-    this.#db.insert(t.stocks).values(stock).onConflictDoNothing().run();
+  /** Legt einen Titel an, falls er fehlt; mit `watched` steht ein neuer Titel gleich auf den Watchlists aller Strategien. */
+  addStockIfMissing({ watched, ...stock }: NewStock): void {
+    const inserted = this.#db.insert(t.stocks).values(stock).onConflictDoNothing().returning({ id: t.stocks.id }).all();
+    if (watched && inserted.length > 0) for (const strategyId of STRATEGY_IDS) this.setWatched(strategyId, stock.id, true);
   }
 
   /**
-   * Ohne Angabe nur die Watchlist; mit `includeStockpile` auch der Datenvorrat. Eingestellte Titel (Survivorship-Daten für den
+   * Ohne Angabe die Titel auf irgendeiner Watchlist (Abgleich, Kursverlauf), mit `watchlist` die einer Strategie, mit
+   * `includeStockpile` auch der Datenvorrat. Eingestellte Titel (Survivorship-Daten für den
    * Rückblick) gehören nicht zum Datenvorrat und kommen nur mit `includeDelisted`, damit Abgleich und Bewertung sie überspringen.
    */
-  stocks(options: { includeStockpile?: boolean; includeDelisted?: boolean } = {}): Stock[] {
+  stocks(options: { watchlist?: string; includeStockpile?: boolean; includeDelisted?: boolean } = {}): Stock[] {
     return this.#db
       .select()
       .from(t.stocks)
       .where(
         and(
-          options.includeStockpile ? undefined : eq(t.stocks.watched, true),
+          options.includeStockpile ? undefined : inArray(t.stocks.id, this.#watchlistIds(options.watchlist)),
           options.includeDelisted ? undefined : isNull(t.stocks.delistedOn),
         ),
       )
@@ -525,9 +530,31 @@ export class Database {
     this.#db.update(t.stocks).set({ delistedOn: date }).where(eq(t.stocks.id, id)).run();
   }
 
-  /** Nimmt eine Aktie auf die Watchlist oder legt sie zurück in den Datenvorrat. */
-  setWatched(id: string, watched: boolean): void {
-    this.#db.update(t.stocks).set({ watched }).where(eq(t.stocks.id, id)).run();
+  /** Nimmt eine Aktie auf die Watchlist einer Strategie oder legt sie dort zurück in den Datenvorrat. */
+  setWatched(strategyId: string, id: string, watched: boolean): void {
+    if (watched) this.#db.insert(t.watchlist).values({ strategyId, stockId: id }).onConflictDoNothing().run();
+    else
+      this.#db
+        .delete(t.watchlist)
+        .where(and(eq(t.watchlist.strategyId, strategyId), eq(t.watchlist.stockId, id)))
+        .run();
+  }
+
+  /** Titel auf der Watchlist einer Strategie, ohne Angabe auf irgendeiner. */
+  watchlistIds(strategyId?: string): Set<string> {
+    return new Set(
+      this.#watchlistIds(strategyId)
+        .all()
+        .map((r) => r.stockId),
+    );
+  }
+
+  /** Unterabfrage der Titel einer Watchlist (oder aller), für `inArray`. */
+  #watchlistIds(strategyId?: string) {
+    return this.#db
+      .selectDistinct({ stockId: t.watchlist.stockId })
+      .from(t.watchlist)
+      .where(strategyId === undefined ? undefined : eq(t.watchlist.strategyId, strategyId));
   }
 
   /** Sucht in Watchlist und Datenvorrat nach Name oder Symbol (Teilwort, Groß- und Kleinschreibung egal). */
@@ -543,7 +570,7 @@ export class Database {
           or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)),
         ),
       )
-      .orderBy(desc(t.stocks.watched), t.stocks.name)
+      .orderBy(desc(inArray(t.stocks.id, this.#watchlistIds())), t.stocks.name)
       .limit(limit)
       .all()
       .map((r) => ({ stock: toStock(r.stock), fiscalYears: Number(r.fiscalYears) }));
@@ -961,6 +988,47 @@ export class Database {
       .all();
     for (const row of judged)
       if (!result.has(row.stockId)) result.set(row.stockId, { source: "vorschlag", date: row.createdAt.slice(0, 10) });
+    return result;
+  }
+
+  /**
+   * Je Titel, wann der Einstufer zuletzt lief (jede Fassung der Stufen), ob das nach der heutigen Fassung war, und wann die
+   * Bewertung zuletzt gespeichert wurde: Grundlage für Spinner und Merker am Namen (`judgeStates`).
+   */
+  judgeStamps(
+    stockIds: readonly string[],
+    levelsVersion: number,
+  ): Map<string, { judgedAt: string | null; current: boolean; assessedOn: string | null }> {
+    const result = new Map<string, { judgedAt: string | null; current: boolean; assessedOn: string | null }>();
+    if (stockIds.length === 0) return result;
+    const ids = [...new Set(stockIds)];
+    for (const row of this.#db
+      .select({ stockId: t.judgements.stockId, createdAt: t.judgements.createdAt, levelsVersion: t.judgements.levelsVersion })
+      .from(t.judgements)
+      .where(inArray(t.judgements.stockId, ids))
+      .all()) {
+      result.set(row.stockId, { judgedAt: row.createdAt, current: row.levelsVersion === levelsVersion, assessedOn: null });
+    }
+    const setAssessed = (stockId: string, assessedOn: string) => {
+      const known = result.get(stockId);
+      result.set(stockId, { judgedAt: known?.judgedAt ?? null, current: known?.current ?? false, assessedOn });
+    };
+    // Titel von vor der Tabelle `assessments` nehmen den jüngsten Tag ihrer Werte von Hand (wie dort beschrieben).
+    for (const row of this.#db
+      .select({ stockId: t.manualInputs.stockId, last: max(t.manualInputs.updatedAt) })
+      .from(t.manualInputs)
+      .where(inArray(t.manualInputs.stockId, ids))
+      .groupBy(t.manualInputs.stockId)
+      .all()) {
+      if (row.last) setAssessed(row.stockId, row.last.slice(0, 10));
+    }
+    for (const row of this.#db
+      .select({ stockId: t.assessments.stockId, assessedOn: t.assessments.assessedOn })
+      .from(t.assessments)
+      .where(inArray(t.assessments.stockId, ids))
+      .all()) {
+      setAssessed(row.stockId, row.assessedOn);
+    }
     return result;
   }
 
@@ -1399,7 +1467,7 @@ export class Database {
       filter.region ? eq(t.stocks.region, filter.region) : undefined,
       pattern ? or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)) : undefined,
       this.#assessedWhere(filter.assessed),
-      filter.outsideWatchlist ? eq(t.stocks.watched, false) : undefined,
+      filter.outsideWatchlist ? notInArray(t.stocks.id, this.#watchlistIds(filter.outsideWatchlist)) : undefined,
       ...extra,
     );
   }
@@ -1653,16 +1721,54 @@ export class Database {
       .run();
   }
 
-  /** Verbrauch der jüngsten Einstufungen mit Messung, jüngste zuerst: Grundlage der Kostenschätzung (`src/jobs/judgeCost.ts`). */
-  judgementUsages(limit: number): { judgeModel: string; researchModel: string | null; usage: JudgementUsage }[] {
+  /**
+   * Die jüngsten Messungen eines Teils (Einstufer oder Recherche) eines Modells, jüngste zuerst: Grundlage der Kostenschätzung
+   * (`src/jobs/judgeCost.ts`). Gefiltert wird vor dem Abschneiden, sonst verdrängten Läufe ohne Recherche oder mit einem anderen
+   * Modell die Messungen; die Zeile trägt nur den gefragten Teil.
+   */
+  judgementUsages(
+    part: "judge" | "research",
+    modelPrefix: string,
+    limit: number,
+  ): { judgeModel: string; researchModel: string | null; usage: JudgementUsage }[] {
+    const model = part === "judge" ? t.judgements.judgeModel : t.judgements.researchModel;
     return this.#db
       .select({ judgeModel: t.judgements.judgeModel, researchModel: t.judgements.researchModel, usage: t.judgements.usage })
       .from(t.judgements)
-      .where(isNotNull(t.judgements.usage))
+      .where(and(like(model, `${modelPrefix}%`), sql`json_extract(${t.judgements.usage}, ${`$.${part}`}) is not null`))
       .orderBy(desc(t.judgements.createdAt))
       .limit(limit)
       .all()
-      .flatMap((row) => (row.usage ? [{ judgeModel: row.judgeModel, researchModel: row.researchModel, usage: row.usage }] : []));
+      .flatMap((row) =>
+        row.usage
+          ? [
+              {
+                judgeModel: row.judgeModel,
+                researchModel: row.researchModel,
+                usage: part === "judge" ? { judge: row.usage.judge, research: null } : { judge: null, research: row.usage.research },
+              },
+            ]
+          : [],
+      );
+  }
+
+  /** Ob und wann für die Titel zuletzt recherchiert wurde, ohne die Texte zu laden (Kostenschätzung vor dem Einstufen). */
+  researchDates(
+    ids: readonly string[],
+  ): Map<string, { research: boolean; researchModel: string | null; researchedAt: string | null; createdAt: string }> {
+    if (ids.length === 0) return new Map();
+    const rows = this.#db
+      .select({
+        stockId: t.judgements.stockId,
+        research: sql<number>`${t.judgements.research} is not null`,
+        researchModel: t.judgements.researchModel,
+        researchedAt: t.judgements.researchedAt,
+        createdAt: t.judgements.createdAt,
+      })
+      .from(t.judgements)
+      .where(inArray(t.judgements.stockId, [...ids]))
+      .all();
+    return new Map(rows.map(({ stockId, research, ...rest }) => [stockId, { ...rest, research: research === 1 }]));
   }
 
   judgement(stockId: string): StoredJudgement | null {
@@ -1698,13 +1804,13 @@ export class Database {
    * Gehaltene Titel, die nicht auf der Watchlist stehen, mit den Portfolios, die sie halten. Sie bleiben für ihr Portfolio
    * Kandidat (`loadPortfolio`), fehlen aber auf der Seite Watchlist; die nennt sie deshalb.
    */
-  heldOutsideWatchlist(): { stock: Stock; portfolios: string[] }[] {
+  heldOutsideWatchlist(strategyId: string): { stock: Stock; portfolios: string[] }[] {
     const rows = this.#db
       .select({ stock: t.stocks, portfolio: t.portfolios.name })
       .from(t.holdings)
       .innerJoin(t.stocks, eq(t.stocks.id, t.holdings.stockId))
       .innerJoin(t.portfolios, eq(t.portfolios.id, t.holdings.portfolioId))
-      .where(and(gt(t.holdings.shares, 0), eq(t.stocks.watched, false)))
+      .where(and(gt(t.holdings.shares, 0), notInArray(t.stocks.id, this.#watchlistIds(strategyId))))
       .orderBy(t.stocks.name, t.portfolios.name)
       .all();
     const byStock = new Map<string, { stock: Stock; portfolios: string[] }>();
@@ -1770,7 +1876,7 @@ export class Database {
     this.#db
       .update(t.stocks)
       .set({ country, region })
-      .where(and(eq(t.stocks.id, id), eq(t.stocks.watched, false)))
+      .where(and(eq(t.stocks.id, id), notInArray(t.stocks.id, this.#watchlistIds())))
       .run();
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Stock } from "../../../data/db.ts";
+import type { NewStock } from "../../../data/db.ts";
 import { Database, sourceOfNote } from "../../../data/db.ts";
 import { assess } from "../valuation/run.ts";
 import { JUDGED_FACTORS, judgeName } from "./factors.ts";
@@ -9,7 +9,7 @@ const askGeminiJudge = vi.fn<() => Promise<GeminiJudgeResult>>();
 vi.mock("./geminiJudge.ts", () => ({ askGeminiJudge: (...args: unknown[]) => askGeminiJudge(...(args as [])) }));
 const { chosenJudge, chosenJudgeName, judgeAvailable, judgeKeyName, judgeStock } = await import("./judge.ts");
 
-const stock: Stock = {
+const stock: NewStock = {
   id: "GEM.US",
   name: "Gemini Test",
   sector: "Technology",
@@ -86,7 +86,8 @@ describe("Gemini als Einstufer", () => {
     });
 
     // Der Verbrauch geht in die Kostenschätzung; ohne Recherche nur der Aufruf des Einstufers.
-    expect(db.judgementUsages(5)).toEqual([
+    expect(db.judgementUsages("research", "gemini", 5)).toEqual([]);
+    expect(db.judgementUsages("judge", "gemini-3.8-flash", 5)).toEqual([
       { judgeModel: "gemini-3.8-flash", researchModel: null, usage: { judge: { inputTokens: 1, outputTokens: 1 }, research: null } },
     ]);
 

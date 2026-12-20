@@ -36,7 +36,7 @@ export function loadPortfolio(
   const profile = dailyProfile(db, choice);
   const holdings = db.holdings(portfolio.id);
   // Mit der Auswahl „bestand“ sind nur die gehaltenen Titel Kandidaten (Strategie 7.1), etwa um ein Wikifolio nachzubilden.
-  const watchlist = portfolio.selection === "bestand" ? [] : db.stocks();
+  const watchlist = portfolio.selection === "bestand" ? [] : db.stocks({ watchlist: strategy.id });
   const extra = [...holdings.keys()].filter((id) => !watchlist.some((s) => s.id === id)).map((id) => db.stock(id)!);
   const stocks = [...watchlist, ...extra];
   // Bei einem Wikifolio nur, was sein Anlageuniversum enthält; solange es nie geladen wurde, gilt keine Einschränkung.

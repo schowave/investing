@@ -52,5 +52,7 @@ describe("Kostenschätzung vor dem Einstufen", () => {
     expect(costLabel(0.045)).toBe("4,5 Cent");
     expect(costLabel(0.45)).toBe("45 Cent");
     expect(costLabel(2.5)).toBe("2,50 $");
+    expect(costLabel(0.996)).toBe("1,00 $");
+    expect(costLabel(0.0996)).toBe("10 Cent");
   });
 });

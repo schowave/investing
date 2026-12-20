@@ -26,7 +26,8 @@ export const ASSESSED_OPTIONS = [
 
 type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung" | "strategie" | "neu", string>>;
 
-export function stockpileFilter(params: Params) {
+/** Filter des Datenvorrats aus der Adresse; „nur außerhalb der Watchlist“ meint die Watchlist der gezeigten Strategie. */
+export function stockpileFilter(params: Params, strategyId: string) {
   const query = (params.q ?? "").trim();
   const region = params.region ?? "";
   const maxRisk = RISK_OPTIONS.some((o) => o.value === params.risiko) && params.risiko ? Number(params.risiko) : undefined;
@@ -45,7 +46,7 @@ export function stockpileFilter(params: Params) {
     includeImplausible: params.alle === "1",
     assessed,
     // Szenario V1: nur Titel außerhalb der Watchlist.
-    outsideWatchlist: params.neu === "1",
+    outsideWatchlist: params.neu === "1" ? strategyId : undefined,
   };
   return { query, region, filter, assessed };
 }
@@ -60,10 +61,10 @@ export function stockpileNeighbours(db: Database, from: string, stockId: string)
   if (path !== "/vorrat") return {};
   const params = Object.fromEntries(new URLSearchParams(search));
   if (params.luecke) return {};
-  const { filter } = stockpileFilter(params);
+  const other = params.strategie && params.strategie !== "rueckflussrendite" ? params.strategie : null;
+  const { filter } = stockpileFilter(params, other ?? "rueckflussrendite");
   const page = Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1);
   const start = Math.max(0, (page - 1) * LIMIT - 1);
-  const other = params.strategie && params.strategie !== "rueckflussrendite" ? params.strategie : null;
   const window = (other ? db.strategyScreening(other, filter, LIMIT + 2, start) : db.screening(filter, LIMIT + 2, start)).map(
     (r) => r.stock,
   );

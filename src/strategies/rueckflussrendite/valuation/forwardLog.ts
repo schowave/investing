@@ -78,8 +78,9 @@ function marketCapAndFingerprint(db: Database, result: StockValuation): { capEur
 
 function judgedCandidates(db: Database, valued: ReadonlyMap<string, StockValuation>, held: ReadonlyMap<string, number>): Candidate[] {
   const result: Candidate[] = [];
+  const watched = db.watchlistIds("rueckflussrendite");
   for (const entry of valued.values()) {
-    if (!entry.stock.watched || !entry.valuation.complete) continue;
+    if (!watched.has(entry.stock.id) || !entry.valuation.complete) continue;
     const candidate = candidateOf(db, entry, held);
     if (candidate) result.push(candidate);
   }

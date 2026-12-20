@@ -1,8 +1,8 @@
 // Start-Watchlist (Spezifikation Abschnitt 6). Stammdaten sind in der Anwendung änderbar.
 
-import type { Stock } from "./db.ts";
+import type { NewStock } from "./db.ts";
 
-export const START_WATCHLIST: Stock[] = [
+export const START_WATCHLIST: NewStock[] = [
   {
     id: "IMB.LSE",
     name: "Imperial Brands",

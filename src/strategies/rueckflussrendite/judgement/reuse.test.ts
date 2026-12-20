@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Stock, StoredJudgement } from "../../../data/db.ts";
+import type { NewStock, StoredJudgement } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 
 // Recherche als Attrappe: zählt die Aufrufe, statt im Netz zu suchen.
@@ -12,7 +12,7 @@ vi.mock("./research.ts", () => ({ researchAvailable: () => true, researchCompany
 
 const { judgeStock, reusableResearchDate } = await import("./judge.ts");
 
-const stock: Stock = {
+const stock: NewStock = {
   id: "TEST.DE",
   name: "Test",
   sector: "Industrials",
@@ -72,6 +72,16 @@ describe("Wiederverwendung der Recherche", () => {
     expect(researchCompany).not.toHaveBeenCalled();
     expect(judgement).toMatchObject({ research: "Alte Recherche.", researchModel: "recherche-alt", researchedAt: "2026-10-21" });
     expect(judgement.sources).toEqual([{ url: "https://alt.example", title: "Alt", pageAge: "3 days ago" }]);
+  });
+
+  it("behält die Messung der wiederverwendeten Recherche für die Kostenschätzung", async () => {
+    const measured = { inputTokens: 100_000, outputTokens: 4_000, searches: 5 };
+    const db = databaseWith({ ...previous("2026-10-21"), usage: { judge: null, research: measured } });
+    const judgement = await judgeStock(db, stock, "2026-11-20");
+    expect(judgement.usage?.research).toEqual(measured);
+    expect(db.researchDates([stock.id, "FEHLT.DE"])).toEqual(
+      new Map([[stock.id, { research: true, researchModel: "recherche-alt", researchedAt: "2026-10-21", createdAt: judgement.createdAt }]]),
+    );
   });
 
   it("recherchiert neu, wenn die Recherche älter als 30 Tage ist oder es verlangt wird", async () => {

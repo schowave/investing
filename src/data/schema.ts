@@ -17,7 +17,6 @@ export const stocks = sqliteTable(
     priceDivisor: real("price_divisor").notNull().default(1),
     foundedYear: integer("founded_year"),
     isFinancial: integer("is_financial", { mode: "boolean" }).notNull().default(false),
-    watched: integer("watched", { mode: "boolean" }).notNull().default(true),
     /** Art des Wertpapiers laut Anbieter, z. B. "Common Stock". */
     securityType: text("security_type"),
     /** Sektor nach GICS laut Anbieter, z. B. "Real Estate". Strenger als `sector`, der Anleihen von Versorgern als REIT führt. */
@@ -34,6 +33,19 @@ const stockId = () =>
   text("stock_id")
     .notNull()
     .references(() => stocks.id);
+
+/**
+ * Watchlist je Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines Portfolios).
+ * Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus `STRATEGY_IDS`.
+ */
+export const watchlist = sqliteTable(
+  "watchlist",
+  {
+    strategyId: text("strategy_id").notNull(),
+    stockId: stockId(),
+  },
+  (t) => [primaryKey({ columns: [t.strategyId, t.stockId] }), index("watchlist_stock").on(t.stockId)],
+);
 
 export const prices = sqliteTable(
   "prices",
@@ -360,13 +372,13 @@ export const rawDocuments = sqliteTable(
   (t) => [primaryKey({ columns: [t.stockId, t.kind] }), index("raw_documents_kind").on(t.kind)],
 );
 
-/** Jüngste Vorschläge des Einstufers (Gemini oder Jev) für die Urteilsfaktoren einer Aktie, mit Recherche und Quellen. */
 /** Verbrauch einer Einstufung: Aufruf des Einstufers und, falls neu, die Recherche mit ihren Suchen. */
 export interface JudgementUsage {
   judge: { inputTokens: number; outputTokens: number } | null;
   research: { inputTokens: number; outputTokens: number; searches: number } | null;
 }
 
+/** Jüngste Vorschläge des Einstufers (Gemini oder Jev) für die Urteilsfaktoren einer Aktie, mit Recherche und Quellen. */
 export const judgements = sqliteTable("judgements", {
   stockId: text("stock_id")
     .primaryKey()

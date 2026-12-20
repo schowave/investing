@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Stock } from "../../../data/db.ts";
+import type { NewStock } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 import { MIN_MARKET_CAP_EUR } from "../../../portfolio/universe.ts";
 import { recomputeAll } from "../../../sync/recompute.ts";
@@ -16,8 +16,8 @@ const CLOSE = 40;
 /** Aktienzahl, bei der dieser Kurs weit über der Marktwertgrenze liegt. */
 const SHARES = 1e9;
 
-function addStock(db: Database, id: string, extra: Partial<Stock> = {}, shares = SHARES, close = CLOSE) {
-  const s: Stock = { ...stock, id, watched: false, ...extra };
+function addStock(db: Database, id: string, extra: Partial<NewStock> = {}, shares = SHARES, close = CLOSE) {
+  const s: NewStock = { ...stock, id, watched: false, ...extra };
   db.addStockIfMissing(s);
   // Die Aktienzahl wächst, die absoluten Posten mit ihr; je Aktie bleibt alles beim Alten (steadyYears hat 100 Aktien).
   const f = shares / 100;

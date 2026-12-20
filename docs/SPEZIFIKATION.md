@@ -143,10 +143,14 @@ ein (`src/jobs/judge.ts`, höchstens 50 je Lauf, zwei gleichzeitig, abbrechbar a
 in der Watchlist die gewählten oder alle offenen ohne Vorschlag nach den heutigen Stufen, die vordersten zuerst; Recherche per
 Kästchen, standardmäßig an. Fehlt der Schlüssel des Einstufers oder der Recherche, wird der Lauf nicht eingestellt. Vor dem
 Lauf nennen beide Seiten die Kosten je Titel und, in der Watchlist, für die offenen mit und ohne Recherche: Median des
-gemessenen Verbrauchs der letzten 20 Einstufungen desselben Modells (Spalte `judgements.usage`, die Recherche nur, wenn sie neu
-war) mal Listenpreis aus der Tabelle in `src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage
-alten Recherche zählen ohne neue Recherche. Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind; nach dem Lauf
-nennt seine Zusammenfassung die gemessenen Kosten. Die
+gemessenen Verbrauchs der letzten 20 Messungen desselben Modells, je Teil (Einstufer, Recherche) getrennt (Spalte
+`judgements.usage`; eine wiederverwendete Recherche behält ihre Messung von damals) mal Listenpreis aus der Tabelle in
+`src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage alten Recherche zählen ohne neue Recherche.
+Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind, ohne hinterlegten Preis, dass sie sich nicht schätzen lassen;
+nach dem Lauf nennt seine Zusammenfassung die in ihm bezahlten Kosten, „mindestens“, wenn Titel fehlschlugen oder keinen Preis
+haben. Während des Laufs dreht sich am Namen jedes Titels, der darin wartet oder dran ist, ein Spinner, und die Seite lädt sich
+alle fünf Sekunden neu; danach funkelt dort ein Merker, solange der Vorschlag jünger ist als die zuletzt gespeicherte
+Bewertung (`judgeStates`). Die
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil die
 Unterlagen englisch sind.
 
@@ -210,13 +214,19 @@ Regeln:
   Titel, fallen dessen übrige Haiku-Werte weg. Der Datenvorrat zeigt die Herkunft „Haiku“ und filtert nach „nur von Haiku
   vorgefilterte“ (Titel ohne Opus-Einschätzung); die Aktienseite zeigt je Wert, ob er von Opus, Haiku, Gemini, Jev, von Hand oder aus den
   Zahlen stammt, und in der Karte „Wer bewertet hat“ eine Übersicht.
+- Jede Strategie hat ihre eigene Watchlist (Tabelle `watchlist`); Aufnehmen, Entfernen und Ausmisten wirken nur auf die der
+  gewählten Strategie. Abgleich, Tagesstand und Suche behandeln jeden Titel, der auf irgendeiner Watchlist steht, als beobachtet.
+  Ein neu geladener Titel kommt auf die Watchlist der Strategie, die beim Laden gewählt war.
 - Die Seite Watchlist nimmt ausgewählte Titel gesammelt aus der Watchlist (Kästchen je Zeile, eines für alle im Kopf); sie gehen
   zurück in den Datenvorrat, ihre Werte von Hand bleiben. Zum Ausmisten wählt die Leiste über der Tabelle eine Gruppe auf einmal
   (Ausgeschlossene, Zahlen passen nicht zum Kurs, unter der Anleiherendite), nennt, wie viele der gewählten im Bestand liegen, und
   bietet danach „Rückgängig“ an.
-- Gehaltene Titel tragen auf der Watchlist und im Datenvorrat den Merker „im Bestand“, Titel der Watchlist im Datenvorrat den
-  Merker „Watchlist“. Steht ein gehaltener Titel nicht auf der Watchlist, nennt die Watchlist ihn mit seinem Portfolio und bietet
-  „Auf die Watchlist“ an; für sein Portfolio bleibt er ohnehin Kandidat (Strategie 7.1). Der Datenvorrat filtert auf Wunsch nur
+- Gehaltene Titel tragen auf der Watchlist und im Datenvorrat den Merker „im Bestand“, Titel der Watchlist im Datenvorrat vor
+  dem Namen den Chip „Watchlist“. Titel außerhalb tragen dort „Aufnehmen?“, wenn ihre vorläufige innere Rendite den schwächsten
+  Titel schlägt, den das Zielportfolio (erstes Profil der Strategie, ohne Bestand) heute aus der Watchlist nähme, und ihr
+  bisheriges Risiko noch eine Position von mindestens der Mindestgröße zulässt (`src/app/admission.ts`); das ist ein Hinweis,
+  keine Regel der Strategie. Stehen gehaltene Titel nicht auf der Watchlist der Strategie, nennt die Watchlist ihre Zahl; aufgeklappt steht jeder mit
+  seinem Portfolio und „Aufnehmen“ da, daneben „Alle aufnehmen“; für sein Portfolio bleibt er ohnehin Kandidat (Strategie 7.1). Der Datenvorrat filtert auf Wunsch nur
   Titel außerhalb der Watchlist.
 
 ## 4. Daten
@@ -388,8 +398,8 @@ zu prüfen.
 - Nutzer: feste Liste erlaubter E-Mail-Adressen, Anmeldung über einen Identitätsanbieter, keine eigene Passwortverwaltung. Die
   Anmeldung übernimmt Cloudflare Access vor dem Tunnel (ADR 0001); die Anwendung selbst kennt keine Benutzer.
 - Bewertungen (Annahmen, Risikofaktoren) sind für alle Nutzer gemeinsam. Portfolios gehören einem Nutzer; jeder kann mehrere
-  führen, jedes mit genau einer Strategie und einem ihrer Profile (bei der Rückflussrendite Strategie 7.3). Watchlist und
-  Datenstamm teilen sich alle Strategien.
+  führen, jedes mit genau einer Strategie und einem ihrer Profile (bei der Rückflussrendite Strategie 7.3). Den Datenstamm
+  teilen sich alle Strategien, die Watchlist führt jede für sich.
 - **Umschalten zwischen Strategien:** Die gewählte Strategie gilt für die ganze Oberfläche (Watchlist, Seite „Strategie“ mit
   Szenarien und Änderungsprotokoll, Vorauswahl beim neuen Portfolio). Der Umschalter steht am Rechner als Segmentschalter in der
   Kopfleiste, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
