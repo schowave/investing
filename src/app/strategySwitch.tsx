@@ -1,6 +1,6 @@
 "use client";
 
-// Umschalter der Strategie für die ganze Oberfläche, in der Kopfleiste (am Telefon im Menü oben). Die Wahl landet in der
+// Umschalter der Strategie für die ganze Oberfläche, im Menü hinter dem Personensymbol oben rechts. Die Wahl landet in der
 // Adresse; der Proxy merkt sie im Cookie (strategyChoice.ts), damit sie auf jeder Seite gilt.
 
 import Link from "next/link";
@@ -26,19 +26,10 @@ function useShownStrategy({ strategies, remembered }: Choice): string {
   return strategies.some((s) => s.id === current) ? current : strategies[0]!.id;
 }
 
-/** Am Telefon in der zugeklappten Kopfleiste: welche Strategie gilt, ohne das Menü zu öffnen. */
-export function StrategyChip(choice: Choice) {
+/** Name der Strategie, die gerade gilt; in der Kopfleiste unter dem Namen der Anwendung. */
+export function StrategyName(choice: Choice) {
   const shown = useShownStrategy(choice);
-  const name = choice.strategies.find((s) => s.id === shown)!.name;
-  return (
-    <span className="strategy-chip">
-      <span className="sr-only">Strategie: </span>
-      {name}
-      <svg viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M3 4.5 6 7.5 9 4.5" />
-      </svg>
-    </span>
-  );
+  return <>{choice.strategies.find((s) => s.id === shown)!.name}</>;
 }
 
 export function StrategySwitch({ strategies, remembered }: Choice) {

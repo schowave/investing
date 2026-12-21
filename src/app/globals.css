@@ -195,7 +195,6 @@ ul {
   color: var(--muted);
   font-size: 13px;
 }
-.topbar,
 .topbar-row,
 .tabbar,
 .appbar,
@@ -256,7 +255,7 @@ ul {
   box-shadow: 0 0 0 2px rgb(249 250 251);
 }
 
-/* Strategie: gilt für die ganze Oberfläche, deshalb in der Kopfleiste (am Telefon im Menü oben) und nicht als Reiter einer Seite. */
+/* Strategie: gilt für die ganze Oberfläche, deshalb im Menü hinter dem Personensymbol und nicht als Reiter einer Seite. */
 .strategy-switch {
   display: grid;
   gap: 2px;
@@ -1921,103 +1920,83 @@ tr.current td:first-child a {
   }
 }
 @media (max-width: 820px) {
-  /* Kopfleiste und Personensymbol in einer Zeile; das Menü der Kopfleiste klappt darunter auf, das Symbol bleibt rechts oben. */
+  /* Kopfleiste am Telefon: Name und Strategie links, Lupe und Personensymbol rechts; die Suche klappt darunter auf. */
   .topbar-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    gap: 2px;
     position: sticky;
     top: 0;
     z-index: 5;
+    height: 52px;
+    padding: 0 8px 0 16px;
     background: var(--ground);
     border-bottom: 1px solid var(--border);
   }
-  .topbar {
-    display: block;
+  .topbar-row .brand {
     flex: 1;
     min-width: 0;
-  }
-  .topbar-row > .user-menu {
-    margin: 4px 8px 0 -4px;
-  }
-  .topbar summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 48px;
-    padding: 0 16px;
+    gap: 8px;
+    padding: 0;
     font-weight: 700;
+    text-decoration: none;
+  }
+  .topbar-row .brand > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .topbar-row .brand small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-row .app-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+  .search-toggle summary {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
     cursor: pointer;
     list-style: none;
   }
-  .topbar summary::-webkit-details-marker {
+  .search-toggle summary::-webkit-details-marker {
     display: none;
   }
-  /* Zugeklappt zeigt die Kopfleiste die gewählte Strategie als Pille und eine Lupe für die Suche; beides öffnet das Menü. */
-  .topbar-open {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    font-weight: 500;
+  .search-toggle[open] summary {
+    background: rgb(118 118 128 / 0.12);
   }
-  .strategy-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    height: 32px;
-    padding: 0 10px 0 12px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    font-size: 14px;
-    white-space: nowrap;
+  .search-toggle-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 8px 16px 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--border);
   }
-  .strategy-chip svg,
+  .search-toggle-panel .stock-search {
+    margin: 0;
+  }
   .search-glyph {
+    width: 20px;
+    height: 20px;
     flex: none;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.6;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-  .strategy-chip svg {
-    width: 12px;
-    height: 12px;
     color: var(--muted);
-    transition: transform 0.2s ease-out;
-  }
-  .topbar[open] .strategy-chip svg {
-    transform: rotate(180deg);
-  }
-  .search-glyph {
-    width: 20px;
-    height: 20px;
-    color: var(--muted);
-  }
-  .topbar summary .brand {
-    padding: 0;
-    gap: 8px;
-  }
-  .topbar summary .app-mark {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-  }
-  .topbar .nav {
-    margin: 0;
-    padding: 4px 8px 12px;
-  }
-  .topbar .stock-search {
-    margin: 0 16px 8px;
-  }
-  .topbar .nav.status {
-    border-top: 1px solid var(--border);
-    padding-top: 8px;
-  }
-  .topbar .nav a {
-    height: 40px;
   }
   .canvas {
     padding: 20px 16px 40px;
@@ -2121,11 +2100,8 @@ tr.current td:first-child a {
   :root {
     --tabbar-clear: calc(58px + env(safe-area-inset-bottom));
   }
-  .topbar .strategy-switch {
-    margin: 0 16px 8px;
-  }
 }
-/* Am Rechner wie die App am Telefon. Oben eine durchscheinende Kopfleiste mit Strategie, Suche und Abgleich,
+/* Am Rechner wie die App am Telefon. Oben eine durchscheinende Kopfleiste mit Suche und Menü,
    die Hauptziele als schwebende Tab-Leiste unten in der Mitte. */
 /* `width > 820px` statt `min-width: 821px`: Mit Zoom gibt es Breiten wie 820,4 px, sonst fehlte dort jede Navigation. */
 @media (width > 820px) {
@@ -2160,47 +2136,8 @@ tr.current td:first-child a {
     font-size: 12px;
     font-weight: 400;
   }
-  /* Strategie als Segmentschalter wie in iOS. */
-  .appbar .strategy-switch {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
-    padding: 0;
-    background: none;
-  }
-  .appbar .strategy-switch .segments {
-    display: flex;
-    flex: none;
-    padding: 2px;
-    border-radius: 9px;
-    background: rgb(118 118 128 / 0.12);
-  }
-  .appbar .strategy-switch .switch-label {
-    display: none;
-  }
-  /* Wo die Wahl nicht gilt, sagt es der Hinweis links neben dem Schalter (Spezifikation: Umschalten zwischen Strategien). */
-  .appbar .strategy-switch .switch-note {
-    order: -1;
-    flex: 0 1 240px;
-    min-width: 110px;
-    padding: 0;
-    font-size: 11.5px;
-    line-height: 1.3;
-    text-align: right;
-  }
-  .appbar .strategy-switch a {
-    white-space: nowrap;
-    min-height: 30px;
-    padding: 0 14px;
-    border-radius: 7px;
-    font-size: 13px;
-  }
-  .appbar .strategy-switch a[aria-current="true"]::before {
-    display: none;
-  }
   .appbar .stock-search {
-    flex: 0 1 260px;
+    flex: 0 1 320px;
     min-width: 120px;
     margin: 0;
   }
@@ -2479,7 +2416,7 @@ details.guide dd {
     font-size: 11pt;
   }
   .appbar,
-  .topbar,
+  .topbar-row,
   .tabbar,
   .no-print {
     display: none;
@@ -3026,6 +2963,9 @@ fieldset.plain {
 }
 .user-menu-who small {
   overflow-wrap: anywhere;
+}
+.user-menu-panel .strategy-switch {
+  margin: 8px 0 4px;
 }
 .user-menu-runs {
   margin: 0;

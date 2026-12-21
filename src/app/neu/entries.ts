@@ -14,7 +14,7 @@ export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
     title: "Menü oben rechts und „Was ist neu“",
-    text: "Konto, Nutzer und diese Seite liegen jetzt hinter dem Personensymbol oben rechts. Ein Punkt daran zeigt, dass es Neues gibt.",
+    text: "Strategiewahl, Abgleich, Konto und diese Seite liegen jetzt hinter dem Personensymbol oben rechts; welche Strategie gilt, steht unter dem Namen der Anwendung. Am Telefon öffnet die Lupe nur noch die Suche. Ein Punkt am Symbol zeigt Neues oder laufende Läufe.",
   },
   {
     date: "2026-12-21",

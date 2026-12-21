@@ -1,11 +1,12 @@
 "use client";
 
-// Menü hinter dem Personensymbol oben rechts: wer angemeldet ist, Läufe des Monats, Konto, Nutzer (Verwalter) und „Was ist neu“.
+// Menü hinter dem Personensymbol oben rechts: wer angemeldet ist, Läufe des Monats, Strategiewahl, Abgleich, Konto, Nutzer
+// (Verwalter) und „Was ist neu“.
 // Ein <details>, damit es ohne JavaScript aufgeht; das Skript schließt es bei Klick daneben, Escape und Seitenwechsel.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Icon } from "./icons.tsx";
 
 export interface UserMenuProps {
@@ -17,9 +18,13 @@ export interface UserMenuProps {
   /** Neue Einträge unter „Was ist neu“ seit dem letzten Besuch. */
   news: number;
   version: string;
+  /** Abgleich: Stand des letzten und Zahl laufender Läufe (beim Verwalter mit offenen Anfragen). */
+  abgleich: { sub: string; count: number; countLabel: string };
+  /** Die Strategiewahl. */
+  children: ReactNode;
 }
 
-export function UserMenu({ name, email, admin, runs, news: unread, version }: UserMenuProps) {
+export function UserMenu({ name, email, admin, runs, news: unread, version, abgleich, children }: UserMenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   // Auf der Seite selbst gilt alles als gesehen, auch wenn die Kopfleiste noch den alten Stand hatte.
@@ -47,9 +52,11 @@ export function UserMenu({ name, email, admin, runs, news: unread, version }: Us
   const close = () => ref.current?.removeAttribute("open");
   return (
     <details className="user-menu" ref={ref}>
-      <summary aria-label={`Konto von ${name}${news > 0 ? `, ${news} Neuigkeiten` : ""}`}>
+      <summary
+        aria-label={`Menü von ${name}${news > 0 ? `, ${news} Neuigkeiten` : ""}${abgleich.count > 0 ? `, ${abgleich.count} ${abgleich.countLabel}` : ""}`}
+      >
         <Icon name="konto" />
-        {news > 0 && <span className="user-menu-dot" aria-hidden="true" />}
+        {(news > 0 || abgleich.count > 0) && <span className="user-menu-dot" aria-hidden="true" />}
       </summary>
       <div className="user-menu-panel">
         <div className="user-menu-who">
@@ -58,7 +65,20 @@ export function UserMenu({ name, email, admin, runs, news: unread, version }: Us
           <small>{admin ? "Verwalter" : "Nutzer"}</small>
         </div>
         <p className="user-menu-runs">{runs ?? "Läufe: kein Kontingent als Verwalter"}</p>
-        <nav aria-label="Konto">
+        {children}
+        <nav aria-label="Konto und Betrieb">
+          <Link href="/abgleich" onClick={close}>
+            <Icon name="abgleich" />
+            <span>
+              Abgleich
+              <small>{abgleich.sub}</small>
+            </span>
+            {abgleich.count > 0 && (
+              <span className="count" title={abgleich.countLabel}>
+                {abgleich.count}
+              </span>
+            )}
+          </Link>
           <Link href="/konto" onClick={close}>
             <Icon name="konto" />
             <span>
