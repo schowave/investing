@@ -7,6 +7,7 @@ import { z } from "zod";
 import { priceInReportingCurrency, splitBasis } from "../../../data/basis.ts";
 import { type Database, type Stock, sourceOfNote } from "../../../data/db.ts";
 import { storedEstimateTrend } from "../../../data/eodhdSnapshot.ts";
+import { germanNumber } from "../../../numbers.ts";
 import { currentProposals, judgeName } from "../judgement/factors.ts";
 import { dataWarnings } from "./dataChecks.ts";
 import { applyOwnInputs } from "./ownInputs.ts";
@@ -191,7 +192,7 @@ function afterSplits(
   for (const split of splits.filter((s) => s.date > setOn && s.ratio > 0)) {
     value /= split.ratio;
     notes.push(
-      `Rückflussniveau vom ${setOn} um den Split vom ${split.date} (Verhältnis ${split.ratio.toLocaleString("de-DE")}) bereinigt: ${input.value.toLocaleString("de-DE")} wird zu ${value.toLocaleString("de-DE", { maximumFractionDigits: 4 })}.`,
+      `Rückflussniveau vom ${setOn} um den Split vom ${split.date} (Verhältnis ${germanNumber(split.ratio, 3, 0)}) bereinigt: ${germanNumber(input.value, 3, 0)} wird zu ${germanNumber(value, 4, 0)}.`,
     );
   }
   return value;

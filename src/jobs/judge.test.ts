@@ -66,7 +66,7 @@ describe("Lauf „Einstufen“", () => {
       ]),
     );
     expect(lines[0]).toBe("2 Titel, Einstufer Gemini, mit Recherche im Netz");
-    expect(lines.find((line) => line.includes("A.US"))).toContain("sector 1.5 % (Recherche vom 2026-12-01)");
+    expect(lines.find((line) => line.includes("A.US"))).toContain("sector 1,5 % (Recherche vom 2026-12-01)");
     expect(lines.find((line) => line.includes("B.US"))).not.toContain("Recherche vom");
   });
 

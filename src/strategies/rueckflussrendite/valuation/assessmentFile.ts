@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { type Database, type Stock, sourceOfNote } from "../../../data/db.ts";
+import { germanPercent } from "../../../numbers.ts";
 import { EXCLUSION_SCORE } from "../../../portfolio/target.ts";
 import { assess, computeValuation, inflationGapOf } from "./run.ts";
 import { INPUT_KEYS, type InputKey, parseManualInput, type Valuation } from "./valuation.ts";
@@ -157,7 +158,7 @@ export function hasOpusAssessment(db: Database, stockId: string): boolean {
  */
 export function prefilterVerdict(v: Pick<Valuation, "riskFloor" | "complete" | "missing" | "returns">): PrefilterResult {
   const limit = EXCLUSION_SCORE + PREFILTER_RISK_MARGIN;
-  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+  const pct = (x: number) => germanPercent(x);
   const result = { riskFloor: v.riskFloor, innerReturn: v.returns?.base ?? null };
   if (v.riskFloor >= limit) return { ...result, verdict: "verworfen", reason: `Risikowert ${pct(v.riskFloor)} ab ${pct(limit)}` };
   const reason = v.complete ? `Risikowert ${pct(v.riskFloor)} unter ${pct(limit)}` : `unvollständig: ${v.missing.join(", ")}`;

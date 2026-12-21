@@ -1,5 +1,6 @@
 // Kennzahlen, rollende Fenster und Textausgabe des Rückblicks. Reine Rechnung.
 
+import { germanNumber, germanPercent } from "../numbers.ts";
 export interface Metrics {
   /** Gesamtrendite, 0.5 = +50 %. */
   total: number;
@@ -190,9 +191,9 @@ export interface BacktestSummary {
   diagnostics?: Diagnostics;
 }
 
-const percent = (value: number, digits = 0) => `${value >= 0 ? "+" : ""}${(value * 100).toFixed(digits).replace(".", ",")} %`;
-const ratio = (value: number) => (Number.isFinite(value) ? value.toFixed(2).replace(".", ",") : "–");
-const plain = (value: number, digits = 0) => `${(value * 100).toFixed(digits).replace(".", ",")} %`;
+const percent = (value: number, digits = 0) => `${value >= 0 ? "+" : ""}${germanPercent(value, digits)}`;
+const ratio = (value: number) => (Number.isFinite(value) ? germanNumber(value, 2) : "–");
+const plain = (value: number, digits = 0) => germanPercent(value, digits);
 
 const LIMITS = [
   "Grenzen: Survivorship-Bias (fast nur heute geführte Titel), Risiko nur aus Zahlenfaktoren ohne Urteile, Abschlüsse in heutiger",
@@ -223,7 +224,7 @@ export function describeResult(r: BacktestSummary): string[] {
     row(
       "Strategie",
       f.strategy,
-      `   Umschlag ${plain(f.strategy.turnover)} je Umschichtung (Käufe plus Verkäufe), ${f.strategy.holdings.toFixed(1).replace(".", ",")} Titel`,
+      `   Umschlag ${plain(f.strategy.turnover)} je Umschichtung (Käufe plus Verkäufe), ${germanNumber(f.strategy.holdings, 1)} Titel`,
     ),
   );
   if (f.benchmark) lines.push(row("Vergleichsindex", f.benchmark));

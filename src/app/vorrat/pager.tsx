@@ -1,8 +1,9 @@
 // Blättern in den Listen des Datenvorrats.
 
 import Link from "next/link";
+import { germanNumber } from "../../numbers.ts";
 
-const number = (value: number) => value.toLocaleString("de-DE");
+const number = (value: number) => germanNumber(value, 3, 0);
 
 /** Blättern unter einer Liste; nichts, wenn alles auf eine Seite passt. */
 export function Pager(props: { page: number; pages: number; count: number; total: number; perPage: number; href(page: number): string }) {

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import type { RatingGap, ScreeningRow } from "../../data/db.ts";
 import { judgeEstimates, judgeStates } from "../../jobs/judge.ts";
+import { germanNumber } from "../../numbers.ts";
 import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/risk.ts";
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -33,7 +34,7 @@ const GAP_LABELS: Record<RatingGap, { title: string; hint: string }> = {
   "keine-loesung": { title: "Keine Lösung", hint: "Eingaben ergeben keine Rendite" },
 };
 const GAP_ORDER = Object.keys(GAP_LABELS) as RatingGap[];
-const number = (value: number) => value.toLocaleString("de-DE");
+const number = (value: number) => germanNumber(value, 3, 0);
 const isGap = (value: string | undefined): value is RatingGap => value !== undefined && value in GAP_LABELS;
 const detail = (row: StockpileRow) => row.detail as ScreeningRow;
 

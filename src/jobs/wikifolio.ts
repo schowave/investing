@@ -4,6 +4,7 @@
 import type { Portfolio, UnmatchedPosition } from "../data/db.ts";
 import { backfillIsins, type Listing, listingsFor, pickListing } from "../data/listings.ts";
 import { type WikifolioCredentials, type WikifolioPosition, WikifolioSession } from "../data/wikifolio.ts";
+import { germanNumber } from "../numbers.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
 
 /** So alt darf das gespeicherte Anlageuniversum werden, bevor der Abgleich es neu lädt (kostet Hunderte Abrufe). */
@@ -77,7 +78,7 @@ async function syncOne(
     syncedAt: options.now.toISOString(),
   });
   ctx.log(
-    `ok     ${portfolio.wikifolio.padEnd(12)} ${snapshot.status}, bar ${snapshot.cash.toFixed(2)} €, ${holdings.size} Positionen${
+    `ok     ${portfolio.wikifolio.padEnd(12)} ${snapshot.status}, bar ${germanNumber(snapshot.cash, 2)} €, ${holdings.size} Positionen${
       unmatched.length ? `, nicht zugeordnet: ${unmatched.map((u) => u.isin).join(", ")}` : ""
     }`,
   );

@@ -3,6 +3,7 @@
 // verbindlich veröffentlicht, die Werte stammen aus Preisvergleichen (Stand 20.12.2026) und sind bei Abweichung hier zu ändern.
 
 import type { JudgementUsage } from "../data/schema.ts";
+import { germanNumber } from "../numbers.ts";
 
 /** Listenpreis in US-Dollar: je Million Tokens Eingabe und Ausgabe (Denken zählt zur Ausgabe), je Suche. */
 interface Price {
@@ -83,9 +84,9 @@ export function nextPriceChange(model: string, today: string): string | null {
 export function costLabel(usdValue: number): string {
   // Erst runden, dann die Einheit wählen: 0,996 $ ist „1,00 $“, nicht „100 Cent“, 0,0996 $ ist „10 Cent“, nicht „10,0 Cent“.
   const cents = Math.round(usdValue * 1000) / 10;
-  if (cents < 10) return `${cents.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Cent`;
-  if (Math.round(cents) < 100) return `${Math.round(cents).toLocaleString("de-DE")} Cent`;
-  return `${usdValue.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  if (cents < 10) return `${germanNumber(cents, 1, 0)} Cent`;
+  if (Math.round(cents) < 100) return `${germanNumber(Math.round(cents), 3, 0)} Cent`;
+  return `${germanNumber(usdValue, 2)} $`;
 }
 
 /** Gemessene Kosten einer Einstufung in US-Dollar; `null` ohne Messung oder Preis. */

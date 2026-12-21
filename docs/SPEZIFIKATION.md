@@ -461,6 +461,9 @@ zu prüfen.
   Kontingent ein (andere aus ihrem Kontingent, 6.2), ändert die gemeinsamen Bewertungen und den Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
   oder gesperrt; die Server Actions lehnen sie für sie ab. comdirect und wikifolio verbindet jeder mit seinen eigenen
   Zugangsdaten.
+- **Zahlen für Menschen** (Oberfläche, Hinweise der Bewertung, Protokolle der Läufe, Rückblick) sind deutsch geschrieben, negative
+  mit echtem Minuszeichen (−), auf null gerundete ohne Vorzeichen (`src/numbers.ts`); `src/repo/numbers.test.ts` lässt
+  `toFixed` und `toLocaleString` nur dort zu, wo eine Maschine liest.
 - **Läufe im Hintergrund auf der Seite** (`src/app/liveUpdate.tsx`): Wer auf der Aktienseite Daten aktualisiert oder
   Vorschläge holt, im Datenvorrat oder auf der Watchlist einstuft oder Abschlüsse aus dem Geschäftsbericht holt, bleibt, wo er
   ist: Die Server Action stellt den Lauf ein und leitet nicht um (`refresh()` statt `redirect`), die Seite springt also nicht

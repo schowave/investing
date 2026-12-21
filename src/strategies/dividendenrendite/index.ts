@@ -3,6 +3,7 @@
 
 import { amount, isoDate, percent } from "../../app/format.ts";
 import { MINOR_UNIT } from "../../data/currency.ts";
+import { germanNumber } from "../../numbers.ts";
 import type { Profile } from "../../portfolio/target.ts";
 import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
 
@@ -106,7 +107,7 @@ export function dividendDerivation(payments: readonly Payment[], priceCurrency: 
       else if (isSpecial(p, own)) {
         const from = minusYears(p.date, RULES.specialLookbackYears);
         const before = own.filter((q) => q.date < p.date && q.date >= from).map((q) => q.value);
-        reason = `mehr als das ${RULES.specialFactor}-Fache des Medians der ${RULES.specialLookbackYears} Jahre davor (${median(before).toLocaleString("de-DE", { maximumFractionDigits: 4 })} ${currency})`;
+        reason = `mehr als das ${RULES.specialFactor}-Fache des Medians der ${RULES.specialLookbackYears} Jahre davor (${germanNumber(median(before), 4, 0)} ${currency})`;
       }
       return { date: p.date, value: p.value, currency: p.currency, period, counted: reason === null, reason };
     });

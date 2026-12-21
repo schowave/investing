@@ -2,6 +2,7 @@
 // und Achsen der Diagramme. Reine Funktionen, damit die Seite nur noch zeichnet.
 
 import type { FundamentalsYear } from "../../data/db.ts";
+import { germanNumber } from "../../numbers.ts";
 
 export interface PricePoint {
   /** Tag des Monatsschlusses (JJJJ-MM-TT). */
@@ -356,7 +357,7 @@ export function preferLog(values: readonly number[], years: number): boolean {
 export function compact(value: number | null): string {
   if (value === null) return "–";
   const abs = Math.abs(value);
-  const fmt = (v: number, digits: number) => v.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const fmt = (v: number, digits: number) => germanNumber(v, digits);
   if (abs >= 1e12) return `${fmt(value / 1e12, 1)} Bio.`;
   if (abs >= 1e9) return `${fmt(value / 1e9, abs >= 1e11 ? 0 : 1)} Mrd.`;
   if (abs >= 1e6) return `${fmt(value / 1e6, abs >= 1e8 ? 0 : 1)} Mio.`;
@@ -367,10 +368,10 @@ export function compact(value: number | null): string {
 /** Wert in der Einheit einer Reihe als Text. */
 export function formatUnit(value: number | null, unit: Unit): string {
   if (value === null) return "–";
-  if (unit === "percent") return `${(value * 100).toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`;
-  if (unit === "times") return `${value.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×`;
+  if (unit === "percent") return `${germanNumber(value * 100, 1)} %`;
+  if (unit === "times") return `${germanNumber(value, 1)}×`;
   if (unit === "big") return compact(value);
-  return value.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return germanNumber(value, 2);
 }
 
 /** Trend einer Reihe in Worten für die Fußzeile: Wachstum pro Jahr über die gezeigten Jahre, sonst Veränderung in Punkten. */
@@ -382,10 +383,10 @@ export function trendText(values: readonly { year: number; value: number | null 
   const span = last.year - first.year;
   if (unit === "percent") {
     const diff = (last.value - first.value) * 100;
-    return `${diff >= 0 ? "+" : "−"}${Math.abs(diff).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Punkte seit ${first.year}`;
+    return `${diff >= 0 ? "+" : "−"}${germanNumber(Math.abs(diff), 1, 0)} Punkte seit ${first.year}`;
   }
   if (unit === "times") return `${formatUnit(first.value, unit)} → ${formatUnit(last.value, unit)} seit ${first.year}`;
   const growth = cagr(first.value, last.value, span);
   if (growth === null) return null;
-  return `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} % pro Jahr seit ${first.year}`;
+  return `${growth >= 0 ? "+" : "−"}${germanNumber(Math.abs(growth * 100), 1)} % pro Jahr seit ${first.year}`;
 }

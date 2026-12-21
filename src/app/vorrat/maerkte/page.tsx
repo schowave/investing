@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CoverageRow } from "../../../data/db.ts";
+import { germanNumber } from "../../../numbers.ts";
 import { Help } from "../../help.tsx";
 import { database } from "../../server.ts";
 import { StockpileTabs } from "../stockpileTabs.tsx";
@@ -56,7 +57,7 @@ const EXCHANGES: Record<string, string> = {
   BA: "Buenos Aires",
 };
 
-const number = (value: number) => value.toLocaleString("de-DE");
+const number = (value: number) => germanNumber(value, 3, 0);
 const countryNames = new Intl.DisplayNames(["de"], { type: "region" });
 /** Kürzere Namen, wo die Standardbezeichnung die Tabelle sprengt. */
 const SHORT_COUNTRY_NAMES: Record<string, string> = { HK: "Hongkong", MO: "Macau" };

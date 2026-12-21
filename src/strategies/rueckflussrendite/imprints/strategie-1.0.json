@@ -511,7 +511,7 @@
         "compensationPerShare": 0,
         "payoutEarningsLevel": 2.95
       },
-      "notes": ["Ausschüttungsniveau 5.00 auf den Rückflussdeckel 2.50 begrenzt."],
+      "notes": ["Ausschüttungsniveau 5,00 auf den Rückflussdeckel 2,50 begrenzt."],
       "inputs": {
         "risk.currency": 0,
         "risk.country": 0,
@@ -585,7 +585,7 @@
         },
         "compensationPerShare": 0
       },
-      "notes": ["Hohe Schulden: 0.48 je Aktie und Jahr sind für die Tilgung angesetzt und zählen nicht als Rückfluss."],
+      "notes": ["Hohe Schulden: 0,48 je Aktie und Jahr sind für die Tilgung angesetzt und zählen nicht als Rückfluss."],
       "inputs": {
         "risk.currency": 0,
         "risk.country": 0,

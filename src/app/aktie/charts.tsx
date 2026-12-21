@@ -4,6 +4,7 @@
 // den Wert unter dem Zeiger; die Breite folgt dem Behälter, damit Schrift nicht verzerrt.
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { germanNumber } from "../../numbers.ts";
 import { formatUnit, logTicks, niceTicks, type Unit } from "./analysis.ts";
 
 const PAD = { top: 12, right: 16, bottom: 26, left: 56 };
@@ -132,12 +133,7 @@ export function LineChart(props: {
     const t = log ? (Math.log(v) - Math.log(yMin)) / (Math.log(yMax) - Math.log(yMin) || 1) : (v - yMin) / (yMax - yMin || 1);
     return PAD.top + (1 - t) * innerH;
   };
-  const fmt = (v: number) =>
-    unit === "index"
-      ? v.toLocaleString("de-DE", { maximumFractionDigits: 0 })
-      : unit === "euro"
-        ? `${v.toLocaleString("de-DE", { maximumFractionDigits: 0 })} €`
-        : formatUnit(v, unit);
+  const fmt = (v: number) => (unit === "index" ? germanNumber(v, 0) : unit === "euro" ? `${germanNumber(v, 0)} €` : formatUnit(v, unit));
   const path = (values: readonly number[]) =>
     values
       .map((v, i) => (Number.isFinite(v) && (!log || v > 0) ? `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}` : ""))

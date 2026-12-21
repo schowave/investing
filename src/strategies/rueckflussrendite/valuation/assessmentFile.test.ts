@@ -71,9 +71,9 @@ describe("Bewertung als Datei", () => {
     const base = { complete: true, missing: [], returns: null };
     expect(prefilterVerdict({ ...base, riskFloor: limit - 0.01 })).toMatchObject({
       verdict: "opus",
-      reason: "Risikowert 84.0 % unter 85.0 %",
+      reason: "Risikowert 84,0 % unter 85,0 %",
     });
-    expect(prefilterVerdict({ ...base, riskFloor: limit })).toMatchObject({ verdict: "verworfen", reason: "Risikowert 85.0 % ab 85.0 %" });
+    expect(prefilterVerdict({ ...base, riskFloor: limit })).toMatchObject({ verdict: "verworfen", reason: "Risikowert 85,0 % ab 85,0 %" });
     expect(prefilterVerdict({ ...base, complete: false, missing: ["risk.age"], riskFloor: 0.2 })).toMatchObject({
       verdict: "opus",
       reason: "unvollständig: risk.age",

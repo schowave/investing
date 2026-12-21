@@ -3,6 +3,7 @@
 
 import { MINOR_UNIT } from "../../../data/currency.ts";
 import type { FundamentalsYear, Stock } from "../../../data/db.ts";
+import { germanNumber, germanPercent } from "../../../numbers.ts";
 import type { Region, ReturnInputs, RiskClass, RiskFactorId, RiskRatings, ScenarioReturns } from "../calc/index.ts";
 import {
   assessRisk,
@@ -209,11 +210,6 @@ export function dividendMismatch(
   return factor >= MIN_DIVIDEND_MISMATCH ? { fiscalYear: last.fiscalYear, factor } : null;
 }
 
-/** Prozentzahl mit einer Nachkommastelle, deutsches Komma und echtem Minus: `0.085` wird `8,5 %`. */
-function germanPercent(value: number): string {
-  return `${(value * 100).toFixed(1).replace(".", ",").replace("-", "−")} %`;
-}
-
 /** Wie `germanPercent`, aber ohne die Nachkommastelle bei ganzen Werten: `0.03` wird `3 %`. Für Grenzen. */
 function limitPercent(value: number): string {
   return germanPercent(value).replace(",0 %", " %");
@@ -327,7 +323,7 @@ export function proposeInputs(
       details.unadjustedSplit ??= history.splits.findLast((split) => Math.abs(ratio / split.ratio - 1) < 0.25) ?? null;
       if (!details.unadjustedSplit) {
         notes.push(
-          `Dividendenhistorie und Abschlusszahlen beziehen sich auf verschiedene Stückelungen (Faktor ${ratio.toFixed(1)}); es gilt die Rechnung aus den Abschlüssen.`,
+          `Dividendenhistorie und Abschlusszahlen beziehen sich auf verschiedene Stückelungen (Faktor ${germanNumber(ratio, 1)}); es gilt die Rechnung aus den Abschlüssen.`,
         );
       }
     }
@@ -363,7 +359,9 @@ export function proposeInputs(
     repayment = requiredDebtRepayment(last.netDebt, last.ebitda) / last.shares!;
     details.debtRepaymentPerShare = repayment;
     if (repayment > 0)
-      notes.push(`Hohe Schulden: ${repayment.toFixed(2)} je Aktie und Jahr sind für die Tilgung angesetzt und zählen nicht als Rückfluss.`);
+      notes.push(
+        `Hohe Schulden: ${germanNumber(repayment, 2)} je Aktie und Jahr sind für die Tilgung angesetzt und zählen nicht als Rückfluss.`,
+      );
   }
   // Immobilienwerte kaufen Objekte aus dem operativen Cashflow; der Anbieter zählt das als Investition, ihr freier
   // Cashflow ist deshalb dauerhaft negativ. Der operative Cashflow steht für das, was sie ausschütten können (wie FFO).
@@ -410,7 +408,7 @@ export function proposeInputs(
     if (cashLevel.usedLong) {
       const what = realEstate ? "operativen Cashflows" : "freien Cashflows";
       notes.push(
-        `Zyklus: Faktor 1 zeigt Verlust oder Einbruch, deshalb gilt der Median der letzten ${cashLevel.windowYears} Jahre (${cashLevel.longMedian!.toFixed(2)} je Aktie) statt des Mittels der letzten fünf (${cashLevel.fiveYearAverage.toFixed(2)}) als Ausgangswert des ${what}${inflationGap !== 0 ? "; ältere Jahre sind um den Inflationsabstand auf heutige Kaufkraft hochgerechnet" : ""}.`,
+        `Zyklus: Faktor 1 zeigt Verlust oder Einbruch, deshalb gilt der Median der letzten ${cashLevel.windowYears} Jahre (${germanNumber(cashLevel.longMedian!, 2)} je Aktie) statt des Mittels der letzten fünf (${germanNumber(cashLevel.fiveYearAverage, 2)}) als Ausgangswert des ${what}${inflationGap !== 0 ? "; ältere Jahre sind um den Inflationsabstand auf heutige Kaufkraft hochgerechnet" : ""}.`,
       );
     }
     if (cyclical && short)
@@ -434,7 +432,9 @@ export function proposeInputs(
     payout = proposal.value;
     values.payoutLevel = payout;
     if (proposal.capped)
-      notes.push(`Ausschüttungsniveau ${(divLevel + buybacks).toFixed(2)} auf den Rückflussdeckel ${payout.toFixed(2)} begrenzt.`);
+      notes.push(
+        `Ausschüttungsniveau ${germanNumber(divLevel + buybacks, 2)} auf den Rückflussdeckel ${germanNumber(payout, 2)} begrenzt.`,
+      );
     // Hätte der Deckel ohne den Abzug der Vergütung nicht gegriffen, sagt der Hinweis es.
     if (
       proposal.capped &&
@@ -443,7 +443,7 @@ export function proposeInputs(
       divLevel + buybacks <= Math.max(0, cashLevel.cashFlow - repayment)
     )
       notes.push(
-        `Aktienbasierte Vergütung von ${cashLevel.compensation.toFixed(2)} je Aktie ist vom Cashflow abgezogen und bringt die Deckelung des Rückflusses zum Greifen.`,
+        `Aktienbasierte Vergütung von ${germanNumber(cashLevel.compensation, 2)} je Aktie ist vom Cashflow abgezogen und bringt die Deckelung des Rückflusses zum Greifen.`,
       );
     if (payout === 0) notes.push("Rückflussniveau ist 0, eine innere Rendite lässt sich daraus nicht rechnen.");
   }
@@ -771,7 +771,7 @@ export function growthInputBounds(inflationGap: number): { min: number; max: num
 /** Der Bereich als Text, z. B. „−20 bis 30 %“. */
 export function growthRangeText(inflationGap: number): string {
   const { min, max } = growthInputBounds(inflationGap);
-  const shown = (value: number) => value.toFixed(1).replace(".", ",").replace(",0", "").replace("-", "−");
+  const shown = (value: number) => germanNumber(value, 1).replace(/,0$/, "");
   return `${shown(min)} bis ${shown(max)} %`;
 }
 
@@ -817,7 +817,7 @@ function implausibleReason(price: number | null, payoutLevel: number | undefined
     return `Rückfluss ist ${Math.round((payoutLevel / price) * 100)} % des Kurses.`;
   }
   if (earningsLevel !== null && earningsLevel > 0 && price / earningsLevel < MIN_PRICE_TO_EARNINGS) {
-    return `Kurs ist nur das ${(price / earningsLevel).toFixed(1).replace(".", ",")}-Fache des Gewinnniveaus.`;
+    return `Kurs ist nur das ${germanNumber(price / earningsLevel, 1)}-Fache des Gewinnniveaus.`;
   }
   return null;
 }
@@ -835,12 +835,12 @@ export function doubtfulNumbers(valuation: Valuation, proposals: Proposals): str
   // Wie der Split ein Fehler der Reihe selbst: Ein Rückflussniveau von Hand behebt die übrigen Werte je Aktie nicht.
   const jump = proposals.details.shareJump;
   if (jump) {
-    return `Aktienzahl springt ${jump.fiscalYear} um den Faktor ${jump.factor.toFixed(1).replace(".", ",")} und später zurück: andere Stückelung in einem Teil der Jahre.`;
+    return `Aktienzahl springt ${jump.fiscalYear} um den Faktor ${germanNumber(jump.factor, 1)} und später zurück: andere Stückelung in einem Teil der Jahre.`;
   }
   if (valuation.manual.includes("payoutLevel")) return null;
   const mismatch = proposals.details.dividendMismatch;
   if (mismatch) {
-    return `Dividende je Aktie laut Abschluss ${mismatch.fiscalYear} ist das ${mismatch.factor.toFixed(1).replace(".", ",")}-Fache der gezahlten: Der Titel verbrieft offenbar nur einen Bruchteil der Aktie, auf die sich die Abschlüsse beziehen.`;
+    return `Dividende je Aktie laut Abschluss ${mismatch.fiscalYear} ist das ${germanNumber(mismatch.factor, 1)}-Fache der gezahlten: Der Titel verbrieft offenbar nur einen Bruchteil der Aktie, auf die sich die Abschlüsse beziehen.`;
   }
   return implausibleReason(valuation.price, valuation.inputs.payoutLevel, proposals.details.earningsLevel);
 }

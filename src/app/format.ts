@@ -1,15 +1,17 @@
 // Zahlenformate der Oberfläche (deutsch).
 
+import { germanNumber } from "../numbers.ts";
+
 const MISSING = "–";
 
 export function percent(value: number | null | undefined, digits = 1): string {
   if (value === null || value === undefined) return MISSING;
-  return `${(value * 100).toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
+  return `${germanNumber(value * 100, digits)} %`;
 }
 
 export function amount(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined) return MISSING;
-  return value.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return germanNumber(value, digits);
 }
 
 /** Wert für ein Eingabefeld: Prozentzahl bzw. Betrag mit Dezimalkomma, ohne Tausenderpunkte. */

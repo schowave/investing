@@ -4,6 +4,7 @@
 
 import { MINOR_UNIT } from "../../../data/currency.ts";
 import type { FundamentalsYear, Stock } from "../../../data/db.ts";
+import { germanNumber, germanPercent } from "../../../numbers.ts";
 
 /** Währung des Sitzlands (ISO-Ländercode → Währung) für die Länder des Datenbestands. */
 const COUNTRY_CURRENCY: Record<string, string> = {
@@ -123,7 +124,7 @@ export function dataWarnings({ stock, years, payments, netBuybacksPerShare, pric
     const lastPaidYear = lastPayment === null ? null : Number(lastPayment.slice(0, 4));
     if (lastPaidYear === null || lastPaidYear < last.fiscalYear - 1) {
       say(
-        `Dividendenhistorie und Abschluss widersprechen sich: Die Historie endet ${lastPaidYear === null ? "ohne Zahlung" : `${lastPaidYear}`}, der Abschluss ${last.fiscalYear} weist ${last.dividendPerShare!.toFixed(2)} je Aktie aus. Entweder fehlen Zahlungen in der Historie (dann ist das Dividendenniveau zu niedrig) oder der Abschluss zählt anderes mit, etwa Zinsen oder Dividenden an Minderheiten.`,
+        `Dividendenhistorie und Abschluss widersprechen sich: Die Historie endet ${lastPaidYear === null ? "ohne Zahlung" : `${lastPaidYear}`}, der Abschluss ${last.fiscalYear} weist ${germanNumber(last.dividendPerShare!, 2)} je Aktie aus. Entweder fehlen Zahlungen in der Historie (dann ist das Dividendenniveau zu niedrig) oder der Abschluss zählt anderes mit, etwa Zinsen oder Dividenden an Minderheiten.`,
       );
     }
   }
@@ -182,7 +183,7 @@ export function dataWarnings({ stock, years, payments, netBuybacksPerShare, pric
     end >= first * 0.995
   ) {
     say(
-      `Netto-Rückkäufe von ${((netBuybacksPerShare / price) * 100).toFixed(0)} % des Kurses je Jahr, die Aktienzahl ist aber nicht gesunken; vermutlich Tilgungen oder Rücknahmen anderer Papiere. Rückflussniveau von Hand prüfen.`,
+      `Netto-Rückkäufe von ${germanPercent(netBuybacksPerShare / price, 0)} des Kurses je Jahr, die Aktienzahl ist aber nicht gesunken; vermutlich Tilgungen oder Rücknahmen anderer Papiere. Rückflussniveau von Hand prüfen.`,
     );
   }
 

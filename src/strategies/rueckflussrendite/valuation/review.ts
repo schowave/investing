@@ -7,6 +7,7 @@
 // (Webinar, `docs/webinar.md`); verkauft wird deshalb nicht. Ebenso die Gewinnschätzungen der Analysten: Der Autor
 // sieht monatlich nach, ob sie sich stark verschoben haben, und bewertet dann neu. In die Rendite gehen sie nicht ein.
 
+import { germanNumber } from "../../../numbers.ts";
 import { DEFAULT_SCENARIO_SPREAD, RISK_FACTOR_IDS, RISK_FACTORS, toEuroTerms } from "../calc/index.ts";
 
 /** Nach so vielen Monaten ist eine Bewertung überfällig (Buch: jährliche Prüfung). */
@@ -98,8 +99,7 @@ export interface Review {
   estimateShift: EstimateShift | null;
 }
 
-const number = (value: number, digits: number) =>
-  value.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const number = (value: number, digits: number) => germanNumber(value, digits);
 const signed = (value: number) => `${value > 0 ? "+" : "−"}${number(Math.abs(value) * 100, 0)} %`;
 
 function levelChange(label: string, before: number | null, now: number | null, threshold: number): string | null {

@@ -8,6 +8,11 @@ describe("Zahlenformate", () => {
     expect(amount(1234.5)).toBe("1.234,50");
     expect(amount(undefined)).toBe("–");
     expect(isoDate("2026-11-19")).toBe("19.11.2026");
+    // Negativ mit echtem Minuszeichen; was auf null rundet, ohne Vorzeichen.
+    expect(percent(-0.036)).toBe("−3,6 %");
+    expect(amount(-1234.5, 0)).toBe("−1.235");
+    expect(percent(-0.0001)).toBe("0,0 %");
+    expect(amount(-0.001, 2)).toBe("0,00");
     expect(isoDate(null)).toBe("–");
   });
 

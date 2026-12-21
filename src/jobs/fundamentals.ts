@@ -7,6 +7,7 @@ import { fetchEodhdFundamentalsRaw, parseEodhdFundamentals, stockFromEodhd } fro
 import { fetchDividends, fetchMonthlyCloses, fetchSplits } from "../data/eodhdHistory.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { loadYahooHistory } from "../data/yahoo.ts";
+import { germanPercent } from "../numbers.ts";
 import { valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
 
@@ -127,5 +128,5 @@ export async function refreshStock(ctx: JobContext, stockId: string): Promise<Jo
   }
   const { valuation } = valueStock(ctx.db, stock, ctx.today);
   const rate = valuation.returns?.base;
-  return { summary: `${stock.name} aktualisiert${rate == null ? "" : `, innere Rendite ${(rate * 100).toFixed(1)} %`}`, ok: true };
+  return { summary: `${stock.name} aktualisiert${rate == null ? "" : `, innere Rendite ${germanPercent(rate)}`}`, ok: true };
 }

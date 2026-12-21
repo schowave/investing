@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import type { Database } from "../data/db.ts";
+import { germanPercent } from "../numbers.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import {
   chosenJudgeName,
@@ -150,7 +151,7 @@ export async function judgeStocks(ctx: JobContext, options: JudgeOptions): Promi
       if (cost === null) unpriced++;
       else spent += cost;
       const values = Object.entries(judgement.proposals)
-        .map(([factor, p]) => `${factor} ${(p.value * 100).toFixed(1)} %`)
+        .map(([factor, p]) => `${factor} ${germanPercent(p.value)}`)
         .join(", ");
       ctx.log(`ok     ${id.padEnd(14)} ${values}${reused ? ` (Recherche vom ${judgement.researchedAt})` : ""}`);
     },

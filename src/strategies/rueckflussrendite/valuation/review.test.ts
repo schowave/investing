@@ -53,7 +53,7 @@ describe("reviewOf", () => {
       before: { ...basis, earningsLevel: -1 },
       now: { ...basis, earningsLevel: -1.2 },
     });
-    expect(review.changes).toEqual(["Gewinnniveau -1,00 → -1,20 (−20 %)"]);
+    expect(review.changes).toEqual(["Gewinnniveau −1,00 → −1,20 (−20 %)"]);
   });
 
   it("verlangt die Prüfung, wenn der Kurs seit der Bewertung um mehr als ein Viertel gefallen ist", () => {

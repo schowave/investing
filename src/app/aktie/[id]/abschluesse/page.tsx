@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PROPOSAL_KIND, parseStoredProposal, parseStoredRun, RUN_KIND, reportModel, runStatus } from "../../../../data/annualReport.ts";
 import { compareYears, costEstimate } from "../../../../data/annualReportView.ts";
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
+import { germanNumber } from "../../../../numbers.ts";
 import { amount, isoDate } from "../../../format.ts";
 import { discardProposal, proposeFundamentals, saveProposedFundamentals } from "../../../fundamentalsActions.ts";
 import { Help } from "../../../help.tsx";
@@ -134,8 +135,8 @@ export default async function AnnualReport(props: {
               </Help>
             </div>
             <span className="meta">
-              {isoDate(proposal.createdAt.slice(0, 10))} · {proposal.model} · {proposal.usage.inputTokens.toLocaleString("de-DE")} +{" "}
-              {proposal.usage.outputTokens.toLocaleString("de-DE")} Tokens{cost === null ? "" : `, etwa ${amount(cost)} $`}
+              {isoDate(proposal.createdAt.slice(0, 10))} · {proposal.model} · {germanNumber(proposal.usage.inputTokens, 3, 0)} +{" "}
+              {germanNumber(proposal.usage.outputTokens, 3, 0)} Tokens{cost === null ? "" : `, etwa ${amount(cost)} $`}
               {proposal.savedAt ? ` · gespeichert am ${isoDate(proposal.savedAt.slice(0, 10))}` : ""}
             </span>
           </div>

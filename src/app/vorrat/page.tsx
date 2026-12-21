@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { germanNumber } from "../../numbers.ts";
 import { dailyProfile } from "../../strategies/index.ts";
 import { addStocks, setWatched } from "../actions.ts";
 import { admissionPicks } from "../admission.ts";
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 /** So viele der besten Titel des Datenvorrats rechnet die Empfehlung mit; ein fokussiertes Ziel braucht ein bis zwei Dutzend. */
 const ADMISSION_POOL = 100;
-const number = (value: number) => value.toLocaleString("de-DE");
+const number = (value: number) => germanNumber(value, 3, 0);
 
 export default async function Stockpile(props: {
   searchParams: Promise<{

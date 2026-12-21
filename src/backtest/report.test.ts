@@ -176,7 +176,7 @@ describe("Vergleich zweier Läufe", () => {
     const text = compareResults(a, b).join("\n");
     expect(text).toContain("„main“ (Stand) gegen „änderung“ (Änderung)");
     expect(text).toContain(
-      "Rollende Fenster (2): Änderung besser in 50 %, Median der Differenz +10,0 %, schlechteste Differenz -5 %, beste +10 %",
+      "Rollende Fenster (2): Änderung besser in 50 %, Median der Differenz +10,0 %, schlechteste Differenz −5 %, beste +10 %",
     );
     expect(text).toContain("Median der Fensterrendite: Stand +50 %, Änderung +60 %");
     expect(text).toContain("Gesamtrendite");
@@ -191,7 +191,7 @@ describe("Vergleich zweier Läufe", () => {
     ]);
     const text = compareResults(a, worse).join("\n");
     expect(text).toContain("Änderung besser in 0 %");
-    expect(text).toContain("Median der Differenz -10,0 %");
+    expect(text).toContain("Median der Differenz −10,0 %");
   });
 
   it("meldet geänderte Strategieoptionen und Rechenversion, ohne abzubrechen", () => {
