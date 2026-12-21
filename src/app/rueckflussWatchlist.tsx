@@ -71,7 +71,7 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
         </small>
       ) : null;
     },
-    openSub: `Urteil zu Branche, Management und weiteren Faktoren fehlt${ranking.toReview.length > 0 ? `; ${ranking.toReview.length} ältere zu prüfen` : ""}`,
+    openSub: `Urteil fehlt${ranking.toReview.length > 0 ? `; ${ranking.toReview.length} ältere zu prüfen` : ""}`,
     columns: {
       count: 7,
       head: (
@@ -135,7 +135,7 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
                   {v.missing.length > 0 ? `${v.missing.length} offen, bewerten` : "Kurs fehlt"}
                 </Link>
               )}
-              {!v.complete && judged.has(stock.id) && <small>Vorschlag liegt vor</small>}
+              {!v.complete && judged.has(stock.id) && <small>Vorschlag da</small>}
               {v.complete && needsReview(review) && (
                 <Link className="tag warn" href={form} title={review.overdue ? "Bewertung älter als ein Jahr" : review.changes.join("; ")}>
                   prüfen
@@ -154,8 +154,8 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
     },
     footnote: (
       <>
-        Limit: höchstes Gewicht im fokussierten Profil. Solange Eingaben offen sind, ist die Rendite vorläufig und der Risikowert eine
-        Untergrenze; bei Finanzwerten enthält er für offene Faktoren 2, 8, 9 einen Ersatzabzug.
+        Limit: höchstes Gewicht im fokussierten Profil. Bei offenen Eingaben ist die Rendite vorläufig und der Risikowert eine Untergrenze
+        (bei Finanzwerten mit Ersatzabzug für die Faktoren 2, 8, 9).
       </>
     ),
   };

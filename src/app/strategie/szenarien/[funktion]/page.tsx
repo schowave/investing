@@ -46,17 +46,14 @@ export default async function StrategyFeature(props: {
           <h1>{feature.name}</h1>
           {feature.description.length > 0 && <p className="finding">{feature.description.join(" ")}</p>}
           <p className="meta">
-            {strategy.name}, Version {strategy.version} · <SectionLinks strategy={strategy} sections={feature.sections} /> · läuft als Test
-            bei jeder Änderung
+            {strategy.name}, Version {strategy.version} · <SectionLinks strategy={strategy} sections={feature.sections} />
           </p>
         </div>
         <div className="title-actions no-print">
           <PrintButton />
         </div>
       </div>
-      {query.gespeichert && (
-        <div className="notice ok">Danke, die Rückmeldung ist gespeichert. Sie wird beim nächsten Einarbeiten beantwortet.</div>
-      )}
+      {query.gespeichert && <div className="notice ok">Rückmeldung gespeichert; die Antwort folgt.</div>}
       {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
       {feature.scenarios.length > 0 && <section className="rule">{feature.scenarios.map(card)}</section>}
       {feature.rules.map((rule) => (

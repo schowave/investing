@@ -64,7 +64,7 @@ export function MissingScenarioForm({ strategy, feature, author }: FormProps) {
   return (
     <form action={submitScenarioFeedback} className="card card-body feedback-missing no-print" id="rueckmeldung">
       <h2>Fehlt ein Szenario?</h2>
-      <p className="hint">Beschreib den Fall mit Zahlen, wenn möglich: was gegeben ist und was die Strategie dann tun soll.</p>
+      <p className="hint">Fall mit Zahlen: was gegeben ist, was die Strategie tun soll.</p>
       <Hidden strategy={strategy} feature={feature} scenario="" />
       <input type="hidden" name="urteil" value="fehlt" />
       <FeedbackFields author={author} placeholder="Angenommen … Wenn … Dann …" required />

@@ -35,8 +35,8 @@ export function RunRequests({ db }: { db: Database }) {
             Speichern
           </button>
           <span className="meta">
-            Ein Lauf ist ein eingestufter Titel; deine eigenen zählen nicht.
-            {notifyConfigured() ? " Neue Anfragen kommen über ntfy." : " Für Benachrichtigungen aufs Telefon fehlt NTFY_TOPIC."}
+            Lauf = ein eingestufter Titel; deine zählen nicht.
+            {notifyConfigured() ? " Neue Anfragen über ntfy." : " Ohne NTFY_TOPIC keine Benachrichtigung."}
           </span>
         </form>
         {open.map((request) => {

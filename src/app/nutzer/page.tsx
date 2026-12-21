@@ -46,7 +46,7 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       {query.geloescht && (
         <div className="notice ok" role="status">
-          {query.geloescht} ist gelöscht; die Sicherung davor liegt bei den anderen Sicherungen.
+          {query.geloescht} gelöscht; Sicherung liegt bei den anderen.
         </div>
       )}
       {query.entfernt && (

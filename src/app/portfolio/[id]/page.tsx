@@ -146,7 +146,7 @@ export default async function PortfolioPage(props: {
   const knownDepots = db.comdirectDepots(user.id);
   const depotName = knownDepots.find((d) => d.id === portfolio.comdirectDepotId)?.displayId;
   const sourceText = isComdirect
-    ? `Depot bei der comdirect${depotName ? ` ${depotName}` : portfolio.comdirectDepotId ? "" : ", Depot wird beim ersten Abruf gewählt"}`
+    ? `Depot bei der comdirect${depotName ? ` ${depotName}` : ""}`
     : isWikifolio
       ? fromWikifolio
         ? `Bestand aus wikifolio ${portfolio.wikifolio}, ${portfolio.syncedAt ? `abgeglichen am ${isoDate(portfolio.syncedAt.slice(0, 10))} um ${portfolio.syncedAt.slice(11, 16)} UTC` : "noch nicht abgeglichen"}${tradable ? `; Anlageuniversum vom ${isoDate(tradable.loadedAt.slice(0, 10))}` : ""}`
@@ -162,17 +162,14 @@ export default async function PortfolioPage(props: {
   let finding: string;
   if (empty)
     finding = isModel
-      ? "Das Musterportfolio hat kein Kapital mehr. Lösch es und leg es mit Startkapital neu an."
+      ? "Kein Kapital mehr; lösch es und leg es neu an."
       : fromWikifolio
-        ? "Noch kein Bestand aus wikifolio übernommen. Nach dem ersten Abgleich erscheinen hier die Vorschläge."
+        ? "Noch kein Bestand aus wikifolio; Vorschläge nach dem ersten Abgleich."
         : isComdirect
-          ? "Noch kein Bestand übernommen. Übernimm ihn aus der comdirect oder trag ihn unten ein, dann erscheinen hier die Vorschläge."
-          : "Noch kein Bestand eingetragen. Trag unten Stückzahlen und Barbestand ein, dann erscheinen hier die Vorschläge.";
+          ? "Noch kein Bestand; übernimm ihn aus der comdirect oder trag ihn unten ein."
+          : "Noch kein Bestand; trag unten Stückzahlen und Barbestand ein.";
   else if (sells.length + buys.length === 0)
-    finding =
-      targetCount === 0
-        ? "Kein Titel ist derzeit Kandidat; das Zielportfolio besteht nur aus Barbestand."
-        : "Bestand und Ziel stimmen überein, es gibt nichts zu tun.";
+    finding = targetCount === 0 ? "Kein Kandidat; das Ziel ist nur Barbestand." : "Bestand und Ziel stimmen überein.";
   else {
     const parts = [];
     if (sells.length > 0)
@@ -303,7 +300,7 @@ export default async function PortfolioPage(props: {
             ) : (
               <>
                 {" · "}
-                <a href="#vergleich">mit anderen Strategien vergleichen</a>
+                <a href="#vergleich">vergleichen</a>
               </>
             )}
           </p>
@@ -333,7 +330,7 @@ export default async function PortfolioPage(props: {
       {preview && (
         <form className="notice row" action={setPortfolioStrategy.bind(null, portfolio.id)}>
           <span>
-            Vorschau: So sähe das Zielportfolio nach <strong>{choiceLabel(preview)}</strong> aus. Es gilt weiter {choiceLabel(own)}.
+            Vorschau: Ziel nach <strong>{choiceLabel(preview)}</strong>; es gilt weiter {choiceLabel(own)}.
             {isModel ? " Ein Musterportfolio behält seine Strategie." : ""}
           </span>
           <input type="hidden" name="strategie" value={choiceKey(preview)} />
@@ -350,8 +347,7 @@ export default async function PortfolioPage(props: {
           {query.lauf && (
             <>
               {" "}
-              Aktien, die noch fehlten, werden aufgenommen (<Link href="/abgleich">Lauf {query.lauf}</Link>); der nächste Abruf ordnet sie
-              zu.
+              Fehlende Aktien werden aufgenommen (<Link href="/abgleich">Lauf {query.lauf}</Link>).
             </>
           )}
         </div>
@@ -360,33 +356,31 @@ export default async function PortfolioPage(props: {
       )}
       {query.lauf && query.gespeichert !== "comdirect" && (
         <div className="notice ok">
-          Abgleich mit wikifolio eingestellt (Lauf {query.lauf}); den Fortschritt zeigt <Link href="/abgleich">Abgleich</Link>.
+          Abgleich mit wikifolio gestartet (<Link href="/abgleich">Lauf {query.lauf}</Link>).
         </div>
       )}
       {keysMissing && (
         <div className="notice">
-          Deine Schlüssel für wikifolio fehlen; du hinterlegst sie unter <Link href="/konto">Konto</Link>. Bis dahin pflegst du den Bestand
-          unten von Hand.
+          Schlüssel für wikifolio fehlen: <Link href="/konto">Konto</Link>. Bis dahin Bestand von Hand pflegen.
         </div>
       )}
       {isWikifolio && portfolio.wikifolio === null && (
-        <div className="notice">Noch kein Symbol des Wikifolios eingetragen; das geht unten unter „Art des Portfolios“.</div>
+        <div className="notice">Symbol des Wikifolios fehlt (unten unter „Art des Portfolios“).</div>
       )}
       {view.untradable.length > 0 && (
         <div className="notice">
-          Kandidaten, die im Anlageuniversum des Wikifolios fehlen und deshalb übergangen werden:{" "}
-          {view.untradable.map((s) => names.get(s)).join(", ")}.
+          Nicht im Anlageuniversum des Wikifolios, übergangen: {view.untradable.map((s) => names.get(s)).join(", ")}.
         </div>
       )}
       {view.unpriced.length > 0 && (
-        <div className="notice">Ohne Kurs und deshalb nicht im Wert enthalten: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
+        <div className="notice">Ohne Kurs, nicht im Wert: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
       )}
 
       {todo.length > 0 && !isModel && (
         <section className="card" aria-labelledby="zu-tun">
           <div className="card-head">
             <h2 id="zu-tun">Zu tun</h2>
-            <span className="meta">erst verkaufen, dann kaufen; Stückzahl zum letzten Kurs gerundet</span>
+            <span className="meta">Stückzahl zum letzten Kurs gerundet</span>
           </div>
           <ol className="todo">
             {todo.map((row) => {
@@ -535,9 +529,7 @@ export default async function PortfolioPage(props: {
       <section className="card" id="vergleich">
         <div className="card-head">
           <h2>Strategien im Vergleich</h2>
-          <span className="meta">
-            was jede Strategie heute aus diesem Bestand machen würde; ein Klick zeigt ihr Zielportfolio oben als Vorschau
-          </span>
+          <span className="meta">was jede Strategie aus diesem Bestand machen würde; ein Klick zeigt die Vorschau oben</span>
         </div>
         <div className="scroll">
           <table>
@@ -630,7 +622,7 @@ export default async function PortfolioPage(props: {
             <fieldset className="plain" disabled={viewing}>
               <div className="card-head">
                 <h2>Bestand pflegen</h2>
-                <span className="meta">leere Menge bedeutet 0; Einstand: was die Position gekostet hat, für „seit Kauf“</span>
+                <span className="meta">leer heißt 0; Einstand für „seit Kauf“</span>
               </div>
               <div className="card-body">
                 <HoldingFinder options={stocks.map((stock) => ({ id: stock.id, name: stock.name }))} />
@@ -673,7 +665,7 @@ export default async function PortfolioPage(props: {
                         <label htmlFor="other" className="factor">
                           Sonstige Anlagen
                         </label>
-                        <span className="hint">Fonds, Anleihen und ETF, die die Strategie nicht bewertet; zählen zum Gesamtwert</span>
+                        <span className="hint">Fonds, Anleihen, ETF; zählen zum Gesamtwert</span>
                       </td>
                       <td className="num">
                         <span className="field">
@@ -708,7 +700,7 @@ export default async function PortfolioPage(props: {
               )}
               <div className="savebar">
                 <button type="submit">Bestand speichern</button>
-                <span className="meta">Titel, die hier fehlen, nimmst du im Datenvorrat auf die Watchlist.</span>
+                <span className="meta">Fehlende Titel nimmst du im Datenvorrat auf.</span>
               </div>
             </fieldset>
           </form>
@@ -719,14 +711,17 @@ export default async function PortfolioPage(props: {
             <>
               <section className="card">
                 <div className="card-head">
-                  <h2>Art des Portfolios</h2>
+                  <div className="title-line">
+                    <h2>Art des Portfolios</h2>
+                    <Help label="Was bedeuten die Arten?">
+                      <p>
+                        Ein Depot bei der comdirect übernimmt den Bestand aus der Bank. Ein Wikifolio gleicht nachts ab, sobald Symbol und
+                        Schlüssel da sind; Kandidaten sind dann nur Titel aus seinem Anlageuniversum. Bis dahin pflegst du beide von Hand.
+                      </p>
+                    </Help>
+                  </div>
                 </div>
                 <form className="card-body" action={setPortfolioSource.bind(null, portfolio.id)}>
-                  <p className="meta" style={{ marginBottom: 12 }}>
-                    Ein Depot bei der comdirect übernimmt den Bestand auf Knopfdruck aus der Bank. Ein Wikifolio gleicht nachts ab, sobald
-                    Symbol und Schlüssel da sind; Kandidaten sind dann nur Titel aus seinem Anlageuniversum. Bis dahin pflegst du beide auch
-                    von Hand.
-                  </p>
                   <SourceFields
                     source={portfolio.source}
                     depots={knownDepots}
@@ -740,13 +735,17 @@ export default async function PortfolioPage(props: {
               </section>
               <section className="card">
                 <div className="card-head">
-                  <h2>Strategie</h2>
+                  <div className="title-line">
+                    <h2>Strategie</h2>
+                    <Help label="Was bewirkt ein Wechsel?">
+                      <p>
+                        Ein Wechsel gilt ab sofort; die Tagesstände davor bleiben, wie sie entstanden sind. „Strategien im Vergleich“ zeigt
+                        andere Strategien vorher als Vorschau.
+                      </p>
+                    </Help>
+                  </div>
                 </div>
                 <form className="card-body stack" action={setPortfolioStrategy.bind(null, portfolio.id)}>
-                  <p className="hint">
-                    Nach welcher Strategie das Zielportfolio entsteht. Ein Wechsel gilt ab sofort; die Tagesstände davor bleiben, wie sie
-                    entstanden sind. Die Karte „Strategien im Vergleich“ zeigt andere Strategien vorher als Vorschau.
-                  </p>
                   <div className="row">
                     <StrategySelect value={choiceKey(own)} />
                     <button className="quiet" type="submit">
@@ -760,13 +759,17 @@ export default async function PortfolioPage(props: {
           {!isModel && !viewing && (
             <section className="card">
               <div className="card-head">
-                <h2>Auswahl</h2>
+                <div className="title-line">
+                  <h2>Auswahl</h2>
+                  <Help label="Was wählt die Auswahl?">
+                    <p>
+                      Welche Titel ins Zielportfolio dürfen: alle vollständig bewerteten der Watchlist oder nur die, die das Portfolio schon
+                      hält (etwa um ein Wikifolio nachzubilden; der Rest des Ziels ist dann Bargeld).
+                    </p>
+                  </Help>
+                </div>
               </div>
               <form className="card-body stack" action={setPortfolioSelection.bind(null, portfolio.id)}>
-                <p className="hint">
-                  Welche Titel ins Zielportfolio dürfen: alle vollständig bewerteten der Watchlist oder nur die, die das Portfolio schon
-                  hält (etwa um ein Wikifolio nachzubilden; der Rest des Ziels ist dann Bargeld).
-                </p>
                 <div className="row">
                   <select name="auswahl" aria-label="Auswahl" defaultValue={portfolio.selection}>
                     <option value="watchlist">Watchlist</option>

@@ -26,21 +26,22 @@ export function RunsSection(props: {
     <section className="card" id="laeufe">
       <div className="card-head">
         <h2>Läufe</h2>
-        <span className="meta">Einstufungen durch den Einstufer, je Titel ein Lauf</span>
+        <span className="meta">ein Lauf je eingestuftem Titel</span>
       </div>
       <div className="card-body stack">
         {quota === null ? (
-          <p>Als Verwalter hast du kein Kontingent; deine Läufe zählen nicht.</p>
+          <p>Kein Kontingent als Verwalter.</p>
         ) : (
           <>
             <p>
               Diesen Monat <strong>{quota.used}</strong> von {quota.base + quota.granted} Läufen genutzt, noch{" "}
-              <strong>{quota.remaining}</strong>. Kontingent {quota.base} im Monat{quota.personal ? " (für dich eingestellt)" : ""}
-              {quota.granted > 0 ? `, dazu ${quota.granted} für diesen Monat freigegeben` : ""}.
+              <strong>{quota.remaining}</strong>. Kontingent {quota.base}
+              {quota.personal ? " (für dich)" : ""}
+              {quota.granted > 0 ? `, dazu ${quota.granted} freigegeben` : ""}.
             </p>
             {props.asked && (
               <div className="notice ok" role="status">
-                Anfrage gesendet. Der Verwalter entscheidet; hier steht dann, was daraus wurde.
+                Anfrage gesendet.
               </div>
             )}
             {!viewing && !open && (
@@ -51,7 +52,7 @@ export function RunsSection(props: {
                   name="begruendung"
                   rows={2}
                   maxLength={500}
-                  placeholder="Wofür, etwa: für die zwölf Titel aus meinem neuen Depot"
+                  placeholder="Wofür, etwa: zwölf Titel aus meinem neuen Depot"
                 />
                 <div>
                   <button type="submit" className="quiet">
@@ -60,7 +61,7 @@ export function RunsSection(props: {
                 </div>
               </form>
             )}
-            {open && <p className="meta">Deine Anfrage ist offen; eine neue geht, sobald sie entschieden ist.</p>}
+            {open && <p className="meta">Anfrage offen.</p>}
           </>
         )}
         {requests.length > 0 && (

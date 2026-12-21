@@ -35,12 +35,12 @@ function Vorschau({ preview }: { preview: Preview }) {
         <div className="figure">
           <dt>Barbestand</dt>
           <dd>{euro(preview.cash.after)}</dd>
-          <span className="sub">bisher {euro(preview.cash.before)}; Saldo des Verrechnungskontos</span>
+          <span className="sub">bisher {euro(preview.cash.before)}; Verrechnungskonto</span>
         </div>
         <div className="figure">
           <dt>Sonstige Anlagen</dt>
           <dd>{euro(preview.other.after)}</dd>
-          <span className="sub">bisher {euro(preview.other.before)}; Kurswert laut Bank</span>
+          <span className="sub">bisher {euro(preview.other.before)}; Kurswert</span>
         </div>
         <div className="figure">
           <dt>Aktien</dt>
@@ -55,7 +55,7 @@ function Vorschau({ preview }: { preview: Preview }) {
           <span className="meta">zugeordnet über die ISIN</span>
         </div>
         {preview.rows.length === 0 ? (
-          <p className="empty">Keine Aktie, die schon in der Datenbank steht.</p>
+          <p className="empty">Keine Aktie im Datenvorrat.</p>
         ) : (
           <div className="scroll">
             <table>
@@ -96,7 +96,7 @@ function Vorschau({ preview }: { preview: Preview }) {
         <section className="card">
           <div className="card-head">
             <h2>Sonstige Anlagen</h2>
-            <span className="meta">Fonds, ETF, Anleihen, Zertifikate und Aktien, die erst aufgenommen werden</span>
+            <span className="meta">Fonds, ETF, Anleihen, Zertifikate</span>
           </div>
           <div className="scroll">
             <table>
@@ -149,16 +149,16 @@ export default async function ComdirectPage(props: {
   const blocked = openChallenges() >= MAX_OPEN_CHALLENGES;
 
   let finding: string;
-  if (!configured) finding = "Der Abruf ist nicht eingerichtet: Es fehlen deine Zugangsdaten für die comdirect.";
-  else if (!state) finding = "Melde dich mit deiner PIN an; danach bestätigst du die Anmeldung mit einer TAN.";
+  if (!configured) finding = "Zugangsdaten für die comdirect fehlen.";
+  else if (!state) finding = "Melde dich mit deiner PIN an und bestätige mit einer TAN.";
   else if (state.step === "tan")
     finding =
       state.challenge.typ === "P_TAN_PUSH"
-        ? "Bestätige die Anmeldung in der App der comdirect und klicke dann auf „Weiter“."
-        : "Scanne die photoTAN-Grafik mit der App und tippe die TAN ein.";
-  else if (state.step === "freigegeben") finding = "Die TAN ist freigegeben, aber Depot oder Bestand ließen sich nicht laden.";
-  else if (state.step === "depot") finding = "Unter deinem Zugang gibt es mehrere Depots. Welches gehört zu diesem Portfolio?";
-  else finding = `Vorschau aus Depot ${state.depot.displayId}: Mit „Übernehmen“ ersetzt sie den ganzen Bestand von „${portfolio.name}“.`;
+        ? "Bestätige in der comdirect-App, dann „Weiter“."
+        : "Scanne die Grafik mit der App und tippe die TAN ein.";
+  else if (state.step === "freigegeben") finding = "TAN freigegeben, Depot oder Bestand ließen sich nicht laden.";
+  else if (state.step === "depot") finding = "Mehrere Depots: welches gehört zu diesem Portfolio?";
+  else finding = `Vorschau aus Depot ${state.depot.displayId}; „Übernehmen“ ersetzt den ganzen Bestand von „${portfolio.name}“.`;
 
   return (
     <>
@@ -174,15 +174,14 @@ export default async function ComdirectPage(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       {query.hinweis && state && <div className="notice">{query.hinweis}</div>}
-      {query.vorgang && !vorgang && <div className="notice">Der Abruf ist abgelaufen oder beendet. Bitte neu starten.</div>}
+      {query.vorgang && !vorgang && <div className="notice">Abruf abgelaufen; bitte neu starten.</div>}
 
       {!configured && (
         <section className="card">
           <div className="card-body stack">
             <p>
-              Den API-Zugang schaltest du einmal im Online-Banking der comdirect frei. Client-ID, Client-Secret und deine Zugangsnummer
-              hinterlegst du dann unter <Link href="/konto">Konto</Link>; sie werden verschlüsselt gespeichert. Die PIN gibst du bei jedem
-              Abruf hier ein.
+              Schalte den API-Zugang im Online-Banking der comdirect frei und hinterlege Client-ID, Client-Secret und Zugangsnummer unter{" "}
+              <Link href="/konto">Konto</Link>.
             </p>
           </div>
         </section>
@@ -201,13 +200,13 @@ export default async function ComdirectPage(props: {
             </label>
             {blocked && (
               <label className="meta confirm">
-                <input type="checkbox" name="zaehler" required /> Schon {openChallenges()} TAN-Anforderungen ohne Freigabe; bei fünf sperrt
-                die comdirect den Zugang. Ich habe mich seitdem im Online-Banking mit TAN angemeldet.
+                <input type="checkbox" name="zaehler" required /> Schon {openChallenges()} TAN-Anforderungen ohne Freigabe (bei fünf sperrt
+                die comdirect). Ich habe mich seitdem im Online-Banking angemeldet.
               </label>
             )}
             <p className="hint">
-              Jede Anmeldung fordert eine TAN an. Fünf Anforderungen ohne Freigabe dazwischen oder drei falsche TANs sperren den Zugang zum
-              Online-Banking. Ein Abruf verfällt nach {VORGANG_MINUTES} Minuten.
+              Fünf TAN-Anforderungen ohne Freigabe oder drei falsche TANs sperren den Zugang. Der Abruf verfällt nach {VORGANG_MINUTES}{" "}
+              Minuten.
             </p>
             <div>
               <PendingButton label="Anmelden und TAN anfordern" pendingLabel="Melde an …" />
@@ -232,7 +231,7 @@ export default async function ComdirectPage(props: {
                 </label>
               </>
             ) : (
-              <p className="hint">Nach dem Klick wartet die Seite bis zu 45 Sekunden auf deine Bestätigung in der App.</p>
+              <p className="hint">Wartet bis zu 45 Sekunden auf die Bestätigung in der App.</p>
             )}
             <div className="row">
               <PendingButton
@@ -254,7 +253,7 @@ export default async function ComdirectPage(props: {
         <form className="card" action={chooseComdirectDepot.bind(null, portfolio.id, vorgang.id)}>
           <div className="card-head">
             <h2>Depot</h2>
-            <span className="meta">das Portfolio merkt sich das Depot bei der Übernahme</span>
+            <span className="meta">wird bei der Übernahme gemerkt</span>
           </div>
           <div className="card-body row">
             <select name="depot" aria-label="Depot" defaultValue={state.step === "vorschau" ? state.depot.id : undefined}>
@@ -288,7 +287,7 @@ export default async function ComdirectPage(props: {
             {state.preview.missingIsins.length > 0 && (
               <span className="meta">
                 {state.preview.missingIsins.length === 1 ? "Eine Aktie wird" : `${state.preview.missingIsins.length} Aktien werden`} danach
-                über die ISIN in den Datenvorrat aufgenommen; der nächste Abruf ordnet sie zu.
+                aufgenommen; der nächste Abruf ordnet sie zu.
               </span>
             )}
           </div>

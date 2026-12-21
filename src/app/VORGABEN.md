@@ -2,6 +2,10 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Texte auf das Wesentliche.** Auf allen Seiten weniger Text: sichtbar bleiben Zahlen, Stand, Befunde,
+  Fehler, Hinweise mit einer Handlung und Feldhinweise, ohne die man falsch ausfüllt, jeweils so kurz wie möglich (Stichwort
+  statt Satz). Was Überschrift, Spalte oder Knopf schon sagt, fällt weg; Erklärungen stehen hinter dem „?“ der Karte.
+
 - **21.12.2026 · Alle Tabellen am iPhone flach.** Die Tabellen sahen am Telefon nicht dafür gemacht aus: Kurze Werte
   („Depot bei der comdirect“, Daten, Beträge) brachen über drei Zeilen um. Am Telefon brechen Zellen nicht mehr um, die Tabelle
   scrollt seitlich, und nur der Name links darf zwei Zeilen haben (darunter das Symbol); Zellen mit Sätzen (Grund, Begründung,

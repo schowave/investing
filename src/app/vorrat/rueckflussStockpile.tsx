@@ -24,13 +24,13 @@ import type { StockpileContext, StockpileExtension, StockpileParts } from "./sto
 const GAP_LABELS: Record<RatingGap, { title: string; hint: string }> = {
   "kurs-nicht-abrufbar": {
     title: "Kurs nicht abrufbar",
-    hint: "der Abruf bei EODHD ist gescheitert, meist ein eingestellter Titel oder ein unbekanntes Symbol; der Abgleich versucht es höchstens alle 30 Tage",
+    hint: "Abruf bei EODHD gescheitert, meist eingestellter Titel oder unbekanntes Symbol; neuer Versuch höchstens alle 30 Tage",
   },
-  "rueckfluss-null": { title: "Rückfluss 0", hint: "keine Dividende, keine Rückkäufe: ohne Rückfluss gibt es keine Rendite" },
-  "kein-kurs": { title: "Kein Kurs", hint: "es liegt kein Kurs oder kein Wechselkurs vor" },
-  "wachstum-fehlt": { title: "Wachstum unbekannt", hint: "aus den Zahlen ergibt sich kein Vorschlag für das Wachstum" },
-  "rueckfluss-fehlt": { title: "Rückfluss unbekannt", hint: "aus den Zahlen ergibt sich kein Vorschlag für den Rückfluss" },
-  "keine-loesung": { title: "Keine Lösung", hint: "die Eingaben ergeben keine Rendite" },
+  "rueckfluss-null": { title: "Rückfluss 0", hint: "keine Dividende, keine Rückkäufe" },
+  "kein-kurs": { title: "Kein Kurs", hint: "Kurs oder Wechselkurs fehlt" },
+  "wachstum-fehlt": { title: "Wachstum unbekannt", hint: "kein Vorschlag für das Wachstum" },
+  "rueckfluss-fehlt": { title: "Rückfluss unbekannt", hint: "kein Vorschlag für den Rückfluss" },
+  "keine-loesung": { title: "Keine Lösung", hint: "Eingaben ergeben keine Rendite" },
 };
 const GAP_ORDER = Object.keys(GAP_LABELS) as RatingGap[];
 const number = (value: number) => value.toLocaleString("de-DE");
@@ -73,7 +73,7 @@ function build(context: StockpileContext): StockpileParts {
     <section className="card">
       <div className="card-head">
         <h2>Ohne berechenbare Rendite</h2>
-        <span className="meta">{number(gapTotal)} Titel, die nur über diese Listen oder die Suche zu finden sind</span>
+        <span className="meta">{number(gapTotal)} Titel, nur hier oder per Suche</span>
       </div>
       <ul className="gap-list">
         {GAP_ORDER.filter((key) => gaps[key] > 0).map((key) => (
@@ -104,7 +104,7 @@ function build(context: StockpileContext): StockpileParts {
             <Link href={here()}>← Zur Liste</Link>
           </div>
           <p className="hint" style={{ padding: "4px var(--pad) 0" }}>
-            {GAP_LABELS[gap].hint}. Öffne einen Titel und trage selbst einen Wert ein, wenn du ihn trotzdem bewerten willst.
+            {GAP_LABELS[gap].hint}; zum Bewerten den Titel öffnen und selbst einen Wert eintragen.
           </p>
           <div className="scroll">
             <table>
@@ -157,13 +157,19 @@ function build(context: StockpileContext): StockpileParts {
   }
 
   return {
-    finding: "Alle gespeicherten Titel nach vorläufiger innerer Rendite der Rückflussrendite, gerechnet allein aus den Vorschlägen.",
+    finding: "Alle Titel nach vorläufiger Rendite, gerechnet aus den Vorschlägen.",
     explain: (
-      <p>
-        Vorläufig, weil dein Urteil noch fehlt; der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung,
-        Kapitalrendite und EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
-        {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
-      </p>
+      <>
+        <p>
+          Vorläufig, weil dein Urteil fehlt; der Risikowert ist eine Untergrenze. Bei Finanzwerten gibt es für Finanzierung, Kapitalrendite
+          und EBIT-Marge keinen Vorschlag; bis zu deinem Urteil zählt ein Ersatzabzug von zusammen{" "}
+          {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
+        </p>
+        <p>
+          Ausgeblendet sind Titel, deren Rückfluss über {percent(MAX_PAYOUT_YIELD, 0)} des Kurses oder deren Kurs unter dem{" "}
+          {MIN_PRICE_TO_EARNINGS}-Fachen des Gewinnniveaus liegt, und Titel mit unbereinigtem Aktiensplit: meist Datenfehler.
+        </p>
+      </>
     ),
     ranked: "vorläufige Rendite",
     filterCount: [params.risiko, params.rendite, assessed].filter(Boolean).length,
@@ -210,7 +216,7 @@ function build(context: StockpileContext): StockpileParts {
     },
     nameMark: (row) => <JudgeMark state={judging.get(row.stock.id)} />,
     pickHint:
-      "Käme mit seiner vorläufigen inneren Rendite und dem bisherigen Risiko ins Zielportfolio (erstes Profil, ohne Bestand), wenn er auf der Watchlist stünde",
+      "Käme mit vorläufiger Rendite und bisherigem Risiko ins Zielportfolio (erstes Profil, ohne Bestand), wenn er auf der Watchlist stünde",
     columns: {
       head: (
         <>
@@ -232,12 +238,6 @@ function build(context: StockpileContext): StockpileParts {
       ),
     },
     list,
-    footnote: (
-      <>
-        Ausgeblendet sind Titel, deren Rückfluss über {percent(MAX_PAYOUT_YIELD, 0)} des Kurses oder deren Kurs unter dem{" "}
-        {MIN_PRICE_TO_EARNINGS}-Fachen des Gewinnniveaus liegt, und Titel mit unbereinigtem Aktiensplit. Das sind meist Datenfehler.
-      </>
-    ),
     after: !gap && gapsCard,
     otherColumn: {
       head: "Geschäftsjahre",

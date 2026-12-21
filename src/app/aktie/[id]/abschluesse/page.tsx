@@ -5,6 +5,7 @@ import { compareYears, costEstimate } from "../../../../data/annualReportView.ts
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
 import { amount, isoDate } from "../../../format.ts";
 import { discardProposal, proposeFundamentals, saveProposedFundamentals } from "../../../fundamentalsActions.ts";
+import { Help } from "../../../help.tsx";
 import { LiveUpdate } from "../../../liveUpdate.tsx";
 import { stockPath } from "../../../origin.ts";
 import { PendingButton } from "../../../pendingButton.tsx";
@@ -48,9 +49,6 @@ export default async function AnnualReport(props: {
       <div className="title-row">
         <div>
           <h1>Abschlüsse aus dem Geschäftsbericht</h1>
-          <p className="finding">
-            Gemini ({reportModel()}) liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du geprüft hast.
-          </p>
           <p className="meta">
             {stock.name} · {stock.id} · berichtet in {stock.reportingCurrency} ·{" "}
             {stored.length === 0
@@ -62,12 +60,12 @@ export default async function AnnualReport(props: {
       {query.fehler && <div className="notice error">Nicht gelungen: {query.fehler}</div>}
       <LiveUpdate
         active={state?.status === "läuft"}
-        running={`Gemini liest „${run?.source ?? ""}“ seit ${startedAt} Uhr, meist zwei bis vier Minuten. Der Vorschlag erscheint hier von selbst; du kannst die Seite auch verlassen und später wiederkommen.`}
+        running={`Gemini liest „${run?.source ?? ""}“ seit ${startedAt} Uhr (meist zwei bis vier Minuten).`}
         done={
           state?.status === "gescheitert"
-            ? `Der Vorschlag ist nicht gelungen: ${state.reason}`
+            ? `Nicht gelungen: ${state.reason}`
             : proposal
-              ? "Der Vorschlag ist da; prüfe die Zeilen unten, bevor du speicherst."
+              ? "Der Vorschlag ist da; prüfe die Zeilen unten."
               : null
         }
         failed={state?.status === "gescheitert"}
@@ -75,19 +73,27 @@ export default async function AnnualReport(props: {
       />
       {state?.status === "gescheitert" && (
         <div className="notice error">
-          Der Vorschlag aus „{run!.source}“ ({startedAt} Uhr) ist nicht gelungen: {state.reason}
+          „{run!.source}“ ({startedAt} Uhr) nicht gelungen: {state.reason}
         </div>
       )}
       {query.gespeichert && (
         <div className="notice ok" role="status">
-          {query.gespeichert === "1" ? "Ein Geschäftsjahr" : `${query.gespeichert} Geschäftsjahre`} gespeichert, die Bewertung ist neu
-          gerechnet.
+          {query.gespeichert === "1" ? "Ein Geschäftsjahr" : `${query.gespeichert} Geschäftsjahre`} gespeichert, Bewertung neu gerechnet.
         </div>
       )}
 
       <section className="card">
         <div className="card-head">
-          <h2>Bericht angeben</h2>
+          <div className="title-line">
+            <h2>Bericht angeben</h2>
+            <Help label="Wie funktioniert der Vorschlag?">
+              <p>
+                Gemini ({reportModel()}) liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du geprüft hast. Ein
+                Aufruf kostet je nach Länge meist wenige Cent und dauert bis zu ein paar Minuten. Du kannst die Seite verlassen; der
+                Vorschlag erscheint von selbst.
+              </p>
+            </Help>
+          </div>
         </div>
         <form className="card-body stack" action={proposeFundamentals.bind(null, stock.id)}>
           <label className="row">
@@ -105,10 +111,7 @@ export default async function AnnualReport(props: {
             <span>oder PDF hochladen</span>
             <input name="datei" type="file" accept="application/pdf,.pdf" />
           </label>
-          <p className="meta">
-            Höchstens 20 MB. Ein Aufruf kostet je nach Länge des Berichts meist wenige Cent und dauert bis zu ein paar Minuten. Ein neuer
-            Vorschlag ersetzt den bisherigen.
-          </p>
+          <p className="meta">Höchstens 20 MB. Ein neuer Vorschlag ersetzt den bisherigen.</p>
           <div>
             {state?.status === "läuft" ? (
               <button type="submit" disabled>
@@ -124,7 +127,12 @@ export default async function AnnualReport(props: {
       {proposal && comparison && (
         <section className="card">
           <div className="card-head">
-            <h2>Vorschlag prüfen</h2>
+            <div className="title-line">
+              <h2>Vorschlag prüfen</h2>
+              <Help label="Was heißt Abweichung?">
+                <p>Abweichung: mehr als 1 % anders als der gespeicherte Wert, oder einer der beiden fehlt.</p>
+              </Help>
+            </div>
             <span className="meta">
               {isoDate(proposal.createdAt.slice(0, 10))} · {proposal.model} · {proposal.usage.inputTokens.toLocaleString("de-DE")} +{" "}
               {proposal.usage.outputTokens.toLocaleString("de-DE")} Tokens{cost === null ? "" : `, etwa ${amount(cost)} $`}
@@ -176,8 +184,7 @@ export default async function AnnualReport(props: {
               </div>
             )}
             <p className="meta">
-              Abweichung heißt: mehr als 1 % anders als der gespeicherte Wert oder einer der beiden fehlt. Die Spalten:{" "}
-              <code>{CSV_HEADER}</code>
+              Spalten: <code>{CSV_HEADER}</code>
             </p>
             <form className="stack" action={saveProposedFundamentals.bind(null, stock.id)}>
               <label htmlFor="csv" className="section-label">

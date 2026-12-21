@@ -78,11 +78,14 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
       )}
       {uncovered.length > 0 && (
         <section className="card card-body coverage">
-          <h2>Regeln ohne Szenario</h2>
-          <p className="hint">
-            Diese Abschnitte des Dokuments enthalten eine Regel, aber noch kein Beispiel. Eine Rückmeldung „Szenario fehlt“ auf einem Thema
-            hilft, sie zu schließen.
-          </p>
+          <div className="title-line">
+            <h2>Regeln ohne Szenario</h2>
+            <Help label="Was fehlt hier?">
+              <p>
+                Diese Abschnitte enthalten eine Regel, aber noch kein Beispiel. Eine Rückmeldung „Szenario fehlt“ hilft, sie zu schließen.
+              </p>
+            </Help>
+          </div>
           <ul className="coverage-list">
             {uncovered.map((rule) => (
               <li key={rule.number}>

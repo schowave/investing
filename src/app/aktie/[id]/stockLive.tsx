@@ -7,12 +7,12 @@ import { chosenJudgeName } from "../../../strategies/rueckflussrendite/judgement
 import { LiveUpdate } from "../../liveUpdate.tsx";
 
 function runningText(active: StockJob[], judge: string): string {
-  const waiting = active.every((job) => job.status === "queued") ? " Wartet noch auf einen anderen Lauf." : "";
+  const waiting = active.every((job) => job.status === "queued") ? " Wartet auf einen anderen Lauf." : "";
   const parts = [
-    active.some((job) => job.kind === "stock-refresh") && "Abschlüsse, Kurse und Historie werden neu geladen, danach neu bewertet.",
-    active.some((job) => job.kind === "judge") && `${judge} stuft ein, mit Recherche bis zu drei Minuten.`,
+    active.some((job) => job.kind === "stock-refresh") && "Daten werden neu geladen und bewertet.",
+    active.some((job) => job.kind === "judge") && `${judge} stuft ein (bis zu drei Minuten).`,
   ].filter(Boolean);
-  return `${parts.join(" ")}${waiting} Die Seite tauscht die Werte selbst aus.`;
+  return `${parts.join(" ")}${waiting}`;
 }
 
 function doneText(job: StockJob, bewertung: string) {
@@ -20,7 +20,7 @@ function doneText(job: StockJob, bewertung: string) {
   if (job.status === "failed") {
     return (
       <>
-        Nicht gelungen{job.summary ? `: ${job.summary}` : "."} Protokoll auf der Seite <Link href="/abgleich">Abgleich</Link>.
+        Nicht gelungen{job.summary ? `: ${job.summary}` : "."} <Link href="/abgleich">Protokoll</Link>
       </>
     );
   }
@@ -31,7 +31,7 @@ function doneText(job: StockJob, bewertung: string) {
       </>
     );
   }
-  return <>Neue Zahlen geladen; die Werte auf der Seite sind aktualisiert.</>;
+  return <>Neue Zahlen geladen.</>;
 }
 
 /** Welche Läufe für den Titel gerade laufen: die Knöpfe dazu sind so lange gesperrt und sagen es. */

@@ -28,22 +28,20 @@ export function JudgeControls(props: {
     <div className="judge-controls">
       <input type="hidden" name="zurueck" value={props.returnTo} form={props.form} />
       <button type="submit" className="quiet" formAction={startJudging} form={props.form}>
-        Auswahl mit {judge} einstufen
+        Auswahl einstufen
       </button>
       {props.open !== undefined && props.open > 0 && (
         <button type="submit" className="quiet" formAction={startJudgingOpen} form={props.form}>
-          {props.open === 1
-            ? `Den offenen Titel ohne Vorschlag mit ${judge} einstufen`
-            : `${Math.min(props.open, JUDGE_MAX)} offene ohne Vorschlag mit ${judge} einstufen`}
+          {props.open === 1 ? "Offenen Titel einstufen" : `${Math.min(props.open, JUDGE_MAX)} offene einstufen`}
         </button>
       )}
       <label className="meta">
-        <input type="checkbox" name="recherche" defaultChecked form={props.form} /> mit Recherche im Netz
+        <input type="checkbox" name="recherche" defaultChecked form={props.form} /> mit Recherche
       </label>
       <Help label="Was kostet das Einstufen?">
         <p>
-          Nur Vorschläge, sie gelten erst nach dem Speichern auf der Aktienseite; höchstens {JUDGE_MAX} Titel je Lauf, Stand auf der Seite
-          Abgleich.
+          {judge} stuft die Titel ein und recherchiert im Netz. Die Vorschläge gelten erst nach dem Speichern auf der Aktienseite; höchstens{" "}
+          {JUDGE_MAX} Titel je Lauf, offene ohne Vorschlag über „offene einstufen“. Stand auf der Seite Abgleich.
         </p>
         <CostLine judge={judge} open={props.open} estimate={props.estimate} />
       </Help>
@@ -56,9 +54,8 @@ export function JudgeControls(props: {
 export function QuotaLine({ quota }: { quota: RunQuota }) {
   return (
     <span className="meta">
-      Noch {quota.remaining} von {quota.base + quota.granted} Läufen diesen Monat, je Titel einer
-      {quota.remaining === 0 ? ". " : "; "}
-      <Link href="/konto#laeufe">{quota.remaining === 0 ? "Mehr Läufe erfragen" : "mehr erfragen"}</Link>.
+      Noch {quota.remaining} von {quota.base + quota.granted} Läufen im Monat (je Titel einer) ·{" "}
+      <Link href="/konto#laeufe">mehr erfragen</Link>
     </span>
   );
 }
@@ -72,8 +69,8 @@ export function JudgingLive({ running }: { running: number }) {
   return (
     <LiveUpdate
       active={running > 0}
-      running={`${chosenJudgeName()} stuft ${running === 1 ? "einen Titel" : `${running} Titel`} ein. Die Seite tauscht die Werte selbst aus; Stand und Abbruch auf der Seite Abgleich.`}
-      done="Einstufen fertig; bei den Titeln steht jetzt ein Vorschlag."
+      running={`${chosenJudgeName()} stuft ${running === 1 ? "einen Titel" : `${running} Titel`} ein; Stand und Abbruch unter Abgleich.`}
+      done="Einstufen fertig, Vorschläge liegen vor."
       seconds={5}
     />
   );
@@ -84,13 +81,13 @@ function CostLine(props: { judge: string; open?: number; estimate: { withResearc
   const { withResearch, withoutResearch } = props.estimate;
   const per = withResearch.perTitle;
   if (!withResearch.priced) {
-    return <p className="cost-line">Für {props.judge} ist kein Listenpreis hinterlegt; die Kosten lassen sich nicht schätzen.</p>;
+    return <p className="cost-line">Für {props.judge} ist kein Listenpreis hinterlegt, Kosten nicht schätzbar.</p>;
   }
   if (per.judge === null) {
     return (
       <p className="cost-line">
-        Kosten noch nicht gemessen: je Titel ein Aufruf von {props.judge}, mit Recherche ein zweiter mit Google-Suche. Nach dem ersten Lauf
-        steht hier eine Schätzung.
+        Kosten noch nicht gemessen: je Titel ein Aufruf von {props.judge}, mit Recherche ein zweiter. Nach dem ersten Lauf steht hier eine
+        Schätzung.
       </p>
     );
   }

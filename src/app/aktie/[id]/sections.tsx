@@ -149,8 +149,8 @@ export function PriceSection(props: {
         <p className="meta chart-note">
           Monatsschlusskurse in {stock.priceCurrency}, um Splits bereinigt.
           {curve === "kurs" && props.reference ? ` ${props.reference.note}` : ""}
-          {log ? " Logarithmische Achse: gleiche Abstände sind gleiche prozentuale Änderungen." : ""}
-          {curve === "vergleich" ? " Beide Linien starten bei 100; „mit Dividenden“ legt jede Ausschüttung wieder an." : ""}
+          {log ? " Logarithmische Achse." : ""}
+          {curve === "vergleich" ? " Start bei 100, Dividenden wieder angelegt." : ""}
         </p>
       </div>
     </section>
@@ -245,9 +245,9 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
               <p className="meta">Keine Dividenden gespeichert.</p>
             )}
             <p className="meta chart-note">
-              Das laufende Jahr ist heller, weil noch Zahlungen fehlen können.
+              Laufendes Jahr heller: noch unvollständig.
               {rightCharts === 0 &&
-                ` KGV und Dividendenrendite je Jahr fehlen: ${multiples.length === 0 ? "dafür fehlen Kurse oder Abschlüsse" : "Kurs, Dividende und Abschlüsse stehen in verschiedenen Währungen"}.`}
+                ` Kein KGV, keine Rendite: ${multiples.length === 0 ? "Kurse oder Abschlüsse fehlen" : "verschiedene Währungen"}.`}
             </p>
           </div>
         </section>
@@ -272,16 +272,16 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
                 <p className="meta">Keine Dividenden gespeichert.</p>
               )}
               <p className="meta chart-note">
-                Das laufende Jahr ist heller, weil noch Zahlungen fehlen können.
+                Laufendes Jahr heller: noch unvollständig.
                 {rightCharts === 0 &&
-                  ` KGV und Dividendenrendite je Jahr fehlen: ${multiples.length === 0 ? "dafür fehlen Kurse oder Abschlüsse" : "Kurs, Dividende und Abschlüsse stehen in verschiedenen Währungen"}.`}
+                  ` Kein KGV, keine Rendite: ${multiples.length === 0 ? "Kurse oder Abschlüsse fehlen" : "verschiedene Währungen"}.`}
               </p>
             </div>
           </section>
           <section className="card">
             <div className="card-head">
               <h2>Bewertung zum Jahresende</h2>
-              <span className="meta">Kurs am Jahresende zu Gewinn und Dividende</span>
+              <span className="meta">Kurs am Jahresende</span>
             </div>
             <div className="card-body stack">
               {multiples.some((m) => m.pe !== null) && (
@@ -318,7 +318,7 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
         <div className="card-head">
           <h2>Zahlen der Abschlüsse</h2>
           <span className="meta">
-            je Geschäftsjahr in {stock.reportingCurrency}, letzte {FUNDAMENTAL_YEARS} Jahre · {fundamentals.length} Jahre gespeichert
+            in {stock.reportingCurrency}, letzte {FUNDAMENTAL_YEARS} Jahre · {fundamentals.length} gespeichert
             {fundamentals[0] ? ` seit ${fundamentals[0].fiscalYear}` : ""}
           </span>
         </div>

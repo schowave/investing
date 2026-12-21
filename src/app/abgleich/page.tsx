@@ -10,6 +10,7 @@ import { cancelJob, setAutoSync, startHistory, startIndexImport, startRecompute,
 import { AutoRefresh } from "../autoRefresh.tsx";
 import { eodhdBudget } from "../budget.ts";
 import { amount, isoDate } from "../format.ts";
+import { Help } from "../help.tsx";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { database, today } from "../server.ts";
@@ -181,7 +182,7 @@ export default async function Sync(props: {
                 Als Nächstes: <a href={`#schritt-${first === "ratedHistory" ? "trackedHistory" : first}`}>{next}</a>.
               </>
             ) : auto ? (
-              "Alles auf dem Stand. Kurse kommen jede Nacht um 1:15 Uhr (im Sommer 2:15 Uhr)."
+              "Alles auf dem Stand. Kurse jede Nacht um 1:15 Uhr (Sommer 2:15)."
             ) : (
               "Alles auf dem Stand."
             )}
@@ -206,13 +207,13 @@ export default async function Sync(props: {
               <Link href={stockPath(stock.id, self)}>{stock.name}</Link>
             </span>
           ))}
-          {yahooFailing.length > 8 ? ` und ${yahooFailing.length - 8} weitere` : ""}. Fällt die Schnittstelle ganz aus, bleiben ihre Kurse
-          stehen und gelten nach 30 Tagen als veraltet; ein falsches Kürzel lässt sich auf der Aktienseite ändern.
+          {yahooFailing.length > 8 ? ` und ${yahooFailing.length - 8} weitere` : ""}. Kürzel auf der Aktienseite prüfen; Kurse gelten nach
+          30 Tagen als veraltet.
         </div>
       )}
       {requested && (
         <div className="notice ok">
-          {label(requested)} ist eingestellt (Lauf {requested.id}). Es läuft immer nur ein Lauf; weitere warten der Reihe nach.
+          {label(requested)} ist eingestellt (Lauf {requested.id}).
         </div>
       )}
 
@@ -250,7 +251,6 @@ export default async function Sync(props: {
         <section className="card">
           <div className="card-head">
             <h2>Aktuell</h2>
-            <span className="meta">aktualisiert sich alle drei Sekunden</span>
           </div>
           <div className="card-body stack">
             {active.map((job) => (
@@ -283,14 +283,21 @@ export default async function Sync(props: {
 
       <section className="card">
         <div className="card-head">
-          <h2>Was die Watchlist braucht</h2>
-          <span className="meta">in dieser Reihenfolge; große Läufe lassen {n(SYNC_RESERVE)} Abrufe für den Abgleich übrig</span>
+          <div className="title-line">
+            <h2>Was die Watchlist braucht</h2>
+            <Help label="Wie arbeite ich die Schritte ab?">
+              <p>
+                Von oben nach unten. Es läuft immer nur ein Lauf, weitere warten. Große Läufe lassen {n(SYNC_RESERVE)} Abrufe für den
+                Abgleich übrig.
+              </p>
+            </Help>
+          </div>
         </div>
 
         <Step
           id="prices"
           title="Kurse"
-          purpose="Ohne Kurs keine Rendite. Jede Nacht, nachdem EODHD das Tageslimit zurückgesetzt hat."
+          purpose="Ohne Kurs keine Rendite."
           recommended={first === "prices"}
           state={
             <>
@@ -315,7 +322,7 @@ export default async function Sync(props: {
         <Step
           id="trackedFundamentals"
           title="Abschlüsse von Watchlist und Bestand"
-          purpose="Rückfluss, Wachstum und Risiko kommen aus den Jahresabschlüssen. Einmal nach der Berichtssaison (März bis Mai) auffrischen."
+          purpose="Einmal nach der Berichtssaison (März bis Mai)."
           recommended={first === "trackedFundamentals"}
           state={
             trackedStale > 0
@@ -335,7 +342,7 @@ export default async function Sync(props: {
         <Step
           id="trackedHistory"
           title="Dividenden und Splits"
-          purpose="Prüfen, ob die Zahlen je Aktie zum Kurs passen. Titel mit unbereinigtem Split fallen aus dem Screening, statt mit falscher Rendite oben zu stehen."
+          purpose="Zahlen je Aktie gegen den Kurs prüfen; Titel mit unbereinigtem Split fallen aus."
           recommended={first === "trackedHistory" || first === "ratedHistory"}
           state={`Fehlen für Watchlist und Bestand: ${calls(trackedHistory)}; für alle ${n(rated)} Titel mit berechenbarer Rendite: ${calls(ratedHistory)}.`}
         >
@@ -358,7 +365,7 @@ export default async function Sync(props: {
         <Step
           id="staleFundamentals"
           title="Veraltete Abschlüsse im Datenvorrat"
-          purpose="Ein Titel, dem das letzte Geschäftsjahr fehlt, rechnet mit alten Zahlen. Nur die, deren letzter Abruf älter als 90 Tage ist."
+          purpose="Nur Titel, deren letzter Abruf älter als 90 Tage ist."
           recommended={first === "staleFundamentals"}
           state={
             stale.size > 0
@@ -378,18 +385,22 @@ export default async function Sync(props: {
 
       <section className="card">
         <div className="card-head">
-          <h2>Neue Titel in den Datenvorrat</h2>
+          <div className="title-line">
+            <h2>Neue Titel in den Datenvorrat</h2>
+            <Help label="Was lässt sich laden?">
+              <p>
+                Alle Bestandteile eines Index (z. B. GSPC.INDX, STOXX.INDX) oder alle Stammaktien einer Börse (z. B. IL). Eine Börse mit
+                1.000 Aktien kostet etwa 10.000 Abrufe; was heute nicht passt, setzt ein neuer Start morgen fort.
+              </p>
+              <p>Nur ausschüttende Titel werden bewertet; die übrigen landen in der Gruppe „Rückfluss 0“.</p>
+            </Help>
+          </div>
           <span className="meta">
             je Titel {calls(FUNDAMENTALS_CALLS)}
             {importable !== null ? `; heute passen noch etwa ${n(importable)} Titel` : ""}
           </span>
         </div>
         <form className="card-body stack" action={startIndexImport}>
-          <p className="hint">
-            Alle Bestandteile eines Index (z. B. GSPC.INDX, STOXX.INDX) oder alle Stammaktien einer Börse (z. B. IL). Eine Börse mit 1.000
-            Aktien kostet etwa 10.000 Abrufe. Was heute nicht passt, setzt ein neuer Start morgen fort. Der Algorithmus nutzt nur
-            ausschüttende Titel; Nicht-Ausschütter landen in der Gruppe „Rückfluss 0“.
-          </p>
           <div className="row">
             <input
               className="wide"
@@ -413,11 +424,10 @@ export default async function Sync(props: {
       <details className="card">
         <summary className="card-head">
           <h2>Selten nötig</h2>
-          <span className="meta">für die Watchlist nicht erforderlich</span>
         </summary>
         <Step
           title="Monatskurse"
-          purpose="Für einen späteren Rückblick gespeichert; die Bewertung wertet sie nicht aus."
+          purpose="Nur für den Rückblick; die Bewertung nutzt sie nicht."
           state={`Fehlen für ${n(monthlyMissing)} Titel.`}
         >
           <Run
@@ -430,7 +440,7 @@ export default async function Sync(props: {
         </Step>
         <Step
           title="Alle Abschlüsse neu laden"
-          purpose="Nur vor einer Kündigung des Tarifs oder nach einer Änderung beim Anbieter. Neue Kennzahlen gewinnt „Neu rechnen“ ohne Abruf aus den gespeicherten Antworten."
+          purpose="Nur vor einer Kündigung des Tarifs oder nach Änderung beim Anbieter. Neue Kennzahlen: „Neu rechnen“, ohne Abruf."
           state={`${n(withFundamentals)} Titel.`}
         >
           <Run action={startRefresh} fields={{ umfang: "alle" }} cost={refreshAll} label="Alle neu laden" suffix=", über mehrere Tage" />
@@ -453,7 +463,7 @@ export default async function Sync(props: {
           <h2>Letzte Läufe</h2>
         </div>
         {recent.length === 0 ? (
-          <p className="empty">Noch keine Läufe über die Warteschlange.</p>
+          <p className="empty">Noch keine Läufe.</p>
         ) : (
           <div className="scroll">
             <table>

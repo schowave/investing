@@ -49,6 +49,7 @@ import {
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { nextToAssess } from "../../assessQueue.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
+import { Help } from "../../help.tsx";
 import { QuotaLine } from "../../judgeControls.tsx";
 import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
@@ -363,9 +364,8 @@ export default async function StockPage(props: {
       </>
     );
   } else if (!v.complete) {
-    finding = `Vorläufig ${percent(base)}. ${v.missing.length === 1 ? "Eine Eingabe fehlt" : `${v.missing.length} Eingaben fehlen`}, bevor der Titel Kandidat fürs Portfolio werden kann.`;
-  } else if (base >= hurdle)
-    finding = `Kandidat mit ${percent(base)} innerer Rendite (vorsichtig ${percent(cautious)}). Ob er ins Portfolio kommt, entscheidet sein Rang.`;
+    finding = `Vorläufig ${percent(base)}. ${v.missing.length === 1 ? "Eine Eingabe fehlt" : `${v.missing.length} Eingaben fehlen`}.`;
+  } else if (base >= hurdle) finding = `Kandidat mit ${percent(base)} innerer Rendite (vorsichtig ${percent(cautious)}).`;
   else finding = `Bringt mit ${percent(base)} weniger als die Anleihe (${percent(hurdle)}).`;
 
   const numberRow = (
@@ -566,9 +566,8 @@ export default async function StockPage(props: {
   const situationNotice =
     signals.length > 0 ? (
       <>
-        <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies die jüngsten Meldungen, bevor du die
-        aktuelle Situation einschätzt
-        {judgement ? `; ${judge} sieht Nachrichten nur, soweit sie in den Unterlagen stehen` : ""}.
+        <strong>Lage selbst prüfen.</strong> {signals.map((signal) => signal.text).join(" ")} Lies vorher die jüngsten Meldungen
+        {judgement ? `; ${judge} kennt nur die Unterlagen` : ""}.
       </>
     ) : null;
 
@@ -602,10 +601,10 @@ export default async function StockPage(props: {
       )}
       <span className="meta">
         {openWithJev > 0
-          ? `Speichern übernimmt ${openWithJev === 1 ? `den vorausgefüllten Vorschlag von ${judge}` : `${openWithJev} vorausgefüllte Vorschläge von ${judge}`}.`
+          ? `Speichern übernimmt ${openWithJev === 1 ? `den Vorschlag von ${judge}` : `${openWithJev} Vorschläge von ${judge}`}.`
           : openJudgements > 0
             ? `${openJudgements === 1 ? "Ein Urteil fehlt" : `${openJudgements} Urteile fehlen`} noch.`
-            : "Leere Felder übernehmen den Vorschlag."}
+            : null}
         <LivePreview {...preview} variant="savebar" />
       </span>
     </div>
@@ -695,8 +694,8 @@ export default async function StockPage(props: {
       )}
       {doubtful && (
         <div className="notice error">
-          <strong>Zahlen passen nicht zum Kurs.</strong> {doubtful} Meist bezieht sich ein Hinterlegungsschein auf eine andere Stückelung
-          oder Währung. Die Rendite ist so nicht verwertbar; setze das Rückflussniveau von Hand passend zum Kurs.
+          <strong>Zahlen passen nicht zum Kurs.</strong> {doubtful} Meist ein Hinterlegungsschein mit anderer Stückelung oder Währung; setze
+          das Rückflussniveau von Hand passend zum Kurs.
         </div>
       )}
       {v.complete && needsReview(review) && (
@@ -706,13 +705,11 @@ export default async function StockPage(props: {
           {review.changes.length > 0 &&
             `Seit dem ${isoDate(review.assessedOn)} haben sich die Vorschläge aus den Zahlen verschoben: ${review.changes.join("; ")}. `}
           {review.priceDrop !== null &&
-            `Der Kurs ist seit dem ${isoDate(review.assessedOn)} um ${Math.round(review.priceDrop * 100)} % gefallen; das ist kein Verkaufssignal, aber ein Anlass, die Annahmen zu hinterfragen. `}
+            `Der Kurs ist seit dem ${isoDate(review.assessedOn)} um ${Math.round(review.priceDrop * 100)} % gefallen; kein Verkaufssignal, aber ein Anlass, die Annahmen zu prüfen. `}
           {review.estimateShift !== null &&
-            `Die Analysten haben ihre Gewinnschätzung in den letzten ${review.estimateShift.days} Tagen um ${Math.round(Math.abs(review.estimateShift.shift) * 100)} % ${review.estimateShift.shift < 0 ? "gesenkt" : "angehoben"}; in die Rendite geht das nicht ein, es ist ein Anlass, Niveau und Wachstum anzusehen. `}
-          {review.changes.length > 0 &&
-            review.calcChanged &&
-            "Die Rechnung hat sich seither geändert; ein Teil der Verschiebung kann daher kommen statt aus neuen Zahlen. "}
-          Sieh dir Rückfluss, Wachstum und dein Urteil noch einmal an. Speichern bestätigt die Bewertung mit dem heutigen Datum.
+            `Die Analysten haben ihre Gewinnschätzung in den letzten ${review.estimateShift.days} Tagen um ${Math.round(Math.abs(review.estimateShift.shift) * 100)} % ${review.estimateShift.shift < 0 ? "gesenkt" : "angehoben"}; in die Rendite geht das nicht ein. `}
+          {review.changes.length > 0 && review.calcChanged && "Die Rechnung hat sich seither geändert. "}
+          Speichern bestätigt die Bewertung mit dem heutigen Datum.
         </div>
       )}
       <StockLive jobs={jobs} bewertung={`${link({ ansicht: "bewertung" })}#urteil`} />
@@ -751,16 +748,15 @@ export default async function StockPage(props: {
           )}
           {tab === "bewertung" && v.payoutRatio && (
             <span className="sub">
-              Ausschüttungsquote steigt in der Rechnung von {percent(v.payoutRatio.now, 0)} auf {percent(v.payoutRatio.terminal, 0)}, wenn
-              das Wachstum abflacht
+              Ausschüttungsquote steigt von {percent(v.payoutRatio.now, 0)} auf {percent(v.payoutRatio.terminal, 0)}, wenn das Wachstum
+              abflacht
               {v.payoutRatio.uncappedPayout !== null &&
-                `. Die Quote bezieht sich auf das Ausschüttungsniveau ${amount(v.payoutRatio.uncappedPayout)} (Dividende plus Netto-Rückkäufe) gegen das Gewinnniveau ${amount(d.earningsLevel)}; das durch den Rückflussdeckel begrenzte Rückflussniveau ${amount(v.inputs.payoutLevel)} wächst im selben Verhältnis mit`}
+                `; Ausschüttungsniveau ${amount(v.payoutRatio.uncappedPayout)} gegen Gewinnniveau ${amount(d.earningsLevel)}, Rückflussniveau ${amount(v.inputs.payoutLevel)} wächst im selben Verhältnis`}
             </span>
           )}
           {Math.abs(v.inflationGap) >= 0.005 && v.localReturn !== null && (
             <span className="sub">
-              in {currency} {percent(v.localReturn)}, Inflationsabstand zum Euro {percent(v.inflationGap)}; die Wachstumsgrenzen sind um
-              diesen Abstand verschoben
+              in {currency} {percent(v.localReturn)}, Inflationsabstand zum Euro {percent(v.inflationGap)}
             </span>
           )}
         </div>
@@ -769,7 +765,7 @@ export default async function StockPage(props: {
           <dd className={v.price === null ? "muted-value" : ""}>{amount(v.price)}</dd>
           <span className="sub">
             {v.price === null ? "kein Kurs oder kein Wechselkurs" : `${currency}, ${isoDate(priceDate)}`}
-            {pe !== null && `; KGV ${amount(pe, 1)} (Kurs zu Gewinnniveau)`}
+            {pe !== null && `; KGV ${amount(pe, 1)}`}
           </span>
         </div>
         <div className="figure">
@@ -777,7 +773,7 @@ export default async function StockPage(props: {
           <dd>{percent(v.riskScore, 0)}</dd>
           <span className="sub">
             {v.riskClass}, Ausfall {percent(v.defaultProbability)} pro Jahr
-            {standInSum > 0 ? `; darin ${percent(standInSum, 1)} Ersatzabzug für ${standInFactors.join(", ")}, bis du sie beurteilst` : ""}
+            {standInSum > 0 ? `; darin ${percent(standInSum, 1)} Ersatzabzug für ${standInFactors.join(", ")}` : ""}
           </span>
         </div>
         <div className="figure">
@@ -815,7 +811,7 @@ export default async function StockPage(props: {
                 : {
                     value: reference,
                     label: `Rendite ${percent(hurdle)} (Hürde) bei`,
-                    note: "Grün: der Kurs, bei dem die innere Rendite genau die Hürde der Rangliste erreicht; darunter liegt sie höher.",
+                    note: "Grün: Kurs, bei dem die innere Rendite die Hürde erreicht.",
                   }
             }
           />
@@ -855,15 +851,14 @@ export default async function StockPage(props: {
             <div className="card-head">
               <h2>Bewertung</h2>
               <Link className="crumb" href={link({ ansicht: "bewertung" })}>
-                Eingaben und Herleitung →
+                Zur Bewertung →
               </Link>
             </div>
             <div className="card-body">
               <p>
                 {v.missing.length === 0 ? "Alle Eingaben gesetzt" : `${v.missing.length} Eingaben offen`}
-                {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ", noch nicht gespeichert"}. Rückfluss{" "}
-                {amount(payoutLevel)} {currency} je Aktie, Wachstum zu Beginn {percent(growth ?? null)}, Risikowert{" "}
-                {percent(v.riskScore, 0)}.
+                {review.assessedOn ? `, gespeichert am ${isoDate(review.assessedOn)}` : ", noch nicht gespeichert"}. Rückfluss{" "}
+                {amount(payoutLevel)} {currency} je Aktie, Wachstum zu Beginn {percent(growth ?? null)}.
               </p>
               {proposals.notes.length > 0 && (
                 <ul className="notes" style={{ marginTop: 8 }}>
@@ -879,13 +874,11 @@ export default async function StockPage(props: {
 
       {tab === "bewertung" && (
         <>
-          {!canEdit && (
-            <p className="notice">Bewertungen gelten für alle Nutzer und pflegt der Verwalter; hier stehen sie zum Nachlesen.</p>
-          )}
+          {!canEdit && <p className="notice">Nur zum Nachlesen: Der Verwalter pflegt die Bewertungen.</p>}
           {canEdit && personal && (
             <p className="notice">
-              Die Bewertung ist gemeinsam und wird vom Verwalter gepflegt. Was du hier änderst, gilt nur für dich, in deiner Watchlist und
-              deinen Portfolios; eigene Werte sind markiert und lassen sich auf den gemeinsamen zurücksetzen.
+              Gemeinsame Bewertung des Verwalters. Deine Änderungen gelten nur für dich; eigene Werte sind markiert und lassen sich
+              zurücksetzen.
             </p>
           )}
           <div className="columns">
@@ -893,7 +886,19 @@ export default async function StockPage(props: {
               {origin}
               <fieldset className="plain" disabled={!canEdit}>
                 <div className="card-head">
-                  <h2>Bewertung</h2>
+                  <div className="title-line">
+                    <h2>Bewertung</h2>
+                    <Help label="Wie bewertest du?">
+                      <p>
+                        Urteile lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt; je schlechter, desto höher der Abzug,
+                        ein Bonus ist negativ. Die Branche kann {judge} nicht beurteilen.
+                      </p>
+                      <p>
+                        Bei Rückfluss und Wachstum übernimmt ein leeres Feld den Vorschlag aus den Zahlen. Die Wachstumsgrenzen sind um den
+                        Inflationsabstand der Berichtswährung zum Euro verschoben.
+                      </p>
+                    </Help>
+                  </div>
                   <span className="meta">
                     {v.missing.length === 0 ? "alle Eingaben gesetzt" : `${v.missing.length} offen`}
                     {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ""}
@@ -903,12 +908,9 @@ export default async function StockPage(props: {
                 {canEdit && saveBar("top")}
 
                 <p className="section-label">Dein Urteil</p>
-                <span className="hint">
-                  Diese Faktoren lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt. Je schlechter, desto höher der Abzug;
-                  ein Bonus ist negativ.
-                  {openWithJev > 0 &&
-                    ` Felder mit Vorschlag von ${judge} sind vorausgefüllt und gelten erst, wenn du speicherst. Ob du die Branche verstehst, kann ${judge} nicht beurteilen.`}
-                </span>
+                {openWithJev > 0 && (
+                  <span className="hint">Felder mit Vorschlag von {judge} sind vorausgefüllt und gelten erst nach dem Speichern.</span>
+                )}
                 {situationNotice && !judgedWithProposal.includes("situation") && (
                   <div className="notice" style={{ marginTop: 12 }}>
                     {situationNotice}
@@ -933,9 +935,7 @@ export default async function StockPage(props: {
                 />
 
                 <p className="section-label">Rückfluss und Wachstum</p>
-                <span className="hint">
-                  Ein leeres Feld übernimmt den Vorschlag aus den Zahlen der letzten {d.fiscalYears.length || 10} Jahre.
-                </span>
+                <span className="hint">Leeres Feld: Vorschlag aus den letzten {d.fiscalYears.length || 10} Jahren.</span>
                 <div className="scroll">
                   <table className="fits">
                     {head}
@@ -943,7 +943,7 @@ export default async function StockPage(props: {
                       {numberRow(
                         "payoutLevel",
                         "Rückflussniveau je Aktie",
-                        "Dividende plus Netto-Rückkäufe, wie du sie fürs kommende Jahr erwartest, höchstens der Rückflussdeckel",
+                        "Dividende plus Netto-Rückkäufe fürs kommende Jahr, höchstens der Rückflussdeckel",
                         {
                           min: 0,
                           max: 1e9,
@@ -1020,7 +1020,7 @@ export default async function StockPage(props: {
                     </ul>
                     {canEdit && ownInputs.size > 1 && (
                       <button type="submit" form="urteil" className="quiet" name="zuruecksetzen" value="*" style={{ marginTop: 8 }}>
-                        Alle auf die gemeinsamen zurücksetzen
+                        Alle zurücksetzen
                       </button>
                     )}
                   </div>
@@ -1033,7 +1033,7 @@ export default async function StockPage(props: {
                 </div>
                 <div className="card-body">
                   {sourceSummary.length === 0 ? (
-                    <p className="meta">Noch keine Werte von Hand; es gelten die Vorschläge aus den Zahlen.</p>
+                    <p className="meta">Noch keine Werte von Hand.</p>
                   ) : (
                     <ul className="notes">
                       {sourceSummary.map((entry) => (
@@ -1046,9 +1046,6 @@ export default async function StockPage(props: {
                       ))}
                     </ul>
                   )}
-                  <p className="meta" style={{ marginTop: 8 }}>
-                    Woher jeder einzelne Wert kommt, steht in der Spalte „Es gilt“ unter dem Wert.
-                  </p>
                 </div>
               </section>
 
@@ -1062,14 +1059,14 @@ export default async function StockPage(props: {
                     {judgement
                       ? judgement.research
                         ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
-                        : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche im Netz.`
-                      : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet jeden Vorschlag" : ""}.${canResearch ? ` Vorher sucht ${researchModelLabel()} im Netz nach Belegen zu Management, Prognosen und aktueller Lage.` : ""}`}
-                    {outdated && " Die Stufen wurden seitdem neu gefasst; diese Vorschläge gelten nicht mehr. Bitte neu einstufen."}
+                        : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche.`
+                      : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
+                    {outdated && " Die Stufen sind neu gefasst; diese Vorschläge gelten nicht mehr. Neu einstufen."}
                     {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
                     {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
                     {canResearch &&
                       reusableResearch &&
-                      ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
+                      ` Neu einstufen nutzt die Recherche vom ${isoDate(reusableResearch)} (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
                   </p>
                   {canEdit && personal && (
                     <p style={{ marginTop: 8 }}>
@@ -1140,7 +1137,16 @@ export default async function StockPage(props: {
 
               <section className="card">
                 <div className="card-head">
-                  <h2>Herleitung der Vorschläge</h2>
+                  <div className="title-line">
+                    <h2>Herleitung der Vorschläge</h2>
+                    <Help label="Woher die Vorschläge kommen">
+                      <p>
+                        Aus den Zahlen der letzten Jahre. Die Ausschüttungsquote bezieht sich auf das Ausschüttungsniveau (Dividende plus
+                        Netto-Rückkäufe) gegen das Gewinnniveau; das durch den Rückflussdeckel begrenzte Rückflussniveau wächst im selben
+                        Verhältnis mit.
+                      </p>
+                    </Help>
+                  </div>
                 </div>
                 <div className="scroll">
                   <table className="plain">
@@ -1278,10 +1284,8 @@ export default async function StockPage(props: {
         <>
           {canEdit && admin && (
             <p className="meta">
-              Fehlen Jahre oder Zahlen?{" "}
-              <Link href={`/aktie/${encodeURIComponent(stock.id)}/abschluesse`}>
-                Abschlüsse aus dem Geschäftsbericht vorschlagen lassen
-              </Link>
+              Fehlen Jahre?{" "}
+              <Link href={`/aktie/${encodeURIComponent(stock.id)}/abschluesse`}>Abschlüsse aus dem Geschäftsbericht holen</Link>
             </p>
           )}
           <NumbersSection stock={stock} market={market} table={yearsTable} />

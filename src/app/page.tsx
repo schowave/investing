@@ -69,13 +69,13 @@ export default async function Ranking(props: {
   const columns = (viewing ? 3 : 4) + (ext.columns?.count ?? 0);
 
   let finding: string;
-  if (rows.length === 0) finding = "Die Watchlist ist leer. Im Datenvorrat findest du Titel zum Aufnehmen.";
+  if (rows.length === 0) finding = "Noch leer; Titel findest du im Datenvorrat.";
   else if (candidates.length > 0) {
-    const into = chosen.length === candidates.length ? "alle kommen" : `${chosen.length} davon kommen`;
-    finding = `${plural(candidates.length, "Titel ist Kandidat", "Titel sind Kandidaten")} fürs Portfolio; ${into} ins Zielportfolio.`;
+    const into = chosen.length === candidates.length ? "alle" : `${chosen.length} davon`;
+    finding = `${plural(candidates.length, "Kandidat", "Kandidaten")}, ${into} im Zielportfolio.`;
   } else if (open.length > 0) {
-    finding = `Noch kein Titel ist vollständig bewertet und Kandidat fürs Portfolio${promising.length > 0 ? `; ${promising.length === 1 ? "einer liegt" : `${promising.length} liegen`} vorläufig über der ${limitName}` : ""}.`;
-  } else finding = `Kein Titel liegt über der ${limitName}.`;
+    finding = `Noch kein Kandidat${promising.length > 0 ? `; ${promising.length === 1 ? "einer liegt" : `${promising.length} liegen`} vorläufig über der ${limitName}` : ""}.`;
+  } else finding = `Kein Titel über der ${limitName}.`;
 
   return (
     <>
@@ -88,6 +88,8 @@ export default async function Ranking(props: {
                 Deine Titel nach {strategy.metricLabel}, die höchste zuerst. Kandidaten kommen nach der Strategie ins Zielportfolio; die
                 Spalte „Ziel“ zeigt ihr Gewicht. Ein Punkt vor dem Namen heißt: Hier ist noch etwas zu bewerten.
               </p>
+              {!ext.legend && <p>{strategy.metricNote}.</p>}
+              {ext.footnote && <p>{ext.footnote}</p>}
               <StrategyLine strategy={strategy} />
             </Help>
           </div>
@@ -106,7 +108,7 @@ export default async function Ranking(props: {
       <HeldOutsideNotice db={db} strategyId={strategy.id} user={user.id} open={params.bestand === HELD_OPEN} />
       {removed && (
         <form action={rewatchStocks} className="notice ok row">
-          <span>{plural(removed.count, "Titel ist", "Titel sind")} zurück im Datenvorrat; ihre Bewertungen bleiben erhalten.</span>
+          <span>{removed.count === 1 ? "Ein Titel" : `${removed.count} Titel`} entfernt; Bewertungen bleiben erhalten.</span>
           <input type="hidden" name="strategie" value={strategy.id} />
           {removed.ids.map((id) => (
             <input key={id} type="hidden" name="ids" value={id} />
@@ -136,9 +138,9 @@ export default async function Ranking(props: {
           <span className="sub">
             {strategy.hurdle
               ? db.referenceRate(BOND_KEY) === null
-                ? "fester Wert, keine Anleiherendite geladen"
-                : "zehnjährige Euro-Staatsanleihe; was darunter liegt, lohnt nicht"
-              : `${metric} des ersten Profils, darunter kein Kandidat`}
+                ? "fester Wert"
+                : "zehnjährige Euro-Staatsanleihe"
+              : `${metric} des ersten Profils`}
           </span>
         </div>
         <div className="figure">
@@ -146,31 +148,29 @@ export default async function Ranking(props: {
           <dd className={candidates.length === 0 ? "muted-value" : ""}>
             {candidates.length} von {rows.length}
           </dd>
-          <span className="sub">
-            {strategy.hurdle ? "vollständig bewertet, über der Anleiherendite" : `${metric} über der Untergrenze`}
-          </span>
+          <span className="sub">{strategy.hurdle ? "bewertet, über der Anleiherendite" : `${metric} über der Untergrenze`}</span>
         </div>
         {showOpen && (
           <div className="figure">
             <dt>Offene Bewertungen</dt>
             <dd className={open.length === 0 ? "muted-value" : ""}>{open.length}</dd>
-            <span className="sub">{open.length === 0 ? "nichts zu tun" : (ext.openSub ?? "Eingaben fehlen noch")}</span>
+            <span className="sub">{open.length === 0 ? "nichts zu tun" : (ext.openSub ?? "Eingaben fehlen")}</span>
           </div>
         )}
         <div className="figure">
           <dt>Kurse vom</dt>
           <dd>{isoDate(lastPrice)}</dd>
-          <span className="sub">{problem || (lastSync ? "letzter Abgleich vollständig" : "noch kein Abgleich gelaufen")}</span>
+          <span className="sub">{problem || (lastSync ? "Abgleich vollständig" : "noch kein Abgleich")}</span>
         </div>
       </dl>
 
       <section className="card">
         <div className="card-head">
           <h2>{metricTitle}, höchste zuerst</h2>
-          {ext.legend ?? <span className="meta">{strategy.metricNote}</span>}
+          {ext.legend}
         </div>
         {rows.length === 0 ? (
-          <p className="empty">Noch keine Titel auf der Watchlist.</p>
+          <p className="empty">Noch keine Titel.</p>
         ) : (
           <form action={unwatchStocks}>
             <input type="hidden" name="strategie" value={strategy.id} />
@@ -200,9 +200,7 @@ export default async function Ranking(props: {
                       index === firstBelow && firstBelow > 0 ? (
                         <tr className="threshold" key="threshold">
                           <td colSpan={columns}>
-                            {minimum < 0.0005
-                              ? `Darunter ist die ${metric} nicht positiv`
-                              : `Darunter liegt die ${metric} unter der ${limitName} von ${percent(minimum)}`}
+                            {minimum < 0.0005 ? "Darunter nicht positiv" : `Darunter unter der ${limitName} von ${percent(minimum)}`}
                           </td>
                         </tr>
                       ) : null,
@@ -261,11 +259,6 @@ export default async function Ranking(props: {
           </form>
         )}
       </section>
-      {ext.footnote && (
-        <p className="meta" style={{ marginTop: 10 }}>
-          {ext.footnote}
-        </p>
-      )}
     </>
   );
 }

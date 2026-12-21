@@ -110,7 +110,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                     <strong>{s.name}:</strong> {s.summary}.
                   </p>
                 ))}
-                <p>Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen selbst.</p>
+                <p>Ein Musterportfolio (ohne echtes Geld) folgt den Vorschlägen selbst.</p>
               </Help>
             </div>
           </div>
@@ -135,13 +135,19 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
       {!viewing && missingModels.length > 0 && (
         <section className="card">
           <div className="card-head">
-            <h2>Strategien im Lauf vergleichen</h2>
+            <div className="title-line">
+              <h2>Strategien im Lauf vergleichen</h2>
+              <Help label="Wie vergleicht das?">
+                <p>
+                  Jedes Musterportfolio kauft gleich das Zielportfolio und setzt danach mit jedem Abgleich die Vorschläge um, ohne Kosten.
+                  „seit Start“ zeigt, wie sich die Strategien schlagen.
+                </p>
+              </Help>
+            </div>
           </div>
           <form className="card-body stack" action={createModelPortfolios}>
             <p className="hint">
-              Je ein Musterportfolio mit {amount(DEFAULT_START_EUR, 0)} € Startkapital für {missingModels.map(choiceLabel).join(", ")}. Es
-              kauft gleich das Zielportfolio und setzt danach mit jedem Abgleich die Vorschläge um, ohne Kosten; „seit Start“ zeigt dann,
-              wie sich die Strategien nebeneinander schlagen.
+              Je ein Musterportfolio mit {amount(DEFAULT_START_EUR, 0)} € für {missingModels.map(choiceLabel).join(", ")}.
             </p>
             <div>
               <button className="quiet" type="submit">

@@ -3,6 +3,7 @@ import { strategyHead, withoutHead } from "../../strategies/document.ts";
 import { dailyProfile, type Strategy as StrategyInfo } from "../../strategies/index.ts";
 import { readDocument, readScenarios } from "../documents.ts";
 import { isoDate, percent } from "../format.ts";
+import { Help } from "../help.tsx";
 import { type RenderedDocument, renderMarkdown } from "../markdown.ts";
 import { chosenStrategy, database } from "../server.ts";
 import { StrategySections } from "../strategyRanking.tsx";
@@ -25,8 +26,12 @@ function DailyValues({ strategy }: { strategy: StrategyInfo }) {
   const section = strategy.hurdleSection;
   return (
     <section className="card card-body daily no-print" aria-label="Tageswerte">
-      <h2>Tageswerte</h2>
-      <p className="hint">Sie ändern sich täglich und gehören deshalb nicht ins Dokument.</p>
+      <div className="title-line">
+        <h2>Tageswerte</h2>
+        <Help label="Warum stehen sie nicht im Dokument?">
+          <p>Sie ändern sich täglich und gehören deshalb nicht ins Dokument.</p>
+        </Help>
+      </div>
       <dl>
         <div>
           <dt>Rendite der zehnjährigen Euro-Staatsanleihe</dt>

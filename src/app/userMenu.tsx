@@ -99,10 +99,7 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
           )}
           <Link href="/neu" onClick={close}>
             <Icon name="neu" />
-            <span>
-              Was ist neu
-              <small>Neuerungen der Anwendung</small>
-            </span>
+            <span>Was ist neu</span>
             {news > 0 && <span className="count">{news}</span>}
           </Link>
         </nav>

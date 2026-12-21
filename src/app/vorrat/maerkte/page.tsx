@@ -131,7 +131,7 @@ export default function Markets() {
       <section className="card">
         <div className="card-head">
           <h2>Nach Region des Firmensitzes</h2>
-          <span className="meta">„Mit Rendite“ ohne Titel mit unplausiblen Zahlen</span>
+          <span className="meta">„Mit Rendite“ ohne unplausible Werte</span>
         </div>
         <div className="scroll">
           <table>
@@ -166,7 +166,7 @@ export default function Markets() {
       <section className="card">
         <div className="card-head">
           <h2>Nach Börse</h2>
-          <span className="meta">Welche Börsen und Indizes geladen sind; das Kürzel ist die Endung des Symbols</span>
+          <span className="meta">Kürzel = Endung des Symbols</span>
         </div>
         <div className="scroll">
           <table>
@@ -200,10 +200,9 @@ export default function Markets() {
       <section className="card card-body">
         <h2>Was fehlt</h2>
         <p>
-          Tokio, Hongkong, Mailand, Tel Aviv und die indischen Börsen führt der Anbieter nicht. Mailänder Titel kommen über ihre deutsche
-          Notiz; japanische, israelische und indische nur, soweit sie in den USA oder London notieren. Ägypten liefert keine Abschlüsse, die
-          Philippinen keinen freien Cashflow. Weitere Indizes und Börsen lassen sich auf der Seite <Link href="/abgleich">Abgleich</Link>{" "}
-          laden, solange der Tarif Fundamentaldaten enthält (rund 10 Abrufe je Titel).
+          Der Anbieter führt Tokio, Hongkong, Mailand, Tel Aviv und die indischen Börsen nicht. Mailänder Titel kommen über ihre deutsche
+          Notiz; japanische, israelische und indische nur mit Notiz in den USA oder London. Ägypten liefert keine Abschlüsse, die
+          Philippinen keinen freien Cashflow. Mehr Börsen und Indizes: <Link href="/abgleich">Abgleich</Link> (rund 10 Abrufe je Titel).
         </p>
       </section>
     </>

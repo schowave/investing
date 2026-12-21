@@ -100,7 +100,7 @@ export function HistorySection(props: {
           <Help label="Wie rechnet der Verlauf?">
             <p>
               Ab dem ersten Tagesstand zeigt die Kurve, was das Portfolio jede Nacht wert war. Davor ist sie gestrichelt: so viel wäre der
-              Bestand dieses ersten Tages mit den Monatskursen damals wert gewesen; Käufe und Verkäufe davor kennt die Anwendung nicht.
+              Bestand dieses Tages mit den Monatskursen damals wert gewesen; Käufe und Verkäufe davor kennt die Anwendung nicht.
             </p>
             <p>
               Die Performance ist zeitgewichtet: Zwischen zwei Tagesständen zählt nur, was Kurse und Dividenden aus dem Bestand machten.
@@ -130,9 +130,7 @@ export function HistorySection(props: {
       </div>
       <div className="card-body">
         {!summary ? (
-          <p className="meta">
-            Noch kein Verlauf: Der Abgleich speichert jede Nacht einen Tagesstand; ab dem zweiten steht hier die Kurve.
-          </p>
+          <p className="meta">Noch kein Verlauf; ab dem zweiten Tagesstand steht hier die Kurve.</p>
         ) : (
           <>
             <LineChart
@@ -197,8 +195,8 @@ export function HistorySection(props: {
             {summary.realFrom !== summary.from && (
               <p className="meta">
                 {summary.realFrom
-                  ? `Bis ${isoDate(summary.realFrom)} zurückgerechnet mit dem Bestand dieses Tages; Käufe und Verkäufe davor fehlen.`
-                  : "Ganz zurückgerechnet mit dem Bestand des ersten Tagesstands; Käufe und Verkäufe davor fehlen."}
+                  ? `Bis ${isoDate(summary.realFrom)} zurückgerechnet (Bestand dieses Tages).`
+                  : "Ganz zurückgerechnet (Bestand des ersten Tagesstands)."}
               </p>
             )}
           </>

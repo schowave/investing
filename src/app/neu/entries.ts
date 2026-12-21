@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Weniger Text",
+    text: "Alle Seiten sind aufgeräumt: kürzere Hinweise und Knöpfe, Erklärungen hinter dem Fragezeichen der jeweiligen Karte.",
+  },
+  {
+    date: "2026-12-21",
     title: "Verlauf der Portfolios",
     text: "Jedes Portfolio zeigt jetzt seinen Verlauf wie eine Aktie: Wert oder Performance über einen Monat bis fünf Jahre, mit Gewinn und Verlust, Dividenden, größtem Rückgang, einem Weltindex zum Vergleich und dem Beitrag jeder Aktie. Vor dem ersten gespeicherten Tag ist die Linie gestrichelt zurückgerechnet. Mit dem Einstand (aus der comdirect oder in „Bestand pflegen“ eingetragen) siehst du auch den Gewinn seit Kauf.",
   },

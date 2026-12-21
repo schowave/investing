@@ -122,7 +122,7 @@ export default async function Stockpile(props: {
       {params.fehler && <div className="notice error">{params.fehler}</div>}
       {params.lauf && startedJob?.kind !== "judge" && (
         <div className="notice ok">
-          Die Titel werden im Hintergrund geladen und kommen auf die Watchlist. Stand auf der Seite <Link href="/abgleich">Abgleich</Link>.
+          Titel werden geladen und kommen auf die Watchlist. Stand: <Link href="/abgleich">Abgleich</Link>.
         </div>
       )}
       {/* Von der Watchlist („Titel aufnehmen“) kommt man mit ?aufnehmen=1 und landet gleich im offenen Feld. */}
@@ -130,16 +130,16 @@ export default async function Stockpile(props: {
         <details className="card" id="aufnehmen" open={params.aufnehmen === "1"}>
           <summary className="card-head">
             <h2>Titel aufnehmen</h2>
-            <span className="meta">über ISIN oder Symbol mit Börse, je Titel rund 11 Abrufe</span>
+            <span className="meta">ISIN oder Symbol mit Börse; rund 11 Abrufe je Titel</span>
           </summary>
           <form className="card-body stack" action={addStocks}>
             <textarea
               name="titel"
               rows={4}
               aria-label="ISINs oder Symbole"
-              placeholder={"GB0004544929 US16119P1084\noder KAP.IL KSPI.US – eine kopierte Depotliste geht auch"}
+              placeholder={"GB0004544929 KAP.IL KSPI.US …\nauch eine kopierte Depotliste"}
             />
-            <PendingButton label="Laden und auf die Watchlist" pendingLabel="Wird eingestellt …" />
+            <PendingButton label="Aufnehmen" pendingLabel="Wird geladen …" />
           </form>
         </details>
       )}
@@ -187,14 +187,14 @@ export default async function Stockpile(props: {
               <h2>{query ? `Treffer für „${query}"` : `Höchste ${ranked}`}</h2>
               <span className="meta">
                 {nothingComputed
-                  ? `Noch keine Titel mit ${ranked}. Der Datenvorrat wird beim täglichen Abgleich nach ${strategy.name} gerechnet.`
+                  ? "Noch nichts gerechnet; das macht der tägliche Abgleich."
                   : rows.length === 0
-                    ? "Kein Titel passt zu Suche und Filter."
-                    : `${number(total)} Titel, höchste ${ranked} zuerst.`}
+                    ? ""
+                    : `${number(total)} Titel`}
               </span>
             </div>
             {rows.length === 0 ? (
-              <p className="empty">Nichts gefunden. Ohne Filter erscheinen die Titel mit der höchsten {ranked}.</p>
+              <p className="empty">Kein Titel passt zu Suche und Filter.</p>
             ) : (
               <>
                 {selection?.controls}
@@ -285,7 +285,7 @@ export default async function Stockpile(props: {
         <section className="card">
           <div className="card-head">
             <h2>Weitere Treffer ohne {ranked}</h2>
-            <span className="meta">Titel der Suche ohne Wert{filter.includeImplausible ? "" : " oder mit zweifelhaftem Wert"}</span>
+            <span className="meta">ohne Wert{filter.includeImplausible ? "" : " oder zweifelhaft"}</span>
           </div>
           <div className="scroll">
             <table>

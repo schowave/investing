@@ -115,9 +115,7 @@ function Ladder({ view, judge }: { view: FactorView; judge: string }) {
           );
         })}
       </ol>
-      {p?.ladder.every((step) => step.probability === null) && (
-        <p className="meta">Wahrscheinlichkeiten je Stufe liegen für diesen Vorschlag nicht vor.</p>
-      )}
+      {p?.ladder.every((step) => step.probability === null) && <p className="meta">Keine Wahrscheinlichkeiten je Stufe.</p>}
     </div>
   );
 }
@@ -142,7 +140,7 @@ function Evidence({ view, judge }: { view: FactorView; judge: string }) {
           ))}
         </ul>
       ) : (
-        <p className="meta">{p ? `${judge} nennt keinen Befund; ohne Befund gilt die erfüllte Anforderung.` : "Noch nicht eingestuft."}</p>
+        <p className="meta">{p ? `${judge} nennt keinen Befund (Anforderung erfüllt).` : "Noch nicht eingestuft."}</p>
       )}
       {view.research && (
         <details className="research-details">

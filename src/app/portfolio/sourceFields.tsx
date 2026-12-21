@@ -37,7 +37,7 @@ export function SourceFields(props: {
       <label data-art="comdirect">
         <span className="meta">Depot</span>
         <select name="depot" defaultValue={depotId ?? ""}>
-          <option value="">{depots.length === 0 ? "beim ersten Abruf wählen (noch keins bekannt)" : "beim ersten Abruf wählen"}</option>
+          <option value="">{depots.length === 0 ? "beim ersten Abruf wählen" : "beim ersten Abruf wählen"}</option>
           {depots.map((depot) => (
             <option key={depot.id} value={depot.id}>
               Depot {depot.displayId}

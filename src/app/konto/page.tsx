@@ -16,7 +16,7 @@ const when = (iso: string) => `${isoDate(iso.slice(0, 10))}, ${iso.slice(11, 16)
 const FIELDS: Record<Broker, { title: string; hint: string; fields: { name: string; label: string; secret: boolean }[] }> = {
   comdirect: {
     title: "comdirect",
-    hint: "API-Zugang einmal im Online-Banking freischalten; die PIN gibst du bei jedem Abruf ein, sie wird nie gespeichert.",
+    hint: "API-Zugang im Online-Banking freischalten; die PIN wird bei jedem Abruf abgefragt, nie gespeichert.",
     fields: [
       { name: "clientId", label: "Client-ID", secret: true },
       { name: "clientSecret", label: "Client-Secret", secret: true },
@@ -25,7 +25,7 @@ const FIELDS: Record<Broker, { title: string; hint: string; fields: { name: stri
   },
   wikifolio: {
     title: "wikifolio",
-    hint: "Schlüssel der Trading-API, die wikifolio nach Zustimmung ausgibt.",
+    hint: "Schlüssel der Trading-API von wikifolio.",
     fields: [
       { name: "clientApiKey", label: "Client-API-Key", secret: true },
       { name: "userApiKey", label: "User-API-Key", secret: true },
@@ -90,7 +90,7 @@ export default async function Account(props: {
       <section className="card">
         <div className="card-head">
           <h2>Name</h2>
-          <span className="meta">steht an deinen Rückmeldungen zu Szenarien</span>
+          <span className="meta">an deinen Rückmeldungen zu Szenarien</span>
         </div>
         <form className="card-body row" action={renameSelf}>
           <fieldset className="plain" disabled={viewing}>
@@ -102,11 +102,11 @@ export default async function Account(props: {
       <section className="card" id="zugaenge">
         <div className="card-head">
           <h2>Zugangsdaten</h2>
-          <span className="meta">verschlüsselt gespeichert; angezeigt werden sie nie, auch nicht dem Verwalter</span>
+          <span className="meta">verschlüsselt, nie angezeigt</span>
         </div>
         {!vault.storable && !viewing && (
           <p className="card-body notice">
-            Speichern geht erst, wenn der Server einen Schlüssel hat (<code>CREDENTIALS_KEY</code>, Spezifikation 6.1).
+            Speichern nicht möglich: dem Server fehlt der Schlüssel (<code>CREDENTIALS_KEY</code>).
           </p>
         )}
         {(Object.keys(FIELDS) as Broker[]).map((broker) => {
@@ -163,7 +163,7 @@ export default async function Account(props: {
       <section className="card">
         <div className="card-head">
           <h2>Angesehen vom Verwalter</h2>
-          <span className="meta">nur lesen; ändern kann er dabei nichts</span>
+          <span className="meta">nur lesend</span>
         </div>
         {views.length === 0 ? (
           <p className="empty">Noch nie.</p>

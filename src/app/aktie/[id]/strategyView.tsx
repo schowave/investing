@@ -13,6 +13,7 @@ import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import type { StockExplanation } from "../../../strategies/strategy.ts";
 import { changeYahooSymbol, refreshStockData, setWatched } from "../../actions.ts";
 import { amount, percent } from "../../format.ts";
+import { Help } from "../../help.tsx";
 import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { PendingButton } from "../../pendingButton.tsx";
@@ -38,11 +39,13 @@ function Derivation({ derivation }: { derivation: NonNullable<StockExplanation["
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{derivation.title}</h2>
+        <div className="title-line">
+          <h2>{derivation.title}</h2>
+          <Help label="Erklärung zur Herleitung">
+            <p>{derivation.note}</p>
+          </Help>
+        </div>
         <span className="meta">zusammen {derivation.total}</span>
-      </div>
-      <div className="card-body">
-        <p className="meta">{derivation.note}</p>
       </div>
       {derivation.rows.length === 0 ? (
         <p className="empty">Keine Zahlung in diesem Zeitraum.</p>
@@ -116,16 +119,11 @@ async function rueckflussRank(strategy: Strategy, stockId: string): Promise<stri
 export function YahooSource({ stock, von, editable }: { stock: Stock; von: string; editable: boolean }) {
   if (stock.source !== "yahoo") return null;
   if (!editable)
-    return (
-      <p className="notice">
-        Kurse, Dividenden und Splits von Yahoo Finance ({stock.yahooSymbol}), weil EODHD den Titel nicht führt; Abschlüsse nur über den
-        CSV-Import.
-      </p>
-    );
+    return <p className="notice">Kurse, Dividenden und Splits von Yahoo Finance ({stock.yahooSymbol}); Abschlüsse nur per CSV-Import.</p>;
   return (
     <form className="notice row" action={changeYahooSymbol.bind(null, stock.id)}>
       <input type="hidden" name="von" value={von} />
-      <span>Kurse, Dividenden und Splits von Yahoo Finance, weil EODHD den Titel nicht führt; Abschlüsse nur über den CSV-Import.</span>
+      <span>Kurse, Dividenden und Splits von Yahoo Finance; Abschlüsse nur per CSV-Import.</span>
       <label>
         Kürzel bei Yahoo <input name="kuerzel" defaultValue={stock.yahooSymbol ?? ""} size={10} required aria-label="Kürzel bei Yahoo" />
       </label>
@@ -247,7 +245,7 @@ export async function StrategyStockView(props: {
           : {
               value: lastPrice,
               label: `Platz ${position.last.place} (${percent(position.last.metric)}) bei`,
-              note: `Grün: der Kurs, bei dem die ${strategy.metricLabel} die des Titels auf Platz ${position.last.place} erreicht; darunter liegt sie höher.`,
+              note: `Grün: Kurs, bei dem die ${strategy.metricLabel} die von Platz ${position.last.place} erreicht.`,
             }
       }
     />
