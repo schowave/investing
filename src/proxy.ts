@@ -29,6 +29,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Alles außer Dateien von Next.js, Symbolen und `/healthz` (der LXC prüft damit das Image ohne Anmeldung).
-  matcher: ["/((?!_next/static|_next/image|healthz|icon|apple-icon|favicon).*)"],
+  // Alles außer Dateien von Next.js, Symbolen, dem Manifest und `/healthz` (der LXC prüft damit das Image ohne Anmeldung).
+  matcher: ["/((?!_next/static|_next/image|healthz|icon|apple-icon|favicon|app.webmanifest).*)"],
 };

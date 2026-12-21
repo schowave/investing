@@ -25,9 +25,11 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["40
 export const metadata: Metadata = {
   title: APP_NAME,
   description: "Dividendenaktien bewerten und Portfolios gegen ihr Zielportfolio abgleichen",
+  // Vom Home-Bildschirm als eigene App ohne Safari-Leisten (dazu app.webmanifest mit dem Bereich der ganzen Anwendung).
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
 };
 // Die Leiste unten am Telefon braucht den Rand unter der Home-Leiste (env(safe-area-inset-bottom)).
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f2f4f7" };
 export const dynamic = "force-dynamic";
 
 /** Zähler am Abgleich: laufende oder wartende Läufe, beim Verwalter dazu offene Anfragen nach mehr Läufen. */
@@ -77,6 +79,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang="de" className={geist.variable}>
+      <head>
+        <link rel="manifest" href="/app.webmanifest" crossOrigin="use-credentials" />
+      </head>
       <body>
         {/* Am Telefon: Name und Strategie links, rechts die Lupe (nur das Suchfeld) und das Personensymbol mit dem Menü. */}
         <div className="topbar-row">

@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Vom Home-Bildschirm ohne Safari-Leisten",
+    text: "Auf dem iPhone blieb die App nicht immer bei sich: Manche Seiten öffneten mit Adresszeile, X und Leiste unten. Einmal neu zum Home-Bildschirm hinzufügen (in Safari öffnen, Teilen, „Zum Home-Bildschirm“), dann gehört die ganze Anwendung dazu.",
+  },
+  {
+    date: "2026-12-21",
     title: "Menü oben rechts und „Was ist neu“",
     text: "Strategiewahl, Abgleich, Konto und diese Seite liegen jetzt hinter dem Personensymbol oben rechts; welche Strategie gilt, steht unter dem Namen der Anwendung. Am Telefon öffnet die Lupe nur noch die Suche. Ein Punkt am Symbol zeigt Neues oder laufende Läufe.",
   },
