@@ -15,7 +15,7 @@ import { StockSearch } from "./search.tsx";
 import { SearchToggle } from "./searchToggle.tsx";
 import { chosenStrategy, database } from "./server.ts";
 import { session } from "./session.ts";
-import { StrategyName, StrategySwitch } from "./strategySwitch.tsx";
+import { StrategyName, StrategySwitch, WatchlistScope } from "./strategySwitch.tsx";
 import { UserMenu } from "./userMenu.tsx";
 import { ViewingBanner } from "./viewingBanner.tsx";
 import { watchlistView } from "./watchlistView.tsx";
@@ -73,9 +73,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <StrategySwitch strategies={strategies} remembered={remembered} />
     </UserMenu>
   );
-  // Jeder Nutzer hat je Strategie seine eigene Watchlist; gezählt wird die der gemerkten.
-  const watchCount = db.watchlistIds(remembered, user.id).size;
-  const scope = `Watchlist mit ${watchCount} ${watchCount === 1 ? "Titel" : "Titeln"}`;
+  // Jeder Nutzer hat je Strategie seine eigene Watchlist; gezählt wird die der Strategie, die gerade gilt.
+  const watchCounts = Object.fromEntries(strategies.map((s) => [s.id, db.watchlistIds(s.id, user.id).size]));
 
   return (
     <html lang="de" className={geist.variable}>
@@ -106,7 +105,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <span>
               {APP_NAME}
               <small>
-                <StrategyName strategies={strategies} remembered={remembered} /> · {scope}
+                <StrategyName strategies={strategies} remembered={remembered} /> ·{" "}
+                <WatchlistScope strategies={strategies} remembered={remembered} counts={watchCounts} />
               </small>
             </span>
           </Link>

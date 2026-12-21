@@ -222,13 +222,15 @@ export default async function Stockpile(props: {
                           <tr key={stock.id}>
                             {selection && (
                               <td className="select">
-                                <input
-                                  type="checkbox"
-                                  name="ids"
-                                  value={stock.id}
-                                  form={selection.form}
-                                  aria-label={`${stock.name} auswählen`}
-                                />
+                                <label className="hit">
+                                  <input
+                                    type="checkbox"
+                                    name="ids"
+                                    value={stock.id}
+                                    form={selection.form}
+                                    aria-label={`${stock.name} auswählen`}
+                                  />
+                                </label>
                               </td>
                             )}
                             <td>

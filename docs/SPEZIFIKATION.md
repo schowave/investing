@@ -465,6 +465,12 @@ zu prüfen.
   Kontingent ein (andere aus ihrem Kontingent, 6.2), ändert die gemeinsamen Bewertungen und den Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
   oder gesperrt; die Server Actions lehnen sie für sie ab. comdirect und wikifolio verbindet jeder mit seinen eigenen
   Zugangsdaten.
+- **Prüfung der Oberfläche** (`mise run ui:audit`, `scripts/ui-audit.ts`): öffnet jede Seite gegen eine Kopie der Datenbank
+  in Chrome, am Rechner (1440 × 900) und am Telefon (390 × 844), und meldet: Status außer 200; NaN, undefined und Ähnliches im
+  Text; negative Zahlen mit Bindestrich und Zahlen mit Dezimalpunkt; seitlichen Überlauf am Telefon; Eingabefelder unter 16 px
+  (Safari vergrößert sonst die Seite); Knöpfe und Felder unter 44 px Höhe (Apples Richtlinie), anderes Antippbares unter 24 px
+  (WCAG 2.5.8), Links im Fließtext und in Tabellen ausgenommen; sichtbare Textblöcke über 140 Zeichen außer Lesetexten
+  (`data-lesetext`). Er läuft vor jedem Commit an der Oberfläche, nicht in der CI (braucht Chrome und Daten).
 - **Zahlen für Menschen** (Oberfläche, Hinweise der Bewertung, Protokolle der Läufe, Rückblick) sind deutsch geschrieben, negative
   mit echtem Minuszeichen (−), auf null gerundete ohne Vorzeichen (`src/numbers.ts`); `src/repo/numbers.test.ts` lässt
   `toFixed` und `toLocaleString` nur dort zu, wo eine Maschine liest.

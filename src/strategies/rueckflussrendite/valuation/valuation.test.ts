@@ -842,7 +842,7 @@ describe("Tragbarer Rückfluss über den Zyklus und aktienbasierte Vergütung", 
     expect(details.cashFlowWindow).toEqual({ years: 10, fiveYearAverage: 8, longMedian: 4.5, usedLong: true });
     // Dividende 5 plus Rückkäufe 1 wären 6.
     expect(values.payoutLevel).toBeCloseTo(4.5);
-    expect(notes.some((n) => n.includes("Zyklus: Faktor 1") && n.includes("4,50") && n.includes("8,00"))).toBe(true);
+    expect(notes.some((n) => n.includes("Zyklus (Faktor 1)") && n.includes("4,50") && n.includes("8,00"))).toBe(true);
     expect(notes.some((n) => n.includes("ganzer Zyklus"))).toBe(false);
   });
 
@@ -881,7 +881,7 @@ describe("Tragbarer Rückfluss über den Zyklus und aktienbasierte Vergütung", 
     const reit = proposeInputs({ ...stock, sector: "Real Estate" }, years, 1, 2026);
     expect(reit.details.sustainableFrom).toBe("operatingCashFlow");
     expect(reit.details.sustainablePayout).toBeCloseTo(4.5);
-    expect(reit.notes.some((n) => n.includes("operativen Cashflows"))).toBe(true);
+    expect(reit.notes.some((n) => n.includes("Operativer Cashflow"))).toBe(true);
   });
 
   it("rechnet in Fremdwährung ältere Jahre mit dem Inflationsabstand hoch", () => {

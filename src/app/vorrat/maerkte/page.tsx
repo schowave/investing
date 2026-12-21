@@ -199,11 +199,18 @@ export default function Markets() {
       </section>
 
       <section className="card card-body">
-        <h2>Was fehlt</h2>
+        <div className="title-line">
+          <h2>Was fehlt</h2>
+          <Help label="Was heißt das für einzelne Titel?">
+            <p>
+              Mailänder Titel kommen über ihre deutsche Notiz; japanische, israelische und indische nur mit Notiz in den USA oder London.
+              Ägypten liefert keine Abschlüsse, die Philippinen keinen freien Cashflow.
+            </p>
+          </Help>
+        </div>
         <p>
-          Der Anbieter führt Tokio, Hongkong, Mailand, Tel Aviv und die indischen Börsen nicht. Mailänder Titel kommen über ihre deutsche
-          Notiz; japanische, israelische und indische nur mit Notiz in den USA oder London. Ägypten liefert keine Abschlüsse, die
-          Philippinen keinen freien Cashflow. Mehr Börsen und Indizes: <Link href="/abgleich">Abgleich</Link> (rund 10 Abrufe je Titel).
+          Nicht beim Anbieter: Tokio, Hongkong, Mailand, Tel Aviv, Indien. Mehr Börsen: <Link href="/abgleich">Abgleich</Link> (rund 10
+          Abrufe je Titel).
         </p>
       </section>
     </>

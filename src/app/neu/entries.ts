@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Am iPhone besser zu bedienen",
+    text: "Eingabefelder vergrößern die Seite beim Antippen nicht mehr, Knöpfe und Kästchen sind leichter zu treffen, Minuszeichen und Zahlen stehen überall gleich. Springt ein Kurs ohne Split auf ein Vielfaches, warnen Aktienseite und Abgleich.",
+  },
+  {
+    date: "2026-12-21",
     title: "Weniger Text",
     text: "Alle Seiten sind aufgeräumt: kürzere Hinweise und Knöpfe, Erklärungen hinter dem Fragezeichen der jeweiligen Karte.",
   },

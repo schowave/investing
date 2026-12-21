@@ -18,16 +18,17 @@ Ordner.
 
 Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `mise tasks` zeigt alle.
 
-| Befehl                          | Was er tut                                                                                            |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `mise run setup`                | Frischer Klon -> lauffähig: Werkzeuge, Pakete, Git-Hooks, Datenbank migrieren                         |
-| `mise run check`                | Vor jedem Commit (Hook) und im CI: Biome, Typen, Tests mit Abdeckungsschwellen, knip, Schema-Drift    |
-| `mise run fmt`                  | Formatieren und sichere Lint-Korrekturen (Biome)                                                      |
-| `mise run dev`                  | Oberfläche auf http://localhost:3000 und Worker für Läufe; lädt `.env.local` vorher in der Shell      |
-| `mise run sync`                 | Täglicher Abgleich, vorher Sicherung nach `data/backups` (braucht `.env.local` mit `EODHD_API_TOKEN`) |
-| `pnpm run backtest`             | Rückblick auf eine Strategie (`--strategie`), Vergleich zweier Stände (`--vergleich`); Spez. 8.1      |
-| `pnpm run forward`              | Vorwärtsprotokoll: was die Anwendung vorgeschlagen hätte und was daraus wurde; Spezifikation 8.2      |
-| `pnpm run <skript> <argumente>` | Einzelne Skripte aus `package.json`; Argumente **ohne** `--`, pnpm reicht es sonst ans Skript weiter  |
+| Befehl                          | Was er tut                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `mise run setup`                | Frischer Klon -> lauffähig: Werkzeuge, Pakete, Git-Hooks, Datenbank migrieren                          |
+| `mise run check`                | Vor jedem Commit (Hook) und im CI: Biome, Typen, Tests mit Abdeckungsschwellen, knip, Schema-Drift     |
+| `mise run fmt`                  | Formatieren und sichere Lint-Korrekturen (Biome)                                                       |
+| `mise run dev`                  | Oberfläche auf http://localhost:3000 und Worker für Läufe; lädt `.env.local` vorher in der Shell       |
+| `mise run sync`                 | Täglicher Abgleich, vorher Sicherung nach `data/backups` (braucht `.env.local` mit `EODHD_API_TOKEN`)  |
+| `pnpm run backtest`             | Rückblick auf eine Strategie (`--strategie`), Vergleich zweier Stände (`--vergleich`); Spez. 8.1       |
+| `pnpm run forward`              | Vorwärtsprotokoll: was die Anwendung vorgeschlagen hätte und was daraus wurde; Spezifikation 8.2       |
+| `mise run ui:audit`             | Jede Seite im Browser gegen die Regeln der Oberfläche (Spezifikation 6), vor jedem Commit an `src/app` |
+| `pnpm run <skript> <argumente>` | Einzelne Skripte aus `package.json`; Argumente **ohne** `--`, pnpm reicht es sonst ans Skript weiter   |
 
 ## Regeln für Änderungen
 

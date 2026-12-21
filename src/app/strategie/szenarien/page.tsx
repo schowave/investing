@@ -61,12 +61,18 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
                   </span>
                 </div>
                 <div className="card-body">
-                  {feature.description.length > 0 && <p className="hint">{feature.description.join(" ")}</p>}
+                  {feature.description.length > 0 && (
+                    <p className="hint" data-lesetext>
+                      {feature.description.join(" ")}
+                    </p>
+                  )}
                   <ul className="rule-list">
                     {rules.map((rule) => (
                       <li key={rule.name ?? "ohne"}>
                         {rule.name && <span className="rule-name">{rule.name}</span>}
-                        <span className="meta">{rule.scenarios.map((s) => s.name).join(" · ")}</span>
+                        <span className="meta">
+                          {rule.scenarios.length} {rule.scenarios.length === 1 ? "Beispiel" : "Beispiele"}
+                        </span>
                       </li>
                     ))}
                   </ul>

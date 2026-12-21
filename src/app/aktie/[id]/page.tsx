@@ -709,16 +709,23 @@ export default async function StockPage(props: {
       )}
       {v.complete && needsReview(review) && (
         <div className="notice">
-          <strong>Prüfung der Bewertung fällig.</strong>{" "}
-          {review.overdue && `Sie ist vom ${isoDate(review.assessedOn)} und damit älter als ${REVIEW_MONTHS} Monate. `}
-          {review.changes.length > 0 &&
-            `Seit dem ${isoDate(review.assessedOn)} haben sich die Vorschläge aus den Zahlen verschoben: ${review.changes.join("; ")}. `}
-          {review.priceDrop !== null &&
-            `Der Kurs ist seit dem ${isoDate(review.assessedOn)} um ${Math.round(review.priceDrop * 100)} % gefallen; kein Verkaufssignal, aber ein Anlass, die Annahmen zu prüfen. `}
-          {review.estimateShift !== null &&
-            `Die Analysten haben ihre Gewinnschätzung in den letzten ${review.estimateShift.days} Tagen um ${Math.round(Math.abs(review.estimateShift.shift) * 100)} % ${review.estimateShift.shift < 0 ? "gesenkt" : "angehoben"}; in die Rendite geht das nicht ein. `}
-          {review.changes.length > 0 && review.calcChanged && "Die Rechnung hat sich seither geändert. "}
-          Speichern bestätigt die Bewertung mit dem heutigen Datum.
+          <strong>Prüfung fällig</strong> (Bewertung vom {isoDate(review.assessedOn)}); Speichern bestätigt sie.
+          <ul className="notice-list">
+            {review.overdue && <li>Älter als {REVIEW_MONTHS} Monate.</li>}
+            {review.changes.length > 0 && (
+              <li>
+                Vorschläge verschoben: {review.changes.join("; ")}
+                {review.calcChanged ? " (Rechnung geändert)" : ""}.
+              </li>
+            )}
+            {review.priceDrop !== null && <li>Kurs seither {percent(-review.priceDrop, 0)}; Anlass, die Annahmen zu prüfen.</li>}
+            {review.estimateShift !== null && (
+              <li>
+                Gewinnschätzung der Analysten in {review.estimateShift.days} Tagen {review.estimateShift.shift > 0 ? "+" : ""}
+                {percent(review.estimateShift.shift, 0)}; zählt nicht zur Rendite.
+              </li>
+            )}
+          </ul>
         </div>
       )}
       <StockLive jobs={jobs} bewertung={`${link({ ansicht: "bewertung" })}#urteil`} />

@@ -59,8 +59,8 @@ export const RUECKFLUSSRENDITE: Strategy = {
   metricLabel: "innere Rendite",
   metricNote: "Rückfluss aus Dividende und Rückkauf plus Wachstum, bezogen auf den Kurs",
   candidateRule: (profile) =>
-    `Kandidat wird ein Titel mit vollständiger Bewertung, Risikowert unter ${percent(EXCLUSION_SCORE, 0)} und mindestens ` +
-    `${percent(profile.minReturn)} innerer Rendite (Hürde); aufgenommen werden die besten zuerst`,
+    `Kandidat: vollständig bewertet, Risikowert unter ${percent(EXCLUSION_SCORE, 0)}, mindestens ${percent(profile.minReturn)} ` +
+    `innere Rendite (Hürde); die besten zuerst`,
   belowMinimum: "bringt weniger als die Anleihe",
   hurdle: true,
   hurdleSection: "7.1",

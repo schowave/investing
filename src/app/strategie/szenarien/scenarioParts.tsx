@@ -62,7 +62,11 @@ export function ScenarioCard({ scenario, children }: { scenario: Scenario; child
   return (
     <article className="card scenario" id={scenarioAnchor(scenario.name)}>
       <h3>{scenario.name}</h3>
-      {scenario.description.length > 0 && <p className="hint scenario-note">{scenario.description.join(" ")}</p>}
+      {scenario.description.length > 0 && (
+        <p className="hint scenario-note" data-lesetext>
+          {scenario.description.join(" ")}
+        </p>
+      )}
       <ol className="gherkin">
         {scenario.steps.map((step, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: Schritte haben keine Kennung und ändern ihre Reihenfolge nicht.

@@ -37,7 +37,7 @@ export default async function News() {
                     {seen !== null && entry.date > seen && <span className="tag ok">neu</span>}
                     {entry.admin && <span className="tag">nur Verwalter</span>}
                   </h3>
-                  <p>{entry.text}</p>
+                  <p data-lesetext>{entry.text}</p>
                 </div>
               ))}
           </div>

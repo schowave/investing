@@ -25,16 +25,19 @@ export function SelectAll({ name, label, form: formId }: { name: string; label: 
     return () => document.removeEventListener("change", sync);
   }, [name]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      form={formId}
-      aria-label={label}
-      onChange={(event) => {
-        const { form, checked } = event.currentTarget;
-        if (form) for (const box of boxes(form, name)) box.checked = checked;
-      }}
-    />
+    // Die Fläche um das Kästchen gehört dazu: am Telefon 44 px hoch (globals.css, .hit).
+    <label className="hit">
+      <input
+        ref={ref}
+        type="checkbox"
+        form={formId}
+        aria-label={label}
+        onChange={(event) => {
+          const { form, checked } = event.currentTarget;
+          if (form) for (const box of boxes(form, name)) box.checked = checked;
+        }}
+      />
+    </label>
   );
 }
 

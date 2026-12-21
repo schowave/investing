@@ -32,6 +32,15 @@ export function StrategyName(choice: Choice) {
   return <>{choice.strategies.find((s) => s.id === shown)!.name}</>;
 }
 
+/**
+ * „Watchlist mit N Titeln“ der Strategie, die gerade gilt. Das Layout zählt jede Strategie vor; wie beim Namen rendert es
+ * beim Seitenwechsel nicht neu, deshalb wählt hier der Browser.
+ */
+export function WatchlistScope({ counts, ...choice }: Choice & { counts: Record<string, number> }) {
+  const count = counts[useShownStrategy(choice)] ?? 0;
+  return <>{`Watchlist mit ${count} ${count === 1 ? "Titel" : "Titeln"}`}</>;
+}
+
 /** Auswahlliste wie in den Einstellungen von iOS: je Strategie eine Zeile mit Name und Kurzbeschreibung, die gewählte mit Haken. */
 export function StrategySwitch({ strategies, remembered }: Choice) {
   const pathname = usePathname();

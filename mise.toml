@@ -76,6 +76,23 @@ depends = ["db:migrate"]
 # setzt, geht dem vor, was beide selbst aus der Datei lesen.
 run = "set -a; [ -f .env.local ] && . ./.env.local; set +a; pnpm run worker & trap 'kill $!' EXIT; pnpm run dev"
 
+[tasks."ui:audit"]
+description = "Jede Seite im Browser gegen die Regeln der Oberfläche prüfen, am Rechner und am Telefon (Kopie der Datenbank)"
+# Kopie, nie die Datenbank selbst: beim Öffnen laufen Migrationen. Ohne Zugangsdaten nach außen; Verwalter ist der Prüfer.
+run = """
+set -e
+tmp="$(mktemp -d)"
+src="${INVESTING_DB:-data/investing.sqlite}"
+sqlite3 "$src" ".backup $tmp/ui.sqlite"
+export INVESTING_DB="$tmp/ui.sqlite" INVESTING_VERSION=audit INVESTING_DEV_USER=pruefer@example.org ADMIN_EMAILS=pruefer@example.org \
+  CF_ACCESS_TEAM_DOMAIN= CF_ACCESS_AUD= NTFY_TOPIC= GEMINI_API_KEY= ANTHROPIC_API_KEY= COMDIRECT_CLIENT_ID= COMDIRECT_CLIENT_SECRET= COMDIRECT_USERNAME=
+pnpm exec next dev -p 3124 > "$tmp/dev.log" 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; rm -rf "$tmp"' EXIT
+for i in $(seq 60); do curl -sf http://localhost:3124/healthz > /dev/null && break; sleep 1; done
+node scripts/ui-audit.ts --url http://localhost:3124
+"""
+
 [tasks.start]
 description = "Gebaute Oberfläche starten (nach mise run build)"
 depends = ["db:migrate"]

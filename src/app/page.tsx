@@ -207,14 +207,16 @@ export default async function Ranking(props: {
                       <tr key={stock.id} className={row.above ? "" : "below"}>
                         {!viewing && (
                           <td className="select">
-                            <input
-                              type="checkbox"
-                              name="ids"
-                              value={stock.id}
-                              aria-label={`${stock.name} auswählen`}
-                              data-gruppe={pruneGroup(pruneRows[index]!) ?? undefined}
-                              data-bestand={held.has(stock.id) ? "1" : undefined}
-                            />
+                            <label className="hit">
+                              <input
+                                type="checkbox"
+                                name="ids"
+                                value={stock.id}
+                                aria-label={`${stock.name} auswählen`}
+                                data-gruppe={pruneGroup(pruneRows[index]!) ?? undefined}
+                                data-bestand={held.has(stock.id) ? "1" : undefined}
+                              />
+                            </label>
                           </td>
                         )}
                         <td>

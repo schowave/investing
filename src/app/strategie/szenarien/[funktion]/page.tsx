@@ -44,7 +44,11 @@ export default async function StrategyFeature(props: {
       <div className="title-row">
         <div>
           <h1>{feature.name}</h1>
-          {feature.description.length > 0 && <p className="finding">{feature.description.join(" ")}</p>}
+          {feature.description.length > 0 && (
+            <p className="finding" data-lesetext>
+              {feature.description.join(" ")}
+            </p>
+          )}
           <p className="meta">
             {strategy.name}, Version {strategy.version} · <SectionLinks strategy={strategy} sections={feature.sections} />
           </p>
@@ -67,7 +71,11 @@ export default async function StrategyFeature(props: {
               </span>
             )}
           </h2>
-          {rule.description.length > 0 && <p className="hint rule-note">{rule.description.join(" ")}</p>}
+          {rule.description.length > 0 && (
+            <p className="hint rule-note" data-lesetext>
+              {rule.description.join(" ")}
+            </p>
+          )}
           {rule.scenarios.map(card)}
         </section>
       ))}

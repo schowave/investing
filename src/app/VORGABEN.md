@@ -2,6 +2,12 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Feste Regeln, gegen die jede Seite geprüft wird.** Aus den Beschwerden der letzten Tage abgeleitet und mit
+  `mise run ui:audit` in beiden Größen geprüft: negative Zahlen mit „−“, Zahlen mit Komma, am Telefon kein seitlicher
+  Überlauf, Eingabefelder mit 16 px (sonst zoomt Safari), Knöpfe und Felder 44 px hoch, alles Antippbare mindestens 24 px,
+  sichtbare Textblöcke höchstens 140 Zeichen. Die Kästchen der Listen treffen mit der ganzen Fläche drumherum; Erklärungen
+  öffnen am Telefon über die volle Breite. Oben zählt „Watchlist mit N Titeln“ die gewählte Strategie.
+
 - **21.12.2026 · Texte auf das Wesentliche.** Auf allen Seiten weniger Text: sichtbar bleiben Zahlen, Stand, Befunde,
   Fehler, Hinweise mit einer Handlung und Feldhinweise, ohne die man falsch ausfüllt, jeweils so kurz wie möglich (Stichwort
   statt Satz). Was Überschrift, Spalte oder Knopf schon sagt, fällt weg; Erklärungen stehen hinter dem „?“ der Karte.

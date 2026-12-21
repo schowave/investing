@@ -406,10 +406,11 @@ export function proposeInputs(
     };
     details.compensationPerShare = cashLevel.compensation;
     if (cashLevel.usedLong) {
-      const what = realEstate ? "operativen Cashflows" : "freien Cashflows";
+      const what = realEstate ? "Operativer Cashflow" : "Freier Cashflow";
       notes.push(
-        `Zyklus: Faktor 1 zeigt Verlust oder Einbruch, deshalb gilt der Median der letzten ${cashLevel.windowYears} Jahre (${germanNumber(cashLevel.longMedian!, 2)} je Aktie) statt des Mittels der letzten fünf (${germanNumber(cashLevel.fiveYearAverage, 2)}) als Ausgangswert des ${what}${inflationGap !== 0 ? "; ältere Jahre sind um den Inflationsabstand auf heutige Kaufkraft hochgerechnet" : ""}.`,
+        `Zyklus (Faktor 1): ${what} aus dem Median von ${cashLevel.windowYears} Jahren, ${germanNumber(cashLevel.longMedian!, 2)} je Aktie statt ${germanNumber(cashLevel.fiveYearAverage, 2)} im Fünfjahresmittel.`,
       );
+      if (inflationGap !== 0) notes.push("Ältere Jahre sind um den Inflationsabstand auf heutige Kaufkraft hochgerechnet.");
     }
     if (cyclical && short)
       notes.push(

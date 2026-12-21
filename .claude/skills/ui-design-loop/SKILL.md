@@ -45,13 +45,14 @@ der dort fehlt oder anders gemeint ist, wird mit dem Skill `domain-modeling` gek
 6. **Prüfen**, bis jedes Szenario erfüllt ist: den Entwicklungsserver gegen eine Kopie der Datenbank starten, nie gegen
    `data/investing.sqlite` selbst (beim Öffnen laufen Migrationen):
    `sqlite3 data/investing.sqlite ".backup <scratchpad>/ui.sqlite"`, dann
-   `INVESTING_DB=<scratchpad>/ui.sqlite pnpm exec next dev -p 3123` im Hintergrund. Im Browser mit `chrome-devtools-axi`
+   `INVESTING_DB=<scratchpad>/ui.sqlite pnpm exec next dev -p 3123` im Hintergrund. Im Orca-Browser (Skill `orca-cli`)
    je Szenario öffnen, in 1440×900 und 390×844 fotografieren und die Antwort mit der erwarteten vergleichen; Klicks zählen.
    Nur die berührten Szenarien, ein Server zur Zeit; danach den Server beenden (`pkill -f "next dev -p 3123"`).
    Ein Bildschirmfoto des Nutzers mit einer Beschwerde wird eine Vorgabe in `VORGABEN.md` und, wo es sich prüfen lässt,
    zuerst ein Szenario, das scheitert, bevor es behoben wird.
 7. **Abschluss.** Der Leiter, nicht der Subagent, prüft einmal alle Szenarien der Arbeit in beiden Größen und den Druck
-   (`/strategie` hat eine Druckansicht); dann die Abschlussprüfung von `impeccable`, `mise run check`, und bei geänderter
+   (`/strategie` hat eine Druckansicht); dann die Abschlussprüfung von `impeccable`, `mise run ui:audit` (keine Verstöße),
+   `mise run check`, und bei geänderter
    Startseite oder neuen Routen `mise run docker:smoke`.
    Fertig, wenn jedes Szenario erfüllt ist und der Nutzer das Ergebnis gesehen hat.
 8. **Entscheidung und Auslieferung.** Zwischen zwei Entwürfen entscheidet der Nutzer nach dem Vergleich; eine Wahl, die
