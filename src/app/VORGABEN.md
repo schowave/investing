@@ -2,6 +2,13 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Watchlist am iPhone wie der Datenvorrat.** Kästchen und Name bleiben beim seitlichen Scrollen stehen, der Name
+  höchstens zweizeilig, darunter nur das Symbol; Branche und Region nur am Rechner. Am Telefon steht unter „Stand“ nur das Datum
+  und unter der Rendite „Währung −4,3 %“ statt „nach 4,3 % Währungsabzug“, damit die Rendite beim Öffnen ganz zu sehen ist.
+
+- **21.12.2026 · Menü oben rechts.** Hinter einem Personensymbol: Name, Rolle, Läufe, Strategiewahl, Abgleich, Konto, Nutzer,
+  „Was ist neu“ und Version. Am Telefon öffnet die Lupe nur die Suche; die gewählte Strategie steht unter dem Namen der Anwendung.
+
 - **20.12.2026 · Dieselbe Watchlist für jede Strategie.** Die Funktionen sollen bei allen Strategien gleich funktionieren,
   damit eine weitere leicht hinzukommt. Eine Seite für alle: Befund, Kennzahlenzeile, Ausmisten, Punkt für offene Bewertungen,
   „Titel aufnehmen“, Hinweis auf den Abgleich und die Spalte „Ziel“. Was nur eine Strategie hat (bei der Rückflussrendite

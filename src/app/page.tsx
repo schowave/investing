@@ -214,19 +214,25 @@ export default async function Ranking(props: {
                           </td>
                         )}
                         <td>
-                          <Link className="name" href={stockPath(stock.id)}>
-                            {todo && (
-                              <span className="todo-dot" title={todo}>
-                                <span className="sr-only">{todo}: </span>
+                          {/* Am Telefon eine flache Zeile wie im Datenvorrat: Name höchstens zweizeilig, darunter Symbol und Merker. */}
+                          <div className="stock-cell">
+                            <Link className="name" href={stockPath(stock.id)}>
+                              {todo && (
+                                <span className="todo-dot" title={todo}>
+                                  <span className="sr-only">{todo}: </span>
+                                </span>
+                              )}
+                              {stock.name}
+                            </Link>
+                            {ext.nameMark?.(row)}
+                            <StockMarks held={held.has(stock.id)} />
+                            <small>
+                              <span className="narrow-only">{stock.id}</span>
+                              <span className="wide-only">
+                                {stock.sector} · {stock.region}
                               </span>
-                            )}
-                            {stock.name}
-                          </Link>
-                          {ext.nameMark?.(row)}
-                          <StockMarks held={held.has(stock.id)} />
-                          <small>
-                            {stock.sector} · {stock.region}
-                          </small>
+                            </small>
+                          </div>
                         </td>
                         <td className="num">
                           <span className="return">{score.metric === null ? "–" : percent(score.metric)}</span>

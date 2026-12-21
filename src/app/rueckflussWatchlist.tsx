@@ -62,7 +62,15 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
     nameMark: ({ stock }) => <JudgeMark state={judging.get(stock.id)} />,
     metricNote({ stock }) {
       const gap = byId.get(stock.id)?.valuation.inflationGap ?? 0;
-      return Math.abs(gap) >= 0.005 ? <small>nach {percent(gap)} Währungsabzug</small> : null;
+      return Math.abs(gap) >= 0.005 ? (
+        <small>
+          <span className="wide-only">nach {percent(gap)} Währungsabzug</span>
+          <span className="narrow-only">
+            Währung {gap > 0 ? "−" : "+"}
+            {percent(Math.abs(gap))}
+          </span>
+        </small>
+      ) : null;
     },
     openSub: `Urteil zu Branche, Management und weiteren Faktoren fehlt${ranking.toReview.length > 0 ? `; ${ranking.toReview.length} ältere zu prüfen` : ""}`,
     columns: {
@@ -134,7 +142,12 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
                   prüfen
                 </Link>
               )}
-              {v.complete && review.assessedOn && <small>bewertet am {isoDate(review.assessedOn)}</small>}
+              {v.complete && review.assessedOn && (
+                <small className="nowrap">
+                  <span className="wide-only">bewertet am </span>
+                  {isoDate(review.assessedOn)}
+                </small>
+              )}
             </td>
           </>
         );

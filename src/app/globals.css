@@ -3072,3 +3072,6 @@ fieldset.plain {
   margin: 0;
   max-width: 70ch;
 }
+.nowrap {
+  white-space: nowrap;
+}
