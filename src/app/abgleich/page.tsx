@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { expectedFiscalYear, type Job } from "../../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
+import { recentPriceJumps } from "../../data/priceJumps.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, isJobKind, JOB_KINDS, refreshIds } from "../../jobs/registry.ts";
 import { SYNC_RESERVE } from "../../jobs/reserve.ts";
 import { FUNDAMENTALS_CALLS } from "../../jobs/stockpile.ts";
@@ -134,6 +135,10 @@ export default async function Sync(props: {
   const prices = planPrices(db, auto ? nextScheduledRun(new Date()) : new Date(), budget?.dailyRateLimit ?? null);
   const priceCalls = prices.bulkCalls + prices.singleCalls;
   const tracked = refreshIds(db, "watchlist", date);
+  const jumps = tracked.flatMap((id) => {
+    const jump = recentPriceJumps(db, id, date)[0];
+    return jump ? [{ stock: db.stock(id)!, jump }] : [];
+  });
   const trackedCount = new Set([...db.stocks().map((s) => s.id), ...db.heldStockIds()]).size;
   const stale = new Set(db.staleFundamentals(FUNDAMENTALS_KIND, date));
   const trackedStale = tracked.filter((id) => stale.has(id)).length;
@@ -209,6 +214,18 @@ export default async function Sync(props: {
           ))}
           {yahooFailing.length > 8 ? ` und ${yahooFailing.length - 8} weitere` : ""}. Kürzel auf der Aktienseite prüfen; Kurse gelten nach
           30 Tagen als veraltet.
+        </div>
+      )}
+      {jumps.length > 0 && (
+        <div className="notice">
+          Kurssprung ohne Split bei {jumps.length} Titel{jumps.length === 1 ? "" : "n"}:{" "}
+          {jumps.slice(0, 8).map(({ stock, jump }, index) => (
+            <span key={stock.id}>
+              {index > 0 ? ", " : ""}
+              <Link href={stockPath(stock.id, self)}>{stock.name}</Link> ({isoDate(jump.date)}, ×{amount(jump.factor, 1)})
+            </span>
+          ))}
+          {jumps.length > 8 ? ` und ${jumps.length - 8} weitere` : ""}. Kurs auf der Aktienseite prüfen.
         </div>
       )}
       {requested && (

@@ -957,6 +957,17 @@ export class Database {
     );
   }
 
+  /** Schlusskurse ab einem Tag, aufsteigend, in der Hauptwährung. */
+  closesSince(stockId: string, since: string): Price[] {
+    return this.#db
+      .select({ date: t.prices.date, close: sql<number>`${t.prices.close} / ${t.stocks.priceDivisor}`.mapWith(Number) })
+      .from(t.prices)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.prices.stockId))
+      .where(and(eq(t.prices.stockId, stockId), gte(t.prices.date, since)))
+      .orderBy(t.prices.date)
+      .all();
+  }
+
   latestPrice(stockId: string): Price | null {
     const row = this.#db
       .select({ date: t.prices.date, close: sql<number>`${t.prices.close} / ${t.stocks.priceDivisor}`.mapWith(Number) })

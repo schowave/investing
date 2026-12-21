@@ -386,6 +386,10 @@ und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
   mit rund 20 % Ausschüttung, Höegh Autoliners mit über 25 % und einem Kurs beim Dreifachen des Gewinns. Über den heutigen
   Schwellen liegen im Datenvorrat fast nur Vorzugspapiere und Hinterlegungsscheine.
 - Die Bewertung meldet, wenn der letzte Abschluss älter als zwei Jahre ist.
+- Kurssprünge ohne Split (`src/data/priceJumps.ts`): Ein Schlusskurs der letzten 30 Tage beim mehr als 2,5-Fachen oder unter dem
+  0,4-Fachen des vorigen, ohne Split höchstens sieben Tage daneben, steht als Warnung auf der Aktienseite und, für Titel der
+  Watchlisten und Bestände, oben im Abgleich. Der Kurs bleibt gespeichert und zählt weiter; ein echter Einbruch soll nicht
+  verschwinden. Meist ist es ein Fehler des Anbieters (999999.9999) oder ein Split, den die Historie noch nicht kennt.
 
 ### 4.2 Betrieb nach der Kündigung des Tarifs
 

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
+import { recentPriceJumps } from "../../../data/priceJumps.ts";
 import { runQuota } from "../../../data/runQuota.ts";
 import { stockJobs } from "../../../jobs/stockJobs.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
@@ -203,6 +204,7 @@ export default async function StockPage(props: {
   const sharedInputs = new Map(db.manualInputs(stock.id).map((input) => [input.key, input.value]));
   const watched = db.watchlistIds(strategy.id, user.id).has(stock.id);
   const doubtful = doubtfulNumbers(v, proposals);
+  const jump = recentPriceJumps(db, stock.id, today())[0];
   const history = db.valuationHistory(stock.id, 12);
   const d = proposals.details;
   const pe = priceToEarnings(v.price, d.earningsLevel);
@@ -690,6 +692,13 @@ export default async function StockPage(props: {
           ) : (
             "Gespeichert."
           )}
+        </div>
+      )}
+      {jump && (
+        <div className="notice error">
+          <strong>Kurssprung ohne Split.</strong> Am {isoDate(jump.date)} von {amount(jump.before)} auf {amount(jump.after)}{" "}
+          {stock.priceCurrency} (×{amount(jump.factor, 1)}). Meist ein Fehler des Anbieters oder ein Split, den die Daten noch nicht kennen;
+          Kurs prüfen.
         </div>
       )}
       {doubtful && (
