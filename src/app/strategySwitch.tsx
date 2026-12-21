@@ -11,7 +11,7 @@ import { knownStrategy, rememberedStrategy, switchHref, switchNote } from "./str
 // Das Cookie ändert sich nur mit einem Seitenwechsel, und der rendert den Umschalter ohnehin neu; abonnieren muss er nichts.
 const subscribe = () => () => {};
 
-type Choice = { strategies: { id: string; name: string }[]; remembered: string };
+type Choice = { strategies: { id: string; name: string; summary?: string }[]; remembered: string };
 
 /** Die Strategie, die gerade gilt: aus der Adresse, sonst aus dem Cookie, sonst die erste. */
 function useShownStrategy({ strategies, remembered }: Choice): string {
@@ -32,6 +32,7 @@ export function StrategyName(choice: Choice) {
   return <>{choice.strategies.find((s) => s.id === shown)!.name}</>;
 }
 
+/** Auswahlliste wie in den Einstellungen von iOS: je Strategie eine Zeile mit Name und Kurzbeschreibung, die gewählte mit Haken. */
 export function StrategySwitch({ strategies, remembered }: Choice) {
   const pathname = usePathname();
   const search = useSearchParams();
@@ -41,16 +42,25 @@ export function StrategySwitch({ strategies, remembered }: Choice) {
     <nav className="strategy-switch" aria-label="Strategie">
       <span className="switch-label">Strategie</span>
       <span className="segments">
-        {strategies.map((strategy) => (
-          <Link
-            key={strategy.id}
-            href={switchHref(pathname, search.toString() ? `?${search.toString()}` : "", strategy.id)}
-            aria-current={strategy.id === shown ? "true" : undefined}
-            prefetch={false}
-          >
-            {strategy.name}
-          </Link>
-        ))}
+        {strategies.map((strategy) => {
+          const current = strategy.id === shown;
+          return (
+            <Link
+              key={strategy.id}
+              href={switchHref(pathname, search.toString() ? `?${search.toString()}` : "", strategy.id)}
+              aria-current={current ? "true" : undefined}
+              prefetch={false}
+            >
+              <span className="switch-text">
+                {strategy.name}
+                {strategy.summary && <small>{strategy.summary}</small>}
+              </span>
+              <svg className="switch-check" viewBox="0 0 20 20" aria-hidden="true">
+                {current && <path d="M4.5 10.5l3.5 3.5 7.5-8" />}
+              </svg>
+            </Link>
+          );
+        })}
       </span>
       {note && <small className="switch-note">{note}</small>}
     </nav>

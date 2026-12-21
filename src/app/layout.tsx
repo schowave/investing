@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const db = database();
   const { user, viewer, admin, viewing } = await session();
   const remembered = (await chosenStrategy()).id;
-  const strategies = STRATEGIES.map(({ id, name }) => ({ id, name }));
+  const strategies = STRATEGIES.map(({ id, name, summary }) => ({ id, name, summary }));
   const { open } = await watchlistView(remembered);
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [

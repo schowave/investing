@@ -255,55 +255,74 @@ ul {
   box-shadow: 0 0 0 2px rgb(249 250 251);
 }
 
-/* Strategie: gilt für die ganze Oberfläche, deshalb im Menü hinter dem Personensymbol und nicht als Reiter einer Seite. */
+/* Strategie: gilt für die ganze Oberfläche, deshalb im Menü hinter dem Personensymbol und nicht als Reiter einer Seite.
+   Auswahlliste wie in den Einstellungen von iOS: Zeile je Strategie mit Kurzbeschreibung, die gewählte mit Haken. */
 .strategy-switch {
-  display: grid;
-  gap: 2px;
-  margin: 16px 0 12px;
-  padding: 8px;
-  background: var(--raised);
-  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
 }
-/* Die Knöpfe stehen am Telefon untereinander im Raster des Umschalters, am Rechner als Segmentschalter. */
 .strategy-switch .segments {
-  display: contents;
+  display: flex;
+  flex-direction: column;
 }
 .strategy-switch .switch-label {
-  padding: 0 4px 4px;
+  padding: 4px 10px 2px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .strategy-switch a {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  padding: 4px 8px;
-  border-radius: var(--radius-control);
-  color: var(--muted);
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text);
   text-decoration: none;
+}
+.strategy-switch a:hover,
+.strategy-switch a:focus-visible {
+  background: var(--raised);
+}
+.strategy-switch .switch-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
   line-height: 1.25;
 }
-.strategy-switch a:hover {
-  color: var(--text);
+.strategy-switch .switch-text small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
 }
-.strategy-switch a[aria-current="true"] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+.strategy-switch a[aria-current="true"] .switch-text {
+  font-weight: 600;
 }
-.strategy-switch a[aria-current="true"]::before {
-  content: "";
+.strategy-switch a[aria-current="true"] .switch-text small {
+  font-weight: 400;
+}
+.switch-check {
   flex: none;
-  width: 6px;
-  height: 6px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--data);
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--data);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
 .strategy-switch .switch-note {
-  padding: 6px 4px 0;
+  padding: 4px 10px 2px;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.35;
@@ -3013,9 +3032,6 @@ fieldset.plain {
 }
 .user-menu-who small {
   overflow-wrap: anywhere;
-}
-.user-menu-panel .strategy-switch {
-  margin: 8px 0 4px;
 }
 .user-menu-runs {
   margin: 0;

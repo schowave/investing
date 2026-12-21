@@ -5,7 +5,7 @@
 // Ein <details>, damit es ohne JavaScript aufgeht; das Skript schließt es bei Klick daneben, Escape und Seitenwechsel.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Icon } from "./icons.tsx";
 
@@ -27,12 +27,14 @@ export interface UserMenuProps {
 export function UserMenu({ name, email, admin, runs, news: unread, version, abgleich, children }: UserMenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
+  // Die Strategiewahl bleibt auf derselben Seite und ändert nur `?strategie=`; auch dann schließt das Menü.
+  const query = useSearchParams().toString();
   // Auf der Seite selbst gilt alles als gesehen, auch wenn die Kopfleiste noch den alten Stand hatte.
   const news = pathname === "/neu" ? 0 : unread;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Schließen bei jedem Seitenwechsel.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Schließen bei jedem Seitenwechsel und jeder neuen Wahl.
   useEffect(() => {
     ref.current?.removeAttribute("open");
-  }, [pathname]);
+  }, [pathname, query]);
   useEffect(() => {
     const close = (event: Event) => {
       const menu = ref.current;
