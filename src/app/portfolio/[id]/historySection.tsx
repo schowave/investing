@@ -51,8 +51,10 @@ export function HistorySection(props: {
   name: (id: string) => string;
   /** Einstand je Titel mit Wert heute, für Gewinn und Verlust seit dem Kauf. */
   sinceBuy: ReadonlyMap<string, { costEur: number; valueEur: number }>;
+  /** Anteil von Bargeld und sonstigen Anlagen heute; der Vergleichsindex ist dagegen voll in Aktien. */
+  notInStocks: number;
 }) {
-  const { points, benchmark, period, curve, link, name, sinceBuy } = props;
+  const { points, benchmark, period, curve, link, name, sinceBuy, notInStocks } = props;
   const last = points.at(-1);
   const from = last ? periodStart(last.date, period.months) : null;
   const summary = summarize(points, from);
@@ -91,6 +93,7 @@ export function HistorySection(props: {
   const contributions = summary?.contributions ?? [];
   const contributionIds = new Set(contributions.map((c) => c.id));
   const extraSinceBuy = [...sinceBuy.keys()].filter((id) => !contributionIds.has(id));
+  const jumped = [...new Set((summary?.jumps ?? []).map((j) => name(j.id)))];
 
   return (
     <section className="card" id="verlauf">
@@ -106,6 +109,10 @@ export function HistorySection(props: {
               Die Performance ist zeitgewichtet: Zwischen zwei Tagesständen zählt nur, was Kurse und Dividenden aus dem Bestand machten.
               Einzahlungen, Entnahmen und Änderungen von Hand stehen getrennt unter „Zu- und Abflüsse“. Der Vergleichsindex ist der Fonds{" "}
               {benchmark.symbol} (MSCI ACWI IMI, thesaurierend, in Euro), auf den Beginn des Zeitraums gesetzt.
+            </p>
+            <p>
+              Dividenden zählen brutto am Ex-Tag, ohne Quellensteuer. Splits rechnet der Verlauf um; springt ein Kurs zwischen zwei
+              Tagesständen trotzdem über das 2,5-Fache oder unter das 0,4-Fache, gilt das als Datenfehler und zählt nicht als Gewinn.
             </p>
           </Help>
         </div>
@@ -192,6 +199,15 @@ export function HistorySection(props: {
                 </div>
               )}
             </dl>
+            {benchPerformance !== null && notInStocks >= 0.1 && (
+              <p className="meta">Heute {percent(notInStocks, 0)} bar oder in sonstigen Anlagen; der Vergleichsindex ist voll in Aktien.</p>
+            )}
+            {jumped.length > 0 && (
+              <p className="meta">
+                Kurssprung nicht als Gewinn gezählt (Datenfehler):{" "}
+                {jumped.length > 3 ? `${jumped.slice(0, 3).join(", ")} und ${jumped.length - 3} weitere` : jumped.join(", ")}.
+              </p>
+            )}
             {summary.realFrom !== summary.from && (
               <p className="meta">
                 {summary.realFrom

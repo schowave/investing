@@ -4,6 +4,12 @@ Hier steht jede geprüfte Änderung an der Strategie (`STRATEGIE.md` in diesem O
 zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
 (Spezifikation 8.1, `pnpm run backtest --strategie dividendenrendite`).
 
+## 21.12.2026 · ohne Wirkung · Anlagen außerhalb der Strategie
+
+Strategie 2.2: Fonds, ETF und Anleihen im Bestand belegen ihren Anteil vor den zehn Titeln; vorher verlangte das Ziel bei
+solchen Anlagen mehr Käufe, als Geld da war. Rückblick und Abdruck kennen keine sonstigen Anlagen und bleiben gleich (Rückflussrendite,
+Änderungsprotokoll vom selben Tag).
+
 ## 19.12.2026 · Textänderung · Ex-Tag statt Zahltag
 
 - **Anlass:** Code-Review: 2.1 sprach vom Zahltag, gerechnet wird seit Version 1.0 mit dem Datum der Datenquelle, dem Ex-Tag.

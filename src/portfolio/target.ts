@@ -55,6 +55,11 @@ export interface Stock {
   region: string;
   /** Aktuelles Gewicht im Portfolio, 0 wenn nicht gehalten. */
   heldWeight: number;
+  /**
+   * Gehalten, auch wenn das Gewicht unbekannt ist (Titel ohne Kurs). Fehlt der Wert, gilt gehalten, wer ein Gewicht hat. Gehaltene
+   * Titel behalten Tauschaufschlag und Platz, auch ohne Kurs.
+   */
+  held?: boolean;
 }
 
 interface Position {
@@ -78,19 +83,25 @@ export function isCandidate(stock: Stock, profile: Profile): boolean {
 
 const EPSILON = 1e-9;
 
-export function targetPortfolio(stocks: readonly Stock[], profile: Profile): TargetPortfolio {
-  const sortKey = (s: Stock) => (s.innerReturn ?? 0) + (s.heldWeight > 0 ? profile.swapThreshold : 0);
+const isHeld = (s: Stock) => s.held ?? s.heldWeight > 0;
+
+/**
+ * @param reserved Anteil des Portfolios, der nicht zur Strategie gehört (sonstige Anlagen); er steht für Aktien nicht zur
+ *   Verfügung, sonst übersteigen die Käufe das Geld.
+ */
+export function targetPortfolio(stocks: readonly Stock[], profile: Profile, reserved = 0): TargetPortfolio {
+  const sortKey = (s: Stock) => (s.innerReturn ?? 0) + (isHeld(s) ? profile.swapThreshold : 0);
   const candidates = stocks.filter((s) => isCandidate(s, profile)).sort((a, b) => sortKey(b) - sortKey(a) || a.id.localeCompare(b.id));
 
   const positions: Position[] = [];
   const sectorShare = new Map<string, number>();
   const regionShare = new Map<string, number>();
   const sectorRegionCount = new Map<string, number>();
-  let remaining = 1;
+  let remaining = Math.max(0, 1 - reserved);
 
   for (const stock of candidates) {
     if (remaining < EPSILON) break;
-    const held = stock.heldWeight > 0;
+    const held = isHeld(stock);
     const sectorRegion = `${stock.sector}|${stock.region}`;
 
     // Die Zählregel gilt nur für Neuaufnahmen; gehaltene Titel bleiben.

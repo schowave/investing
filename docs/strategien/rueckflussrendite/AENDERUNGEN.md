@@ -12,6 +12,19 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 21.12.2026 · ohne Wirkung · Anlagen außerhalb der Strategie im Zielportfolio
+
+- **Anlass:** Review der Portfolios: Beim Depot aus der comdirect mit 15 % Fonds und ETF schlug das Ziel Käufe über 55 916 €
+  und Verkäufe über 35 346 € vor, bei 0 € Bargeld. Das Verfahren verteilte 100 % auf Aktien und zog sonstige Anlagen erst
+  danach vom Bargeld im Ziel ab.
+- **Regel:** Strategie 7.2 (Schritt 4); Dividendenrendite 2.2; Spezifikation 6, Portfolio.
+- **Vorher:** Der freie Rest begann bei 100 %. **Nachher:** Er beginnt bei dem Anteil, den Anlagen außerhalb der Strategie
+  nicht belegen. Ein gehaltener Titel ohne Kurs gilt als gehalten (Tauschaufschlag, Höchstzahl) und bekommt keinen
+  Vorschlag.
+- **Kennzahlen:** kein Rückblick: Rückblick, Vorwärtsprotokoll und Abdruck kennen keine sonstigen Anlagen, ihre Rechnung
+  bleibt gleich (Abdruck unverändert). Szenario „Fonds und Anleihen belegen 40 % des Portfolios“.
+- **Entscheidung:** angenommen, ohne neue Version.
+
 ## 20.12.2026 · ohne Wirkung · Titel, die nur einen Bruchteil der Aktie verbriefen
 
 - **Anlass:** Hinweis eines Lesers zu Lindt & Sprüngli: Der Partizipationsschein (LISP) stand im Datenvorrat mit 30 %

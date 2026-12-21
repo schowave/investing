@@ -2,6 +2,7 @@
 // und Achsen der Diagramme. Reine Funktionen, damit die Seite nur noch zeichnet.
 
 import type { FundamentalsYear } from "../../data/db.ts";
+import { splitAdjustedCloses } from "../../data/monthlySplits.ts";
 import { germanNumber } from "../../numbers.ts";
 
 export interface PricePoint {
@@ -22,16 +23,9 @@ export function priceSeries(
   splits: readonly { date: string; ratio: number }[],
   divisor: number,
 ): PricePoint[] {
-  const valid = splits.filter((s) => s.ratio > 0 && Number.isFinite(s.ratio));
-  return monthly
-    .filter((m) => m.close > 0 && m.adjustedClose > 0)
-    .map((m) => {
-      // Der Anbieter datiert den Monat auf den ersten Handelstag, der Kurs ist aber der Schluss am Monatsende: Ein Split im
-      // selben Monat steckt schon darin, nur Splits aus späteren Monaten werden herausgerechnet.
-      const month = m.date.slice(0, 7);
-      const factor = valid.filter((s) => s.date.slice(0, 7) > month).reduce((f, s) => f * s.ratio, 1);
-      return { date: m.date, price: m.close / factor / divisor, total: m.adjustedClose / divisor };
-    });
+  const bars = monthly.filter((m) => m.close > 0 && m.adjustedClose > 0);
+  const closes = splitAdjustedCloses(bars, splits);
+  return bars.map((m, index) => ({ date: m.date, price: closes[index]! / divisor, total: m.adjustedClose / divisor }));
 }
 
 /**

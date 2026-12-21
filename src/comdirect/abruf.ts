@@ -7,6 +7,7 @@ import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { backfillIsins, listingsFor } from "../data/listings.ts";
 import { isDailyLimit } from "../jobs/context.ts";
 import { failedIsinsSince } from "../jobs/stockpile.ts";
+import { germanNumber } from "../numbers.ts";
 import {
   activate,
   type ComdirectConfig,
@@ -19,7 +20,7 @@ import {
   pushStatus,
   revoke,
 } from "./api.ts";
-import { previewBestand } from "./bestand.ts";
+import { previewBestand, valueWarnings } from "./bestand.ts";
 import { closeVorgang, openVorgang, type Step, type Vorgang } from "./vorgang.ts";
 
 export interface AbrufDeps {
@@ -173,6 +174,23 @@ async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: D
     failed,
   );
   preview.warnings.unshift(...stand.warnings, ...lookupWarnings);
+  // Wert mit dem Kurs der Anwendung, wie ihn die Portfolioseite rechnet, gegen den Kurswert laut Bank.
+  const ownValues = new Map(
+    [...preview.shares].flatMap(([id, count]) => {
+      const stock = db.stock(id);
+      const price = db.latestPrice(id);
+      const perEur = stock ? db.latestFxRate(stock.priceCurrency) : null;
+      return price && perEur ? [[id, (count * price.close) / perEur] as const] : [];
+    }),
+  );
+  preview.warnings.push(
+    ...valueWarnings(
+      preview.bankValues,
+      ownValues,
+      new Map(preview.rows.map((r) => [r.stockId, r.name])),
+      (eur) => `${germanNumber(eur, 0)} €`,
+    ),
+  );
   // Das Depot ist führend; fällt ein Titel weg, während Aktien im Depot nicht zugeordnet sind, kann es derselbe sein.
   const unmatched = preview.others.filter((o) => o.pendingImport || o.notFound).length;
   if (unmatched > 0 && preview.rows.some((r) => r.status === "weg")) {

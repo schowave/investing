@@ -130,6 +130,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     db.setHolding(id, "PENCE.LSE", 100);
     db.savePortfolioSnapshot(id, TODAY, 1000, {});
     db.saveSplits("D12.XETRA", [{ date: "2026-12-08", ratio: 2 }]);
+    db.saveRawCloses("D12.XETRA", [{ date: "2026-12-08", close: 50 }]);
     db.saveDividends("D12.XETRA", [
       { date: "2026-06-01", value: 12, currency: "EUR", period: "" },
       { date: "2026-12-08", value: 0.5, currency: "EUR", period: "Special" },
@@ -178,6 +179,7 @@ describe("Musterportfolio: Splits, Dividenden und mehrere Läufe am Tag", () => 
     // Erst am 20.12. kommen Dividende (Ex-Tag 08.12.) und Split (15.12., 1:3) in die Datenbank.
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 1, currency: "EUR", period: "" }]);
     db.saveSplits("D12.XETRA", [{ date: "2026-12-15", ratio: 3 }]);
+    db.saveRawCloses("D12.XETRA", [{ date: "2026-12-15", close: 100 / 3 }]);
 
     snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20", new Map(), FOLLOW);
     const [snapshot] = db.portfolioSnapshots(id, 1);
@@ -210,6 +212,7 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
     expect(dividends(db, id).dividendsEur).toBeCloseTo(10, 9);
     // Split 1:2 am 15.12.; der Abgleich lädt die Dividende je heutiger Aktie neu: 0,50 €.
     db.saveSplits("D12.XETRA", [{ date: "2026-12-15", ratio: 2 }]);
+    db.saveRawCloses("D12.XETRA", [{ date: "2026-12-15", close: 50 }]);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-08", value: 0.5, currency: "EUR", period: "" }]);
     snapshotPortfolio(db, db.portfolio(id)!, "2026-12-16", new Map(), FOLLOW);
     // Bis dahin hat das Portfolio D12 verkauft; der Split zählt als gebucht, die Dividende nicht noch einmal.
@@ -231,12 +234,26 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
     expect(dividends(db, id).dividendsEur).toBeCloseTo(20, 9);
   });
 
+  it("bucht einen Split erst, wenn ein Kurs von seinem Tag vorliegt", () => {
+    const db = prepared();
+    const id = muster(db);
+    db.saveSplits("D12.XETRA", [{ date: "2026-12-08", ratio: 2 }]);
+    // Der letzte Kurs (100, vom 04.12.) liegt vor dem Split: doppelt so viele Stück zu diesem Kurs blähten den Wert auf.
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map());
+    expect(db.holdings(id).get("D12.XETRA")).toBe(10);
+    expect(db.portfolioSnapshots(id, 1)[0]!.details).toMatchObject({ splits: [] });
+    db.saveRawCloses("D12.XETRA", [{ date: "2026-12-08", close: 50 }]);
+    snapshotPortfolio(db, db.portfolio(id)!, "2026-12-09", new Map());
+    expect(db.holdings(id).get("D12.XETRA")).toBe(20);
+  });
+
   it("rechnet einen verspätet geladenen Split vor der Dividende in die damals gehaltene Stückzahl ein", () => {
     const db = prepared();
     const id = muster(db);
     // Tagesstand am 09.12. noch mit 10 Stück: Der Split vom 08.12. (1:2) war da noch nicht geladen.
     db.savePortfolioSnapshot(id, "2026-12-09", 1000, { sharesAfter: { "D12.XETRA": 10 }, booked: [] });
     db.saveSplits("D12.XETRA", [{ date: "2026-12-08", ratio: 2 }]);
+    db.saveRawCloses("D12.XETRA", [{ date: "2026-12-08", close: 50 }]);
     db.saveDividends("D12.XETRA", [{ date: "2026-12-10", value: 1, currency: "EUR", period: "" }]);
     snapshotPortfolio(db, db.portfolio(id)!, "2026-12-20", new Map(), FOLLOW);
     // Am 10.12. gehalten: 10 × 2 = 20 Stück, je 1 €; der Bestand wächst um 10 auf 20.

@@ -454,6 +454,7 @@ export default async function PortfolioPage(props: {
         link={historyLink}
         name={(stockId) => names.get(stockId) ?? db.stock(stockId)?.name ?? stockId}
         sinceBuy={sinceBuy}
+        notInStocks={view.cashWeight + view.otherWeight}
       />
 
       <section className="card">

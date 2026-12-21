@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Listing } from "../data/listings.ts";
-import { type DepotPosition, previewBestand } from "./bestand.ts";
+import { type DepotPosition, previewBestand, valueWarnings } from "./bestand.ts";
 
 const aktie = (isin: string | null, quantity: number, name = `Aktie ${isin}`): DepotPosition => ({
   isin,
@@ -145,6 +145,25 @@ describe("Vorschau des Bestands aus dem Depot", () => {
     expect(preview.costs).toEqual(new Map([["A.US", 45]]));
   });
 
+  it("zählt den Kurswert laut Bank je Aktie zusammen, ohne Aktien mit fehlendem Wert", () => {
+    const listings = new Map([
+      ["US0000000001", [listing("A.US", true)]],
+      ["US0000000002", [listing("B.US", true)]],
+    ]);
+    const preview = previewBestand(
+      [
+        { ...aktie("US0000000001", 2), valueEur: 100 },
+        { ...aktie("US0000000001", 3), valueEur: 150 },
+        { ...aktie("US0000000002", 1), valueEur: 10 },
+        { ...aktie("US0000000002", 1), valueEur: null },
+      ],
+      0,
+      listings,
+      current(),
+    );
+    expect(preview.bankValues).toEqual(new Map([["A.US", 250]]));
+  });
+
   it("lässt leere Positionen aus und rundet Bruchstücke aus mehreren Lagerstellen", () => {
     const listings = new Map([
       ["DE0000000001", [listing("A.XETRA", true)]],
@@ -178,5 +197,26 @@ describe("Vorschau des Bestands aus dem Depot", () => {
     expect(preview.warnings).toEqual([
       "Vorzug AG (DE0000000007): Die Aufnahme über die ISIN ist in den letzten 30 Tagen gescheitert (der Anbieter führt keine Notiz mit Abschlüssen); zählt als sonstige Anlage.",
     ]);
+  });
+});
+
+describe("valueWarnings", () => {
+  const format = (eur: number) => `${eur} €`;
+
+  it("meldet Aktien, deren Wert hier mehr als 20 % vom Kurswert laut Bank abweicht", () => {
+    const warnings = valueWarnings(
+      new Map([
+        ["A", 2119],
+        ["B", 1000],
+        ["C", 1000],
+      ]),
+      new Map([
+        ["A", 16488],
+        ["B", 1150],
+      ]),
+      new Map([["A", "SanDisk"]]),
+      format,
+    );
+    expect(warnings).toEqual(["SanDisk: Kurswert laut Bank 2119 €, mit dem Kurs hier 16488 €; Kurs oder Notiz prüfen."]);
   });
 });

@@ -34,6 +34,27 @@ describe("loadHistory", () => {
     expect(benchmark).toEqual({ symbol: "SPYI.DE", points: [] });
   });
 
+  it("rechnet nach einem leeren ersten Stand zurück und gibt Splits zwischen den Ständen weiter", () => {
+    const db = new Database(":memory:");
+    db.addStockIfMissing({ ...stock, id: "A.US" });
+    // Oktober vor dem 2:1-Split vom 20.11.: 180 entspricht 90 heute; der November ist schon geteilt.
+    db.saveMonthlyPrices("A.US", [
+      { date: "2026-10-01", close: 180, adjustedClose: 90 },
+      { date: "2026-11-02", close: 100, adjustedClose: 100 },
+    ]);
+    db.saveSplits("A.US", [{ date: "2026-11-20", ratio: 2 }]);
+    const id = db.createPortfolio("Depot", "fokussiert");
+    db.savePortfolioSnapshot(id, "2026-11-18", 0, { rows: [] });
+    db.savePortfolioSnapshot(id, "2026-11-19", 1000, rows(10, 1000));
+    const { points } = loadHistory(db, db.portfolio(id)!, { date: "2026-11-21", totalEur: 1000, details: rows(20, 1000) });
+    expect(points.map((p) => [p.date, Math.round(p.valueEur), p.real])).toEqual([
+      ["2026-10-31", 900, false],
+      ["2026-11-19", 1000, true],
+      ["2026-11-21", 1000, true],
+    ]);
+    expect(summarize(points, "2026-11-19")).toMatchObject({ gainEur: 0, flowsEur: 0 });
+  });
+
   it("rechnet ein Musterportfolio erst ab seinem Start", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing({ ...stock, id: "A.US" });

@@ -111,7 +111,7 @@ function shares(rows: readonly PortfolioRow[], items: ReadonlyMap<string, Portfo
 
 /**
  * @param otherEur Wert der Anlagen außerhalb der Strategie (Fonds, Anleihen, ETF). Er zählt zum Gesamtwert, damit die
- *   Gewichte der Aktien stimmen, und geht im Ziel vom Barbestand ab.
+ *   Gewichte der Aktien stimmen; das Zielportfolio verteilt nur den Rest.
  */
 export function buildPortfolioView(
   profile: Profile,
@@ -133,12 +133,14 @@ export function buildPortfolioView(
     sector: item.sector,
     region: item.region,
     heldWeight: weight(item),
+    held: item.shares > 0,
   }));
   // Nicht handelbare Titel sind keine Kandidaten; gehaltene bleiben es, denn was im Portfolio liegt, lässt sich auch verkaufen.
   const buyable = (item: PortfolioItem) => item.tradable !== false || item.shares > 0;
   const target = targetPortfolio(
     stocks.filter((_, index) => buyable(items[index]!)),
     profile,
+    otherWeight,
   );
   const targetWeight = new Map(target.positions.map((p) => [p.id, p.weight]));
   const proposal = new Map(proposals(stocks, target).map((p) => [p.id, p]));
@@ -148,7 +150,9 @@ export function buildPortfolioView(
     .map((item): PortfolioRow => {
       // Ein fehlendes Urteil ist kein Grund zu verkaufen: Erst bewerten, dann entscheiden.
       const needsRating = item.shares > 0 && !item.complete && item.riskScore - wording.judgementBonus < EXCLUSION_SCORE;
-      const suggested = needsRating ? undefined : proposal.get(item.id);
+      // Ohne Kurs ist das Gewicht unbekannt: kein Kauf über das volle Ziel, kein Verkauf ohne Betrag.
+      const unpriced = item.shares > 0 && item.priceEur === null;
+      const suggested = needsRating || unpriced ? undefined : proposal.get(item.id);
       const inTarget = targetWeight.has(item.id);
       return {
         id: item.id,
@@ -171,7 +175,7 @@ export function buildPortfolioView(
     totalEur,
     cashWeight: totalEur > 0 ? cashEur / totalEur : 0,
     otherWeight,
-    targetCashWeight: Math.max(0, target.cash - otherWeight),
+    targetCashWeight: target.cash,
     rows,
     sectors: shares(rows, byId, (i) => i.sector),
     regions: shares(rows, byId, (i) => i.region),

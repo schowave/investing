@@ -38,7 +38,8 @@ Heimatwährung meldet, fallen heraus.
 
 **Regel.** Kandidat ist jeder Titel der Watchlist dieser Strategie und jeder Titel, den das Portfolio hält, mit einer Dividendenrendite über
 null, die nicht zweifelhaft ist (2.3). Die
-zehn mit der höchsten kommen hinein, jeder mit 10 %. Gibt es weniger als zehn, bleibt der Rest Bargeld. Ein gehaltener Titel,
+zehn mit der höchsten kommen hinein, jeder mit 10 %. Gibt es weniger als zehn, bleibt der Rest Bargeld. Anlagen außerhalb der
+Strategie (Fonds, ETF, Anleihen im Bestand) belegen ihren Anteil vorab; die letzten Titel bekommen dann weniger oder keinen Platz. Ein gehaltener Titel,
 der aus den zehn fällt, wird verkauft; eine gewachsene Position wird nicht gekürzt.
 
 **Begründung.** Gleiche Gewichte sind die einfachste Aufteilung und vermeiden, dass ein einzelner Titel das Ergebnis trägt.

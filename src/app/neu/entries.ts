@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Portfolios rechnen genauer",
+    text: "Mit Fonds, ETF oder Anleihen im Depot schlägt das Zielportfolio nur noch so viele Käufe vor, wie Geld da ist. Ein Split verfälscht den Verlauf nicht mehr, ein offensichtlich falscher Kurs zählt nicht als Gewinn, und der Verlauf beginnt auch dann mit der Rückrechnung, wenn das Portfolio zuerst leer gespeichert wurde. Die Übernahme aus der comdirect meldet Aktien, deren Wert stark vom Kurswert der Bank abweicht.",
+  },
+  {
+    date: "2026-12-21",
     title: "Am iPhone besser zu bedienen",
     text: "Eingabefelder vergrößern die Seite beim Antippen nicht mehr, Knöpfe und Kästchen sind leichter zu treffen, Minuszeichen und Zahlen stehen überall gleich. Springt ein Kurs ohne Split auf ein Vielfaches, warnen Aktienseite und Abgleich.",
   },

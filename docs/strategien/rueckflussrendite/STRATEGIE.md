@@ -886,7 +886,8 @@ bar.
    und Region überschreiten würde. Gehaltene Titel, die Kandidat bleiben, behalten mindestens ihr aktuelles Gewicht, soweit
    der freie Rest reicht, auch über Positionslimit und Höchstanteile hinaus; sie zählen bei der Höchstzahl je Branche und Region
    mit.
-4. Was übrig bleibt, ist Bargeld.
+4. Was übrig bleibt, ist Bargeld. Der freie Rest beginnt bei dem Anteil des Portfolios, den Anlagen außerhalb der Strategie
+   (Fonds, ETF, Anleihen im Bestand) nicht belegen; sonst verlangte das Ziel mehr Käufe, als Geld da ist.
 
 Folge: Ein neuer Titel kann nur aufgenommen werden, wenn sein Positionslimit die Mindestposition erreicht. Im globalen Profil
 schließt das neue Titel mit einem Risikowert über `1 − Mindestposition / Basislimit` aus (mit den Werten aus 7.3 etwa 69 %; Beispiele in den Szenarien

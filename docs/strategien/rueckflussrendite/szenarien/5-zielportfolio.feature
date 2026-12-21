@@ -21,6 +21,28 @@ Funktionalität: Zielportfolio
         | C     | 6 %     |
       Und es bleiben 67 % Bargeld
 
+  Regel: Anlagen außerhalb der Strategie (7.2)
+
+    Szenario: Fonds und Anleihen belegen 40 % des Portfolios
+      Angenommen das Profil ist fokussiert
+      Und 40 % des Portfolios liegen in Anlagen außerhalb der Strategie
+      Und die Watchlist enthält:
+        | Titel | Rendite | Risikowert |
+        | A     | 10 %    | 0 %        |
+        | B     | 9 %     | 0 %        |
+        | C     | 8 %     | 0 %        |
+        | D     | 7 %     | 0 %        |
+        | E     | 6 %     | 0 %        |
+      Wenn das Zielportfolio berechnet wird
+      Dann enthält das Zielportfolio:
+        | Titel | Gewicht |
+        | A     | 15 %    |
+        | B     | 15 %    |
+        | C     | 15 %    |
+        | D     | 15 %    |
+      Und ist E nicht im Zielportfolio
+      Und es bleiben 0 % Bargeld
+
   Regel: Reihenfolge der Auswahl (7.2)
 
     Szenario: Acht Kandidaten, aber nur Platz für knapp sieben

@@ -25,6 +25,123 @@ const input = (states: HistoryState[], extra: Partial<HistoryInput> = {}): Histo
 });
 
 describe("portfolioHistory aus Tagesständen", () => {
+  it("rechnet einen Split zwischen zwei Ständen um, statt einen Verlust zu zeigen", () => {
+    // 1:4-Split, der Wert bleibt gleich; vorher fiel die Performance auf 25.
+    const points = portfolioHistory(
+      input([state("2026-11-01", 1000, { A: 10 }, { A: 100 }), state("2026-11-02", 1000, { A: 40 }, { A: 25 })], {
+        splits: new Map([["A", [{ date: "2026-11-02", ratio: 4 }]]]),
+      }),
+    );
+    const summary = summarize(points, null)!;
+    expect(summary.performance).toBeCloseTo(0);
+    expect(summary).toMatchObject({ gainEur: 0, flowsEur: 0, maxDrawdown: 0, jumps: [] });
+  });
+
+  it("zählt einen Split auch, wenn der Bestand erst später nachgezogen wird, und den Nachtrag als Zufluss", () => {
+    const points = portfolioHistory(
+      input(
+        [
+          state("2026-11-01", 1000, { A: 10 }, { A: 100 }),
+          // Kurs schon geteilt, Stückzahl noch alt: Wert scheinbar 250 €.
+          state("2026-11-02", 250, { A: 10 }, { A: 25 }),
+          state("2026-11-03", 1000, { A: 40 }, { A: 25 }),
+        ],
+        { splits: new Map([["A", [{ date: "2026-11-02", ratio: 4 }]]]) },
+      ),
+    );
+    expect(points.map((p) => p.index)).toEqual([100, 100, 100]);
+  });
+
+  it("zählt einen Split erst, wenn der Kurs des Stands ihn zeigt (Kurs vom Vortag)", () => {
+    // 50 % bar, 10 Stück zu 100; Split 1:2 am 02.11., der Stand vom 02.11. trägt noch den Kurs vom Vortag.
+    const points = portfolioHistory(
+      input(
+        [
+          state("2026-11-01", 2000, { A: 10 }, { A: 100 }),
+          state("2026-11-02", 2000, { A: 10 }, { A: 100 }),
+          state("2026-11-03", 1500, { A: 10 }, { A: 50 }),
+        ],
+        { splits: new Map([["A", [{ date: "2026-11-02", ratio: 2 }]]]) },
+      ),
+    );
+    expect(points.map((p) => p.index)).toEqual([100, 100, 100]);
+    expect(summarize(points, null)).toMatchObject({ gainEur: 0, flowsEur: -500, jumps: [] });
+  });
+
+  it("erkennt einen Split auch, wenn der frühere Kurs schon bereinigt war", () => {
+    // Wie SNDK: Der Anbieter hat den Kurs vor dem Split schon geteilt, der nächste Stand trägt den ungeteilten.
+    const points = portfolioHistory(
+      input([state("2026-11-18", 2100, { A: 3 }, { A: 700 }), state("2026-11-19", 18_300, { A: 3 }, { A: 6100 })], {
+        splits: new Map([["A", [{ date: "2026-11-20", ratio: 8 }]]]),
+      }),
+    );
+    expect(points.at(-1)!.index).toBeCloseTo(100 * (6100 / 8 / 700), 6);
+    expect(summarize(points, null)!.jumps).toEqual([]);
+  });
+
+  it("lässt einen großen Sprung über eine lange Lücke als echt gelten", () => {
+    const points = portfolioHistory(
+      input([state("2026-01-01", 1000, { A: 10 }, { A: 100 }), state("2026-03-01", 3000, { A: 10 }, { A: 300 })]),
+    );
+    expect(points.at(-1)!.index).toBeCloseTo(300);
+    expect(summarize(points, null)!.jumps).toEqual([]);
+  });
+
+  it("wertet einen Kurssprung über das 2,5-Fache bei gleicher Stückzahl als Datenfehler, nicht als Gewinn", () => {
+    // Wie SNDK am 19./20.11.: Ein Stand mit falschem Kurs, danach wieder der richtige.
+    const points = portfolioHistory(
+      input([
+        state("2026-11-18", 18_000, { A: 3 }, { A: 6000 }),
+        state("2026-11-19", 2_100, { A: 3 }, { A: 700 }),
+        state("2026-11-20", 18_300, { A: 3 }, { A: 6100 }),
+      ]),
+    );
+    expect(points.map((p) => p.index)).toEqual([100, 100, 100]);
+    const summary = summarize(points, null)!;
+    expect(summary.gainEur).toBe(0);
+    expect(summary.jumps).toEqual([
+      { id: "A", date: "2026-11-19" },
+      { id: "A", date: "2026-11-20" },
+    ]);
+  });
+
+  it("zählt Dividenden je heutiger Aktie mit der Stückzahl von damals und den Splits seither", () => {
+    // Dividende 1 € je heutiger Aktie; nach einem späteren 1:2-Split war eine Aktie von damals zwei heutige.
+    const points = portfolioHistory(
+      input([state("2026-06-01", 1000, { A: 10 }, { A: 100 }), state("2026-06-30", 1000, { A: 10 }, { A: 100 })], {
+        dividends: new Map([["A", [{ date: "2026-06-15", eur: 1 }]]]),
+        splits: new Map([["A", [{ date: "2026-09-01", ratio: 2 }]]]),
+      }),
+    );
+    expect(points.at(-1)!.dividendsEur).toBeCloseTo(20);
+  });
+
+  it("beginnt beim ersten Stand mit Wert, wenn das Portfolio zuerst leer gespeichert wurde", () => {
+    const points = portfolioHistory(
+      input(
+        [
+          state("2026-11-23", 0, {}, {}),
+          state("2026-11-24", 1000, { A: 10 }, { A: 100 }),
+          state("2026-11-25", 1100, { A: 10 }, { A: 110 }),
+        ],
+        {
+          monthly: new Map([
+            [
+              "A",
+              [
+                { date: "2026-10-01", close: 90, adjusted: 90 },
+                { date: "2026-11-02", close: 100, adjusted: 100 },
+              ],
+            ],
+          ]),
+        },
+      ),
+    );
+    expect(points[0]).toMatchObject({ date: "2026-10-31", real: false, valueEur: 900 });
+    const summary = summarize(points, "2026-11-24")!;
+    expect(summary).toMatchObject({ flowsEur: 0, gainEur: 100 });
+  });
+
   it("rechnet Kursgewinne als Performance und Gewinn je Titel", () => {
     const points = portfolioHistory(
       input([state("2026-11-20", 1100, { A: 10 }, { A: 100 }), state("2026-11-21", 1200, { A: 10 }, { A: 110 })]),

@@ -54,13 +54,24 @@ describe("buildPortfolioView", () => {
     expect(view.rows[0]).toMatchObject({ action: "bewerten", change: 0, changeEur: 0, reason: "Bewertung unvollständig" });
   });
 
-  it("zählt sonstige Anlagen zum Gesamtwert und zieht sie im Ziel vom Barbestand ab", () => {
+  it("zählt sonstige Anlagen zum Gesamtwert und verteilt im Ziel nur den Rest", () => {
     const view = buildPortfolioView(PROFILE_FOCUSED, 1000, [item("GUT", { shares: 100 })], RUECKFLUSSRENDITE, 2000);
     expect(view.totalEur).toBe(4000);
     expect(view.otherWeight).toBe(0.5);
     expect(view.rows[0]!.heldWeight).toBe(0.25);
-    // Ziel: 25 % bleiben in der Aktie, 75 % wären bar; davon sind 50 Punkte durch sonstige Anlagen belegt.
+    // Ziel: 25 % bleiben in der Aktie, 50 % sind sonstige Anlagen, 25 % bleiben bar.
     expect(view.targetCashWeight).toBeCloseTo(0.25);
+  });
+
+  it("schlägt mit sonstigen Anlagen nicht mehr Käufe vor, als Geld da ist", () => {
+    // 40 % sonstige Anlagen, 60.000 € bar, viele Kandidaten: Vorher wollte das Ziel 100.000 € in Aktien.
+    const many = Array.from({ length: 15 }, (_, i) =>
+      item(`K${i}`, { sector: `Branche ${i}`, region: `Region ${i}`, innerReturn: 0.1 + i / 100 }),
+    );
+    const view = buildPortfolioView(PROFILE_FOCUSED, 60_000, many, RUECKFLUSSRENDITE, 40_000);
+    const buys = view.rows.reduce((sum, r) => sum + r.changeEur, 0);
+    expect(buys).toBeLessThanOrEqual(60_000 + 1e-6);
+    expect(view.rows.reduce((sum, r) => sum + r.targetWeight, 0) + view.otherWeight + view.targetCashWeight).toBeCloseTo(1);
   });
 
   it("nennt gehaltene Titel ohne Kurs und rechnet sie nicht in die Summe", () => {
@@ -68,6 +79,12 @@ describe("buildPortfolioView", () => {
     expect(view.totalEur).toBe(1000);
     expect(view.unpriced).toEqual(["OHNE"]);
     expect(view.rows[0]!.valueEur).toBeNull();
+  });
+
+  it("schlägt für einen gehaltenen Titel ohne Kurs weder Kauf noch Verkauf vor", () => {
+    // Ohne Kurs ist sein Gewicht 0; vorher stand „kaufen“ über das volle Ziel.
+    const view = buildPortfolioView(PROFILE_FOCUSED, 10_000, [item("OHNE", { shares: 100, priceEur: null })], RUECKFLUSSRENDITE);
+    expect(view.rows[0]).toMatchObject({ id: "OHNE", action: "halten", change: 0, changeEur: 0 });
   });
 
   it("mittelt die innere Rendite des Bestands und des Ziels nach Gewicht, ohne Bargeld", () => {

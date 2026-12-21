@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { DEFAULT_BENCHMARK } from "../backtest/benchmark.ts";
 import type { Database, Portfolio } from "../data/db.ts";
+import { splitAdjustedCloses } from "../data/monthlySplits.ts";
 import { HISTORY_FROM, type HistoryPoint, type HistoryState, type MonthlyPrice, portfolioHistory } from "./history.ts";
 
 const Details = z.looseObject({
@@ -21,17 +22,11 @@ export function stateOf(date: string, totalEur: number, details: unknown): Histo
   return { date, totalEur, before, after, priceEur };
 }
 
-/** Monatskurse ohne Splits späterer Monate (wie der Kursverlauf der Aktie), damit ein Split keinen Sprung macht. */
+/** Monatskurse in heutigen Aktien (wie der Kursverlauf der Aktie), damit ein Split keinen Sprung macht. */
 function monthlyOf(db: Database, stockId: string): MonthlyPrice[] {
-  const splits = db.splits(stockId).filter((s) => s.ratio > 0 && Number.isFinite(s.ratio));
-  return db
-    .monthlyPrices(stockId)
-    .filter((m) => m.close > 0 && m.adjustedClose > 0)
-    .map((m) => {
-      const month = m.date.slice(0, 7);
-      const factor = splits.filter((s) => s.date.slice(0, 7) > month).reduce((f, s) => f * s.ratio, 1);
-      return { date: m.date, close: m.close / factor, adjusted: m.adjustedClose };
-    });
+  const bars = db.monthlyPrices(stockId).filter((m) => m.close > 0 && m.adjustedClose > 0);
+  const closes = splitAdjustedCloses(bars, db.splits(stockId));
+  return bars.map((m, index) => ({ date: m.date, close: closes[index]!, adjusted: m.adjustedClose }));
 }
 
 export interface LoadedHistory {
@@ -76,9 +71,11 @@ export function loadHistory(
   const from = portfolio.source === "muster" && portfolio.startedOn ? portfolio.startedOn : HISTORY_FROM;
   const points = portfolioHistory({
     states,
-    monthly: new Map([...states[0]!.before.keys()].map((id) => [id, monthlyOf(db, id)])),
+    // Für die Rückrechnung zählt der erste Stand mit Wert; welcher das ist, entscheidet `portfolioHistory`.
+    monthly: new Map([...ids].map((id) => [id, monthlyOf(db, id)])),
     fx: (id, date) => rate(currency.get(id) ?? "EUR", date),
     dividends,
+    splits: new Map([...ids].map((id) => [id, db.splits(id)])),
     from,
   });
   return { points, benchmark: { symbol: DEFAULT_BENCHMARK, points: db.benchmarkPrices(DEFAULT_BENCHMARK) } };

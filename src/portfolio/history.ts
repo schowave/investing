@@ -7,6 +7,20 @@
 // Die Performance ist zeitgewichtet: Zwischen zwei Ständen zählt nur, was die Kurse und Dividenden aus dem Bestand des früheren
 // Stands machten; Einzahlungen, Entnahmen und Änderungen des Bestands von Hand zählen nicht als Gewinn. Was die Wertänderung
 // darüber hinaus erklärt, sind Zu- und Abflüsse.
+//
+// Splits: Ein Tagesstand trägt den letzten bekannten Kurs, oft den des Vortags, und manche Kurse sind schon vor dem Split
+// bereinigt. Wann ein Split im Kurs ankommt, steht deshalb nicht fest; zwischen zwei Ständen gilt der Split in der Nähe (zwei
+// Wochen), mit dem sich der Kurs am wenigsten bewegt, oder keiner. Springt der Kurs je Stück danach binnen einer Woche noch
+// über das 2,5-Fache oder unter das 0,4-Fache (wie bei der Prüfung der Kurse, Spezifikation 4.1), ist es ein Datenfehler und
+// zählt nicht als Gewinn; über längere Lücken kann ein solcher Sprung echt sein.
+
+/** Ab diesem Faktor zwischen zwei Ständen gilt der Kurs eines Titels als falsch (wie `priceJumps`). */
+const JUMP_FACTOR = 2.5;
+/** Nur zwischen Ständen höchstens so viele Tage auseinander gilt ein Sprung als Datenfehler. */
+const JUMP_MAX_DAYS = 7;
+/** So weit um zwei Stände herum kann ein Split im Kurs ankommen. */
+const SPLIT_WINDOW_DAYS = 14;
+const DAY = 86_400_000;
 
 /** So weit reicht der Verlauf zurück (Zeitraum „Max.“ höchstens); ältere Wechselkurse lädt der Abgleich nicht. */
 export const HISTORY_FROM = "2006-01-01";
@@ -37,8 +51,10 @@ export interface HistoryInput {
   monthly: ReadonlyMap<string, readonly MonthlyPrice[]>;
   /** Einheiten der Notizwährung des Titels je Euro am Tag; `null` ohne Kurs. */
   fx: (stockId: string, date: string) => number | null;
-  /** Dividenden je Stück in Euro, nach Ex-Tag aufsteigend. */
+  /** Dividenden je heutiger Aktie in Euro (so liefert sie die Datenquelle), nach Ex-Tag aufsteigend. */
   dividends: ReadonlyMap<string, readonly { date: string; eur: number }[]>;
+  /** Splits je Titel (Verhältnis neue zu alten Aktien); fehlt ein Titel, hatte er keine. */
+  splits?: ReadonlyMap<string, readonly { date: string; ratio: number }[]>;
   /** Frühester Tag der Rückrechnung. */
   from: string;
 }
@@ -54,6 +70,8 @@ export interface HistoryPoint {
   dividendsEur: number;
   /** Gewinn oder Verlust in Euro je Titel seit Beginn (Kurs und Dividenden), aufsummiert. */
   gains: ReadonlyMap<string, number>;
+  /** Titel, deren Kurs seit dem vorigen Stand unplausibel sprang; ihr Sprung zählt nicht als Gewinn. */
+  jumps?: string[];
 }
 
 /** Letzter Eintrag bis `date` (binäre Suche); `null`, wenn alle später liegen. */
@@ -69,6 +87,48 @@ function atOrBefore<T extends { date: string }>(series: readonly T[], date: stri
     } else high = mid - 1;
   }
   return best;
+}
+
+function validSplits(input: HistoryInput, stockId: string): { date: string; ratio: number }[] {
+  return (input.splits?.get(stockId) ?? []).filter((s) => s.ratio > 0 && Number.isFinite(s.ratio) && s.ratio !== 1);
+}
+
+/** Produkt der Splits eines Titels nach `after` bis einschließlich `until`. */
+function splitFactor(input: HistoryInput, stockId: string, after: string, until = "9999-12-31"): number {
+  return validSplits(input, stockId)
+    .filter((s) => s.date > after && s.date <= until)
+    .reduce((factor, s) => factor * s.ratio, 1);
+}
+
+const shiftDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
+
+/**
+ * Faktor, um den sich die Stückzahl zwischen zwei Ständen durch Splits vervielfacht hat: aus keinem Split und den Folgen
+ * benachbarter Splits in der Nähe (auch umgekehrt, falls der frühere Kurs schon bereinigt war) der, mit dem `ratio` (Wert
+ * danach durch Wert davor, ohne Split) am nächsten an 1 liegt.
+ */
+function splitBetween(input: HistoryInput, stockId: string, from: string, to: string, ratio: number): number {
+  const near = validSplits(input, stockId)
+    .filter((s) => s.date > shiftDays(from, -SPLIT_WINDOW_DAYS) && s.date <= shiftDays(to, SPLIT_WINDOW_DAYS))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const candidates = [1];
+  for (let i = 0; i < near.length; i++) {
+    let factor = 1;
+    for (let j = i; j < near.length; j++) {
+      factor *= near[j]!.ratio;
+      candidates.push(factor, 1 / factor);
+    }
+  }
+  if (!(ratio > 0)) return 1;
+  return candidates.reduce((best, factor) => (Math.abs(Math.log(ratio * factor)) < Math.abs(Math.log(ratio * best)) ? factor : best), 1);
+}
+
+/**
+ * Dividenden je Aktie des Tages `asOf` zwischen `after` und `until`: Die Datenquelle nennt sie je heutiger Aktie, eine Aktie von
+ * damals sind so viele heutige, wie die Splits seither ergeben.
+ */
+function dividendsPerShare(input: HistoryInput, stockId: string, asOf: string, after: string, until: string): number {
+  return dividendsBetween(input, stockId, after, until) * splitFactor(input, stockId, asOf);
 }
 
 function dividendsBetween(input: HistoryInput, stockId: string, after: string, until: string): number {
@@ -130,15 +190,19 @@ function reconstruct(
       totalEur += total;
       // Gewinn bis zum ersten Stand, mit Dividenden: negativ aufgetragen, damit die Summe am ersten Stand null ist.
       gains.set(id, total - shares * first.priceEur.get(id)!);
-      dividendsEur -= shares * dividendsBetween(input, id, date, first.date);
+      dividendsEur -= shares * dividendsPerShare(input, id, first.date, date, first.date);
     }
     return { date, valueEur, totalEur, gains, dividendsEur };
   });
 }
 
-/** Verlauf aus Tagesständen und Rückrechnung; leer ohne Stand. */
+/**
+ * Verlauf aus Tagesständen und Rückrechnung; leer ohne Stand. Stände mit Wert 0 am Anfang (Portfolio angelegt, Bestand noch
+ * nicht eingetragen) zählen nicht; die Rückrechnung beginnt beim ersten Stand mit Wert.
+ */
 export function portfolioHistory(input: HistoryInput): HistoryPoint[] {
-  const states = input.states;
+  const firstValued = input.states.findIndex((s) => s.totalEur > 0);
+  const states = firstValued > 0 ? input.states.slice(firstValued) : input.states;
   const first = states[0];
   if (!first) return [];
   const before = reconstruct(input, first);
@@ -172,18 +236,39 @@ export function portfolioHistory(input: HistoryInput): HistoryPoint[] {
     const valued = held.filter(([id]) => priceThen(id) !== null);
     const rest = prev.totalEur - valued.reduce((sum, [id, shares]) => sum + shares * priceThen(id)!, 0);
     const delta = new Map<string, number>();
+    const jumps: string[] = [];
     let end = rest;
     let paid = 0;
     for (const [id, shares] of valued) {
-      const dividend = shares * dividendsBetween(input, id, prev.date, next.date);
+      const dividend = shares * dividendsPerShare(input, id, prev.date, prev.date, next.date);
       paid += dividend;
-      end += shares * priceNow(id)! + dividend;
-      delta.set(id, shares * (priceNow(id)! - priceThen(id)!) + dividend);
+      // Wert des früheren Bestands zu heutigen Kursen; nur wenn beide Stände den Titel bewerten, rechnen Splits um.
+      const both = prev.priceEur.has(id) && next.priceEur.has(id);
+      const then = shares * priceThen(id)!;
+      const unsplit = then > 0 ? (shares * priceNow(id)!) / then : 1;
+      const factor = both ? splitBetween(input, id, prev.date, next.date, unsplit) : 1;
+      let now = shares * factor * priceNow(id)!;
+      const ratio = then > 0 ? now / then : 1;
+      const close = Date.parse(next.date) - Date.parse(prev.date) <= JUMP_MAX_DAYS * DAY;
+      if (close && (ratio > JUMP_FACTOR || ratio < 1 / JUMP_FACTOR)) {
+        jumps.push(id);
+        now = then;
+      }
+      end += now + dividend;
+      delta.set(id, now - then + dividend);
     }
     if (prev.totalEur > 0) index *= end / prev.totalEur;
     gains = addGains(gains, delta);
     dividendsEur += paid;
-    points.push({ date: next.date, valueEur: next.totalEur, index, real: true, dividendsEur, gains });
+    points.push({
+      date: next.date,
+      valueEur: next.totalEur,
+      index,
+      real: true,
+      dividendsEur,
+      gains,
+      ...(jumps.length > 0 ? { jumps } : {}),
+    });
   }
   return points;
 }
@@ -213,9 +298,9 @@ export interface PeriodSummary {
   realFrom: string | null;
   /** Gewinn oder Verlust je Titel im Zeitraum, größter Betrag zuerst. */
   contributions: { id: string; gainEur: number }[];
+  /** Unplausible Kurssprünge im Zeitraum, die nicht als Gewinn zählen (Titel und Tag des späteren Stands). */
+  jumps: { id: string; date: string }[];
 }
-
-const DAY = 86_400_000;
 
 /** Kennzahlen ab `from` (erster Punkt an oder nach dem Tag) bis zum letzten Punkt; `null` mit weniger als zwei Punkten. */
 export function summarize(points: readonly HistoryPoint[], from: string | null): PeriodSummary | null {
@@ -256,6 +341,7 @@ export function summarize(points: readonly HistoryPoint[], from: string | null):
       .filter(([, v]) => Math.abs(v) >= 0.005)
       .map(([id, gainEur]) => ({ id, gainEur }))
       .sort((a, b) => Math.abs(b.gainEur) - Math.abs(a.gainEur)),
+    jumps: shown.slice(1).flatMap((p) => (p.jumps ?? []).map((id) => ({ id, date: p.date }))),
   };
 }
 

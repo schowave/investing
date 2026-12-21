@@ -52,6 +52,8 @@ export interface Preview {
   shares: Map<string, number>;
   /** Einstandswert je Aktie in Euro, nur wenn die Bank ihn für alle Positionen der Aktie in Euro nennt. */
   costs: Map<string, number>;
+  /** Kurswert je Aktie laut Bank in Euro, nur wenn die Bank ihn für alle Positionen der Aktie in Euro nennt. */
+  bankValues: Map<string, number>;
   /** ISINs von Aktien, die noch nicht in der Datenbank stehen. */
   missingIsins: string[];
   /** Hinweise, die der Nutzer vor der Übernahme sehen soll. */
@@ -93,6 +95,7 @@ export function previewBestand(
   const parts = new Map<string, number[]>();
   /** Einstandswerte je Notiz; `null`, sobald einer Position der Wert fehlt. */
   const costs = new Map<string, number | null>();
+  const bankValues = new Map<string, number | null>();
 
   for (const position of positions) {
     if (position.quantity <= 0) continue;
@@ -103,6 +106,11 @@ export function previewBestand(
       parts.set(id, [...(parts.get(id) ?? []), position.quantity]);
       const cost = position.costEur ?? null;
       costs.set(id, costs.has(id) && costs.get(id) === null ? null : cost === null ? null : (costs.get(id) ?? 0) + cost);
+      const value = position.valueEur;
+      bankValues.set(
+        id,
+        bankValues.has(id) && bankValues.get(id) === null ? null : value === null ? null : (bankValues.get(id) ?? 0) + value,
+      );
       if (!names.has(id)) names.set(id, position.name);
       isins.set(id, position.isin);
       continue;
@@ -156,7 +164,28 @@ export function previewBestand(
     other: { before: current.otherEur, after: round(others.reduce((sum, o) => sum + (o.valueEur ?? 0), 0)) },
     shares,
     costs: new Map([...costs].flatMap(([id, cost]) => (cost === null ? [] : [[id, round(cost)] as const]))),
+    bankValues: new Map([...bankValues].flatMap(([id, value]) => (value === null ? [] : [[id, round(value)] as const]))),
     missingIsins: [...missing],
     warnings,
   };
+}
+
+/** Ab dieser Abweichung zwischen dem Kurswert laut Bank und dem Wert mit dem Kurs der Anwendung gibt es einen Hinweis. */
+const VALUE_TOLERANCE = 0.2;
+
+/**
+ * Hinweise auf Aktien, deren Wert in der Anwendung (Stückzahl mal letzter Kurs) mehr als 20 % vom Kurswert laut Bank abweicht:
+ * meist ein falscher oder veralteter Kurs, eine falsche Notiz oder ein Split, den die Kurse noch nicht kennen.
+ */
+export function valueWarnings(
+  bankValues: ReadonlyMap<string, number>,
+  ownValues: ReadonlyMap<string, number>,
+  names: ReadonlyMap<string, string>,
+  format: (eur: number) => string,
+): string[] {
+  return [...bankValues].flatMap(([id, bank]) => {
+    const own = ownValues.get(id);
+    if (own === undefined || !(bank > 0) || !(own > 0) || Math.abs(own / bank - 1) <= VALUE_TOLERANCE) return [];
+    return [`${names.get(id) ?? id}: Kurswert laut Bank ${format(bank)}, mit dem Kurs hier ${format(own)}; Kurs oder Notiz prüfen.`];
+  });
 }

@@ -114,6 +114,9 @@ export function settleCorporateActions(
     // Ohne Währung in der Datenquelle (bei wenigen Zahlungen aus Bangkok, São Paulo, London) gilt die Kurswährung der Aktie.
     const priceCurrency = db.stock(id)?.priceCurrency ?? "EUR";
     const splits = db.splits(id).filter((s) => s.ratio > 0 && s.ratio !== 1 && s.date > start && s.date <= until);
+    // Die Stückzahl wächst erst, wenn der letzte Kurs vom Tag des Splits oder später ist: Bis dahin bewertet der Tagesstand
+    // mit dem Kurs vor dem Split, und mehr Stück zu diesem Kurs blähten Wert und Gewichte auf. Ohne Kurs am Tag selbst.
+    const priced = db.latestPrice(id)?.date ?? until;
     const splitKey = (split: { date: string }) => `split:${id}:${split.date}`;
     /** Splits vor `date`, die in Stückzahlen mit diesem Buchungsstand noch nicht stecken. */
     const missingFactor = (date: string, alreadyBooked: ReadonlySet<string>) =>
@@ -125,7 +128,7 @@ export function settleCorporateActions(
         ? (state.sharesAfter[id] ?? 0) * missingFactor(date, new Set(state.booked))
         : (original.get(id) ?? 0) * missingFactor(date, lastBooked);
     };
-    for (const split of splits) {
+    for (const split of splits.filter((s) => s.date <= priced)) {
       const key = splitKey(split);
       if (booked.has(key)) continue;
       booked.add(key);

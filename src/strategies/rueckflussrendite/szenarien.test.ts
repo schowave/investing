@@ -79,6 +79,8 @@ let world: {
   bondYield: number | null;
   profileKey: string;
   stocks: Stock[];
+  /** Anteil des Portfolios in Anlagen außerhalb der Strategie (7.2). */
+  reserved: number;
   candidates: string[];
   target: TargetPortfolio | null;
   orders: Proposal[];
@@ -208,6 +210,7 @@ const reset = () => {
     bondYield: null,
     profileKey: "fokussiert",
     stocks: [],
+    reserved: 0,
     candidates: [],
     target: null,
     orders: [],
@@ -436,8 +439,11 @@ runScenarios(
     Step("sind genau diese Titel Kandidaten:", (_ctx, rows: Rows) => {
       expect(world.candidates).toEqual(rows.map((r) => r.Titel));
     });
+    Step("{prozent} des Portfolios liegen in Anlagen außerhalb der Strategie", (_ctx, share: number) => {
+      world.reserved = share;
+    });
     Step("das Zielportfolio berechnet wird", () => {
-      world.target = targetPortfolio(world.stocks, profile());
+      world.target = targetPortfolio(world.stocks, profile(), world.reserved);
       world.orders = proposals(world.stocks, world.target);
     });
     // Das ruhige Unternehmen: Datengrundlage, Rückfluss, Eingaben von Hand, Finanzwerte (3.1, 3.5 bis 3.8, 6.4)
