@@ -227,15 +227,22 @@ export default async function Stockpile(props: {
                             </td>
                           )}
                           <td>
-                            <WatchChip watched={watched.has(stock.id)} suggested={picks.has(stock.id)} hint={pickHint} />
-                            <Link className="name" href={stockPath(stock.id, returnTo)}>
-                              {stock.name}
-                            </Link>
-                            {ext.nameMark?.(row)}
-                            <StockMarks held={held.has(stock.id)} />
-                            <small>
-                              {stock.id} · {stock.sector} · {stock.region}
-                            </small>
+                            {/* Am Telefon eine flache Zeile: Name höchstens zweizeilig, darunter Symbol, Chip und Merker (globals.css). */}
+                            <div className="stock-cell">
+                              <WatchChip watched={watched.has(stock.id)} suggested={picks.has(stock.id)} hint={pickHint} />
+                              <Link className="name" href={stockPath(stock.id, returnTo)}>
+                                {stock.name}
+                              </Link>
+                              {ext.nameMark?.(row)}
+                              <StockMarks held={held.has(stock.id)} />
+                              <small>
+                                {stock.id}
+                                <span className="wide-only">
+                                  {" "}
+                                  · {stock.sector} · {stock.region}
+                                </span>
+                              </small>
+                            </div>
                           </td>
                           <td className="num">
                             <span className="return">{percent(row.metric)}</span>
@@ -245,7 +252,8 @@ export default async function Stockpile(props: {
                             {price.value === null ? "–" : amount(price.value)}
                             {price.value !== null && (
                               <small>
-                                {price.currency}, {isoDate(price.date)}
+                                {price.currency}
+                                <span className="wide-only">, {isoDate(price.date)}</span>
                               </small>
                             )}
                           </td>

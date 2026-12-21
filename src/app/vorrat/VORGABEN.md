@@ -2,6 +2,11 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **21.12.2026 · Titel am iPhone.** Die Zeilen waren sehr hoch (Name, Symbol, Branche und Region umgebrochen, „Aufnehmen?“ in
+  eigener Zeile), rechts sah man wenig, und bei der Rückflussrendite blieb beim seitlichen Scrollen nur das Kästchen stehen.
+  Am Telefon jetzt: Kästchen und Name bleiben links stehen, der Name höchstens zweizeilig, darunter nur Symbol und Chip; Branche,
+  Region und Kursdatum stehen nur am Rechner.
+
 - **20.12.2026 · Derselbe Datenvorrat für jede Strategie.** Die Funktionen sollen bei allen Strategien gleich funktionieren:
   „Aufnehmen?“, Kurs, Suche, Region, zweifelhafte Werte und „nur außerhalb der Watchlist“ für jede Strategie. Was nur die
   Rückflussrendite hat (Rückfluss, Wachstum, Risiko, Bewertung, Einstufen, ihre Filter, Listen ohne Rendite), ist ihre

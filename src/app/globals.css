@@ -2062,21 +2062,71 @@ tr.current td:first-child a {
      Gruppen, Erklärungen) bleiben, wie sie sind. */
   .scroll td:first-child:not([colspan]),
   .scroll th:first-child:not([colspan]),
-  .ranking td.select + td,
-  .ranking th.select + th {
+  .scroll td.select + td,
+  .scroll th.select + th {
     position: sticky;
     left: 0;
     z-index: 1;
     background: var(--surface);
     box-shadow: inset -1px 0 0 var(--rule);
   }
+  /* Mit Auswahlspalte bleiben Kästchen und Name stehen: das Kästchen fest 40 px breit, der Name direkt daneben. */
+  .scroll td.select,
+  .scroll th.select {
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    padding-left: 12px;
+    padding-right: 0;
+    box-shadow: none;
+  }
+  .scroll td.select + td,
+  .scroll th.select + th {
+    left: 40px;
+    min-width: 168px;
+    max-width: 180px;
+  }
   tbody tr:hover td:first-child:not([colspan]),
-  .ranking tbody tr:hover td.select + td {
+  .scroll tbody tr:hover td.select + td {
     background: #fafbfc;
   }
-  .ranking td.select + td {
-    min-width: 150px;
-    max-width: 180px;
+  .scroll td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  /* Datenvorrat am Telefon: Name höchstens zwei Zeilen, darunter Symbol, Chip und Merker in einer Zeile. */
+  .stock-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+  .stock-cell .name {
+    flex-basis: 100%;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+  }
+  .stock-cell small {
+    order: 1;
+    display: inline;
+    font-size: 12px;
+  }
+  .stock-cell .watch-chip {
+    order: 2;
+    display: inline-block;
+    margin: 0;
+    padding: 0 5px;
+    font-size: 10.5px;
+    line-height: 16px;
+  }
+  .stock-cell .marks,
+  .stock-cell .judge-mark {
+    order: 3;
+    margin-left: 0;
   }
   /* Hauptziele unten wie die Tab-Leiste von iOS: Symbol über dem Wort, durchscheinend über dem Inhalt, Zähler als rotes Abzeichen
      am Symbol. Die Leiste oben hat Suche, Strategie und Abgleich. */
