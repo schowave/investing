@@ -532,12 +532,16 @@ zu prüfen.
   beginnt der Verlauf am Starttag.
   Die Performance ist zeitgewichtet: Zwischen zwei Ständen zählt, was Kurse und Dividenden aus dem Bestand des früheren Stands
   machten (beim Musterportfolio die Stückzahlen nach den Buchungen); was die Wertänderung im echten Teil darüber hinaus
-  erklärt, sind Zu- und Abflüsse. Ein Split vervielfacht die Stückzahl des früheren Stands, auch wenn der Bestand erst später
-  nachgezogen wird (der Nachtrag ist dann ein Zufluss). Weil ein Tagesstand den letzten bekannten Kurs trägt (oft vom Vortag)
-  und manche Kurse schon vor dem Split bereinigt sind, gilt zwischen zwei Ständen der Split aus den zwei Wochen um sie herum
-  (oder keiner), mit dem sich der Kurs am wenigsten bewegt. Springt der Wert eines Titels zwischen zwei Ständen, die höchstens
-  eine Woche auseinander liegen, danach noch über das 2,5-Fache oder unter das 0,4-Fache (Schwelle wie 4.1), ist es ein
-  Datenfehler: Der Sprung zählt nicht als Gewinn, die Karte nennt den Titel. Dividenden nennt die Datenquelle je heutiger Aktie; der Verlauf rechnet die
+  erklärt, sind Zu- und Abflüsse. Vorab rechnet der Verlauf jeden Stand in heutige Aktien um, vom heutigen Stand rückwärts:
+  Ein Tagesstand trägt den letzten bekannten Kurs (oft vom Vortag), und die Bank zieht die Stückzahl nach einem Split manchmal
+  Tage später nach. Zwischen zwei Ständen gilt für den Kurs der Split aus den zwei Wochen davor bis zum späteren Stand, mit dem
+  er sich am wenigsten bewegt, oder keiner; ein Split senkt den Kurs, steigt er um dessen Verhältnis, ist das ein Datenfehler.
+  Für die Stückzahl gilt ein Split, wenn sie sich auf 2 % genau um sein Verhältnis ändert. Hat sie das bei einem Titel nie getan
+  (Split nicht nachgetragen), bleiben die Werte von damals; sonst wird der Wert eines Stands angeglichen, in dem Stückzahl und
+  Kurs in verschiedenen Aktien gerechnet sind (24 Stück zum Kurs vor dem 8:1-Split). Springt danach der Kurs eines Titels über
+  das 2,5-Fache oder unter das 0,4-Fache (Schwelle wie 4.1) und kehrt binnen einer Woche nach dem letzten stimmigen Stand
+  zurück, bekommen die Stände dazwischen den Kurs davor, auch im Wert (SNDK am 20. und 23.11.2026 mit dem Achtfachen). Bleibt
+  ein solcher Sprung zwischen Ständen höchstens eine Woche auseinander, zählt er nicht als Gewinn. Beides nennt die Karte. Dividenden nennt die Datenquelle je heutiger Aktie; der Verlauf rechnet die
   Stückzahl von damals mit den Splits seither um und zählt brutto am Ex-Tag, ohne Quellensteuer. Ist heute mindestens ein
   Zehntel bar oder in sonstigen Anlagen, sagt die Karte, dass der Vergleichsindex voll in Aktien ist. Kennzahlen: Gewinn/Verlust (Kurse und Dividenden), Performance, pro Jahr (ab einem Jahr),
   Vergleichsindex (SPYI.DE, MSCI ACWI IMI, Kurse von Yahoo in `benchmark_prices`, vom Abgleich aktuell gehalten), Dividenden,

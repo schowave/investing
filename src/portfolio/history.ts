@@ -8,11 +8,15 @@
 // Stands machten; Einzahlungen, Entnahmen und Änderungen des Bestands von Hand zählen nicht als Gewinn. Was die Wertänderung
 // darüber hinaus erklärt, sind Zu- und Abflüsse.
 //
-// Splits: Ein Tagesstand trägt den letzten bekannten Kurs, oft den des Vortags, und manche Kurse sind schon vor dem Split
-// bereinigt. Wann ein Split im Kurs ankommt, steht deshalb nicht fest; zwischen zwei Ständen gilt der Split in der Nähe (zwei
-// Wochen), mit dem sich der Kurs am wenigsten bewegt, oder keiner. Springt der Kurs je Stück danach binnen einer Woche noch
-// über das 2,5-Fache oder unter das 0,4-Fache (wie bei der Prüfung der Kurse, Spezifikation 4.1), ist es ein Datenfehler und
-// zählt nicht als Gewinn; über längere Lücken kann ein solcher Sprung echt sein.
+// Splits: Ein Tagesstand trägt den letzten bekannten Kurs, oft den des Vortags; manche Kurse sind schon vor dem Split bereinigt,
+// und die Bank zieht die Stückzahl manchmal Tage später nach. Stückzahl und Kurs eines Stands können so in verschiedenen
+// Aktien gerechnet sein (24 Stück zum Kurs vor dem 8:1-Split). Deshalb rechnet der Verlauf vorab jeden Stand in heutige Aktien
+// um (`inTodaysShares`), vom heutigen Stand rückwärts: Zwischen zwei Ständen gilt für den Kurs der Split in der Nähe (zwei
+// Wochen), mit dem er sich am wenigsten bewegt, oder keiner; für die Stückzahl ein Split, wenn sie sich genau um sein
+// Verhältnis ändert. Passen Stückzahl und Kurs eines Stands danach nicht zusammen, wird sein Wert angeglichen; das nur, wenn die
+// Stückzahl sich irgendwann nachweislich um einen Split geändert hat (sonst wurde er nie nachgetragen). Springt der Kurs
+// je Stück danach binnen einer Woche noch über das 2,5-Fache oder unter das 0,4-Fache (wie bei der Prüfung der Kurse,
+// Spezifikation 4.1), ist es ein Datenfehler und zählt nicht als Gewinn; über längere Lücken kann ein solcher Sprung echt sein.
 
 /** Ab diesem Faktor zwischen zwei Ständen gilt der Kurs eines Titels als falsch (wie `priceJumps`). */
 const JUMP_FACTOR = 2.5;
@@ -20,6 +24,8 @@ const JUMP_FACTOR = 2.5;
 const JUMP_MAX_DAYS = 7;
 /** So weit um zwei Stände herum kann ein Split im Kurs ankommen. */
 const SPLIT_WINDOW_DAYS = 14;
+/** So genau muss eine Änderung der Stückzahl das Verhältnis eines Splits treffen, um als Split zu gelten. */
+const SPLIT_SHARES_TOLERANCE = 0.02;
 const DAY = 86_400_000;
 
 /** So weit reicht der Verlauf zurück (Zeitraum „Max.“ höchstens); ältere Wechselkurse lädt der Abgleich nicht. */
@@ -103,32 +109,77 @@ function splitFactor(input: HistoryInput, stockId: string, after: string, until 
 const shiftDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 
 /**
- * Faktor, um den sich die Stückzahl zwischen zwei Ständen durch Splits vervielfacht hat: aus keinem Split und den Folgen
- * benachbarter Splits in der Nähe (auch umgekehrt, falls der frühere Kurs schon bereinigt war) der, mit dem `ratio` (Wert
- * danach durch Wert davor, ohne Split) am nächsten an 1 liegt.
+ * Splits, die zwischen zwei Ständen im Kurs oder in der Stückzahl ankommen können, und ihre Folgen; dazu 1. Ein Split kommt
+ * höchstens verspätet an (Kurs vom Vortag, Bank zieht nach), nie vor seinem Tag: Steigt ein Kurs um das Verhältnis eines
+ * Splits, ist das ein Fehler der Daten, kein Split.
  */
-function splitBetween(input: HistoryInput, stockId: string, from: string, to: string, ratio: number): number {
+function splitCandidates(input: HistoryInput, stockId: string, from: string, to: string): number[] {
   const near = validSplits(input, stockId)
-    .filter((s) => s.date > shiftDays(from, -SPLIT_WINDOW_DAYS) && s.date <= shiftDays(to, SPLIT_WINDOW_DAYS))
+    .filter((s) => s.date > shiftDays(from, -SPLIT_WINDOW_DAYS) && s.date <= to)
     .sort((a, b) => a.date.localeCompare(b.date));
   const candidates = [1];
   for (let i = 0; i < near.length; i++) {
     let factor = 1;
     for (let j = i; j < near.length; j++) {
       factor *= near[j]!.ratio;
-      candidates.push(factor, 1 / factor);
+      candidates.push(factor);
     }
   }
-  if (!(ratio > 0)) return 1;
-  return candidates.reduce((best, factor) => (Math.abs(Math.log(ratio * factor)) < Math.abs(Math.log(ratio * best)) ? factor : best), 1);
+  return candidates;
 }
 
+/** Der Kandidat, durch den geteilt `ratio` am nächsten an 1 liegt. */
+const closest = (ratio: number, candidates: readonly number[]) =>
+  ratio > 0 ? candidates.reduce((best, f) => (Math.abs(Math.log(ratio / f)) < Math.abs(Math.log(ratio / best)) ? f : best), 1) : 1;
+
 /**
- * Dividenden je Aktie des Tages `asOf` zwischen `after` und `until`: Die Datenquelle nennt sie je heutiger Aktie, eine Aktie von
- * damals sind so viele heutige, wie die Splits seither ergeben.
+ * Rechnet Stückzahlen und Kurse jedes Stands in heutige Aktien um (siehe oben) und gleicht den Gesamtwert an, wo Stückzahl und
+ * Kurs eines Titels in verschiedenen Aktien gerechnet waren. Der letzte Stand gilt als stimmig.
  */
-function dividendsPerShare(input: HistoryInput, stockId: string, asOf: string, after: string, until: string): number {
-  return dividendsBetween(input, stockId, after, until) * splitFactor(input, stockId, asOf);
+function inTodaysShares(input: HistoryInput, states: readonly HistoryState[]): HistoryState[] {
+  const sharesScale = states.map(() => new Map<string, number>());
+  const priceScale = states.map(() => new Map<string, number>());
+  const ids = new Set(states.flatMap((s) => [...s.priceEur.keys()]));
+  for (const id of ids) {
+    const priced = states.flatMap((s, k) => (s.priceEur.has(id) ? [k] : []));
+    // Vom jüngsten Stand mit Kurs rückwärts; Splits nach ihm stecken in keinem der Werte.
+    const last = priced.at(-1)!;
+    let shares = splitFactor(input, id, states[last]!.date);
+    let price = 1 / shares;
+    sharesScale[last]!.set(id, shares);
+    priceScale[last]!.set(id, price);
+    let sharesSplit = false;
+    for (let n = priced.length - 2; n >= 0; n--) {
+      const [earlier, later] = [states[priced[n]!]!, states[priced[n + 1]!]!];
+      const candidates = splitCandidates(input, id, earlier.date, later.date);
+      price /= closest(earlier.priceEur.get(id)! / later.priceEur.get(id)!, candidates);
+      const before = earlier.after.get(id) ?? earlier.before.get(id) ?? 0;
+      const ratio = before > 0 ? (later.before.get(id) ?? 0) / before : 0;
+      const split = closest(ratio, candidates);
+      if (split !== 1 && Math.abs(ratio / split - 1) <= SPLIT_SHARES_TOLERANCE) {
+        shares *= split;
+        sharesSplit = true;
+      }
+      sharesScale[priced[n]!]!.set(id, shares);
+      priceScale[priced[n]!]!.set(id, price);
+    }
+    // Hat sich die Stückzahl nie um einen Split geändert, folgt sie dem Kurs: Dann ist nur nicht nachgetragen, wer den Split
+    // nie eingetragen hat, und die Werte von damals bleiben, wie sie waren.
+    if (!sharesSplit) for (const k of priced) sharesScale[k]!.set(id, 1 / priceScale[k]!.get(id)!);
+  }
+  return states.map((state, k) => {
+    const scaleOf = (id: string) => sharesScale[k]!.get(id) ?? splitFactor(input, id, state.date);
+    const scale = (map: ReadonlyMap<string, number>) => new Map([...map].map(([id, n]) => [id, n * scaleOf(id)]));
+    let totalEur = state.totalEur;
+    const priceEur = new Map<string, number>();
+    for (const [id, p] of state.priceEur) {
+      const value = (state.before.get(id) ?? 0) * p;
+      const factor = sharesScale[k]!.get(id)! * priceScale[k]!.get(id)!;
+      totalEur += value * (factor - 1);
+      priceEur.set(id, p * priceScale[k]!.get(id)!);
+    }
+    return { date: state.date, totalEur, before: scale(state.before), after: scale(state.after), priceEur };
+  });
 }
 
 function dividendsBetween(input: HistoryInput, stockId: string, after: string, until: string): number {
@@ -190,10 +241,50 @@ function reconstruct(
       totalEur += total;
       // Gewinn bis zum ersten Stand, mit Dividenden: negativ aufgetragen, damit die Summe am ersten Stand null ist.
       gains.set(id, total - shares * first.priceEur.get(id)!);
-      dividendsEur -= shares * dividendsPerShare(input, id, first.date, date, first.date);
+      dividendsEur -= shares * dividendsBetween(input, id, date, first.date);
     }
     return { date, valueEur, totalEur, gains, dividendsEur };
   });
+}
+
+/**
+ * Ersetzt kurze Ausreißer: Springt der Kurs eines Titels (in heutigen Aktien) über das 2,5-Fache oder unter das 0,4-Fache und
+ * kehrt binnen einer Woche nach dem letzten stimmigen Stand in diese Spanne zurück, waren die Stände dazwischen falsch; sie
+ * bekommen den Kurs davor, ihr Wert wird angeglichen. Liefert die Stände und je Stand die ersetzten Titel.
+ */
+function withoutSpikes(states: readonly HistoryState[]): { states: HistoryState[]; replaced: Map<number, string[]> } {
+  const fixed = states.map((s) => ({ ...s, priceEur: new Map(s.priceEur) }));
+  const replaced = new Map<number, string[]>();
+  const outside = (price: number, base: number) => price / base > JUMP_FACTOR || price / base < 1 / JUMP_FACTOR;
+  const ids = new Set(states.flatMap((s) => [...s.priceEur.keys()]));
+  for (const id of ids) {
+    const priced = states.flatMap((s, k) => (s.priceEur.get(id)! > 0 ? [k] : []));
+    let good = priced[0];
+    let n = 1;
+    while (good !== undefined && n < priced.length) {
+      const base = fixed[good]!.priceEur.get(id)!;
+      const k = priced[n]!;
+      const limit = shiftDays(states[good]!.date, JUMP_MAX_DAYS);
+      const back = outside(states[k]!.priceEur.get(id)!, base)
+        ? priced.slice(n + 1).find((m) => states[m]!.date <= limit && !outside(states[m]!.priceEur.get(id)!, base))
+        : undefined;
+      if (back === undefined) {
+        good = k;
+        n++;
+        continue;
+      }
+      const end = priced.indexOf(back);
+      for (const m of priced.slice(n, end)) {
+        const state = fixed[m]!;
+        state.totalEur += (state.before.get(id) ?? 0) * (base - state.priceEur.get(id)!);
+        state.priceEur.set(id, base);
+        replaced.set(m, [...(replaced.get(m) ?? []), id]);
+      }
+      good = back;
+      n = end + 1;
+    }
+  }
+  return { states: fixed, replaced };
 }
 
 /**
@@ -202,7 +293,7 @@ function reconstruct(
  */
 export function portfolioHistory(input: HistoryInput): HistoryPoint[] {
   const firstValued = input.states.findIndex((s) => s.totalEur > 0);
-  const states = firstValued > 0 ? input.states.slice(firstValued) : input.states;
+  const { states, replaced } = withoutSpikes(inTodaysShares(input, firstValued > 0 ? input.states.slice(firstValued) : input.states));
   const first = states[0];
   if (!first) return [];
   const before = reconstruct(input, first);
@@ -236,22 +327,19 @@ export function portfolioHistory(input: HistoryInput): HistoryPoint[] {
     const valued = held.filter(([id]) => priceThen(id) !== null);
     const rest = prev.totalEur - valued.reduce((sum, [id, shares]) => sum + shares * priceThen(id)!, 0);
     const delta = new Map<string, number>();
-    const jumps: string[] = [];
+    const jumps: string[] = [...(replaced.get(k) ?? [])];
     let end = rest;
     let paid = 0;
     for (const [id, shares] of valued) {
-      const dividend = shares * dividendsPerShare(input, id, prev.date, prev.date, next.date);
+      const dividend = shares * dividendsBetween(input, id, prev.date, next.date);
       paid += dividend;
-      // Wert des früheren Bestands zu heutigen Kursen; nur wenn beide Stände den Titel bewerten, rechnen Splits um.
-      const both = prev.priceEur.has(id) && next.priceEur.has(id);
+      // Wert des früheren Bestands zu heutigen Kursen; alles schon in heutigen Aktien.
       const then = shares * priceThen(id)!;
-      const unsplit = then > 0 ? (shares * priceNow(id)!) / then : 1;
-      const factor = both ? splitBetween(input, id, prev.date, next.date, unsplit) : 1;
-      let now = shares * factor * priceNow(id)!;
+      let now = shares * priceNow(id)!;
       const ratio = then > 0 ? now / then : 1;
       const close = Date.parse(next.date) - Date.parse(prev.date) <= JUMP_MAX_DAYS * DAY;
       if (close && (ratio > JUMP_FACTOR || ratio < 1 / JUMP_FACTOR)) {
-        jumps.push(id);
+        if (!jumps.includes(id)) jumps.push(id);
         now = then;
       }
       end += now + dividend;

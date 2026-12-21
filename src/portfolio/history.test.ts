@@ -68,15 +68,49 @@ describe("portfolioHistory aus Tagesständen", () => {
     expect(summarize(points, null)).toMatchObject({ gainEur: 0, flowsEur: -500, jumps: [] });
   });
 
-  it("erkennt einen Split auch, wenn der frühere Kurs schon bereinigt war", () => {
-    // Wie SNDK: Der Anbieter hat den Kurs vor dem Split schon geteilt, der nächste Stand trägt den ungeteilten.
+  it("ersetzt kurze Ausreißer und rechnet die Stückzahl nach dem Split um (SNDK um den 8:1-Split)", () => {
+    // 100.000 € übrige Anlagen. 19.11.: richtig (3 Stück zu 706 €, 755 $). 20.11. und 23.11.: Kurs das Achtfache, am 23.11.
+    // schon mit 24 Stück. Ab 25.11. stimmig (24 Stück zu 71 €).
+    const rest = 100_000;
+    const points = portfolioHistory(
+      input(
+        [
+          state("2026-11-19", rest + 3 * 706, { A: 3 }, { A: 706 }),
+          state("2026-11-20", rest + 3 * 5496, { A: 3 }, { A: 5496 }),
+          state("2026-11-23", rest + 24 * 5496, { A: 24 }, { A: 5496 }),
+          state("2026-11-25", rest + 24 * 71, { A: 24 }, { A: 71 }),
+        ],
+        { splits: new Map([["A", [{ date: "2026-11-20", ratio: 8 }]]]) },
+      ),
+    );
+    expect(points.map((p) => Math.round(p.valueEur))).toEqual([rest + 2118, rest + 2118, rest + 2118, rest + 1704]);
+    const summary = summarize(points, null)!;
+    expect(summary.gainEur).toBeCloseTo(1704 - 2118);
+    expect(summary.flowsEur).toBeCloseTo(0);
+    expect(summary.jumps).toEqual([
+      { id: "A", date: "2026-11-20" },
+      { id: "A", date: "2026-11-23" },
+    ]);
+  });
+
+  it("lässt alte Werte stehen, wenn ein Split nie in die Stückzahl nachgetragen wurde", () => {
+    const points = portfolioHistory(
+      input([state("2026-11-01", 1000, { A: 10 }, { A: 100 }), state("2026-11-03", 500, { A: 10 }, { A: 50 })], {
+        splits: new Map([["A", [{ date: "2026-11-02", ratio: 2 }]]]),
+      }),
+    );
+    expect(points.map((p) => p.valueEur)).toEqual([1000, 500]);
+    expect(summarize(points, null)).toMatchObject({ gainEur: 0, flowsEur: -500 });
+  });
+
+  it("hält einen Kurs, der um das Verhältnis eines Splits steigt, für einen Fehler, nicht für einen Split", () => {
     const points = portfolioHistory(
       input([state("2026-11-18", 2100, { A: 3 }, { A: 700 }), state("2026-11-19", 18_300, { A: 3 }, { A: 6100 })], {
         splits: new Map([["A", [{ date: "2026-11-20", ratio: 8 }]]]),
       }),
     );
-    expect(points.at(-1)!.index).toBeCloseTo(100 * (6100 / 8 / 700), 6);
-    expect(summarize(points, null)!.jumps).toEqual([]);
+    expect(points.at(-1)!.index).toBe(100);
+    expect(summarize(points, null)!.jumps).toEqual([{ id: "A", date: "2026-11-19" }]);
   });
 
   it("lässt einen großen Sprung über eine lange Lücke als echt gelten", () => {
@@ -87,8 +121,7 @@ describe("portfolioHistory aus Tagesständen", () => {
     expect(summarize(points, null)!.jumps).toEqual([]);
   });
 
-  it("wertet einen Kurssprung über das 2,5-Fache bei gleicher Stückzahl als Datenfehler, nicht als Gewinn", () => {
-    // Wie SNDK am 19./20.11.: Ein Stand mit falschem Kurs, danach wieder der richtige.
+  it("ersetzt einen Kurs, der kurz falsch ist, durch den davor, auch im Wert", () => {
     const points = portfolioHistory(
       input([
         state("2026-11-18", 18_000, { A: 3 }, { A: 6000 }),
@@ -96,13 +129,21 @@ describe("portfolioHistory aus Tagesständen", () => {
         state("2026-11-20", 18_300, { A: 3 }, { A: 6100 }),
       ]),
     );
-    expect(points.map((p) => p.index)).toEqual([100, 100, 100]);
+    expect(points.map((p) => p.valueEur)).toEqual([18_000, 18_000, 18_300]);
     const summary = summarize(points, null)!;
-    expect(summary.gainEur).toBe(0);
-    expect(summary.jumps).toEqual([
-      { id: "A", date: "2026-11-19" },
-      { id: "A", date: "2026-11-20" },
-    ]);
+    expect(summary).toMatchObject({ gainEur: 300, flowsEur: 0, jumps: [{ id: "A", date: "2026-11-19" }] });
+  });
+
+  it("wertet einen bleibenden Sprung binnen einer Woche als Datenfehler, nicht als Gewinn", () => {
+    const points = portfolioHistory(
+      input([
+        state("2026-11-18", 1000, { A: 10 }, { A: 100 }),
+        state("2026-11-19", 300, { A: 10 }, { A: 30 }),
+        state("2026-11-28", 310, { A: 10 }, { A: 31 }),
+      ]),
+    );
+    expect(points.map((p) => p.index)).toEqual([100, 100, expect.closeTo((100 * 31) / 30, 9)]);
+    expect(summarize(points, null)!.jumps).toEqual([{ id: "A", date: "2026-11-19" }]);
   });
 
   it("zählt Dividenden je heutiger Aktie mit der Stückzahl von damals und den Splits seither", () => {

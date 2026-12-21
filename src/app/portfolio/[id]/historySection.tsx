@@ -111,8 +111,9 @@ export function HistorySection(props: {
               {benchmark.symbol} (MSCI ACWI IMI, thesaurierend, in Euro), auf den Beginn des Zeitraums gesetzt.
             </p>
             <p>
-              Dividenden zählen brutto am Ex-Tag, ohne Quellensteuer. Splits rechnet der Verlauf um; springt ein Kurs zwischen zwei
-              Tagesständen trotzdem über das 2,5-Fache oder unter das 0,4-Fache, gilt das als Datenfehler und zählt nicht als Gewinn.
+              Dividenden zählen brutto am Ex-Tag, ohne Quellensteuer. Splits rechnet der Verlauf in heutige Aktien um. Springt ein Kurs
+              trotzdem über das 2,5-Fache oder unter das 0,4-Fache, gilt das als Datenfehler: Kehrt er binnen einer Woche zurück, gilt
+              dazwischen der Kurs davor, sonst zählt der Sprung nicht als Gewinn.
             </p>
           </Help>
         </div>
