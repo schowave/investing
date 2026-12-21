@@ -2,6 +2,9 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Kästchenspalte am iPhone schmal.** Die Spalte mit den Häkchen war viel zu breit und wurde erst beim seitlichen
+  Scrollen schmal (die Regel für die Namensspalte traf auch sie). Sie ist am Telefon fest 36 px breit, vor und nach dem Scrollen.
+
 - **21.12.2026 · Feste Regeln, gegen die jede Seite geprüft wird.** Aus den Beschwerden der letzten Tage abgeleitet und mit
   `mise run ui:audit` in beiden Größen geprüft: negative Zahlen mit „−“, Zahlen mit Komma, am Telefon kein seitlicher
   Überlauf, Eingabefelder mit 16 px (sonst zoomt Safari), Knöpfe und Felder 44 px hoch, alles Antippbare mindestens 24 px,
