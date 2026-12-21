@@ -103,7 +103,7 @@ describe("comdirect-Client", () => {
     const bank = fakeComdirect({
       depots: [{ ...depotRow("D1", "1234567890"), settlementAccountIds: ["K9"] }],
       positions: [
-        positionRow("de000basf111", "10", "SHARE", "450.50", "BASF"),
+        { ...positionRow("de000basf111", "10", "SHARE", "450.50", "BASF"), purchaseValue: { value: "400.10", unit: "EUR" } },
         positionRow("IE00B4L5Y983", "2.5", "ETF", "250.00"),
         { ...positionRow("XS0000000001", "1000", "BONDS"), currentValue: { value: "990.00", unit: "USD" } },
         { wkn: "ABC123", quantity: { value: "1", unit: "XXX" }, instrument: null },
@@ -122,10 +122,10 @@ describe("comdirect-Client", () => {
     const stand = await depotStand(config, session, list[0]!, bank.fetchFn, NOW);
     expect(bank.calls.find((c) => c.path.includes("/positions"))!.path).toBe("/api/brokerage/v3/depots/D1/positions?with-attr=instrument");
     expect(stand.positions).toEqual([
-      { isin: "DE000BASF111", wkn: "A0B1C2", name: "BASF", kind: "aktie", quantity: 10, valueEur: 450.5 },
-      { isin: "IE00B4L5Y983", wkn: "A0B1C2", name: "Titel IE00B4L5Y983", kind: "sonstiges", quantity: 2.5, valueEur: 250 },
-      { isin: "XS0000000001", wkn: "A0B1C2", name: "Titel XS0000000001", kind: "sonstiges", quantity: 1000, valueEur: null },
-      { isin: null, wkn: "ABC123", name: "WKN ABC123", kind: "sonstiges", quantity: 1, valueEur: null },
+      { isin: "DE000BASF111", wkn: "A0B1C2", name: "BASF", kind: "aktie", quantity: 10, valueEur: 450.5, costEur: 400.1 },
+      { isin: "IE00B4L5Y983", wkn: "A0B1C2", name: "Titel IE00B4L5Y983", kind: "sonstiges", quantity: 2.5, valueEur: 250, costEur: null },
+      { isin: "XS0000000001", wkn: "A0B1C2", name: "Titel XS0000000001", kind: "sonstiges", quantity: 1000, valueEur: null, costEur: null },
+      { isin: null, wkn: "ABC123", name: "WKN ABC123", kind: "sonstiges", quantity: 1, valueEur: null, costEur: null },
     ]);
     expect(stand.cashEur).toBe(1500.25);
     expect(stand.warnings).toEqual(["Die Bank meldet 5 Positionen, geliefert hat sie 4. Unvollständig lässt sich nichts übernehmen."]);

@@ -50,11 +50,13 @@ describe("Abruf bei der comdirect", () => {
     const bank = fakeComdirect({
       pendingPolls: 2,
       positions: [
-        positionRow("DE000BASF111", "12", "SHARE", "500.00", "BASF"),
+        { ...positionRow("DE000BASF111", "12", "SHARE", "500.00", "BASF"), purchaseValue: { value: "450.00", unit: "EUR" } },
         positionRow("IE00B4L5Y983", "3", "ETF", "300.00"),
         positionRow("US0000000009", "2", "SHARE", "80.00", "Neu Inc"),
       ],
     });
+    // Der Einstand der verkauften Aktie fällt mit ihr weg.
+    db.setHoldingCost(portfolio, "ALT.XETRA", 99);
     const d = deps(bank);
     const vorgang = await startAbruf(portfolio, "123456", d);
     expect(vorgang.state).toMatchObject({ step: "tan", challenge: { typ: "P_TAN_PUSH" } });
@@ -81,9 +83,20 @@ describe("Abruf bei der comdirect", () => {
 
     expect(await applyVorschau(db, vorgang)).toEqual(["US0000000009"]);
     expect(db.holdings(portfolio)).toEqual(new Map([["BAS.XETRA", 12]]));
+    expect(db.holdingCosts(portfolio)).toEqual(new Map([["BAS.XETRA", 450]]));
     expect(db.portfolio(portfolio)).toMatchObject({ cashEur: 1500.25, otherEur: 380, comdirectDepotId: "D1" });
     expect(bank.calls.at(-1)).toMatchObject({ method: "DELETE", path: "/oauth/revoke" });
     expect(findVorgang(vorgang.id, portfolio)).toBeNull();
+  });
+
+  it("behält einen Einstand von Hand, wenn die Bank keinen nennt", async () => {
+    const bank = fakeComdirect({ positions: [positionRow("DE000ALT0001", "4", "SHARE", "40.00", "Alt AG")] });
+    db.setHoldingCost(portfolio, "ALT.XETRA", 35);
+    const d = deps(bank);
+    const vorgang = await startAbruf(portfolio, "123456", d);
+    await confirmTan(db, vorgang, null, d);
+    await applyVorschau(db, vorgang);
+    expect(db.holdingCosts(portfolio)).toEqual(new Map([["ALT.XETRA", 35]]));
   });
 
   it("wartet nicht endlos auf die pushTAN und beendet eine abgelehnte", async () => {

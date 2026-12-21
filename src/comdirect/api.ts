@@ -112,6 +112,7 @@ const PositionRow = z.looseObject({
   wkn: z.string().catch(""),
   quantity: Amount,
   currentValue: Amount.nullish(),
+  purchaseValue: Amount.nullish(),
   instrument: z
     .looseObject({
       isin: z.string().nullish(),
@@ -414,6 +415,7 @@ export async function depotStand(
       kind: row.instrument?.staticData?.instrumentType === "SHARE" ? "aktie" : "sonstiges",
       quantity: decimal(row.quantity.value, "der Stückzahl"),
       valueEur: row.currentValue?.unit === "EUR" ? decimal(row.currentValue.value, "dem Kurswert") : null,
+      costEur: row.purchaseValue?.unit === "EUR" ? decimal(row.purchaseValue.value, "dem Einstandswert") : null,
     };
   });
 

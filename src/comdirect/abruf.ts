@@ -272,6 +272,17 @@ export async function applyVorschau(db: Database, vorgang: Vorgang): Promise<str
       shares: preview.shares,
       unmatched: preview.others.map((o) => ({ isin: o.isin ?? `WKN ${o.wkn}`, name: o.name, quantity: o.quantity, valueEur: o.valueEur })),
     });
+    // Einstandswerte von der Bank; nennt sie keinen, bleibt ein von Hand eingetragener, solange die Aktie im Bestand ist.
+    const before = db.holdingCosts(vorgang.portfolioId);
+    db.replaceHoldingCosts(
+      vorgang.portfolioId,
+      new Map(
+        [...preview.shares].flatMap(([id, shares]) => {
+          const cost = preview.costs.get(id) ?? before.get(id);
+          return shares > 0 && cost !== undefined ? [[id, cost] as const] : [];
+        }),
+      ),
+    );
     db.setComdirectDepot(vorgang.portfolioId, depot.id);
     closeVorgang(vorgang);
     return preview.missingIsins;

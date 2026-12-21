@@ -14,6 +14,8 @@ export interface DepotPosition {
   quantity: number;
   /** Kurswert laut Bank in Euro; `null`, wenn die Bank keinen in Euro nennt. */
   valueEur: number | null;
+  /** Einstandswert laut Bank in Euro (was die Position gekostet hat); fehlt oder `null`, wenn die Bank keinen in Euro nennt. */
+  costEur?: number | null;
 }
 
 /** Das Depot ist führend: Was dort nicht liegt, fällt weg. */
@@ -48,6 +50,8 @@ export interface Preview {
   other: { before: number; after: number };
   /** Stückzahl je Aktie nach der Übernahme. */
   shares: Map<string, number>;
+  /** Einstandswert je Aktie in Euro, nur wenn die Bank ihn für alle Positionen der Aktie in Euro nennt. */
+  costs: Map<string, number>;
   /** ISINs von Aktien, die noch nicht in der Datenbank stehen. */
   missingIsins: string[];
   /** Hinweise, die der Nutzer vor der Übernahme sehen soll. */
@@ -87,6 +91,8 @@ export function previewBestand(
   const warnings: string[] = [];
   /** Stückzahlen je Notiz aus den einzelnen Positionen der Bank, um Zusammengezähltes sichtbar zu machen. */
   const parts = new Map<string, number[]>();
+  /** Einstandswerte je Notiz; `null`, sobald einer Position der Wert fehlt. */
+  const costs = new Map<string, number | null>();
 
   for (const position of positions) {
     if (position.quantity <= 0) continue;
@@ -95,6 +101,8 @@ export function previewBestand(
       const id = pickListing(found, current.shares);
       shares.set(id, roundShares((shares.get(id) ?? 0) + position.quantity));
       parts.set(id, [...(parts.get(id) ?? []), position.quantity]);
+      const cost = position.costEur ?? null;
+      costs.set(id, costs.has(id) && costs.get(id) === null ? null : cost === null ? null : (costs.get(id) ?? 0) + cost);
       if (!names.has(id)) names.set(id, position.name);
       isins.set(id, position.isin);
       continue;
@@ -147,6 +155,7 @@ export function previewBestand(
     cash: { before: current.cashEur, after: cashEur === null ? current.cashEur : Math.max(0, round(cashEur)) },
     other: { before: current.otherEur, after: round(others.reduce((sum, o) => sum + (o.valueEur ?? 0), 0)) },
     shares,
+    costs: new Map([...costs].flatMap(([id, cost]) => (cost === null ? [] : [[id, round(cost)] as const]))),
     missingIsins: [...missing],
     warnings,
   };

@@ -124,6 +124,27 @@ describe("Vorschau des Bestands aus dem Depot", () => {
     expect(previewBestand([aktie("US0378331005", 1)], 0, listings, current()).shares).toEqual(new Map([["AAPL.US", 1]]));
   });
 
+  it("zählt Einstandswerte mehrerer Lagerstellen zusammen und lässt sie weg, wenn einer Position der Wert fehlt", () => {
+    const listings = new Map([
+      ["US0000000001", [listing("A.US", true)]],
+      ["US0000000002", [listing("B.US", true)]],
+      ["US0000000003", [listing("C.US", true)]],
+    ]);
+    const preview = previewBestand(
+      [
+        { ...aktie("US0000000001", 2), costEur: 15.004 },
+        { ...aktie("US0000000001", 3), costEur: 30 },
+        { ...aktie("US0000000002", 1), costEur: 12 },
+        { ...aktie("US0000000002", 1), costEur: null },
+        aktie("US0000000003", 1),
+      ],
+      0,
+      listings,
+      current(),
+    );
+    expect(preview.costs).toEqual(new Map([["A.US", 45]]));
+  });
+
   it("lässt leere Positionen aus und rundet Bruchstücke aus mehreren Lagerstellen", () => {
     const listings = new Map([
       ["DE0000000001", [listing("A.XETRA", true)]],

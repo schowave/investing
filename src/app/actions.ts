@@ -364,11 +364,19 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
     ...db.stocks({ watchlist: portfolio.strategy, user: portfolio.userId }).map((stock) => stock.id),
     ...db.holdings(id).keys(),
   ]);
-  const entries = [...ids].map((stockId) => ({ id: stockId, shares: read(`shares:${stockId}`, stockId) }));
+  // Einstand: leer heißt unbekannt; ohne Stückzahl gibt es keinen.
+  const entries = [...ids].map((stockId) => {
+    const shares = read(`shares:${stockId}`, stockId);
+    const costText = field(form.get(`cost:${stockId}`));
+    return { id: stockId, shares, cost: costText === "" || shares === 0 ? null : read(`cost:${stockId}`, `Einstand ${stockId}`) };
+  });
 
   db.setCash(id, cash);
   db.setOtherAssets(id, other);
-  for (const entry of entries) db.setHolding(id, entry.id, entry.shares);
+  for (const entry of entries) {
+    db.setHolding(id, entry.id, entry.shares);
+    db.setHoldingCost(id, entry.id, entry.cost);
+  }
   redirect(`${page}?gespeichert=1`);
 }
 

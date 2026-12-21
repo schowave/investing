@@ -138,6 +138,15 @@ describe("Server Actions", () => {
     await expect(saveHoldings(id, form({ cash: "1000,5", other: "", "shares:IMB.LSE": "12" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.portfolio(id)).toMatchObject({ cashEur: 1000.5, otherEur: 0 });
     expect(db.holdings(id).get("IMB.LSE")).toBe(12);
+    // Einstand: eine Zahl ab 0, leer heißt unbekannt, ohne Stückzahl fällt er weg.
+    await expect(saveHoldings(id, form({ "shares:IMB.LSE": "12", "cost:IMB.LSE": "x" }))).rejects.toThrow(/fehler=Einstand/);
+    await expect(saveHoldings(id, form({ "shares:IMB.LSE": "12", "cost:IMB.LSE": "300" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.holdingCosts(id)).toEqual(new Map([["IMB.LSE", 300]]));
+    await expect(saveHoldings(id, form({ "shares:IMB.LSE": "12", "cost:IMB.LSE": "" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.holdingCosts(id).size).toBe(0);
+    await expect(saveHoldings(id, form({ "shares:IMB.LSE": "", "cost:IMB.LSE": "300" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.holdingCosts(id).size).toBe(0);
+    await expect(saveHoldings(id, form({ "shares:IMB.LSE": "12" }))).rejects.toThrow(/gespeichert=1/);
     await expect(saveHoldings(id, form({ "shares:IMB.LSE": "-1" }))).rejects.toThrow(/fehler=IMB.LSE/);
     await expect(saveHoldings(id, form({}))).rejects.toThrow(/gespeichert=1/);
     expect(db.holdings(id).size).toBe(0);

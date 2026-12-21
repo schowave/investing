@@ -519,7 +519,8 @@ zu prüfen.
   erklärt, sind Zu- und Abflüsse. Kennzahlen: Gewinn/Verlust (Kurse und Dividenden), Performance, pro Jahr (ab einem Jahr),
   Vergleichsindex (SPYI.DE, MSCI ACWI IMI, Kurse von Yahoo in `benchmark_prices`, vom Abgleich aktuell gehalten), Dividenden,
   Zu- und Abflüsse, größter Rückgang, und mit Einstandswerten (`holding_costs`) der Gewinn seit Kauf; darunter der Beitrag je
-  Titel im Zeitraum und seit Kauf.
+  Titel im Zeitraum und seit Kauf. Einstandswerte kommen aus der comdirect (6.1) oder von Hand aus „Bestand pflegen“ (leer
+  heißt unbekannt, ohne Stückzahl fällt er weg); bei wikifolio fehlen sie noch, beim Musterportfolio zählt der Start.
 - Technik: Next.js und TypeScript, SQLite, ein Container; Betrieb im LXC auf dem Proxmox (`deploy/`).
 - Das Rechenmodul (innere Rendite, Vorschläge, Risikowert; `src/strategies/rueckflussrendite/calc`, rein rechnende Teile von `src/strategies/rueckflussrendite/valuation`)
   und das gemeinsame Verfahren zum Zielportfolio (`src/portfolio/target.ts`) sind eigene Module ohne Datenbank- und
@@ -597,6 +598,9 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   wird mit Name, ISIN (ohne ISIN die WKN), Stückzahl und Kurswert gespeichert und steht in „Ist gegen Ziel“ unter „Im Depot“;
   Titel des Zielportfolios ohne Bestand stehen getrennt darunter unter „Neu ins Depot“.
 - **Barbestand:** der Saldo des Verrechnungskontos, das zum Depot gehört. Tagesgeld und andere Konten zählen nicht.
+- **Einstand:** der Einstandswert laut Bank (`purchaseValue`, nur in Euro), je Aktie über ihre Positionen addiert; fehlt er bei
+  einer davon, nennt die Übernahme keinen. Er ersetzt die Einstandswerte des Portfolios (`holding_costs`); ein von Hand
+  eingetragener bleibt, solange die Bank keinen nennt und die Aktie im Bestand ist.
 - **Vorschau:** je Position alte und neue Stückzahl, neue und weggefallene Positionen, Barbestand und sonstige Anlagen alt und
   neu. Die Übernahme ersetzt den ganzen Bestand; zurück geht es von Hand oder über den Tagesstand. Meldet die Bank mehr
   Positionen, als sie liefert, lässt sich nichts übernehmen.

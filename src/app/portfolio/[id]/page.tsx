@@ -215,6 +215,22 @@ export default async function PortfolioPage(props: {
           <span className="unit">St.</span>
         </span>
       </td>
+      <td className="num">
+        <span className="field">
+          <input
+            id={`cost:${stock.id}`}
+            name={`cost:${stock.id}`}
+            type="number"
+            min={0}
+            step="0.01"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={`Einstand ${stock.name}`}
+            defaultValue={fieldNumber(costs.get(stock.id))}
+          />
+          <span className="unit">€</span>
+        </span>
+      </td>
     </tr>
   );
 
@@ -614,7 +630,7 @@ export default async function PortfolioPage(props: {
             <fieldset className="plain" disabled={viewing}>
               <div className="card-head">
                 <h2>Bestand pflegen</h2>
-                <span className="meta">ein leeres Feld bedeutet 0</span>
+                <span className="meta">leere Menge bedeutet 0; Einstand: was die Position gekostet hat, für „seit Kauf“</span>
               </div>
               <div className="card-body">
                 <HoldingFinder options={stocks.map((stock) => ({ id: stock.id, name: stock.name }))} />
@@ -625,6 +641,7 @@ export default async function PortfolioPage(props: {
                     <tr>
                       <th>Position</th>
                       <th className="num">Menge</th>
+                      <th className="num">Einstand</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -649,6 +666,7 @@ export default async function PortfolioPage(props: {
                           <span className="unit">€</span>
                         </span>
                       </td>
+                      <td />
                     </tr>
                     <tr>
                       <td>
@@ -672,6 +690,7 @@ export default async function PortfolioPage(props: {
                           <span className="unit">€</span>
                         </span>
                       </td>
+                      <td />
                     </tr>
                     {shown.map(shareRow)}
                   </tbody>
