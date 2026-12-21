@@ -3,6 +3,7 @@ import { dailyProfile } from "../../strategies/index.ts";
 import { addStocks, setWatched } from "../actions.ts";
 import { admissionPicks } from "../admission.ts";
 import { amount, isoDate, percent } from "../format.ts";
+import { Help } from "../help.tsx";
 import { JudgingNotice } from "../judgeControls.tsx";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
@@ -107,11 +108,15 @@ export default async function Stockpile(props: {
     <>
       <div className="title-row">
         <div>
-          <h1>Datenvorrat</h1>
-          <p className="finding">
-            {ext.finding ?? `Alle gespeicherten Titel nach ${strategy.metricLabel} (${strategy.name}), Stand des letzten Abgleichs.`}
-          </p>
-          {ext.explain ?? <p className="meta">{strategy.metricNote}.</p>}
+          <div className="title-line">
+            <h1>Datenvorrat</h1>
+            <Help label="Was zeigt der Datenvorrat?">
+              <p>
+                {ext.finding ?? `Alle gespeicherten Titel nach ${strategy.metricLabel} (${strategy.name}), Stand des letzten Abgleichs.`}
+              </p>
+              {ext.explain ?? <p>{strategy.metricNote}.</p>}
+            </Help>
+          </div>
         </div>
       </div>
       <StockpileTabs current="/vorrat" />
@@ -193,78 +198,80 @@ export default async function Stockpile(props: {
             {rows.length === 0 ? (
               <p className="empty">Nichts gefunden. Ohne Filter erscheinen die Titel mit der höchsten {ranked}.</p>
             ) : (
-              <div className="scroll">
+              <>
                 {selection?.controls}
-                <table>
-                  <thead>
-                    <tr>
-                      {selection && (
-                        <th className="select" scope="col">
-                          <SelectAll name="ids" label="Alle Titel dieser Seite auswählen" form={selection.form} />
-                        </th>
-                      )}
-                      <th>Aktie</th>
-                      <th className="num">{metricTitle}</th>
-                      <th className="num">Kurs</th>
-                      {ext.columns?.head}
-                      <th>Watchlist</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => {
-                      const { stock, price } = row;
-                      return (
-                        <tr key={stock.id}>
-                          {selection && (
-                            <td className="select">
-                              <input
-                                type="checkbox"
-                                name="ids"
-                                value={stock.id}
-                                form={selection.form}
-                                aria-label={`${stock.name} auswählen`}
-                              />
-                            </td>
-                          )}
-                          <td>
-                            {/* Am Telefon eine flache Zeile: Name höchstens zweizeilig, darunter Symbol, Chip und Merker (globals.css). */}
-                            <div className="stock-cell">
-                              <WatchChip watched={watched.has(stock.id)} suggested={picks.has(stock.id)} hint={pickHint} />
-                              <Link className="name" href={stockPath(stock.id, returnTo)}>
-                                {stock.name}
-                              </Link>
-                              {ext.nameMark?.(row)}
-                              <StockMarks held={held.has(stock.id)} />
-                              <small>
-                                {stock.id}
-                                <span className="wide-only">
-                                  {" "}
-                                  · {stock.sector} · {stock.region}
-                                </span>
-                              </small>
-                            </div>
-                          </td>
-                          <td className="num">
-                            <span className="return">{percent(row.metric)}</span>
-                            {row.doubtful && <small title={row.doubtful}>zweifelhaft</small>}
-                          </td>
-                          <td className="num">
-                            {price.value === null ? "–" : amount(price.value)}
-                            {price.value !== null && (
-                              <small>
-                                {price.currency}
-                                <span className="wide-only">, {isoDate(price.date)}</span>
-                              </small>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {selection && (
+                          <th className="select" scope="col">
+                            <SelectAll name="ids" label="Alle Titel dieser Seite auswählen" form={selection.form} />
+                          </th>
+                        )}
+                        <th>Aktie</th>
+                        <th className="num">{metricTitle}</th>
+                        <th className="num">Kurs</th>
+                        {ext.columns?.head}
+                        <th>Watchlist</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((row) => {
+                        const { stock, price } = row;
+                        return (
+                          <tr key={stock.id}>
+                            {selection && (
+                              <td className="select">
+                                <input
+                                  type="checkbox"
+                                  name="ids"
+                                  value={stock.id}
+                                  form={selection.form}
+                                  aria-label={`${stock.name} auswählen`}
+                                />
+                              </td>
                             )}
-                          </td>
-                          {ext.columns?.cells(row)}
-                          <td>{watchButton(stock.id, returnTo)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <td>
+                              {/* Am Telefon eine flache Zeile: Name höchstens zweizeilig, darunter Symbol, Chip und Merker (globals.css). */}
+                              <div className="stock-cell">
+                                <WatchChip watched={watched.has(stock.id)} suggested={picks.has(stock.id)} hint={pickHint} />
+                                <Link className="name" href={stockPath(stock.id, returnTo)}>
+                                  {stock.name}
+                                </Link>
+                                {ext.nameMark?.(row)}
+                                <StockMarks held={held.has(stock.id)} />
+                                <small>
+                                  {stock.id}
+                                  <span className="wide-only">
+                                    {" "}
+                                    · {stock.sector} · {stock.region}
+                                  </span>
+                                </small>
+                              </div>
+                            </td>
+                            <td className="num">
+                              <span className="return">{percent(row.metric)}</span>
+                              {row.doubtful && <small title={row.doubtful}>zweifelhaft</small>}
+                            </td>
+                            <td className="num">
+                              {price.value === null ? "–" : amount(price.value)}
+                              {price.value !== null && (
+                                <small>
+                                  {price.currency}
+                                  <span className="wide-only">, {isoDate(price.date)}</span>
+                                </small>
+                              )}
+                            </td>
+                            {ext.columns?.cells(row)}
+                            <td>{watchButton(stock.id, returnTo)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
           <Pager page={page} pages={pages} count={rows.length} total={total} perPage={LIMIT} href={(p) => here({ seite: String(p) })} />

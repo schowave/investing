@@ -1,4 +1,5 @@
 import { readDocument } from "../../documents.ts";
+import { Help } from "../../help.tsx";
 import { renderMarkdown } from "../../markdown.ts";
 import { chosenStrategy } from "../../server.ts";
 import { StrategySections } from "../../strategyRanking.tsx";
@@ -15,10 +16,13 @@ export default async function StrategyChanges(props: { searchParams: Promise<{ s
     <>
       <div className="title-row">
         <div>
-          <h1>{doc.title}</h1>
-          <p className="finding">
-            Was an der Strategie {strategy.name} geprüft wurde, mit Kennzahlen und Entscheidung. Geltende Version {strategy.version}.
-          </p>
+          <div className="title-line">
+            <h1>{doc.title}</h1>
+            <Help label="Was steht im Änderungsprotokoll?">
+              <p>Was an der Strategie {strategy.name} geprüft wurde, mit Kennzahlen und Entscheidung, auch verworfene Versuche.</p>
+            </Help>
+          </div>
+          <p className="finding">Geltende Version {strategy.version}</p>
         </div>
         <div className="title-actions no-print">
           <PrintButton />

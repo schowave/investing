@@ -9,6 +9,7 @@ import { costLabel } from "../jobs/judgeCost.ts";
 import { chosenJudgeName } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { startJudging, startJudgingOpen } from "./actions.ts";
 import { isoDate } from "./format.ts";
+import { Help } from "./help.tsx";
 
 export function JudgeControls(props: {
   /** Formular, zu dem die Felder gehören, wenn sie nicht darin stehen (Attribut `form`). */
@@ -38,12 +39,14 @@ export function JudgeControls(props: {
       <label className="meta">
         <input type="checkbox" name="recherche" defaultChecked form={props.form} /> mit Recherche im Netz
       </label>
-      <CostLine judge={judge} open={props.open} estimate={props.estimate} />
+      <Help label="Was kostet das Einstufen?">
+        <p>
+          Nur Vorschläge, sie gelten erst nach dem Speichern auf der Aktienseite; höchstens {JUDGE_MAX} Titel je Lauf, Stand auf der Seite
+          Abgleich.
+        </p>
+        <CostLine judge={judge} open={props.open} estimate={props.estimate} />
+      </Help>
       {props.quota && <QuotaLine quota={props.quota} />}
-      <span className="meta">
-        Nur Vorschläge, sie gelten erst nach dem Speichern auf der Aktienseite; höchstens {JUDGE_MAX} Titel je Lauf, Stand auf der Seite
-        Abgleich.
-      </span>
     </div>
   );
 }
@@ -74,16 +77,14 @@ function CostLine(props: { judge: string; open?: number; estimate: { withResearc
   const { withResearch, withoutResearch } = props.estimate;
   const per = withResearch.perTitle;
   if (!withResearch.priced) {
-    return (
-      <span className="meta cost-line">Für {props.judge} ist kein Listenpreis hinterlegt; die Kosten lassen sich nicht schätzen.</span>
-    );
+    return <p className="cost-line">Für {props.judge} ist kein Listenpreis hinterlegt; die Kosten lassen sich nicht schätzen.</p>;
   }
   if (per.judge === null) {
     return (
-      <span className="meta cost-line">
+      <p className="cost-line">
         Kosten noch nicht gemessen: je Titel ein Aufruf von {props.judge}, mit Recherche ein zweiter mit Google-Suche. Nach dem ersten Lauf
         steht hier eine Schätzung.
-      </span>
+      </p>
     );
   }
   const parts = [
@@ -96,9 +97,9 @@ function CostLine(props: { judge: string; open?: number; estimate: { withResearc
     parts.push(`die ${count} offenen ${withText}${costLabel(withoutResearch.total ?? 0)} ohne`);
   }
   return (
-    <span className="meta cost-line">
+    <p className="cost-line">
       {parts.join("; ")}. Median aus {per.samples} {per.samples === 1 ? "Einstufung" : "Einstufungen"} zum Listenpreis
       {withResearch.priceChange ? `, ab ${isoDate(withResearch.priceChange)} gilt ein anderer Preis` : ""}.
-    </span>
+    </p>
   );
 }

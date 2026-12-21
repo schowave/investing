@@ -4,6 +4,7 @@ import type { SyncReport } from "../sync/dailySync.ts";
 import { rewatchStocks, unwatchStocks } from "./actions.ts";
 import { isoDate, percent } from "./format.ts";
 import { HELD_OPEN, HeldOutsideNotice } from "./heldOutside.tsx";
+import { Help } from "./help.tsx";
 import { JudgingNotice } from "./judgeControls.tsx";
 import { stockPath } from "./origin.ts";
 import { PendingButton } from "./pendingButton.tsx";
@@ -82,9 +83,17 @@ export default async function Ranking(props: {
     <>
       <div className="title-row">
         <div>
-          <h1>Watchlist</h1>
+          <div className="title-line">
+            <h1>Watchlist</h1>
+            <Help label="Was zeigt die Watchlist?">
+              <p>
+                Deine Titel nach {strategy.metricLabel}, die höchste zuerst. Kandidaten kommen nach der Strategie ins Zielportfolio; die
+                Spalte „Ziel“ zeigt ihr Gewicht. Ein Punkt vor dem Namen heißt: Hier ist noch etwas zu bewerten.
+              </p>
+              <StrategyLine strategy={strategy} />
+            </Help>
+          </div>
           <p className="finding">{finding}</p>
-          <StrategyLine strategy={strategy} />
         </div>
         {admin && !viewing && (
           <div className="title-actions">

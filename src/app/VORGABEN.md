@@ -2,6 +2,11 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Oben sparsam, Erklärungen hinter einem Fragezeichen.** Die Texte unter den Überschriften wirkten zu voll. Oben
+  steht nur, was sich ändert (Zahlen, Stand, Anmeldung); was eine Seite oder ein Abschnitt erklärt, liegt hinter einem „?“ neben
+  der Überschrift (`help.tsx`). Im Datenvorrat bleiben Überschrift und Knöpfe zum Einstufen stehen, wenn die Tabelle seitlich
+  scrollt.
+
 - **21.12.2026 · Watchlist am iPhone wie der Datenvorrat.** Kästchen und Name bleiben beim seitlichen Scrollen stehen, der Name
   höchstens zweizeilig, darunter nur das Symbol; Branche und Region nur am Rechner. Am Telefon steht unter „Stand“ nur das Datum
   und unter der Rendite „Währung −4,3 %“ statt „nach 4,3 % Währungsabzug“, damit die Rendite beim Öffnen ganz zu sehen ist.

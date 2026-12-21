@@ -2,6 +2,7 @@ import { isAdmin } from "../../auth/identity.ts";
 import type { Broker, CredentialState } from "../../data/credentials.ts";
 import { runQuota } from "../../data/runQuota.ts";
 import { isoDate } from "../format.ts";
+import { Help } from "../help.tsx";
 import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
 import { removeCredentials, renameSelf, saveCredentials } from "../userActions.ts";
@@ -60,11 +61,18 @@ export default async function Account(props: {
     <>
       <div className="title-row">
         <div>
-          <h1>Konto</h1>
+          <div className="title-line">
+            <h1>Konto</h1>
+            <Help label="Wer sieht meine Daten?">
+              <p>
+                Angemeldet wird über Cloudflare Access. Deine Portfolios und Watchlists sieht kein anderer Nutzer; nur der Verwalter kann
+                sie ansehen, jedes Mal steht unten.
+              </p>
+            </Help>
+          </div>
           <p className="finding">
-            Angemeldet über Cloudflare Access als {user.email ?? "erster Nutzer"}
-            {admin && !viewing ? ", Verwalter" : ""}. Deine Portfolios und Watchlists sieht kein anderer Nutzer; nur der Verwalter kann sie
-            ansehen, jedes Mal steht unten.
+            {user.email ?? "erster Nutzer"}
+            {admin && !viewing ? " · Verwalter" : ""}
           </p>
         </div>
       </div>

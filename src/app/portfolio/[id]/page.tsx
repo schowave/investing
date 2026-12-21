@@ -13,6 +13,7 @@ import {
   startWikifolioSync,
 } from "../../actions.ts";
 import { amount, isoDate, percent } from "../../format.ts";
+import { Help } from "../../help.tsx";
 import { stockPath } from "../../origin.ts";
 import { credentials, database, today } from "../../server.ts";
 import { ownPortfolio, session } from "../../session.ts";
@@ -239,16 +240,23 @@ export default async function PortfolioPage(props: {
       </Link>
       <div className="title-row">
         <div>
-          <h1>{portfolio.name}</h1>
+          <div className="title-line">
+            <h1>{portfolio.name}</h1>
+            <Help label="Nach welchen Regeln rechnet das Portfolio?">
+              <p>
+                {choiceLabel(own)}
+                {preview
+                  ? ""
+                  : strategy.hurdle
+                    ? `: Basislimit ${percent(profile.baseLimit)}, Mindestposition ${percent(profile.minPosition, 0)}, Hürde ${percent(profile.minReturn)} (Anleiherendite), Tauschschwelle ${profile.swapThreshold * 100} Punkte`
+                    : `: je Titel ${percent(profile.baseLimit, 0)}`}
+                . Auswahl {portfolio.selection === "bestand" ? "nur aus dem Bestand" : "aus der Watchlist"}.
+              </p>
+            </Help>
+          </div>
           <p className="finding">{finding}</p>
           <p className="meta">
             {sourceText} · {choiceLabel(own)}
-            {preview
-              ? ""
-              : strategy.hurdle
-                ? ` · Basislimit ${percent(profile.baseLimit)} · Mindestposition ${percent(profile.minPosition, 0)} · Hürde ${percent(profile.minReturn)} (Anleiherendite) · Tauschschwelle ${profile.swapThreshold * 100} Punkte`
-                : ` · je Titel ${percent(profile.baseLimit, 0)}`}{" "}
-            · Auswahl {portfolio.selection === "bestand" ? "nur Bestand" : "Watchlist"}
             {preview ? (
               ""
             ) : (

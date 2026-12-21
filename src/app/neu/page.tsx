@@ -20,7 +20,6 @@ export default async function News() {
       <div className="title-row">
         <div>
           <h1>Was ist neu</h1>
-          <p className="finding">Neuerungen der Anwendung, die neueste zuerst.</p>
         </div>
       </div>
       {days.map((day) => (

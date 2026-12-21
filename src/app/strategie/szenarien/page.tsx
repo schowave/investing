@@ -2,6 +2,7 @@ import Link from "next/link";
 import { uncoveredRules } from "../../../scenarios/coverage.ts";
 import { allScenarios } from "../../../scenarios/gherkin.ts";
 import { readDocument, readScenarios } from "../../documents.ts";
+import { Help } from "../../help.tsx";
 import { chosenStrategy, database } from "../../server.ts";
 import { StrategySections, strategyHref } from "../../strategyRanking.tsx";
 import { SectionLinks } from "./scenarioParts.tsx";
@@ -24,13 +25,17 @@ export default async function StrategyScenarios(props: { searchParams: Promise<{
     <>
       <div className="title-row">
         <div>
-          <h1>Szenarien</h1>
+          <div className="title-line">
+            <h1>Szenarien</h1>
+            <Help label="Was sind Szenarien?">
+              <p>
+                Beispiele zeigen, wie die Strategie entscheidet: was gegeben ist, was gerechnet wird und was herauskommt. Jedes läuft bei
+                jeder Änderung als Test.
+              </p>
+            </Help>
+          </div>
           <p className="finding">
-            {count} Beispiele in {files.length} Themen zeigen, wie die Strategie entscheidet: was gegeben ist, was gerechnet wird und was
-            herauskommt.
-          </p>
-          <p className="meta">
-            Jedes Beispiel läuft bei jeder Änderung als Test; sie gelten für {strategy.name}, Version {strategy.version}.
+            {count} Beispiele in {files.length} Themen · {strategy.name}, Version {strategy.version}
           </p>
         </div>
       </div>

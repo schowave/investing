@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CoverageRow } from "../../../data/db.ts";
+import { Help } from "../../help.tsx";
 import { database } from "../../server.ts";
 import { StockpileTabs } from "../stockpileTabs.tsx";
 
@@ -111,10 +112,17 @@ export default function Markets() {
     <>
       <div className="title-row">
         <div>
-          <h1>Abgedeckte Märkte</h1>
+          <div className="title-line">
+            <h1>Abgedeckte Märkte</h1>
+            <Help label="Wie werden Märkte gezählt?">
+              <p>
+                Die Region richtet sich nach dem Firmensitz, nicht nach der Börse: Ausländische Unternehmen mit Notiz in den USA oder London
+                zählen zu ihrem Heimatland.
+              </p>
+            </Help>
+          </div>
           <p className="finding">
-            {number(total)} Stammaktien im Datenvorrat, {number(rated)} davon mit vorläufiger Rendite. Die Region richtet sich nach dem
-            Firmensitz, nicht nach der Börse: Ausländische Unternehmen mit Notiz in den USA oder London zählen zu ihrem Heimatland.
+            {number(total)} Stammaktien, {number(rated)} davon mit vorläufiger Rendite.
           </p>
         </div>
       </div>

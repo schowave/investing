@@ -4,6 +4,7 @@ import { BROKERS } from "../../data/credentials.ts";
 import { FIRST_USER_ID } from "../../data/db.ts";
 import { runQuota } from "../../data/runQuota.ts";
 import { isoDate } from "../format.ts";
+import { Help } from "../help.tsx";
 import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
 import { deleteUser, removeUserCredentials, viewAs } from "../userActions.ts";
@@ -33,11 +34,13 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
     <>
       <div className="title-row">
         <div>
-          <h1>Nutzer</h1>
-          <p className="finding">
-            {users.length === 1 ? "Ein Nutzer" : `${users.length} Nutzer`}. Wer sich anmelden darf, steht in der Access-Anwendung bei
-            Cloudflare; beim ersten Besuch entsteht hier der Nutzer.
-          </p>
+          <div className="title-line">
+            <h1>Nutzer</h1>
+            <Help label="Wie kommen Nutzer dazu?">
+              <p>Wer sich anmelden darf, steht in der Access-Anwendung bei Cloudflare; beim ersten Besuch entsteht hier der Nutzer.</p>
+            </Help>
+          </div>
+          <p className="finding">{users.length === 1 ? "Ein Nutzer" : `${users.length} Nutzer`}</p>
         </div>
       </div>
       {query.fehler && <div className="notice error">{query.fehler}</div>}

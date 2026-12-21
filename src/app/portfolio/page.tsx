@@ -4,6 +4,7 @@ import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
+import { Help } from "../help.tsx";
 import { chosenStrategy, credentials, database, today } from "../server.ts";
 import { session } from "../session.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
@@ -32,12 +33,16 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
     <>
       <div className="title-row">
         <div>
-          <h1>Portfolios</h1>
-          <p className="finding">
-            {portfolios.length === 0
-              ? "Noch kein Portfolio angelegt. Ein Portfolio stellt deinen Bestand dem Zielportfolio der Strategie gegenüber."
-              : "Jedes Portfolio stellt seinen Bestand dem Zielportfolio seiner Strategie gegenüber; Musterportfolios folgen den Vorschlägen selbst."}
-          </p>
+          <div className="title-line">
+            <h1>Portfolios</h1>
+            <Help label="Was ist ein Portfolio?">
+              <p>
+                Jedes Portfolio stellt seinen Bestand dem Zielportfolio seiner Strategie gegenüber; Musterportfolios folgen den Vorschlägen
+                selbst.
+              </p>
+            </Help>
+          </div>
+          {portfolios.length === 0 && <p className="finding">Noch kein Portfolio angelegt.</p>}
         </div>
       </div>
       {fehler && <div className="notice error">{fehler}</div>}
@@ -97,11 +102,17 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
       {!viewing && (
         <section className="card">
           <div className="card-head">
-            <h2>Neues Portfolio</h2>
-            <span className="meta">
-              {STRATEGIES.map((s) => `${s.name}: ${s.summary}`).join(" · ")}. Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen
-              selbst.
-            </span>
+            <div className="title-line">
+              <h2>Neues Portfolio</h2>
+              <Help label="Welche Strategie passt?">
+                {STRATEGIES.map((s) => (
+                  <p key={s.id}>
+                    <strong>{s.name}:</strong> {s.summary}.
+                  </p>
+                ))}
+                <p>Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen selbst.</p>
+              </Help>
+            </div>
           </div>
           <form className="card-body new-portfolio" action={createPortfolio}>
             <label className="field-label">

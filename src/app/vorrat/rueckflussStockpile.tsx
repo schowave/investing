@@ -160,14 +160,11 @@ function build(context: StockpileContext): StockpileParts {
   return {
     finding: "Alle gespeicherten Titel nach vorläufiger innerer Rendite der Rückflussrendite, gerechnet allein aus den Vorschlägen.",
     explain: (
-      <details className="explain">
-        <summary>Warum vorläufig?</summary>
-        <p>
-          Dein Urteil fehlt noch, der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung, Kapitalrendite und
-          EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
-          {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
-        </p>
-      </details>
+      <p>
+        Vorläufig, weil dein Urteil noch fehlt; der Risikowert ist deshalb eine Untergrenze. Ausnahme Finanzwerte: Für Finanzierung,
+        Kapitalrendite und EBIT-Marge gibt es dort keinen Vorschlag, bis zu deinem Urteil zählen sie mit einem Ersatzabzug von zusammen{" "}
+        {percent(Object.values(FINANCIAL_STAND_INS).reduce((sum, value) => sum + value, 0))}.
+      </p>
     ),
     ranked: "vorläufige Rendite",
     filterCount: [params.risiko, params.rendite, assessed].filter(Boolean).length,

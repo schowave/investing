@@ -32,7 +32,7 @@ export function StrategySections({ strategy, current }: { strategy: Strategy; cu
 /** Zeile unter dem Titel der Watchlist: nach welcher Strategie sie ordnet, mit Verweis auf deren Regeln. */
 export function StrategyLine({ strategy }: { strategy: Strategy }) {
   return (
-    <p className="meta">
+    <p>
       Nach der Strategie <Link href={strategyHref("/strategie", strategy)}>{strategy.name}</Link>, Version {strategy.version}
       {STRATEGIES.length > 1 && <>; wechseln im Menü hinter dem Personensymbol oben rechts</>}.
     </p>
