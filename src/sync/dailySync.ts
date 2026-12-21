@@ -14,6 +14,7 @@ import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
 import { fetchYahooChart, rangeForGap } from "../data/yahoo.ts";
+import { loadHistoryData } from "./historyData.ts";
 import { recomputeAll } from "./recompute.ts";
 
 /** Der kostenlose Tarif liefert höchstens ein Jahr Kurshistorie. */
@@ -48,6 +49,8 @@ export interface SyncReport {
   priceErrors: { id: string; error: string }[];
   /** Anleiherendite oder Inflationsprognosen nicht geladen; dann gelten die alten Werte. */
   referenceErrors: string[];
+  /** Wechselkurse der Vergangenheit und Vergleichsindex für den Verlauf der Portfolios (fehlt in älteren Läufen). */
+  historyErrors?: string[];
   valuations: number;
   screened: number;
   portfolios: number;
@@ -228,6 +231,10 @@ export async function runDailySync(
   } catch (error) {
     report.referenceErrors.push((error as Error).message);
   }
+
+  // --- Verlauf der Portfolios: Wechselkurse der Vergangenheit (einmal) und Vergleichsindex ---
+  // Fehlen sie, fehlt nur ein Teil des Verlaufs; der Abgleich gilt deshalb nicht als unvollständig.
+  report.historyErrors = await loadHistoryData(db, date, fetchFn);
 
   const { all, priceDates, group, queue: stale, paused: stalePaused } = priceQueue(db, now);
   // Titel von Yahoo laufen neben EODHD her: ohne Budget, ohne Sammelabruf (Spezifikation 4.1).

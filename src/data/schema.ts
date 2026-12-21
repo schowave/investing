@@ -155,6 +155,20 @@ export const fxRates = sqliteTable(
   (t) => [primaryKey({ columns: [t.date, t.currency] }), index("fx_rates_currency_date").on(t.currency, t.date)],
 );
 
+/**
+ * Tagesschlusskurse eines Vergleichsindex (thesaurierender Indexfonds in Euro, Standard SPYI.DE) für den Verlauf der Portfolios;
+ * geladen im Abgleich von Yahoo, wie im Rückblick.
+ */
+export const benchmarkPrices = sqliteTable(
+  "benchmark_prices",
+  {
+    symbol: text("symbol").notNull(),
+    date: text("date").notNull(),
+    close: real("close").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.symbol, t.date] })],
+);
+
 export const fundamentals = sqliteTable(
   "fundamentals",
   {
@@ -297,6 +311,21 @@ export const holdings = sqliteTable(
     portfolioId: portfolioId(),
     stockId: stockId(),
     shares: real("shares").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.portfolioId, t.stockId] })],
+);
+
+/**
+ * Einstandswert einer Position in Euro (was die gehaltenen Stück gekostet haben), für Gewinn und Verlust seit dem Kauf: aus der
+ * comdirect beim Abruf des Bestands oder von Hand beim Pflegen. Getrennt vom Bestand, weil ein neuer Bestand ihn nicht löschen
+ * soll; ohne Zeile ist er unbekannt.
+ */
+export const holdingCosts = sqliteTable(
+  "holding_costs",
+  {
+    portfolioId: portfolioId(),
+    stockId: stockId(),
+    costEur: real("cost_eur").notNull(),
   },
   (t) => [primaryKey({ columns: [t.portfolioId, t.stockId] })],
 );

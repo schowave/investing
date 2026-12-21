@@ -847,6 +847,72 @@ export class Database {
     return new Map(rows.map((r) => [r.stockId, r.shares]));
   }
 
+  /** Einstandswerte in Euro je gehaltener Aktie; fehlt ein Titel, ist sein Einstand unbekannt. */
+  holdingCosts(portfolioId: number): Map<string, number> {
+    const rows = this.#db
+      .select({ stockId: t.holdingCosts.stockId, costEur: t.holdingCosts.costEur })
+      .from(t.holdingCosts)
+      .where(eq(t.holdingCosts.portfolioId, portfolioId))
+      .all();
+    return new Map(rows.map((r) => [r.stockId, r.costEur]));
+  }
+
+  /** Setzt den Einstandswert einer Position von Hand; `null` nimmt ihn zurück. */
+  setHoldingCost(portfolioId: number, stockId: string, costEur: number | null): void {
+    if (costEur === null) {
+      this.#db
+        .delete(t.holdingCosts)
+        .where(and(eq(t.holdingCosts.portfolioId, portfolioId), eq(t.holdingCosts.stockId, stockId)))
+        .run();
+      return;
+    }
+    this.#db
+      .insert(t.holdingCosts)
+      .values({ portfolioId, stockId, costEur })
+      .onConflictDoUpdate({ target: [t.holdingCosts.portfolioId, t.holdingCosts.stockId], set: { costEur } })
+      .run();
+  }
+
+  /** Ersetzt alle Einstandswerte eines Portfolios (Abruf aus der comdirect, die sie für jede Position liefert). */
+  replaceHoldingCosts(portfolioId: number, costs: ReadonlyMap<string, number>): void {
+    this.#transaction((tx) => {
+      tx.delete(t.holdingCosts).where(eq(t.holdingCosts.portfolioId, portfolioId)).run();
+      for (const [stockId, costEur] of costs) tx.insert(t.holdingCosts).values({ portfolioId, stockId, costEur }).run();
+    });
+  }
+
+  /** Speichert Schlusskurse eines Vergleichsindex; vorhandene Tage werden überschrieben. */
+  saveBenchmarkPrices(symbol: string, points: readonly { date: string; close: number }[]): void {
+    this.#transaction((tx) => {
+      for (const { date, close } of points) {
+        tx.insert(t.benchmarkPrices)
+          .values({ symbol, date, close })
+          .onConflictDoUpdate({ target: [t.benchmarkPrices.symbol, t.benchmarkPrices.date], set: { close } })
+          .run();
+      }
+    });
+  }
+
+  /** Schlusskurse eines Vergleichsindex, ältester zuerst. */
+  benchmarkPrices(symbol: string): { date: string; close: number }[] {
+    return this.#db
+      .select({ date: t.benchmarkPrices.date, close: t.benchmarkPrices.close })
+      .from(t.benchmarkPrices)
+      .where(eq(t.benchmarkPrices.symbol, symbol))
+      .orderBy(asc(t.benchmarkPrices.date))
+      .all();
+  }
+
+  /** Ältester gespeicherter Tag mit Wechselkursen; `null` ohne einen. Ob die Historie der EZB schon geladen ist. */
+  oldestFxDate(): string | null {
+    return (
+      this.#db
+        .select({ date: sql<string | null>`min(${t.fxRates.date})` })
+        .from(t.fxRates)
+        .get()?.date ?? null
+    );
+  }
+
   /** Trägt einen Kurs in der Hauptwährung von Hand ein (z. B. Pfund, nicht Pence). */
   saveManualPrice(stockId: string, date: string, close: number): void {
     const stock = this.stock(stockId);
@@ -910,6 +976,20 @@ export class Database {
           .values({ date, currency, perEur: rate })
           .onConflictDoUpdate({ target: [t.fxRates.date, t.fxRates.currency], set: { perEur: rate } })
           .run();
+      }
+    });
+  }
+
+  /** Speichert eine Historie von Wechselkursen (je Währung Tage mit Einheiten je Euro) in einem Schritt. */
+  saveFxHistory(history: ReadonlyMap<string, readonly { date: string; rate: number }[]>): void {
+    this.#transaction((tx) => {
+      for (const [currency, series] of history) {
+        for (const { date, rate } of series) {
+          tx.insert(t.fxRates)
+            .values({ date, currency, perEur: rate })
+            .onConflictDoUpdate({ target: [t.fxRates.date, t.fxRates.currency], set: { perEur: rate } })
+            .run();
+        }
       }
     });
   }

@@ -80,6 +80,9 @@ function fakeFetch(fake: Fake) {
         ? Response.json({ values: { PCPIPCH: Object.fromEntries(Object.entries(fake.inflation).map(([k, v]) => [k, forecast(v)])) } })
         : new Response("", { status: 500 });
     }
+    // Vergleichsindex für den Verlauf der Portfolios: ein Kurs, nicht unter den Abrufen gezählt.
+    if (url.pathname.includes("SPYI.DE"))
+      return Response.json({ chart: { result: [{ timestamp: [1763424000], indicators: { quote: [{ close: [100] }] } }] } });
     if (url.hostname.includes("ecb")) return new Response(ECB, { status: fake.ecbOk === false ? 500 : 200 });
     if (url.hostname.includes("er-api")) return Response.json({ result: "success", rates: fake.extraRates ?? {} });
     const [kind, ...rest] = url.pathname.replace("/api/", "").split("/");
@@ -393,7 +396,7 @@ describe("Titel von Yahoo", () => {
     const calls: string[] = [];
     const fetchFn = (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input));
-      if (!url.hostname.includes("yahoo")) return base(input, init);
+      if (!url.hostname.includes("yahoo") || url.pathname.includes("SPYI.DE")) return base(input, init);
       const symbol = decodeURIComponent(url.pathname.split("/").at(-1)!);
       calls.push(`${symbol} ${url.searchParams.get("range")}`);
       const answer = answers[symbol] ?? 404;
