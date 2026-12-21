@@ -20,7 +20,7 @@ import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
-import { chosenStrategy, database, today, watchlistRanking } from "./server.ts";
+import { chosenStrategy, credentials, database, today, watchlistRanking } from "./server.ts";
 import { administrator, ownPortfolio, writer } from "./session.ts";
 
 /** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
@@ -107,10 +107,10 @@ const SourceForm = z.object({
 
 /**
  * Liest Art, Depot und Symbol; ein Depot muss eines der bekannten des Nutzers sein. Depot und Symbol zählen nur bei ihrer Art: Das
- * Formular blendet die Felder der anderen Arten aus, sendet sie aber mit (sourceFields.tsx). comdirect und wikifolio verbindet nur
- * der Verwalter: Ihre Zugangsdaten stehen in der Umgebung und gehören ihm (Spezifikation 6).
+ * Formular blendet die Felder der anderen Arten aus, sendet sie aber mit (sourceFields.tsx). Abgerufen wird mit den Zugangsdaten des
+ * Nutzers (Seite „Konto“, Spezifikation 6.1); ohne sie pflegt er den Bestand von Hand.
  */
-function sourceOf(form: FormData, back: string, who: { user: { id: number }; admin: boolean }) {
+function sourceOf(form: FormData, back: string, who: { user: { id: number } }) {
   const chosen = form.get("art");
   const parsed = SourceForm.safeParse({
     art: chosen,
@@ -119,7 +119,6 @@ function sourceOf(form: FormData, back: string, who: { user: { id: number }; adm
   });
   if (!parsed.success) redirect(`${back}?fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültige Angaben.")}`);
   const { art, depot, wikifolio } = parsed.data;
-  if (!who.admin && (art === "comdirect" || art === "wikifolio")) redirect(`${back}?fehler=${encodeURIComponent(BROKER_ONLY_ADMIN)}`);
   if (
     depot !== "" &&
     !database()
@@ -129,8 +128,9 @@ function sourceOf(form: FormData, back: string, who: { user: { id: number }; adm
     redirect(`${back}?fehler=${encodeURIComponent("Unbekanntes Depot.")}`);
   return { art, link: { comdirectDepotId: depot || null, wikifolio: wikifolio || null } };
 }
-const BROKER_ONLY_ADMIN =
-  "Mit comdirect oder wikifolio verbindet bis auf Weiteres nur der Verwalter, weil die Zugangsdaten seine sind; leg das Portfolio von Hand an.";
+/** Kommt der Bestand aus wikifolio? Mit den Schlüsseln des Nutzers, dem das Portfolio gehört. */
+const fromWikifolio = (portfolio: { source: string; wikifolio: string | null; userId: number }) =>
+  syncsFromWikifolio(portfolio, credentials().wikifolio(portfolio.userId) !== null);
 
 /** Nur Rücksprünge innerhalb der Anwendung, nie auf fremde Seiten. */
 const LocalPath = z.string().regex(/^\/(?![/\\])/);
@@ -290,7 +290,7 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
   // Beim Wikifolio ist wikifolio die Quelle; von Hand geänderte Stückzahlen überschriebe der nächste Abgleich.
-  if (syncsFromWikifolio(portfolio, process.env))
+  if (fromWikifolio(portfolio))
     redirect(`${page}?fehler=${encodeURIComponent("Der Bestand kommt aus wikifolio und lässt sich hier nicht ändern.")}`);
   if (portfolio.source === "muster")
     redirect(
@@ -337,13 +337,13 @@ export async function setPortfolioSource(id: number, form: FormData): Promise<vo
   revalidatePath(page);
   revalidatePath("/portfolio");
   const portfolio = db.portfolio(id)!;
-  if (!syncsFromWikifolio(portfolio, process.env)) redirect(`${page}?gespeichert=1`);
+  if (!fromWikifolio(portfolio)) redirect(`${page}?gespeichert=1`);
   enqueue("wikifolio", { portfolioId: id }, page);
 }
 
 /** Gleicht ein Wikifolio sofort ab, z. B. nach einer ausgeführten Order. */
 export async function startWikifolioSync(id: number): Promise<void> {
-  await administrator();
+  await writer();
   if (!(await ownPortfolio(id))) redirect("/portfolio");
   enqueue("wikifolio", { portfolioId: id }, `/portfolio/${id}`);
 }

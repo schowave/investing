@@ -4,7 +4,7 @@ import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
-import { chosenStrategy, database, today } from "../server.ts";
+import { chosenStrategy, credentials, database, today } from "../server.ts";
 import { session } from "../session.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 import { StrategySelect } from "./strategySelect.tsx";
@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
   const { fehler } = await props.searchParams;
   const db = database();
-  const { user, admin, viewing } = await session();
+  const { user, viewing } = await session();
+  const access = credentials().status(user.id);
   const strategy = await chosenStrategy();
   const preselected = allChoices().find((choice) => choice.strategy.id === strategy.id) ?? allChoices()[0]!;
   const valued = new Map();
@@ -109,12 +110,11 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
             </label>
             <StrategySelect value={choiceKey(preselected)} label />
             <SourceFields
-              source={admin ? "comdirect" : "hand"}
+              source={access.comdirect ? "comdirect" : "hand"}
               depots={db.comdirectDepots(user.id)}
               depotId={null}
               wikifolio={null}
               withStart
-              brokers={admin}
             />
             <button type="submit">Anlegen</button>
           </form>

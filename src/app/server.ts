@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
 import { STRATEGIES, type Strategy, strategyById } from "../strategies/index.ts";
 import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
@@ -35,6 +36,9 @@ export function database(): Database {
 export async function chosenStrategy(param?: string): Promise<Strategy> {
   return STRATEGIES.find((s) => s.id === param) ?? strategyById((await cookies()).get(STRATEGY_COOKIE)?.value);
 }
+
+/** Zugangsdaten der Nutzer bei comdirect und wikifolio (verschlüsselt, ADR 0003). */
+export const credentials = () => new Credentials(database());
 
 export const today = () => new Date().toISOString().slice(0, 10);
 

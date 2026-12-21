@@ -13,7 +13,7 @@ export interface WikifolioCredentials {
   userApiKey: string;
 }
 
-/** Schlüssel aus der Umgebung; `null`, wenn einer fehlt (dann bleibt das Wikifolio beim Bestand von Hand). */
+/** Schlüssel aus der Umgebung, wie sie vor den Nutzern dort standen; übernimmt der erste Nutzer (src/data/credentials.ts). */
 export function wikifolioCredentials(env: Record<string, string | undefined>): WikifolioCredentials | null {
   const clientApiKey = env.WIKIFOLIO_CLIENT_API_KEY?.trim();
   const userApiKey = env.WIKIFOLIO_USER_API_KEY?.trim();
@@ -21,14 +21,11 @@ export function wikifolioCredentials(env: Record<string, string | undefined>): W
 }
 
 /**
- * Kommt der Bestand dieses Portfolios aus wikifolio? Nur mit Symbol und Schlüsseln; bis dahin wird ein Wikifolio von Hand
- * gepflegt.
+ * Kommt der Bestand dieses Portfolios aus wikifolio? Nur mit Symbol und den Schlüsseln seines Nutzers; bis dahin wird ein
+ * Wikifolio von Hand gepflegt.
  */
-export function syncsFromWikifolio(
-  portfolio: { source: string; wikifolio: string | null },
-  env: Record<string, string | undefined>,
-): boolean {
-  return portfolio.source === "wikifolio" && portfolio.wikifolio !== null && wikifolioCredentials(env) !== null;
+export function syncsFromWikifolio(portfolio: { source: string; wikifolio: string | null }, hasKeys: boolean): boolean {
+  return portfolio.source === "wikifolio" && portfolio.wikifolio !== null && hasKeys;
 }
 
 /** Symbol eines Wikifolios, wie wikifolio es vergibt (z. B. WFSHYSEL); Groß- und Kleinschreibung egal. */

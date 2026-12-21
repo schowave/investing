@@ -9,15 +9,20 @@ Anmeldung selbst bleibt bei Cloudflare Access.
   öffentlichen Schlüssel des Cloudflare-Teams (`CF_ACCESS_TEAM_DOMAIN`) und die Kennung der Access-Anwendung (`CF_ACCESS_AUD`),
   nimmt daraus die E-Mail-Adresse und legt beim ersten Besuch einen Nutzer an. Ohne gültiges Token zeigt sie nichts außer
   `/healthz`; ein direkter Aufruf des LXC im Heimnetz kommt damit nicht mehr an Daten. Lokal (`mise run dev`) gilt ein fester
-  Nutzer aus `.env.local` (`INVESTING_DEV_USER`), und nur, solange keine Access-Einstellung gesetzt ist.
+  Nutzer aus `.env.local` (`INVESTING_DEV_USER`); ein gebautes Image nimmt ihn nur ohne Access-Einstellung, und im LXC fehlt er.
 - **Verwalter:** wer in `ADMIN_EMAILS` steht. Er pflegt Datenvorrat, Abgleich, Bewertungen, Strategie-Dokumente und
   Läufe, sieht die Seite „Nutzer“ und kann einen Nutzer **ansehen** (nur lesen, mit Hinweis oben, protokolliert und auf der
   Seite „Konto“ des Nutzers sichtbar).
 - **Gemeinsam:** Kurse, Abschlüsse, Datenvorrat, Abgleich, Strategien, Bewertungen, Rückblick und Vorwärtsprotokoll. Das
   Vorwärtsprotokoll misst die Watchlist des ersten Nutzers, dem die Daten aus der Zeit vor den Nutzern gehören.
-- **Je Nutzer:** Portfolios (auch Musterportfolios), Watchlists und gesehene comdirect-Depots. Kein Nutzer sieht etwas von
-  den Daten eines anderen. Die Zugangsdaten zu Bank und wikifolio stehen bis zu ihrer eigenen Stufe in der Umgebung und
-  gehören dem ersten Nutzer; nur der Verwalter verbindet deshalb Portfolios mit comdirect oder wikifolio.
+- **Je Nutzer:** Portfolios (auch Musterportfolios), Watchlists, gesehene comdirect-Depots und die Zugangsdaten zu
+  comdirect und wikifolio. Kein Nutzer sieht etwas von den Daten eines anderen.
+- **Zugangsdaten** trägt jeder selbst auf seiner Seite „Konto“ ein. Sie liegen verschlüsselt in der Datenbank (AES-256-GCM
+  unter `CREDENTIALS_KEY`, der nur in der Umgebung steht; Nutzer und Broker sind an den Datensatz gebunden), also auch in
+  Sicherungen nie im Klartext. Angezeigt werden sie niemandem, auch nicht dem Verwalter: Er sieht je Nutzer nur „hinterlegt“
+  oder „fehlt“ und kann sie entfernen. PIN und TAN werden nie gespeichert. Was vorher in der Umgebung stand
+  (`COMDIRECT_*`, `WIKIFOLIO_*`), übernimmt der erste Nutzer einmal; danach gehört es aus der Umgebung entfernt. Geht
+  `CREDENTIALS_KEY` verloren, tragen alle ihre Zugangsdaten neu ein.
 - **Bestehende Daten** gehören dem ersten Nutzer; die erste Anmeldung einer Adresse aus `ADMIN_EMAILS` übernimmt ihn.
 
 ## Considered Options

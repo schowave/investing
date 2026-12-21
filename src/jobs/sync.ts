@@ -2,10 +2,9 @@
 
 import { rotateBackup } from "../data/backup.ts";
 import { START_WATCHLIST } from "../data/seed.ts";
-import type { WikifolioCredentials } from "../data/wikifolio.ts";
 import { runDailySync, type SyncReport, syncSucceeded } from "../sync/dailySync.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
-import { syncWikifolios } from "./wikifolio.ts";
+import { syncWikifolios, type WikifolioKeys } from "./wikifolio.ts";
 
 function describeSyncReport(report: SyncReport): string[] {
   const lines = [
@@ -22,11 +21,7 @@ function describeSyncReport(report: SyncReport): string[] {
   return lines;
 }
 
-export async function syncJob(
-  ctx: JobContext,
-  backup: { dir: string; keep: number },
-  wikifolio: WikifolioCredentials | null = null,
-): Promise<JobResult> {
+export async function syncJob(ctx: JobContext, backup: { dir: string; keep: number }, wikifolio: WikifolioKeys = null): Promise<JobResult> {
   for (const stock of START_WATCHLIST) ctx.db.addStockIfMissing(stock);
   // Vor jedem Abgleich sichern: geht etwas schief, liegt der Stand vom Vortag in den Sicherungen.
   ctx.log(`Gesichert: ${rotateBackup(ctx.db, backup.dir, ctx.today, backup.keep)}`);

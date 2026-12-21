@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
+import { BROKERS } from "../../data/credentials.ts";
 import { FIRST_USER_ID } from "../../data/db.ts";
 import { isoDate } from "../format.ts";
-import { database } from "../server.ts";
+import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
-import { deleteUser, viewAs } from "../userActions.ts";
+import { deleteUser, removeUserCredentials, viewAs } from "../userActions.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +12,14 @@ const day = (iso: string | null) => (iso ? isoDate(iso.slice(0, 10)) : "–");
 
 /**
  * Seite „Nutzer“ (nur Verwalter, Spezifikation 6): alle Nutzer mit Besuchen und Umfang ihrer Daten, „Ansehen“ (nur lesen,
- * protokolliert) und „Löschen“ (nach einer Sicherung). Wer hereinkommt, bestimmt die Liste in Cloudflare Access.
+ * protokolliert), ob Zugangsdaten hinterlegt sind (lesen kann sie hier niemand, nur entfernen) und „Löschen“ (nach einer Sicherung). Wer hereinkommt, bestimmt die Liste in Cloudflare Access.
  */
-export default async function Users(props: { searchParams: Promise<{ fehler?: string; geloescht?: string }> }) {
+export default async function Users(props: { searchParams: Promise<{ fehler?: string; geloescht?: string; entfernt?: string }> }) {
   const query = await props.searchParams;
   const { viewer, admin, viewing } = await session();
   if (!admin) notFound();
   const users = database().users();
+  const vault = credentials();
   return (
     <>
       <div className="title-row">
@@ -35,6 +37,11 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
           {query.geloescht} ist gelöscht; die Sicherung davor liegt bei den anderen Sicherungen.
         </div>
       )}
+      {query.entfernt && (
+        <div className="notice ok" role="status">
+          Zugangsdaten entfernt: {query.entfernt}.
+        </div>
+      )}
       <section className="card">
         <div className="scroll">
           <table>
@@ -45,12 +52,14 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
                 <th>Letzter Besuch</th>
                 <th className="num">Portfolios</th>
                 <th className="num">Titel auf Watchlists</th>
+                <th>Zugangsdaten</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {users.map((user) => {
                 const self = user.id === viewer.id;
+                const access = vault.status(user.id);
                 return (
                   <tr key={user.id}>
                     <td>
@@ -66,6 +75,25 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
                     <td>{day(user.lastSeenAt)}</td>
                     <td className="num">{user.portfolios}</td>
                     <td className="num">{user.watched}</td>
+                    <td>
+                      {BROKERS.map((broker) => {
+                        const state = access[broker];
+                        return (
+                          <div className="row" key={broker}>
+                            <span className="meta">
+                              {broker}: {state === null ? "fehlen" : state === "umgebung" ? "Umgebung" : `seit ${day(state.saved)}`}
+                            </span>
+                            {state && state !== "umgebung" && !viewing && (
+                              <form action={removeUserCredentials.bind(null, user.id, broker)}>
+                                <button className="quiet small" type="submit">
+                                  entfernen
+                                </button>
+                              </form>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </td>
                     <td>
                       {!self && !viewing && (
                         <div className="row">

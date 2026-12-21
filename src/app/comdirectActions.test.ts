@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetOpenChallenges } from "../comdirect/abruf.ts";
 import { findVorgang } from "../comdirect/vorgang.ts";
+import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
 import { fakeComdirect, positionRow } from "../test/comdirect.ts";
 import { stock } from "../test/fixtures.ts";
@@ -20,7 +21,7 @@ vi.mock("next/headers", async () => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 let db: Database;
-vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-23" }));
+vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-23", credentials: () => new Credentials(db) }));
 
 const { applyComdirect, cancelComdirect, chooseComdirectDepot, confirmComdirectTan, retryComdirect, startComdirect } = await import(
   "./comdirectActions.ts"

@@ -1,17 +1,53 @@
+import type { Broker, CredentialState } from "../../data/credentials.ts";
 import { isoDate } from "../format.ts";
-import { database } from "../server.ts";
+import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
-import { renameSelf } from "../userActions.ts";
+import { removeCredentials, renameSelf, saveCredentials } from "../userActions.ts";
 
 export const dynamic = "force-dynamic";
 
 const when = (iso: string) => `${isoDate(iso.slice(0, 10))}, ${iso.slice(11, 16)} Uhr (UTC)`;
 
-/** Seite „Konto“ (Spezifikation 6): wer man ist, der Name an Rückmeldungen und wann ein Verwalter das Konto angesehen hat. */
-export default async function Account(props: { searchParams: Promise<{ fehler?: string; gespeichert?: string }> }) {
+/** Felder je Broker; die Namen sind die Schlüssel, die src/data/credentials.ts prüft. */
+const FIELDS: Record<Broker, { title: string; hint: string; fields: { name: string; label: string; secret: boolean }[] }> = {
+  comdirect: {
+    title: "comdirect",
+    hint: "API-Zugang einmal im Online-Banking freischalten; die PIN gibst du bei jedem Abruf ein, sie wird nie gespeichert.",
+    fields: [
+      { name: "clientId", label: "Client-ID", secret: true },
+      { name: "clientSecret", label: "Client-Secret", secret: true },
+      { name: "username", label: "Zugangsnummer", secret: false },
+    ],
+  },
+  wikifolio: {
+    title: "wikifolio",
+    hint: "Schlüssel der Trading-API, die wikifolio nach Zustimmung ausgibt.",
+    fields: [
+      { name: "clientApiKey", label: "Client-API-Key", secret: true },
+      { name: "userApiKey", label: "User-API-Key", secret: true },
+    ],
+  },
+};
+
+const stateText = (state: CredentialState) =>
+  state === null ? "fehlen" : state === "umgebung" ? "aus der Umgebung des Servers" : `hinterlegt am ${when(state.saved)}`;
+
+const SAVED: Record<string, string> = {
+  "1": "Name gespeichert.",
+  comdirect: "Zugangsdaten für die comdirect gespeichert.",
+  wikifolio: "Schlüssel für wikifolio gespeichert.",
+};
+
+/**
+ * Seite „Konto“ (Spezifikation 6): wer man ist, der Name an Rückmeldungen, die eigenen Zugangsdaten bei comdirect und wikifolio
+ * (verschlüsselt, nie angezeigt) und wann ein Verwalter das Konto angesehen hat.
+ */
+export default async function Account(props: { searchParams: Promise<{ fehler?: string; gespeichert?: string; entfernt?: string }> }) {
   const query = await props.searchParams;
   const { user, admin, viewing } = await session();
   const views = database().userViews(user.id);
+  const vault = credentials();
+  const status = vault.status(user.id);
   return (
     <>
       <div className="title-row">
@@ -25,9 +61,14 @@ export default async function Account(props: { searchParams: Promise<{ fehler?: 
         </div>
       </div>
       {query.fehler && <div className="notice error">{query.fehler}</div>}
-      {query.gespeichert && (
+      {query.gespeichert && SAVED[query.gespeichert] && (
         <div className="notice ok" role="status">
-          Name gespeichert.
+          {SAVED[query.gespeichert]}
+        </div>
+      )}
+      {query.entfernt && (query.entfernt === "comdirect" || query.entfernt === "wikifolio") && (
+        <div className="notice ok" role="status">
+          Zugangsdaten für {FIELDS[query.entfernt].title} entfernt.
         </div>
       )}
       <section className="card">
@@ -41,6 +82,61 @@ export default async function Account(props: { searchParams: Promise<{ fehler?: 
             <button type="submit">Speichern</button>
           </fieldset>
         </form>
+      </section>
+      <section className="card" id="zugaenge">
+        <div className="card-head">
+          <h2>Zugangsdaten</h2>
+          <span className="meta">verschlüsselt gespeichert; angezeigt werden sie nie, auch nicht dem Verwalter</span>
+        </div>
+        {!vault.storable && !viewing && (
+          <p className="card-body notice">
+            Speichern geht erst, wenn der Server einen Schlüssel hat (<code>CREDENTIALS_KEY</code>, Spezifikation 6.1).
+          </p>
+        )}
+        {(Object.keys(FIELDS) as Broker[]).map((broker) => {
+          const spec = FIELDS[broker];
+          const state = status[broker];
+          return (
+            <div className="card-body stack credentials" key={broker}>
+              <div className="row">
+                <h3>{spec.title}</h3>
+                <span className="meta">{stateText(state)}</span>
+              </div>
+              {!viewing && (
+                <>
+                  <p className="meta">{spec.hint}</p>
+                  <form className="stack" action={saveCredentials.bind(null, broker)}>
+                    <fieldset className="plain" disabled={!vault.storable}>
+                      {spec.fields.map((field) => (
+                        <label className="row" key={field.name}>
+                          <span className="factor">{field.label}</span>
+                          <input
+                            name={field.name}
+                            type={field.secret ? "password" : "text"}
+                            autoComplete="off"
+                            required
+                            maxLength={500}
+                            placeholder={state ? "zum Ersetzen neu eingeben" : undefined}
+                          />
+                        </label>
+                      ))}
+                      <div className="row">
+                        <button type="submit">{state ? "Ersetzen" : "Speichern"}</button>
+                      </div>
+                    </fieldset>
+                  </form>
+                  {state && state !== "umgebung" && (
+                    <form action={removeCredentials.bind(null, broker)}>
+                      <button className="quiet" type="submit">
+                        Entfernen
+                      </button>
+                    </form>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
       </section>
       <section className="card">
         <div className="card-head">

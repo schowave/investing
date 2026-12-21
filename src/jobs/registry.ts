@@ -2,9 +2,9 @@
 // geschätzte Kosten und der Lauf selbst.
 
 import { z } from "zod";
+import { Credentials } from "../data/credentials.ts";
 import { type Database, FIRST_USER_ID } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
-import { wikifolioCredentials } from "../data/wikifolio.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
 import type { JobContext, JobResult } from "./context.ts";
@@ -32,6 +32,12 @@ export function refreshIds(db: Database, scope: Exclude<RefreshScope, "alle">, t
   return [...new Set([...db.stocks().map((s) => s.id), ...db.heldStockIds()])].filter((id) => known.has(id)).sort();
 }
 
+/** Schlüssel für wikifolio je Nutzer, dem das Portfolio gehört (ADR 0003). */
+const wikifolioKeys = (db: Database) => {
+  const credentials = new Credentials(db);
+  return (userId: number) => credentials.wikifolio(userId);
+};
+
 export const JOB_KINDS = {
   sync: {
     label: "Abgleich",
@@ -44,7 +50,7 @@ export const JOB_KINDS = {
           dir: process.env.INVESTING_BACKUPS ?? "data/backups",
           keep: Number(process.env.INVESTING_BACKUP_KEEP ?? 7),
         },
-        wikifolioCredentials(process.env),
+        wikifolioKeys(ctx.db),
       ),
   },
   wikifolio: {
@@ -52,7 +58,7 @@ export const JOB_KINDS = {
     args: z.object({ portfolioId: z.number().int().positive().optional(), reloadUniverse: z.boolean().default(false) }),
     cancellable: false,
     run: (ctx: JobContext, args: { portfolioId?: number; reloadUniverse: boolean }) =>
-      syncWikifolios(ctx, { ...args, credentials: wikifolioCredentials(process.env), now: new Date() }),
+      syncWikifolios(ctx, { ...args, credentials: wikifolioKeys(ctx.db), now: new Date() }),
   },
   "stock-refresh": {
     label: "Aktie aktualisieren",

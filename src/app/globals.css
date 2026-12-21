@@ -2905,3 +2905,20 @@ fieldset.plain {
   gap: 8px 16px;
   border-color: var(--warning);
 }
+
+/* Seite „Konto“: Zugangsdaten je Broker, Beschriftung und Feld im Raster. */
+.credentials label.row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 22rem);
+  align-items: center;
+  gap: 12px;
+}
+.credentials h3 {
+  margin: 0;
+}
+@media (width < 600px) {
+  .credentials label.row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

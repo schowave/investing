@@ -123,6 +123,39 @@ describe("Wikifolio abgleichen", () => {
     expect(db.tradable(id)!.loadedAt).toBe("2026-12-01T06:00:00.000Z");
   });
 
+  it("gleicht je Nutzer mit dessen Schlüsseln ab und lässt Nutzer ohne Schlüssel beim letzten Stand", async () => {
+    const { db, id } = setup();
+    const stefan = db.signIn("stefan@example.org", false).id;
+    const his = db.createPortfolio("Stefans Wikifolio", "fokussiert", "wikifolio", { wikifolio: "WF0SHYSEL" }, undefined, 3, null, stefan);
+    const api = fakeWikifolio(answer([{ underlying: IMB, quantity: 10, averagePurchasePrice: 29 }]));
+    const { ctx, log } = testContext(db, api.fetchFn);
+    const asked: number[] = [];
+    const keys = (userId: number) => {
+      asked.push(userId);
+      return userId === 1 ? credentials : null;
+    };
+    expect(await syncWikifolios(ctx, { credentials: keys, now: new Date("2026-11-24T06:00:00Z") })).toEqual({
+      summary: "1 von 2 Wikifolios abgeglichen",
+      ok: true,
+    });
+    expect(asked.sort()).toEqual([1, stefan]);
+    expect(db.portfolio(id)!.syncedAt).not.toBeNull();
+    expect(db.portfolio(his)).toMatchObject({ cashEur: 3, syncedAt: null });
+    expect(log.join("\n")).toContain(`Schlüssel für wikifolio fehlen bei Nutzer ${stefan}`);
+    expect(api.calls.filter((c) => c === "POST /sessions")).toHaveLength(1);
+  });
+
+  it("meldet eine gescheiterte Anmeldung je Nutzer, ohne die anderen aufzuhalten", async () => {
+    const { db } = setup();
+    const fetchFn = (async () => new Response("", { status: 401 })) as typeof fetch;
+    const { ctx, log } = testContext(db, fetchFn);
+    expect(await syncWikifolios(ctx, { credentials, now: new Date() })).toEqual({
+      summary: "0 von 1 Wikifolios abgeglichen, 1 fehlgeschlagen",
+      ok: false,
+    });
+    expect(log.join("\n")).toContain("Anmeldung bei wikifolio");
+  });
+
   it("lässt ohne Schlüssel den letzten Stand stehen", async () => {
     const { db, id } = setup();
     db.setCash(id, 42);
@@ -131,7 +164,7 @@ describe("Wikifolio abgleichen", () => {
     expect(await syncWikifolios(ctx, { credentials: null, now: new Date() })).toMatchObject({ ok: true });
     expect(api.calls).toHaveLength(0);
     expect(db.portfolio(id)!.cashEur).toBe(42);
-    expect(log.join("\n")).toContain("WIKIFOLIO_CLIENT_API_KEY");
+    expect(log.join("\n")).toContain("Schlüssel für wikifolio fehlen");
   });
 
   it("tut nichts ohne Portfolio mit Bestandsquelle wikifolio", async () => {

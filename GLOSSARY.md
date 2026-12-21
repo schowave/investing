@@ -5,7 +5,7 @@ Bewertung von Dividendenaktien und Abgleich der eigenen Bestände mit dem Zielpo
 ## Nutzer
 
 **Nutzer**:
-Eine Person, die sich über Cloudflare Access mit ihrem Google-Konto anmeldet; ihr gehören ihre Portfolios und Watchlists,
+Eine Person, die sich über Cloudflare Access mit ihrem Google-Konto anmeldet; ihr gehören ihre Portfolios, Watchlists und Zugangsdaten,
 den Datenstamm, die Strategien und die Bewertungen teilt sie mit allen. Angelegt beim ersten Besuch.
 _Avoid_: Benutzer, Konto, Mandant
 
@@ -18,6 +18,12 @@ _Avoid_: Admin, Administrator
 Der Verwalter sieht die Anwendung, wie ein anderer Nutzer sie sieht, ohne etwas ändern zu können; jedes Ansehen steht auf der
 Seite „Konto“ des Nutzers.
 _Avoid_: Impersonieren, simulieren
+
+**Zugangsdaten**:
+Was ein Nutzer bei comdirect (Client-ID, Client-Secret, Zugangsnummer) oder wikifolio (Client- und User-API-Key) für den Abruf
+seines Bestands braucht; jeder hinterlegt seine eigenen, verschlüsselt, angezeigt werden sie nie. PIN und TAN gehören nicht
+dazu, die gibt er bei jedem Abruf ein.
+_Avoid_: Credentials, Login, Passwort
 
 ## Strategien
 

@@ -68,6 +68,22 @@ export const userViews = sqliteTable(
 );
 
 /**
+ * Zugangsdaten eines Nutzers bei einem Broker (`comdirect`, `wikifolio`), verschlüsselt mit AES-256-GCM unter
+ * `CREDENTIALS_KEY` (src/data/credentials.ts). Klartext steht nie in der Datenbank und nie in einer Sicherung; PIN und TAN
+ * werden gar nicht gespeichert.
+ */
+export const userCredentials = sqliteTable(
+  "user_credentials",
+  {
+    userId: integer("user_id").notNull(),
+    broker: text("broker").notNull(),
+    sealed: text("sealed").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.broker] })],
+);
+
+/**
  * Watchlist je Nutzer und Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines
  * Portfolios). Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus
  * `STRATEGY_IDS`.

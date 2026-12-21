@@ -25,7 +25,7 @@ export interface ComdirectConfig {
   username: string;
 }
 
-/** Zugangsdaten aus der Umgebung; `null`, wenn eins fehlt (dann bietet die Oberfläche den Abruf nicht an). */
+/** Zugangsdaten aus der Umgebung, wie sie vor den Nutzern dort standen; übernimmt der erste Nutzer (src/data/credentials.ts). */
 export function comdirectConfig(env: Record<string, string | undefined> = process.env): ComdirectConfig | null {
   const clientId = env.COMDIRECT_CLIENT_ID?.trim();
   const clientSecret = env.COMDIRECT_CLIENT_SECRET?.trim();

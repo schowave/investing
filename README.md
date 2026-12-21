@@ -151,9 +151,10 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
   spätestens fünf Minuten später im LXC. Startet eine neue Version nicht gesund, läuft die vorherige weiter.
 - **Daten** liegen im LXC unter `/opt/investing/data` (Datenbank, `backups/` mit den letzten drei Tagen).
   Die nächtliche Proxmox-Sicherung enthält den LXC.
-- **Zugangsdaten** (`EODHD_API_TOKEN`, optional `WIKIFOLIO_CLIENT_API_KEY` und `WIKIFOLIO_USER_API_KEY`, `TYPESAFE_API_KEY`,
-  `ANTHROPIC_API_KEY`) stehen in `/opt/investing/.env`; `mise run deploy:env` kopiert sie aus `.env.local` und startet App und
-  Worker neu.
+- **Zugangsdaten** (`EODHD_API_TOKEN`, `TYPESAFE_API_KEY`, `ANTHROPIC_API_KEY`, `CREDENTIALS_KEY`) stehen in
+  `/opt/investing/.env`; `mise run deploy:env` kopiert sie aus `.env.local` und startet App und Worker neu. Die Zugangsdaten zu
+  comdirect und wikifolio trägt jeder Nutzer auf der Seite „Konto“ ein; sie liegen verschlüsselt unter `CREDENTIALS_KEY`
+  (`openssl rand -base64 32`) in der Datenbank. Geht der Schlüssel verloren, tragen alle sie neu ein.
 - **Von außen** über den Cloudflare Tunnel (LXC 102) mit Cloudflare Access, eigene Anwendung `investing` mit Policy
   `investing` (seit 2026-12-20; Mailcode oder Google, ohne TOTP, Anmeldung gilt einen Monat). Wer hinein darf, steht in der
   Policy. Die App prüft das Token von Access selbst (ADR 0003) und braucht dafür in `/opt/investing/.env`

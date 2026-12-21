@@ -112,6 +112,9 @@ describe("proxy", () => {
     vi.stubEnv("INVESTING_DEV_USER", "nutzer@example.org");
     const forged = await proxy(new NextRequest("http://localhost/", { headers: { "cf-access-jwt-assertion": "a.b.c" } }));
     expect(forged.status).toBe(403);
+    // Unter `next dev` gilt der feste Nutzer, auch wenn .env.local die Access-Einstellung für den LXC mitträgt.
+    vi.stubEnv("NODE_ENV", "development");
+    expect((await proxy(new NextRequest("http://localhost/"))).status).toBe(200);
   });
 
   it("prüft alles außer Dateien von Next.js, Symbolen und /healthz", () => {

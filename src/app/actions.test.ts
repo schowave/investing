@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { stock } from "../test/fixtures.ts";
@@ -27,6 +28,7 @@ vi.mock("./server.ts", () => ({
   today: () => "2026-11-19",
   watchlistRanking: () => ({ incomplete: openIds.map((id) => ({ stock: { id } })) }),
   chosenStrategy: async () => ({ id: "rueckflussrendite" }),
+  credentials: () => new Credentials(db),
 }));
 // Jev und die Recherche laufen nicht wirklich; der Test entscheidet, ob die Einstufung gelingt.
 const judgeStock = vi.fn();
@@ -602,9 +604,12 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     await expect(setPortfolioSelection(davids, form({ auswahl: "bestand" }))).rejects.toThrow("redirect:/portfolio");
     await expect(deletePortfolio(davids)).rejects.toThrow("redirect:/portfolio");
     expect(db.portfolio(davids)).toMatchObject({ cashEur: 0, selection: "watchlist" });
-    // comdirect und wikifolio laufen über die Zugangsdaten des Verwalters.
-    await expect(createPortfolio(form({ name: "Bank", art: "comdirect" }))).rejects.toThrow(/fehler=Mit%20comdirect%20oder%20wikifolio/);
-    await expect(startWikifolioSync(davids)).rejects.toThrow("forbidden");
+    // Ein Wikifolio gleicht nur sein Nutzer ab, mit seinen eigenen Schlüsseln (die des ersten Nutzers gelten nicht für ihn).
+    await expect(startWikifolioSync(davids)).rejects.toThrow("redirect:/portfolio");
+    vi.stubEnv("WIKIFOLIO_CLIENT_API_KEY", "c");
+    vi.stubEnv("WIKIFOLIO_USER_API_KEY", "u");
+    const wf = db.createPortfolio("WF", "fokussiert", "wikifolio", { wikifolio: "WF0ABC" }, undefined, 0, null, stefan.id);
+    await expect(saveHoldings(wf, form({ cash: "5" }))).rejects.toThrow(`redirect:/portfolio/${wf}?gespeichert=1`);
   });
 
   it("lässt beim Ansehen nichts ändern", async () => {

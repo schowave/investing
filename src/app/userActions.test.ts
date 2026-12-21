@@ -20,9 +20,15 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => store(cookieJar), headers: async () => new Headers() };
 });
 let db: Database;
-vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-12-21" }));
+vi.mock("./server.ts", async () => {
+  const { Credentials } = await import("../data/credentials.ts");
+  return { database: () => db, today: () => "2026-12-21", credentials: () => new Credentials(db) };
+});
 
-const { deleteUser, renameSelf, stopViewing, viewAs } = await import("./userActions.ts");
+const { deleteUser, removeCredentials, removeUserCredentials, renameSelf, saveCredentials, stopViewing, viewAs } = await import(
+  "./userActions.ts"
+);
+const { Credentials } = await import("../data/credentials.ts");
 const { session } = await import("./session.ts");
 
 const form = (fields: Record<string, string>) => {
@@ -83,5 +89,35 @@ describe("Ansehen und Konto (ADR 0003)", () => {
     expect(db.portfolios()).toEqual([]);
     signInAs("stefan@example.org");
     await expect(deleteUser(FIRST_USER_ID, form({ bestaetigt: "on" }))).rejects.toThrow("forbidden");
+  });
+
+  it("speichert und entfernt die eigenen Zugangsdaten, nie die eines anderen, und nie beim Ansehen", async () => {
+    vi.stubEnv("CREDENTIALS_KEY", Buffer.alloc(32, 7).toString("base64"));
+    signInAs("stefan@example.org");
+    const fields = { clientId: "id", clientSecret: "geheim", username: "123" };
+    await expect(saveCredentials("comdirect", form({ ...fields, clientSecret: "" }))).rejects.toThrow(
+      "redirect:/konto?fehler=Client-Secret%20fehlt.#zugaenge",
+    );
+    await expect(saveCredentials("comdirect", form(fields))).rejects.toThrow("redirect:/konto?gespeichert=comdirect#zugaenge");
+    await expect(saveCredentials("anderer", form(fields))).rejects.toThrow("redirect:/konto");
+    expect(new Credentials(db).comdirect(stefan)).toEqual(fields);
+    expect(new Credentials(db).comdirect(FIRST_USER_ID)).toBeNull();
+
+    // Der Verwalter sieht beim Ansehen nur den Stand und ändert nichts; entfernen kann er auf der Seite „Nutzer“.
+    signInAs(ADMIN, true);
+    cookieJar.set("ansehen", String(stefan));
+    await expect(saveCredentials("comdirect", form({ ...fields, clientId: "fremd" }))).rejects.toThrow("forbidden");
+    await expect(removeCredentials("comdirect")).rejects.toThrow("forbidden");
+    cookieJar.clear();
+    await expect(removeUserCredentials(stefan, "comdirect")).rejects.toThrow(
+      `redirect:/nutzer?entfernt=${encodeURIComponent("comdirect von stefan")}`,
+    );
+    expect(new Credentials(db).status(stefan).comdirect).toBeNull();
+
+    signInAs("stefan@example.org");
+    await expect(removeUserCredentials(stefan, "comdirect")).rejects.toThrow("forbidden");
+    await expect(saveCredentials("wikifolio", form({ clientApiKey: "c", userApiKey: "u" }))).rejects.toThrow(/gespeichert=wikifolio/);
+    await expect(removeCredentials("wikifolio")).rejects.toThrow("redirect:/konto?entfernt=wikifolio#zugaenge");
+    expect(new Credentials(db).status(stefan).wikifolio).toBeNull();
   });
 });

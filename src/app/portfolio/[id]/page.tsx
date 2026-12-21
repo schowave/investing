@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { syncsFromWikifolio, wikifolioCredentials } from "../../../data/wikifolio.ts";
+import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, strategyOf } from "../../../strategies/index.ts";
@@ -14,7 +14,7 @@ import {
 } from "../../actions.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { stockPath } from "../../origin.ts";
-import { database, today } from "../../server.ts";
+import { credentials, database, today } from "../../server.ts";
 import { ownPortfolio, session } from "../../session.ts";
 import { HoldingFinder } from "../holdingFinder.tsx";
 import { SourceFields } from "../sourceFields.tsx";
@@ -87,7 +87,7 @@ export default async function PortfolioPage(props: {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
   const db = database();
-  const { user, admin, viewing } = await session();
+  const { user, viewing } = await session();
   // Nur eigene Portfolios; ein fremdes ist „nicht gefunden“ (ADR 0003).
   const portfolio = Number.isInteger(id) ? await ownPortfolio(id) : null;
   if (!portfolio) notFound();
@@ -111,12 +111,14 @@ export default async function PortfolioPage(props: {
   const start = isModel && portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, totalEur: portfolio.startEur } : null;
   const unrated = view.rows.filter((r) => r.action === "bewerten").length;
   // Art des Portfolios: comdirect übernimmt auf Knopfdruck, wikifolio gleicht ab, sobald Symbol und Schlüssel da sind.
-  const fromWikifolio = syncsFromWikifolio(portfolio, process.env);
+  const access = credentials().status(user.id);
+  const brokers = { comdirect: access.comdirect !== null, wikifolio: access.wikifolio !== null };
+  const fromWikifolio = syncsFromWikifolio(portfolio, brokers.wikifolio);
   const isComdirect = portfolio.source === "comdirect";
   const isWikifolio = portfolio.source === "wikifolio";
   const unmatched = db.unmatchedPositions(portfolio.id);
   const tradable = portfolio.wikifolio === null ? null : db.tradable(portfolio.id);
-  const keysMissing = isWikifolio && wikifolioCredentials(process.env) === null;
+  const keysMissing = isWikifolio && !brokers.wikifolio;
   const knownDepots = db.comdirectDepots(user.id);
   const depotName = knownDepots.find((d) => d.id === portfolio.comdirectDepotId)?.displayId;
   const sourceText = isComdirect
@@ -259,16 +261,14 @@ export default async function PortfolioPage(props: {
         </div>
         <div className="title-actions">
           {isModel || viewing ? null : fromWikifolio ? (
-            admin && (
-              <form action={startWikifolioSync.bind(null, portfolio.id)}>
-                <button className="quiet" type="submit">
-                  Jetzt abgleichen
-                </button>
-              </form>
-            )
+            <form action={startWikifolioSync.bind(null, portfolio.id)}>
+              <button className="quiet" type="submit">
+                Jetzt abgleichen
+              </button>
+            </form>
           ) : (
             <>
-              {isComdirect && admin && (
+              {isComdirect && brokers.comdirect && (
                 <Link className="button quiet" href={`${here}/comdirect`}>
                   Aus comdirect übernehmen
                 </Link>
@@ -316,8 +316,8 @@ export default async function PortfolioPage(props: {
       )}
       {keysMissing && (
         <div className="notice">
-          Die Schlüssel für die wikifolio-API fehlen (WIKIFOLIO_CLIENT_API_KEY, WIKIFOLIO_USER_API_KEY). Bis sie eingetragen sind, pflegst
-          du den Bestand unten von Hand.
+          Deine Schlüssel für wikifolio fehlen; du hinterlegst sie unter <Link href="/konto">Konto</Link>. Bis dahin pflegst du den Bestand
+          unten von Hand.
         </div>
       )}
       {isWikifolio && portfolio.wikifolio === null && (
@@ -691,7 +691,6 @@ export default async function PortfolioPage(props: {
                     depots={knownDepots}
                     depotId={portfolio.comdirectDepotId}
                     wikifolio={portfolio.wikifolio}
-                    brokers={admin}
                   />
                   <button type="submit" style={{ marginTop: 12 }}>
                     Speichern

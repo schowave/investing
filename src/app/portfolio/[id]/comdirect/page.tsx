@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MAX_OPEN_CHALLENGES, openChallenges } from "../../../../comdirect/abruf.ts";
-import { comdirectConfig } from "../../../../comdirect/api.ts";
 import type { Preview, RowStatus } from "../../../../comdirect/bestand.ts";
 import { findVorgang, VORGANG_MINUTES } from "../../../../comdirect/vorgang.ts";
 import {
@@ -14,6 +13,7 @@ import {
 } from "../../../comdirectActions.ts";
 import { amount } from "../../../format.ts";
 import { PendingButton } from "../../../pendingButton.tsx";
+import { credentials } from "../../../server.ts";
 import { ownPortfolio, session } from "../../../session.ts";
 
 export const dynamic = "force-dynamic";
@@ -135,18 +135,19 @@ export default async function ComdirectPage(props: {
 }) {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
-  // Abrufen darf nur der Verwalter, und nur für eigene Portfolios (Spezifikation 6.1).
-  if (!(await session()).admin) notFound();
+  // Abrufen darf jeder für eigene Portfolios, mit seinen Zugangsdaten (Spezifikation 6.1); beim Ansehen nicht.
+  const { user, viewing } = await session();
+  if (viewing) notFound();
   const portfolio = Number.isInteger(id) ? await ownPortfolio(id) : null;
   if (!portfolio) notFound();
-  const configured = comdirectConfig() !== null;
+  const configured = credentials().status(user.id).comdirect !== null;
   const vorgang = query.vorgang ? findVorgang(query.vorgang, portfolio.id) : null;
   const state = vorgang?.state ?? null;
   const back = `/portfolio/${portfolio.id}`;
   const blocked = openChallenges() >= MAX_OPEN_CHALLENGES;
 
   let finding: string;
-  if (!configured) finding = "Der Abruf ist nicht eingerichtet: Es fehlen die Zugangsdaten der comdirect in der Umgebung.";
+  if (!configured) finding = "Der Abruf ist nicht eingerichtet: Es fehlen deine Zugangsdaten für die comdirect.";
   else if (!state) finding = "Melde dich mit deiner PIN an; danach bestätigst du die Anmeldung mit einer TAN.";
   else if (state.step === "tan")
     finding =
@@ -177,10 +178,9 @@ export default async function ComdirectPage(props: {
         <section className="card">
           <div className="card-body stack">
             <p>
-              Den API-Zugang schaltest du einmal im Online-Banking der comdirect frei. Client-ID und Client-Secret sowie deine Zugangsnummer
-              gehören dann als <code>COMDIRECT_CLIENT_ID</code>, <code>COMDIRECT_CLIENT_SECRET</code> und <code>COMDIRECT_USERNAME</code> in{" "}
-              <code>.env.local</code> (lokal) bzw. <code>/opt/investing/.env</code> (LXC). Es müssen die Werte selbst sein: Einen
-              Shell-Befehl wie <code>$(…)</code> führen weder Next.js noch Docker aus. Die PIN gibst du bei jedem Abruf hier ein.
+              Den API-Zugang schaltest du einmal im Online-Banking der comdirect frei. Client-ID, Client-Secret und deine Zugangsnummer
+              hinterlegst du dann unter <Link href="/konto">Konto</Link>; sie werden verschlüsselt gespeichert. Die PIN gibst du bei jedem
+              Abruf hier ein.
             </p>
           </div>
         </section>

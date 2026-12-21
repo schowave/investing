@@ -311,10 +311,11 @@ Regeln:
   Titel ohne Anbieterdaten).
 - **Ist-Positionen:** je Portfolio nach seiner Art, die beim Anlegen gewählt und später umgestellt wird: Depot bei der comdirect
   (Übernahme auf Knopfdruck, Abschnitt 6.1; Depot aus den Depots, die ein Abruf schon gesehen hat, oder beim ersten Abruf
-  gewählt), eigenes Wikifolio (Abgleich, sobald Symbol und Schlüssel da sind; bis dahin von Hand) oder von Hand. Von Hand
+  gewählt), eigenes Wikifolio (Abgleich, sobald Symbol und die Schlüssel des Nutzers da sind; bis dahin von Hand) oder von Hand. Von Hand
   pflegbar ist jedes Portfolio, das nicht gerade aus wikifolio abgleicht. Jede Aktie trägt dazu ihre ISIN aus den Stammdaten des Anbieters oder aus der Aufnahme über die ISIN.
 - **wikifolio:** Ein eigenes Wikifolio wird über die offizielle Trading-API angebunden (`src/data/wikifolio.ts`, ADR 0002); die
-  Schlüssel (`WIKIFOLIO_CLIENT_API_KEY`, `WIKIFOLIO_USER_API_KEY`) gibt wikifolio nach schriftlicher Zustimmung aus. Das Symbol
+  Schlüssel (Client- und User-API-Key) gibt wikifolio nach schriftlicher Zustimmung aus; jeder Nutzer hinterlegt seine auf der
+  Seite „Konto“, der Abgleich meldet sich je Nutzer mit dessen Schlüsseln an. Das Symbol
   steht am Portfolio; solange es mit Schlüsseln abgleicht, lässt sich der Bestand nicht von Hand ändern, aus der comdirect nie. Der Abgleich
   (`src/jobs/wikifolio.ts`) übernimmt Bargeld und Stückzahlen und ordnet Positionen über die ISIN zu, bei mehreren Notizen nach
   derselben Reihenfolge wie die comdirect (6.1). Positionen ohne passende Aktie stehen mit ihrem Einstandswert unter sonstige
@@ -423,8 +424,9 @@ zu prüfen.
   Schlüssel unter `https://<CF_ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (eine Stunde zwischengespeichert, bei unbekanntem
   Schlüssel neu geladen), die Kennung der Access-Anwendung (`CF_ACCESS_AUD`) und die Gültigkeit, und legt zur E-Mail-Adresse
   beim ersten Besuch einen Nutzer an (`src/app/session.ts`, `src/auth/`). Ohne gültiges Token antwortet jede Seite mit
-  „Kein Zugang“ (Status 403); nur `/healthz` bleibt offen. Lokal gilt `INVESTING_DEV_USER` aus `.env.local`, nur ohne
-  Access-Einstellung (auch im Rauchtest des Images); im LXC steht er nicht in der Umgebung. Der Name eines Nutzers ist anfangs der Teil der Adresse vor dem `@`
+  „Kein Zugang“ (Status 403); nur `/healthz` bleibt offen. Lokal gilt `INVESTING_DEV_USER` aus `.env.local`: unter
+  `next dev` immer, wenn er gesetzt ist (`.env.local` trägt auch die Access-Einstellung für den LXC), sonst nur ohne
+  Access-Einstellung (Rauchtest des Images); im LXC steht er nicht in der Umgebung. Der Name eines Nutzers ist anfangs der Teil der Adresse vor dem `@`
   und lässt sich auf der Seite „Konto“ ändern; er steht an seinen Rückmeldungen zu Szenarien.
 - **Gemeinsam und je Nutzer:** Datenstamm, Datenvorrat, Abgleich, Strategien, Bewertungen (Annahmen, Risikofaktoren, Kurs von
   Hand), Rückblick und Vorwärtsprotokoll teilen sich alle. Portfolios (auch Musterportfolios), Watchlists und die gesehenen
@@ -435,15 +437,18 @@ zu prüfen.
   Die Daten aus der Zeit vor den Nutzern gehören dem ersten Nutzer; die erste Anmeldung einer Adresse aus `ADMIN_EMAILS`
   übernimmt ihn.
 - **Verwalter** (`ADMIN_EMAILS`, durch Komma getrennt): Nur er nimmt Titel auf, startet Abgleich, Läufe und Einstufen,
-  ändert Bewertungen und Kurs von Hand, schaltet den nächtlichen Abgleich und verbindet Portfolios mit comdirect oder
-  wikifolio (deren Zugangsdaten stehen in der Umgebung und gehören ihm). Andere Nutzer sehen diese Bedienelemente nicht oder
-  gesperrt; die Server Actions lehnen sie für sie ab.
+  ändert Bewertungen und Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
+  oder gesperrt; die Server Actions lehnen sie für sie ab. comdirect und wikifolio verbindet jeder mit seinen eigenen
+  Zugangsdaten.
 - **Seite „Nutzer“** (`/nutzer`, nur Verwalter): alle Nutzer mit Adresse, Name, erstem und letztem Besuch, Zahl der
-  Portfolios und Titel auf Watchlists. „Ansehen“ zeigt die Anwendung, wie der Nutzer sie sieht: nur lesen (jede Server
+  Portfolios und Titel auf Watchlists, dazu je Broker, ob Zugangsdaten hinterlegt sind (seit wann; „entfernen“ löscht sie,
+  lesen kann sie hier niemand). „Ansehen“ zeigt die Anwendung, wie der Nutzer sie sieht: nur lesen (jede Server
   Action, die schreibt, lehnt ab), mit einem Hinweis oben und einem Knopf zum Beenden; jedes Ansehen wird mit Zeit
   protokolliert. „Löschen“ legt vorher eine Sicherung an (`data/backups` neben der Datenbank) und entfernt den Nutzer mit
-  seinen Portfolios, Watchlists und Depots; sich selbst und den ersten Nutzer löscht der Verwalter nicht.
-- **Seite „Konto“** (`/konto`, jeder Nutzer): Adresse, Name (änderbar), Rolle und wann ein Verwalter das Konto angesehen hat.
+  seinen Portfolios, Watchlists, Depots und Zugangsdaten; sich selbst und den ersten Nutzer löscht der Verwalter nicht.
+- **Seite „Konto“** (`/konto`, jeder Nutzer): Adresse, Name (änderbar), Rolle, die eigenen Zugangsdaten zu comdirect und
+  wikifolio (6.1; eintragen, ersetzen, entfernen, angezeigt werden sie nie, beim Ansehen nur der Stand) und wann ein
+  Verwalter das Konto angesehen hat.
 - **Umschalten zwischen Strategien:** Die gewählte Strategie gilt für die ganze Oberfläche (Watchlist, Seite „Strategie“ mit
   Szenarien und Änderungsprotokoll, Vorauswahl beim neuen Portfolio). Der Umschalter steht am Rechner als Segmentschalter in der
   Kopfleiste, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
@@ -521,9 +526,12 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   den Vorgang, statt sie zu wiederholen. Fünf TAN-Anforderungen ohne Freigabe sperren bei der Bank den Zugang; die Anwendung
   hört nach drei auf, bis der Nutzer bestätigt, sich inzwischen im Online-Banking mit TAN angemeldet zu haben. Scheitert nach
   der Freigabe das Laden von Depot oder Bestand, lässt es sich ohne neue TAN wiederholen.
-- **Zugangsdaten:** Client-ID, Client-Secret und Zugangsnummer stehen in der Umgebung (`COMDIRECT_CLIENT_ID`,
-  `COMDIRECT_CLIENT_SECRET`, `COMDIRECT_USERNAME` in `.env.local` bzw. `/opt/investing/.env`) und gehören dem ersten Nutzer;
-  deshalb ruft nur der Verwalter ab, bis jeder Nutzer eigene Zugangsdaten hinterlegen kann. Die PIN wird bei jedem Abruf
+- **Zugangsdaten:** Client-ID, Client-Secret und Zugangsnummer hinterlegt jeder Nutzer auf seiner Seite „Konto“; abgerufen
+  wird mit denen des Nutzers, dem das Portfolio gehört. Gespeichert werden sie verschlüsselt (`src/data/credentials.ts`,
+  AES-256-GCM unter `CREDENTIALS_KEY`, 32 Byte Base64, etwa aus `openssl rand -base64 32`; nur in `.env.local` bzw.
+  `/opt/investing/.env`). Ohne `CREDENTIALS_KEY` lässt sich nichts speichern; was vorher als `COMDIRECT_CLIENT_ID`,
+  `COMDIRECT_CLIENT_SECRET`, `COMDIRECT_USERNAME` und `WIKIFOLIO_*` in der Umgebung stand, übernimmt der erste Nutzer einmal
+  (ohne Schlüssel gilt es für ihn weiter). Die PIN wird bei jedem Abruf
   eingegeben und nie gespeichert, auch nicht im Protokoll; die Tokens der Bank liegen nur für die Dauer des Vorgangs im Speicher
   des Servers und werden am Ende widerrufen.
 - **Depot:** Jedes Portfolio merkt sich höchstens ein Depot. Beim ersten Abruf (oder wenn das gemerkte Depot fehlt) wählt der

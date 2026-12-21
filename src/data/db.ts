@@ -1466,13 +1466,50 @@ export class Database {
       .all();
   }
 
-  /** Entfernt einen Nutzer mit seinen Portfolios (samt Bestand und Tagesständen), Watchlists, Depots und dem Protokoll. */
+  /** Verschlüsselte Zugangsdaten des Nutzers bei einem Broker; `null`, wenn keine hinterlegt sind. */
+  sealedCredentials(userId: number, broker: string): { sealed: string; updatedAt: string } | null {
+    return (
+      this.#db
+        .select({ sealed: t.userCredentials.sealed, updatedAt: t.userCredentials.updatedAt })
+        .from(t.userCredentials)
+        .where(and(eq(t.userCredentials.userId, userId), eq(t.userCredentials.broker, broker)))
+        .get() ?? null
+    );
+  }
+
+  /** Wann der Nutzer seine Zugangsdaten je Broker zuletzt gespeichert hat. */
+  credentialDates(userId: number): Map<string, string> {
+    const rows = this.#db
+      .select({ broker: t.userCredentials.broker, updatedAt: t.userCredentials.updatedAt })
+      .from(t.userCredentials)
+      .where(eq(t.userCredentials.userId, userId))
+      .all();
+    return new Map(rows.map((r) => [r.broker, r.updatedAt]));
+  }
+
+  storeSealedCredentials(userId: number, broker: string, sealed: string, updatedAt: string): void {
+    this.#db
+      .insert(t.userCredentials)
+      .values({ userId, broker, sealed, updatedAt })
+      .onConflictDoUpdate({ target: [t.userCredentials.userId, t.userCredentials.broker], set: { sealed, updatedAt } })
+      .run();
+  }
+
+  deleteCredentials(userId: number, broker: string): void {
+    this.#db
+      .delete(t.userCredentials)
+      .where(and(eq(t.userCredentials.userId, userId), eq(t.userCredentials.broker, broker)))
+      .run();
+  }
+
+  /** Entfernt einen Nutzer mit seinen Portfolios (samt Bestand und Tagesständen), Watchlists, Depots, Zugangsdaten und dem Protokoll. */
   deleteUser(id: number): void {
     this.#transaction((tx) => {
       tx.delete(t.portfolios).where(eq(t.portfolios.userId, id)).run();
       tx.delete(t.watchlist).where(eq(t.watchlist.userId, id)).run();
       tx.delete(t.comdirectDepots).where(eq(t.comdirectDepots.userId, id)).run();
       tx.delete(t.userViews).where(eq(t.userViews.userId, id)).run();
+      tx.delete(t.userCredentials).where(eq(t.userCredentials.userId, id)).run();
       tx.delete(t.users).where(eq(t.users.id, id)).run();
     });
   }

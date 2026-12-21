@@ -7,11 +7,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rotateBackup } from "../data/backup.ts";
+import { BROKERS, CredentialsError } from "../data/credentials.ts";
 import { FIRST_USER_ID } from "../data/db.ts";
-import { database, today } from "./server.ts";
+import { credentials, database, today } from "./server.ts";
 import { administrator, session, VIEW_COOKIE, writer } from "./session.ts";
 
 const UserId = z.coerce.number().int().positive();
+const Broker = z.enum(BROKERS);
 const Name = z.string().trim().min(1, "Bitte einen Namen angeben.").max(60, "Der Name ist zu lang, höchstens 60 Zeichen.");
 
 /** Ändert den eigenen Namen (steht an den Rückmeldungen zu Szenarien). */
@@ -63,4 +65,45 @@ export async function deleteUser(id: number, form: FormData): Promise<void> {
   db.deleteUser(user.id);
   revalidatePath("/nutzer");
   redirect(`/nutzer?geloescht=${encodeURIComponent(user.name)}`);
+}
+
+/**
+ * Speichert die eigenen Zugangsdaten bei einem Broker, verschlüsselt (Spezifikation 6.1). Werte erscheinen nie in einer
+ * Meldung oder Adresse; ein Fehler nennt nur das Feld.
+ */
+export async function saveCredentials(broker: string, form: FormData): Promise<void> {
+  const { user } = await writer();
+  const which = Broker.safeParse(broker);
+  if (!which.success) redirect("/konto");
+  const input = Object.fromEntries([...form.entries()].filter(([key]) => !key.startsWith("$")));
+  try {
+    credentials().save(user.id, which.data, input);
+  } catch (error) {
+    const reason = error instanceof CredentialsError ? error.message : "Die Zugangsdaten ließen sich nicht speichern.";
+    redirect(`/konto?fehler=${encodeURIComponent(reason)}#zugaenge`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/konto?gespeichert=${which.data}#zugaenge`);
+}
+
+/** Entfernt die eigenen Zugangsdaten bei einem Broker. */
+export async function removeCredentials(broker: string): Promise<void> {
+  const { user } = await writer();
+  const which = Broker.safeParse(broker);
+  if (!which.success) redirect("/konto");
+  credentials().remove(user.id, which.data);
+  revalidatePath("/", "layout");
+  redirect(`/konto?entfernt=${which.data}#zugaenge`);
+}
+
+/** Der Verwalter entfernt die Zugangsdaten eines Nutzers (etwa wenn sie nicht mehr stimmen); lesen kann er sie nicht. */
+export async function removeUserCredentials(id: number, broker: string): Promise<void> {
+  await administrator();
+  const target = UserId.safeParse(id);
+  const which = Broker.safeParse(broker);
+  const user = target.success ? database().user(target.data) : null;
+  if (!user || !which.success) redirect("/nutzer");
+  credentials().remove(user.id, which.data);
+  revalidatePath("/nutzer");
+  redirect(`/nutzer?entfernt=${encodeURIComponent(`${which.data} von ${user.name}`)}`);
 }

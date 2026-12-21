@@ -20,17 +20,14 @@ export function SourceFields(props: {
   wikifolio: string | null;
   /** Feld für das Startkapital eines Musterportfolios (nur beim Anlegen). */
   withStart?: boolean;
-  /** comdirect und wikifolio anbieten: nur dem Verwalter, dessen Zugangsdaten in der Umgebung stehen (Spezifikation 6). */
-  brokers: boolean;
 }) {
-  const { source, depots, depotId, wikifolio, withStart = false, brokers } = props;
-  const offered = (key: PortfolioSource) => brokers || key === source || (key !== "comdirect" && key !== "wikifolio");
+  const { source, depots, depotId, wikifolio, withStart = false } = props;
   return (
     <div className="source-fields">
       <label>
         <span className="meta">Art</span>
         <select name="art" defaultValue={source}>
-          {PORTFOLIO_SOURCES.filter((key) => offered(key) && (withStart || key !== "muster" || source === "muster")).map((key) => (
+          {PORTFOLIO_SOURCES.filter((key) => withStart || key !== "muster" || source === "muster").map((key) => (
             <option key={key} value={key}>
               {SOURCE_LABELS[key]}
             </option>

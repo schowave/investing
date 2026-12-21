@@ -43,5 +43,6 @@ Jeder Aufruf nach der Anmeldung trägt `x-http-request-info: {"clientRequestId":
 ## Zugangsdaten
 
 Client-ID und Secret gibt es nach der Registrierung im Persönlichen Bereich (Verwaltung → „Verwendung des comdirect REST API“).
+In der Anwendung trägt sie jeder Nutzer mit seiner Zugangsnummer auf der Seite „Konto“ ein (Spezifikation 6.1).
 Ein Wert, den die Bank nicht als Client-ID erkennt (etwa ein unaufgelöstes `$(creds read …)`), endet mit einer HTML-Seite
 „403 Forbidden“ vom vorgeschalteten nginx, nicht mit JSON.

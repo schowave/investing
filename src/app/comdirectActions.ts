@@ -17,12 +17,12 @@ import {
   retryLoad,
   startAbruf,
 } from "../comdirect/abruf.ts";
-import { ComdirectError, comdirectConfig } from "../comdirect/api.ts";
+import { ComdirectError } from "../comdirect/api.ts";
 import { findVorgang, type Vorgang } from "../comdirect/vorgang.ts";
 import type { Portfolio } from "../data/db.ts";
 import { JOB_KINDS } from "../jobs/registry.ts";
-import { database } from "./server.ts";
-import { administrator, ownPortfolio } from "./session.ts";
+import { credentials, database } from "./server.ts";
+import { ownPortfolio, writer } from "./session.ts";
 
 /** PIN oder Passwort fürs Online-Banking: beliebige Zeichen, nicht getrimmt (Leerzeichen können dazugehören). */
 const Pin = z.string().min(1).max(128);
@@ -33,20 +33,18 @@ const page = (portfolioId: number) => `/portfolio/${portfolioId}/comdirect`;
 const withQuery = (path: string, query: Record<string, string>) => `${path}?${new URLSearchParams(query)}`;
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
 
-/**
- * Nur der Verwalter ruft ab (die Zugangsdaten in der Umgebung sind seine, Spezifikation 6.1), und nur für eigene Portfolios; ein
- * fremdes oder unbekanntes führt zur Übersicht.
- */
+/** Jeder ruft mit seinen eigenen Zugangsdaten ab (Spezifikation 6.1), nur für eigene Portfolios; ein fremdes führt zur Übersicht. */
 async function brokerPortfolio(portfolioId: number): Promise<Portfolio> {
-  await administrator();
+  await writer();
   const portfolio = await ownPortfolio(portfolioId);
   if (!portfolio) redirect("/portfolio");
   return portfolio;
 }
 
-function deps(portfolioId: number): AbrufDeps {
-  const config = comdirectConfig();
-  if (!config) redirect(withQuery(page(portfolioId), { fehler: "Zugangsdaten für die comdirect fehlen in der Umgebung." }));
+function deps(portfolio: Portfolio): AbrufDeps {
+  const config = credentials().comdirect(portfolio.userId);
+  if (!config)
+    redirect(withQuery(page(portfolio.id), { fehler: "Deine Zugangsdaten für die comdirect fehlen; du hinterlegst sie unter Konto." }));
   return { config, eodhdToken: process.env.EODHD_API_TOKEN ?? null };
 }
 
@@ -88,7 +86,7 @@ export async function startComdirect(portfolioId: number, form: FormData): Promi
       }),
     );
   }
-  const d = deps(portfolioId);
+  const d = deps(portfolio);
   if (form.get("zaehler") === "on") resetOpenChallenges();
   const raw = form.get("pin");
   const pin = Pin.safeParse(typeof raw === "string" ? raw : "");
@@ -101,8 +99,8 @@ export async function startComdirect(portfolioId: number, form: FormData): Promi
 
 /** Schließt die TAN ab: pushTAN ohne Eingabe, photoTAN mit der eingetippten TAN. */
 export async function confirmComdirectTan(portfolioId: number, vorgangId: string, form: FormData): Promise<void> {
-  await brokerPortfolio(portfolioId);
-  const d = deps(portfolioId);
+  const portfolio = await brokerPortfolio(portfolioId);
+  const d = deps(portfolio);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   // Doppelt abgeschickt: Die TAN ist schon freigegeben, die Seite zeigt den nächsten Schritt.
   if (vorgang.state.step !== "tan") redirect(withQuery(page(portfolioId), { vorgang: vorgangId }));
@@ -117,8 +115,8 @@ export async function confirmComdirectTan(portfolioId: number, vorgangId: string
 }
 
 export async function chooseComdirectDepot(portfolioId: number, vorgangId: string, form: FormData): Promise<void> {
-  await brokerPortfolio(portfolioId);
-  const d = deps(portfolioId);
+  const portfolio = await brokerPortfolio(portfolioId);
+  const d = deps(portfolio);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   const depotId = DepotId.safeParse(text(form.get("depot")));
   if (!depotId.success) redirect(withQuery(page(portfolioId), { vorgang: vorgangId, hinweis: "Bitte ein Depot wählen." }));
@@ -130,8 +128,8 @@ export async function chooseComdirectDepot(portfolioId: number, vorgangId: strin
 
 /** Lädt Depots und Bestand erneut, wenn das nach der Freigabe der TAN scheiterte; braucht keine neue TAN. */
 export async function retryComdirect(portfolioId: number, vorgangId: string): Promise<void> {
-  await brokerPortfolio(portfolioId);
-  const d = deps(portfolioId);
+  const portfolio = await brokerPortfolio(portfolioId);
+  const d = deps(portfolio);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   await step(portfolioId, vorgangId, async () => {
     await retryLoad(database(), vorgang, d);
@@ -141,8 +139,8 @@ export async function retryComdirect(portfolioId: number, vorgangId: string): Pr
 
 /** Übernimmt die Vorschau in den Bestand und stößt die Aufnahme unbekannter Aktien an (Datenvorrat, nicht Watchlist). */
 export async function applyComdirect(portfolioId: number, vorgangId: string): Promise<void> {
-  await brokerPortfolio(portfolioId);
-  deps(portfolioId); // prüft nur, dass der Abruf eingerichtet ist
+  const portfolio = await brokerPortfolio(portfolioId);
+  deps(portfolio); // prüft nur, dass der Abruf eingerichtet ist
   const vorgang = vorgangOf(portfolioId, vorgangId);
   await step(portfolioId, vorgangId, async () => {
     const db = database();
@@ -154,7 +152,7 @@ export async function applyComdirect(portfolioId: number, vorgangId: string): Pr
     const queued = queuedIsins(db);
     const fresh = missing.filter((isin) => !queued.has(isin));
     if (fresh.length > 0) {
-      const args = JOB_KINDS["add-stocks"].args.parse({ isins: fresh.slice(0, 200), symbols: [], watch: false });
+      const args = JOB_KINDS["add-stocks"].args.parse({ isins: fresh.slice(0, 200), symbols: [], watch: false, user: portfolio.userId });
       query.lauf = String(db.enqueueJob("add-stocks", args).id);
       revalidatePath("/abgleich");
     }

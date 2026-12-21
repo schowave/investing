@@ -48,8 +48,11 @@ export function matchPositions(
 
 const ageInDays = (from: string, now: Date) => (now.getTime() - Date.parse(from)) / 86_400_000;
 
+/** Schlüssel je Nutzer (src/data/credentials.ts); ein fester Wert gilt für alle. */
+export type WikifolioKeys = WikifolioCredentials | null | ((userId: number) => WikifolioCredentials | null);
+
 export interface WikifolioSyncOptions {
-  credentials: WikifolioCredentials | null;
+  credentials: WikifolioKeys;
   now: Date;
   /** Nur dieses Portfolio (Knopf auf der Portfolioseite); sonst alle mit Bestandsquelle wikifolio. */
   portfolioId?: number;
@@ -57,61 +60,86 @@ export interface WikifolioSyncOptions {
   reloadUniverse?: boolean;
 }
 
-/** Gleicht alle (oder ein) Portfolio mit Bestandsquelle wikifolio ab. Ein Fehler bei einem Wikifolio hält die anderen nicht auf. */
+async function syncOne(
+  ctx: JobContext,
+  session: WikifolioSession,
+  portfolio: Portfolio & { wikifolio: string },
+  options: WikifolioSyncOptions,
+): Promise<void> {
+  const snapshot = await session.wikifolio(portfolio.wikifolio);
+  if (snapshot.baseCurrency !== "EUR") throw new Error(`Basiswährung ${snapshot.baseCurrency}, erwartet EUR`);
+  const listings = listingsFor(ctx.db, [...new Set(snapshot.positions.map((p) => p.isin))]);
+  const { holdings, unmatched } = matchPositions(snapshot.positions, listings, ctx.db.holdings(portfolio.id));
+  ctx.db.replaceWithWikifolio(portfolio.id, {
+    cashEur: snapshot.cash,
+    holdings,
+    unmatched,
+    syncedAt: options.now.toISOString(),
+  });
+  ctx.log(
+    `ok     ${portfolio.wikifolio.padEnd(12)} ${snapshot.status}, bar ${snapshot.cash.toFixed(2)} €, ${holdings.size} Positionen${
+      unmatched.length ? `, nicht zugeordnet: ${unmatched.map((u) => u.isin).join(", ")}` : ""
+    }`,
+  );
+
+  const tradable = ctx.db.tradable(portfolio.id);
+  if (options.reloadUniverse || !tradable || ageInDays(tradable.loadedAt, options.now) >= UNIVERSE_MAX_AGE_DAYS) {
+    const isins = await session.underlyings(portfolio.wikifolio);
+    const byIsin = ctx.db.stocksByIsin();
+    const stockIds = [...isins].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
+    ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), isins.size);
+    ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${isins.size} ISINs, davon ${stockIds.length} Notizen bekannt`);
+  }
+}
+
+/**
+ * Gleicht alle (oder ein) Portfolio mit Bestandsquelle wikifolio ab, je Nutzer mit dessen Schlüsseln in einer eigenen Sitzung.
+ * Ein Fehler bei einem Wikifolio oder Nutzer hält die anderen nicht auf.
+ */
 export async function syncWikifolios(ctx: JobContext, options: WikifolioSyncOptions): Promise<JobResult> {
   const portfolios = ctx.db
     .portfolios()
     .filter((p): p is Portfolio & { wikifolio: string } => p.wikifolio !== null)
     .filter((p) => options.portfolioId === undefined || p.id === options.portfolioId);
   if (portfolios.length === 0) return { summary: "kein Portfolio mit Bestandsquelle wikifolio", ok: true };
-  if (!options.credentials) {
-    ctx.log("WIKIFOLIO_CLIENT_API_KEY oder WIKIFOLIO_USER_API_KEY fehlt; die Wikifolios behalten ihren letzten Stand.");
-    return { summary: "wikifolio übersprungen, Schlüssel fehlen", ok: true };
-  }
+  const keys = options.credentials;
+  const keysFor = typeof keys === "function" ? keys : () => keys;
+  const byUser = Map.groupBy(portfolios, (p) => p.userId);
+  const withKeys = [...byUser].flatMap(([userId, own]) => {
+    const credentials = keysFor(userId);
+    if (!credentials)
+      ctx.log(`Schlüssel für wikifolio fehlen bei Nutzer ${userId}; ${own.length} Wikifolio(s) behalten ihren letzten Stand.`);
+    return credentials ? [{ credentials, own }] : [];
+  });
+  if (withKeys.length === 0) return { summary: "wikifolio übersprungen, Schlüssel fehlen", ok: true };
 
   const added = backfillIsins(ctx.db, [...ctx.db.stocks().map((s) => s.id), ...ctx.db.heldStockIds()]);
   if (added > 0) ctx.log(`ISIN aus gespeicherten Abschlüssen ergänzt: ${added} Titel`);
 
-  const session = await WikifolioSession.open(options.credentials, ctx.fetchFn);
   let failed = 0;
   const done: string[] = [];
-  try {
-    for (const portfolio of portfolios) {
-      try {
-        const snapshot = await session.wikifolio(portfolio.wikifolio);
-        if (snapshot.baseCurrency !== "EUR") throw new Error(`Basiswährung ${snapshot.baseCurrency}, erwartet EUR`);
-        const listings = listingsFor(ctx.db, [...new Set(snapshot.positions.map((p) => p.isin))]);
-        const { holdings, unmatched } = matchPositions(snapshot.positions, listings, ctx.db.holdings(portfolio.id));
-        ctx.db.replaceWithWikifolio(portfolio.id, {
-          cashEur: snapshot.cash,
-          holdings,
-          unmatched,
-          syncedAt: options.now.toISOString(),
-        });
-        ctx.log(
-          `ok     ${portfolio.wikifolio.padEnd(12)} ${snapshot.status}, bar ${snapshot.cash.toFixed(2)} €, ${holdings.size} Positionen${
-            unmatched.length ? `, nicht zugeordnet: ${unmatched.map((u) => u.isin).join(", ")}` : ""
-          }`,
-        );
-
-        const tradable = ctx.db.tradable(portfolio.id);
-        if (options.reloadUniverse || !tradable || ageInDays(tradable.loadedAt, options.now) >= UNIVERSE_MAX_AGE_DAYS) {
-          const isins = await session.underlyings(portfolio.wikifolio);
-          const byIsin = ctx.db.stocksByIsin();
-          const stockIds = [...isins].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
-          ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), isins.size);
-          ctx.log(
-            `ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${isins.size} ISINs, davon ${stockIds.length} Notizen bekannt`,
-          );
-        }
-        done.push(portfolio.name);
-      } catch (error) {
-        failed++;
-        ctx.log(`fehlt  ${portfolio.wikifolio.padEnd(12)} ${reason(error)}`);
-      }
+  for (const { credentials, own } of withKeys) {
+    let session: WikifolioSession;
+    try {
+      session = await WikifolioSession.open(credentials, ctx.fetchFn);
+    } catch (error) {
+      failed += own.length;
+      ctx.log(`fehlt  Anmeldung bei wikifolio: ${reason(error)}`);
+      continue;
     }
-  } finally {
-    await session.close();
+    try {
+      for (const portfolio of own) {
+        try {
+          await syncOne(ctx, session, portfolio, options);
+          done.push(portfolio.name);
+        } catch (error) {
+          failed++;
+          ctx.log(`fehlt  ${portfolio.wikifolio.padEnd(12)} ${reason(error)}`);
+        }
+      }
+    } finally {
+      await session.close();
+    }
   }
   return {
     summary: `${done.length} von ${portfolios.length} Wikifolios abgeglichen${failed ? `, ${failed} fehlgeschlagen` : ""}`,
