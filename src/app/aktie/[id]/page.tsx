@@ -1263,7 +1263,19 @@ export default async function StockPage(props: {
         </>
       )}
 
-      {tab === "zahlen" && <NumbersSection stock={stock} market={market} table={yearsTable} />}
+      {tab === "zahlen" && (
+        <>
+          {canEdit && admin && (
+            <p className="meta">
+              Fehlen Jahre oder Zahlen?{" "}
+              <Link href={`/aktie/${encodeURIComponent(stock.id)}/abschluesse`}>
+                Abschlüsse aus dem Geschäftsbericht vorschlagen lassen
+              </Link>
+            </p>
+          )}
+          <NumbersSection stock={stock} market={market} table={yearsTable} />
+        </>
+      )}
     </>
   );
 }

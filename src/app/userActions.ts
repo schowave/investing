@@ -156,7 +156,7 @@ export async function decideRunRequest(id: number, form: FormData): Promise<void
   const db = database();
   const request = UserId.safeParse(id).success ? db.runRequest(id) : null;
   const decision = Decision.safeParse(form.get("entscheidung"));
-  if (!request || request.status !== "offen" || !decision.success) redirect("/abgleich#laeufe");
+  if (request?.status !== "offen" || !decision.success) redirect("/abgleich#laeufe");
   const month = monthOf(new Date());
   if (decision.data === "dauerhaft") {
     const limit = Limit.safeParse(form.get("limit"));

@@ -1,0 +1,274 @@
+// Vorschlag von Abschlüssen aus einem Geschäftsbericht (Spezifikation 4, „Abschlüsse aus dem Geschäftsbericht“): Claude liest
+// den Bericht (PDF oder Seite des Unternehmens) und schlägt Jahreszeilen vor. Gespeichert wird erst, wenn der Verwalter die
+// Zeilen als CSV geprüft hat (src/app/fundamentalsActions.ts). Nur auf Anstoß, weil jeder Aufruf Geld kostet.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { FUNDAMENTAL_FIELDS, type FundamentalField, type FundamentalsYear, type Stock, toColumn } from "./db.ts";
+import { CSV_HEADER } from "./fundamentalsCsv.ts";
+
+export const REPORT_MODEL = "claude-opus-5-5";
+/**
+ * Höchstgröße eines Berichts. Die Anfrage an Claude darf 32 MB haben, und Base64 macht ein PDF um ein Drittel größer; mehr als
+ * 20 MB passt deshalb nicht hinein.
+ */
+export const MAX_REPORT_BYTES = 20 * 1024 * 1024;
+/** Art im Rohdatenspeicher (`raw_documents`): der letzte Vorschlag je Titel, bis zum Speichern oder zum nächsten. */
+export const PROPOSAL_KIND = "bericht-vorschlag";
+const FETCH_TIMEOUT_MS = 60_000;
+
+/** Bedeutung und Einheit jeder Kennzahl, wie sie die übrigen Abschlüsse tragen (eodhdFundamentals.ts). */
+const FIELD_NOTES: Record<FundamentalField, string> = {
+  epsDiluted: "diluted earnings per share",
+  dividendPerShare: "dividends paid per share for the fiscal year",
+  shares: "shares outstanding at year end, absolute count (not millions)",
+  repurchases: "cash spent on share buybacks, positive number",
+  issuance: "cash received from issuing shares, positive number",
+  stockBasedCompensation: "stock-based compensation expense",
+  revenue: "total revenue",
+  ebit: "operating income (EBIT)",
+  totalAssets: "total assets",
+  equity: "total shareholders' equity",
+  currentAssets: "total current assets",
+  currentLiabilities: "total current liabilities",
+  longTermDebt: "long-term debt",
+  cash: "cash and cash equivalents",
+  operatingCashFlow: "cash flow from operating activities",
+  freeCashFlow: "operating cash flow minus capital expenditure",
+  netDebt: "total debt minus cash",
+  interestExpense: "interest expense, positive number",
+  ebitda: "EBITDA",
+};
+
+const SYSTEM = `You extract annual financial statement figures from a company's annual report for a database.
+
+Rules:
+- Report only figures stated in the document or directly derivable from stated figures (e.g. free cash flow = operating cash flow minus capital expenditure). Use null for anything the document does not give; never estimate.
+- One entry per fiscal year the document covers, including prior-year comparatives.
+- Amounts are absolute numbers in the reporting currency: convert "in millions" or "in thousands" to full units. Per-share values stay per share.
+- fiscal_year is the calendar year in which the fiscal year ends.
+- For each year, say in source_note where the figures come from (statement and page numbers).
+- Put anything the reader must know (restatements, changed currency or units, adjusted versus reported figures) in remarks.`;
+
+/** Was Claude über den Titel erfährt; dazu die gespeicherten Jahre, damit Einheiten und Größenordnung passen. */
+export function reportPrompt(stock: Pick<Stock, "id" | "name" | "reportingCurrency">, existing: readonly FundamentalsYear[]): string {
+  const lines = [
+    `Company: ${stock.name} (${stock.id}), reporting currency ${stock.reportingCurrency}.`,
+    "",
+    "Fields:",
+    ...FUNDAMENTAL_FIELDS.map((field) => `- ${toColumn(field)}: ${FIELD_NOTES[field]}`),
+  ];
+  const recent = existing.slice(-3);
+  if (recent.length > 0) {
+    lines.push("", "Already stored for this company (to match units and scale; correct them if the report says otherwise):", CSV_HEADER);
+    lines.push(...recent.map(csvLine));
+  }
+  return lines.join("\n");
+}
+
+const nullableNumber = { anyOf: [{ type: "number" }, { type: "null" }] };
+
+/** Schema der Antwort (structured outputs): alle Felder Pflicht, fehlende Werte als `null`. */
+export const PROPOSAL_SCHEMA = {
+  type: "object",
+  properties: {
+    years: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          fiscal_year: { type: "integer" },
+          ...Object.fromEntries(FUNDAMENTAL_FIELDS.map((field) => [toColumn(field), nullableNumber])),
+          source_note: { type: "string" },
+        },
+        required: ["fiscal_year", ...FUNDAMENTAL_FIELDS.map(toColumn), "source_note"],
+        additionalProperties: false,
+      },
+    },
+    remarks: { type: "string" },
+  },
+  required: ["years", "remarks"],
+  additionalProperties: false,
+} as const;
+
+const Answer = z.object({
+  years: z.array(
+    z.object({
+      fiscal_year: z.number().int().min(1900).max(2200),
+      ...Object.fromEntries(FUNDAMENTAL_FIELDS.map((field) => [toColumn(field), z.number().finite().nullable()])),
+      source_note: z.string(),
+    }),
+  ),
+  remarks: z.string(),
+});
+
+export interface ReportUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** Ein gespeicherter Vorschlag: die Zeilen als CSV zum Prüfen, die Fundstellen je Jahr und woher der Bericht kam. */
+export interface ReportProposal {
+  /** URL oder Dateiname des Berichts. */
+  source: string;
+  createdAt: string;
+  model: string;
+  csv: string;
+  notes: Record<string, string>;
+  remarks: string;
+  usage: ReportUsage;
+  /** Wann die geprüften Zeilen gespeichert wurden; fehlt, solange der Vorschlag nur zur Prüfung liegt. */
+  savedAt?: string;
+}
+
+const StoredProposal = z.object({
+  source: z.string(),
+  createdAt: z.string(),
+  model: z.string(),
+  csv: z.string(),
+  notes: z.record(z.string(), z.string()),
+  remarks: z.string(),
+  usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
+  savedAt: z.string().optional(),
+});
+
+/** Liest einen gespeicherten Vorschlag; `null`, wenn keiner da oder er unlesbar ist. */
+export function parseStoredProposal(body: string | undefined): ReportProposal | null {
+  if (body === undefined) return null;
+  try {
+    const parsed = StoredProposal.safeParse(JSON.parse(body));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Eine Jahreszeile im CSV-Format des Imports (Komma, Dezimalpunkt); leere Zellen für fehlende Werte. */
+function csvLine(year: FundamentalsYear): string {
+  return [year.fiscalYear, ...FUNDAMENTAL_FIELDS.map((field) => year[field] ?? "")].join(",");
+}
+
+/** Jahre als CSV mit Kopfzeile, das älteste zuerst. */
+export function toCsv(years: readonly FundamentalsYear[]): string {
+  return [CSV_HEADER, ...[...years].sort((a, b) => a.fiscalYear - b.fiscalYear).map(csvLine)].join("\n");
+}
+
+/** Antwort von Claude in Jahre, Fundstellen und Hinweise; wirft, wenn sie nicht dem Schema folgt. */
+export function mapAnswer(text: string): { years: FundamentalsYear[]; notes: Record<string, string>; remarks: string } {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error("Die Antwort ist kein JSON.");
+  }
+  const parsed = Answer.safeParse(json);
+  if (!parsed.success) throw new Error(`Die Antwort passt nicht zum Schema: ${parsed.error.issues[0]?.message ?? ""}`);
+  const byYear = new Map<number, FundamentalsYear>();
+  const notes: Record<string, string> = {};
+  for (const entry of parsed.data.years) {
+    const row = entry as Record<string, number | string | null>;
+    const year = { fiscalYear: entry.fiscal_year } as FundamentalsYear;
+    for (const field of FUNDAMENTAL_FIELDS) year[field] = (row[toColumn(field)] as number | null) ?? null;
+    // Ein Jahr doppelt (etwa aus zwei Übersichten): das erste gilt, wie im Bericht zuerst genannt.
+    if (byYear.has(year.fiscalYear)) continue;
+    byYear.set(year.fiscalYear, year);
+    if (entry.source_note) notes[String(entry.fiscal_year)] = entry.source_note;
+  }
+  return { years: [...byYear.values()].sort((a, b) => a.fiscalYear - b.fiscalYear), notes, remarks: parsed.data.remarks };
+}
+
+/** Der Bericht: hochgeladenes PDF oder Adresse einer Seite oder eines PDFs. */
+export type ReportInput = { kind: "pdf"; name: string; data: Uint8Array } | { kind: "url"; url: string };
+
+type Document = { kind: "pdf"; data: Uint8Array } | { kind: "text"; text: string };
+
+/** Text einer HTML-Seite ohne Skripte, Stile und Auszeichnung; Tabellenzellen bleiben getrennt. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(td|th)>/gi, "\t")
+    .replace(/<\/(tr|p|div|li|h\d)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/ +/g, " ")
+    .replace(/ *([\t\n]) */g, "$1")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+/** Lädt den Bericht von einer Adresse: ein PDF so, wie es ist, eine Seite als Text. */
+async function fetchReport(url: string, fetcher: typeof fetch): Promise<Document> {
+  const response = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "follow" });
+  if (!response.ok) throw new Error(`Der Bericht ließ sich nicht laden (HTTP ${response.status}).`);
+  const length = Number(response.headers.get("content-length") ?? 0);
+  if (length > MAX_REPORT_BYTES) throw new Error("Der Bericht ist größer als 20 MB.");
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (data.byteLength > MAX_REPORT_BYTES) throw new Error("Der Bericht ist größer als 20 MB.");
+  const type = response.headers.get("content-type") ?? "";
+  const isPdf = type.includes("pdf") || new TextDecoder().decode(data.subarray(0, 5)) === "%PDF-";
+  if (isPdf) return { kind: "pdf", data };
+  const text = htmlToText(new TextDecoder().decode(data));
+  if (text.length < 200) throw new Error("Die Seite enthält kaum Text; besser das PDF des Berichts angeben.");
+  return { kind: "text", text };
+}
+
+/** Der Teil des Clients, den der Vorschlag braucht; Tests geben einen eigenen. */
+export interface ReportClient {
+  beta: {
+    messages: {
+      stream(params: Parameters<Anthropic["beta"]["messages"]["stream"]>[0]): {
+        finalMessage(): Promise<Anthropic.Beta.BetaMessage>;
+      };
+    };
+  };
+}
+
+/**
+ * Lässt Claude die Abschlüsse aus dem Bericht vorschlagen. Speichert nichts; das Ergebnis geht als CSV zur Prüfung.
+ * Benötigt ANTHROPIC_API_KEY oder eine Anmeldung per `ant auth login` (wie die Recherche).
+ */
+export async function proposeFromReport(
+  stock: Pick<Stock, "id" | "name" | "reportingCurrency">,
+  existing: readonly FundamentalsYear[],
+  input: ReportInput,
+  deps: { client?: ReportClient; fetcher?: typeof fetch; now?: () => Date } = {},
+): Promise<ReportProposal> {
+  const document: Document = input.kind === "pdf" ? { kind: "pdf", data: input.data } : await fetchReport(input.url, deps.fetcher ?? fetch);
+  const source = input.kind === "pdf" ? input.name : input.url;
+  const block: Anthropic.Beta.BetaRequestDocumentBlock =
+    document.kind === "pdf"
+      ? {
+          type: "document",
+          title: source,
+          source: { type: "base64", media_type: "application/pdf", data: Buffer.from(document.data).toString("base64") },
+        }
+      : { type: "document", title: source, source: { type: "text", media_type: "text/plain", data: document.text } };
+  const client = deps.client ?? (new Anthropic() as unknown as ReportClient);
+  const response = await client.beta.messages
+    .stream({
+      model: REPORT_MODEL,
+      max_tokens: 32000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "high", format: { type: "json_schema", schema: PROPOSAL_SCHEMA as unknown as Record<string, unknown> } },
+      system: SYSTEM,
+      messages: [{ role: "user", content: [block, { type: "text", text: reportPrompt(stock, existing) }] }],
+    })
+    .finalMessage();
+  if (response.stop_reason === "refusal") {
+    throw new Error(`Claude hat abgelehnt${response.stop_details?.explanation ? `: ${response.stop_details.explanation}` : "."}`);
+  }
+  if (response.stop_reason === "max_tokens") throw new Error("Die Antwort wurde abgeschnitten (max_tokens).");
+  const text = response.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
+  const { years, notes, remarks } = mapAnswer(text);
+  if (years.length === 0) throw new Error("Im Bericht fanden sich keine Jahreszahlen.");
+  const u = response.usage;
+  const usage = {
+    inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    outputTokens: u.output_tokens ?? 0,
+  };
+  return { source, createdAt: (deps.now?.() ?? new Date()).toISOString(), model: response.model, csv: toCsv(years), notes, remarks, usage };
+}

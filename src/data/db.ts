@@ -33,7 +33,7 @@ export const FUNDAMENTAL_FIELDS = [
 ] as const;
 
 export type FundamentalField = (typeof FUNDAMENTAL_FIELDS)[number];
-export type FundamentalsSource = "eodhd" | "sec" | "csv" | "manuell";
+export type FundamentalsSource = "eodhd" | "sec" | "csv" | "manuell" | "bericht";
 
 export type FundamentalsYear = { fiscalYear: number } & Record<FundamentalField, number | null>;
 
@@ -2157,6 +2157,13 @@ export class Database {
   }
 
   /** Zeitpunkt des Abrufs einer Rohantwort, ohne sie zu lesen und zu entpacken; `null`, wenn keine gespeichert ist. */
+  deleteRawDocument(stockId: string, kind: string): void {
+    this.#db
+      .delete(t.rawDocuments)
+      .where(and(eq(t.rawDocuments.stockId, stockId), eq(t.rawDocuments.kind, kind)))
+      .run();
+  }
+
   rawDocumentFetchedAt(stockId: string, kind: string): string | null {
     const row = this.#client.prepare("SELECT fetched_at FROM raw_documents WHERE stock_id = ? AND kind = ?").get(stockId, kind) as
       | { fetched_at: string }
