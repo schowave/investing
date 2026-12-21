@@ -148,7 +148,7 @@ export default async function AnnualReport(props: {
                           {year.fiscalYear}
                           {year.isNew && <span className="tag ok">neu</span>}
                         </td>
-                        <td className="meta">{proposal.notes[String(year.fiscalYear)] ?? "–"}</td>
+                        <td className="meta wrap">{proposal.notes[String(year.fiscalYear)] ?? "–"}</td>
                         <td className="num">
                           {year.isNew
                             ? "–"

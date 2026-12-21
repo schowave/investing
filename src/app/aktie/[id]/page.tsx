@@ -918,7 +918,7 @@ export default async function StockPage(props: {
                   extraRows={
                     judged.length > judgedWithProposal.length && (
                       <div className="scroll">
-                        <table>
+                        <table className="fits">
                           {head}
                           <tbody>{judged.filter((factorId) => !(judgedWithProposal as string[]).includes(factorId)).map(riskRow)}</tbody>
                         </table>
@@ -932,7 +932,7 @@ export default async function StockPage(props: {
                   Ein leeres Feld übernimmt den Vorschlag aus den Zahlen der letzten {d.fiscalYears.length || 10} Jahre.
                 </span>
                 <div className="scroll">
-                  <table>
+                  <table className="fits">
                     {head}
                     <tbody>
                       {numberRow(
@@ -971,7 +971,7 @@ export default async function StockPage(props: {
                     {computed.some((factorId) => v.inputs[`risk.${factorId}`] === undefined) ? ", einer ohne Vorschlag" : ""}
                   </summary>
                   <div className="scroll">
-                    <table>
+                    <table className="fits">
                       {head}
                       <tbody>{computed.map(riskRow)}</tbody>
                     </table>

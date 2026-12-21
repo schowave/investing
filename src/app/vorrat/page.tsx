@@ -294,7 +294,7 @@ export default async function Stockpile(props: {
               <thead>
                 <tr>
                   <th>Aktie</th>
-                  <th>Branche</th>
+                  <th className="wide-only">Branche</th>
                   {ext.otherColumn && <th className="num">{ext.otherColumn.head}</th>}
                   <th>Watchlist</th>
                 </tr>
@@ -303,16 +303,19 @@ export default async function Stockpile(props: {
                 {others.map((hit) => (
                   <tr key={hit.stock.id}>
                     <td>
-                      <WatchChip watched={watched.has(hit.stock.id)} />
-                      <Link className="name" href={stockPath(hit.stock.id, returnTo)}>
-                        {hit.stock.name}
-                      </Link>
-                      <StockMarks held={held.has(hit.stock.id)} />
-                      <small>
-                        {hit.stock.id} · {hit.stock.region}
-                      </small>
+                      <div className="stock-cell">
+                        <WatchChip watched={watched.has(hit.stock.id)} />
+                        <Link className="name" href={stockPath(hit.stock.id, returnTo)}>
+                          {hit.stock.name}
+                        </Link>
+                        <StockMarks held={held.has(hit.stock.id)} />
+                        <small>
+                          {hit.stock.id}
+                          <span className="wide-only"> · {hit.stock.region}</span>
+                        </small>
+                      </div>
                     </td>
-                    <td>{hit.stock.sector}</td>
+                    <td className="wide-only">{hit.stock.sector}</td>
                     {ext.otherColumn && <td className="num">{ext.otherColumn.cell(hit)}</td>}
                     <td>{watchButton(hit.stock.id, returnTo)}</td>
                   </tr>

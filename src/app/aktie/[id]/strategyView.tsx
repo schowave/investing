@@ -61,7 +61,7 @@ function Derivation({ derivation }: { derivation: NonNullable<StockExplanation["
                 <tr key={row.key} className={row.excluded ? "excluded" : undefined}>
                   {row.cells.map((cell, index) =>
                     index === row.cells.length - 1 ? (
-                      <td key={derivation.columns[index]}>
+                      <td key={derivation.columns[index]} className={row.excluded ? "wrap" : undefined}>
                         {row.excluded ? (
                           <>
                             <span className="tag warn">nein</span> <span className="meta">{row.excluded}</span>

@@ -71,11 +71,13 @@ function Vorschau({ preview }: { preview: Preview }) {
                 {preview.rows.map((row) => (
                   <tr key={row.stockId}>
                     <td>
-                      <span className="name">{row.name}</span>
-                      <small>
-                        {row.stockId}
-                        {row.isin ? ` · ${row.isin}` : ""}
-                      </small>
+                      <div className="stock-cell">
+                        <span className="name">{row.name}</span>
+                        <small>
+                          {row.stockId}
+                          <span className="wide-only">{row.isin ? ` · ${row.isin}` : ""}</span>
+                        </small>
+                      </div>
                     </td>
                     <td className="num">{pieces(row.before)}</td>
                     <td className="num">{pieces(row.after)}</td>

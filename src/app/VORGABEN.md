@@ -2,6 +2,12 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **21.12.2026 · Alle Tabellen am iPhone flach.** Die Tabellen sahen am Telefon nicht dafür gemacht aus: Kurze Werte
+  („Depot bei der comdirect“, Daten, Beträge) brachen über drei Zeilen um. Am Telefon brechen Zellen nicht mehr um, die Tabelle
+  scrollt seitlich, und nur der Name links darf zwei Zeilen haben (darunter das Symbol); Zellen mit Sätzen (Grund, Begründung,
+  Fundstelle) tragen `wrap`, Tabellen in Dokumenten brechen weiter um. Kurzbeschreibungen, Region, Branche und Lauf-Nummern
+  stehen am Telefon nicht in den Zeilen. Eingabetabellen der Bewertung, die ohnehin passen, tragen `fits`.
+
 - **21.12.2026 · Oben sparsam, Erklärungen hinter einem Fragezeichen.** Die Texte unter den Überschriften wirkten zu voll. Oben
   steht nur, was sich ändert (Zahlen, Stand, Anmeldung); was eine Seite oder ein Abschnitt erklärt, liegt hinter einem „?“ neben
   der Überschrift (`help.tsx`). Im Datenvorrat bleiben Überschrift und Knöpfe zum Einstufen stehen, wenn die Tabelle seitlich

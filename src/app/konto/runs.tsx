@@ -77,7 +77,7 @@ export function RunsSection(props: {
                 {requests.map((request) => (
                   <tr key={request.id}>
                     <td>{isoDate(request.createdAt.slice(0, 10))}</td>
-                    <td>{request.reason || "–"}</td>
+                    <td className="wrap">{request.reason || "–"}</td>
                     <td>
                       {outcome(request)}
                       {request.decidedAt ? ` (${isoDate(request.decidedAt.slice(0, 10))})` : ""}

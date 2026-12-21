@@ -471,7 +471,7 @@ export default async function Sync(props: {
                   <tr key={job.id}>
                     <td>
                       {label(job)}
-                      <span className="meta"> · {job.id}</span>
+                      <span className="meta wide-only"> · {job.id}</span>
                     </td>
                     <td>
                       <span className={`tag ${STATUS[job.status].tag}`}>{STATUS[job.status].text}</span>

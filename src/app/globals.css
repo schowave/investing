@@ -2113,6 +2113,40 @@ tr.current td:first-child a {
     padding-top: 8px;
     padding-bottom: 8px;
   }
+  /* Zeilen so flach wie ihr Inhalt: kurze Werte brechen nicht um, die Tabelle wird breiter und scrollt seitlich. Nur der Name
+     links darf zwei Zeilen haben; Zellen mit Fließtext tragen `wrap`. */
+  .scroll th,
+  .scroll td:not([colspan]) {
+    white-space: nowrap;
+  }
+  .scroll td:first-child:not([colspan]),
+  .scroll td.select + td {
+    white-space: normal;
+    min-width: 136px;
+    max-width: 180px;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .scroll td.wrap {
+    white-space: normal;
+    min-width: 220px;
+  }
+  /* Tabellen in Dokumenten haben Sätze in den Zellen und brechen um wie bisher. */
+  .prose .scroll td:not([colspan]),
+  .prose .scroll th {
+    white-space: normal;
+  }
+  .prose .scroll td:first-child:not([colspan]) {
+    min-width: 0;
+    max-width: none;
+  }
+  /* Tabellen, die ohnehin in die Breite passen (Eingaben der Bewertung), brauchen keine stehende, schmale Namensspalte. */
+  .scroll table.fits td:first-child:not([colspan]),
+  .scroll table.fits th:first-child {
+    position: static;
+    max-width: none;
+    box-shadow: none;
+  }
   /* Datenvorrat am Telefon: Name höchstens zwei Zeilen, darunter Symbol, Chip und Merker in einer Zeile. */
   .stock-cell {
     display: flex;

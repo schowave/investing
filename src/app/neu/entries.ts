@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Tabellen am iPhone",
+    text: "Portfolios, Abgleich, Nutzer, Aktienseite und die übrigen Tabellen zeigen am Telefon flache Zeilen: Der Name bleibt links stehen, die Werte daneben brechen nicht mehr um und lassen sich seitlich schieben.",
+  },
+  {
+    date: "2026-12-21",
     title: "Vom Home-Bildschirm ohne Safari-Leisten",
     text: "Auf dem iPhone blieb die App nicht immer bei sich: Manche Seiten öffneten mit Adresszeile, X und Leiste unten. Einmal neu zum Home-Bildschirm hinzufügen (in Safari öffnen, Teilen, „Zum Home-Bildschirm“), dann gehört die ganze Anwendung dazu.",
   },

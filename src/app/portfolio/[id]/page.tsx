@@ -198,10 +198,12 @@ export default async function PortfolioPage(props: {
   const stockRow = (row: (typeof view.rows)[number]) => (
     <tr key={row.id}>
       <td>
-        <Link className="name" href={stockPath(row.id, here)}>
-          {names.get(row.id)}
-        </Link>
-        <small>{row.id}</small>
+        <div className="stock-cell">
+          <Link className="name" href={stockPath(row.id, here)}>
+            {names.get(row.id)}
+          </Link>
+          <small>{row.id}</small>
+        </div>
       </td>
       <td className="num">{row.shares > 0 ? euro(row.valueEur) : <span className="meta">–</span>}</td>
       <td className="num">{percent(row.heldWeight)}</td>
@@ -226,7 +228,7 @@ export default async function PortfolioPage(props: {
           </Link>
         )}
       </td>
-      <td>
+      <td className="wrap">
         {row.reason ?? ""}
         {doubtful.has(row.id) && <small className="unsure">Zahlen prüfen: {doubtful.get(row.id)}</small>}
       </td>
@@ -457,7 +459,7 @@ export default async function PortfolioPage(props: {
                     <td>
                       <span className="meta">außerhalb</span>
                     </td>
-                    <td>
+                    <td className="wrap">
                       keiner Aktie zugeordnet (Fonds, ETF, Anleihe oder unbekannte ISIN); zählt als sonstige Anlage
                       {u.isin.startsWith("WKN ") ? (
                         ""
@@ -510,7 +512,11 @@ export default async function PortfolioPage(props: {
                     >
                       {choiceLabel(c.choice)}
                     </Link>
-                    <small>{choiceKey(c.choice) === choiceKey(own) ? "gilt für dieses Portfolio" : c.choice.strategy.summary}</small>
+                    {choiceKey(c.choice) === choiceKey(own) ? (
+                      <small>gilt für dieses Portfolio</small>
+                    ) : (
+                      <small className="wide-only">{c.choice.strategy.summary}</small>
+                    )}
                   </td>
                   <td className="num">{c.positions}</td>
                   <td className="num">{percent(c.targetCashWeight)}</td>
