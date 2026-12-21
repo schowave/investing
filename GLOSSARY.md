@@ -19,6 +19,11 @@ Der Verwalter sieht die Anwendung, wie ein anderer Nutzer sie sieht, ohne etwas 
 Seite „Konto“ des Nutzers.
 _Avoid_: Impersonieren, simulieren
 
+**Eigener Wert**:
+Ein Wert von Hand in der Bewertung eines Titels (Rückflussniveau, Wachstum, Risiko- oder Urteilsfaktor), den ein Nutzer für sich
+statt des gemeinsamen setzt; er gilt nur in seiner Watchlist, auf seiner Aktienseite und in seinen Portfolios.
+_Avoid_: Override, persönliche Bewertung
+
 **Zugangsdaten**:
 Was ein Nutzer bei comdirect (Client-ID, Client-Secret, Zugangsnummer) oder wikifolio (Client- und User-API-Key) für den Abruf
 seines Bestands braucht; jeder hinterlegt seine eigenen, verschlüsselt, angezeigt werden sie nie. PIN und TAN gehören nicht

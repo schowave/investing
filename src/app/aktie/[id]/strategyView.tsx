@@ -184,7 +184,7 @@ export async function StrategyStockView(props: {
     return stockPath(stock.id, von, params);
   };
 
-  const score = strategy.score(db, stock, day);
+  const score = strategy.score(db, stock, day, undefined, user.id);
   const view = strategy.explain?.(db, stock, day) ?? scoreExplanation(strategy, score);
   const ranking = strategyRanking(db, strategy, day, undefined, user.id);
   const usableRows = ranking.map((row) => ({

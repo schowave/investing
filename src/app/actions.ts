@@ -15,7 +15,7 @@ import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyById, strategyOf } from "../strategies/index.ts";
 import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflussrendite/valuation/run.ts";
-import { INPUT_KEYS, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
+import { INPUT_KEYS, type InputKey, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
@@ -23,13 +23,18 @@ import { UNDO_MAX } from "./pruneGroups.ts";
 import { chosenStrategy, credentials, database, today, watchlistRanking } from "./server.ts";
 import { administrator, ownPortfolio, writer } from "./session.ts";
 
-/** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
+/**
+ * Speichert alle Eingabefelder einer Aktie. Beim Verwalter sind das die gemeinsamen Werte: Ein leeres Feld löscht den manuellen
+ * Wert, dann gilt der Vorschlag. Jeder andere Nutzer speichert eigene Werte (Spezifikation 6): Sie gelten nur für ihn; ein leeres
+ * oder dem gemeinsamen gleiches Feld nimmt seinen eigenen Wert zurück.
+ */
 export async function saveInputs(stockId: string, form: FormData): Promise<void> {
-  await administrator();
+  const { admin, user } = await writer();
   const db = database();
   const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
+  if (!admin) saveOwnInputs(stock.id, user.id, form, von);
 
   const updates: InputUpdate[] = [];
   const { gap } = inflationGapOf(db, stock);
@@ -56,6 +61,42 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
   if (following && following.id !== stockId) {
     redirect(stockPath(following.id, von, { ansicht: "bewertung", gespeichert: stockId }, "#urteil"));
   }
+  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
+}
+
+/** Eigene Werte eines Nutzers speichern oder (Feld `zuruecksetzen`: eine Eingabe oder `*` für alle) zurücknehmen. */
+function saveOwnInputs(stockId: string, userId: number, form: FormData, von: string): never {
+  const db = database();
+  const stock = db.stock(stockId)!;
+  const own = db.inputOverrides(userId, stockId);
+  const reset = field(form.get("zuruecksetzen"));
+  if (reset !== "") {
+    for (const input of own) if (reset === "*" || reset === input.key) db.clearInputOverride(userId, stockId, input.key);
+  } else {
+    const shared = new Map(db.manualInputs(stockId).map((input) => [input.key, input.value]));
+    const { gap } = inflationGapOf(db, stock);
+    const only = new Set(field(form.get("nur")).split(",").filter(Boolean));
+    const updates: { key: InputKey; value: number | null; note: string }[] = [];
+    for (const key of INPUT_KEYS) {
+      if (only.size > 0 && !only.has(key)) continue;
+      const text = field(form.get(key));
+      if (text === "") {
+        updates.push({ key, value: null, note: "" });
+        continue;
+      }
+      const parsed = parseManualInput(key, text, gap);
+      if ("error" in parsed) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: parsed.error }));
+      const sharedValue = shared.get(key);
+      const same = sharedValue !== undefined && Math.abs(sharedValue - parsed.value) < 1e-9;
+      updates.push({ key, value: same ? null : parsed.value, note: field(form.get(`notiz.${key}`)) });
+    }
+    for (const { key, value, note } of updates) {
+      if (value === null) db.clearInputOverride(userId, stockId, key);
+      else db.setInputOverride(userId, stockId, key, value, note || (own.find((input) => input.key === key)?.note ?? ""));
+    }
+  }
+  revalidatePath("/");
+  revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
   redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 

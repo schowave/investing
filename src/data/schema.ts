@@ -163,6 +163,23 @@ export const manualInputs = sqliteTable(
 );
 
 /**
+ * Eigene Werte eines Nutzers für Eingaben der Bewertung (Spezifikation 6): Sie übersteuern für ihn den gemeinsamen Wert aus
+ * `manual_inputs`, nur in seiner Watchlist, auf seiner Aktienseite und in seinen Portfolios. Ohne Zeile gilt der gemeinsame Wert.
+ */
+export const inputOverrides = sqliteTable(
+  "input_overrides",
+  {
+    userId: integer("user_id").notNull(),
+    stockId: stockId(),
+    key: text("key").notNull(),
+    value: real("value").notNull(),
+    note: text("note").notNull().default(""),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.stockId, t.key] })],
+);
+
+/**
  * Tag, an dem eine Bewertung zuletzt gespeichert wurde, auch unverändert: Speichern bestätigt sie (Strategie 7.5). Die Werte von
  * Hand tragen dagegen den Tag ihrer letzten Änderung. Titel von vor dieser Tabelle nehmen den jüngsten Tag ihrer Werte von Hand.
  */

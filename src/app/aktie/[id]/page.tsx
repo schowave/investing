@@ -187,10 +187,13 @@ export default async function StockPage(props: {
   const strategy = await chosenStrategy(query.strategie);
   if (!OWN_STOCK_PAGES[strategy.id]) return <StrategyStockView stock={stock} strategy={strategy} query={query} numbersTable={yearsTable} />;
 
-  const { proposals, valuation: v, priceDate, review } = computeValuation(db, stock, today());
   const { user, admin, viewing } = await session();
-  // Bewertungen sind gemeinsam und Sache des Verwalters (Spezifikation 6); andere sehen sie nur.
-  const canEdit = admin && !viewing;
+  // Bewertungen sind gemeinsam; der Verwalter pflegt sie, jeder andere übersteuert sie mit eigenen Werten (Spezifikation 6).
+  const { proposals, valuation: v, priceDate, review } = computeValuation(db, stock, today(), { user: user.id });
+  const canEdit = !viewing;
+  const personal = !admin;
+  const ownInputs = new Map(db.inputOverrides(user.id, stock.id).map((input) => [input.key, input]));
+  const sharedInputs = new Map(db.manualInputs(stock.id).map((input) => [input.key, input.value]));
   const watched = db.watchlistIds(strategy.id, user.id).has(stock.id);
   const doubtful = doubtfulNumbers(v, proposals);
   const history = db.valuationHistory(stock.id, 12);
@@ -437,7 +440,19 @@ export default async function StockPage(props: {
               <>
                 <strong>{show(v.inputs[key])}</strong>
                 {required && <span className="tag bad">über 0 nötig</span>}
-                {isManual ? (
+                {ownInputs.has(key) ? (
+                  <>
+                    <small className="own" title={ownInputs.get(key)?.note || undefined}>
+                      eigener Wert
+                    </small>
+                    <small>gemeinsam {sharedInputs.has(key) ? show(sharedInputs.get(key)) : "Vorschlag"}</small>
+                    {canEdit && (
+                      <button type="submit" className="link" name="zuruecksetzen" value={key}>
+                        zurücksetzen
+                      </button>
+                    )}
+                  </>
+                ) : isManual ? (
                   <small
                     title={`${manualSources.get(key)?.note || "von Hand gesetzt"}${manualSources.get(key) ? `, gespeichert am ${isoDate(manualSources.get(key)?.date ?? null)}` : ""}`}
                   >
@@ -498,6 +513,12 @@ export default async function StockPage(props: {
     values: Object.fromEntries(judgedWithProposal.map((factorId) => [factorId, v.inputs[`risk.${factorId}`]])),
     sources: Object.fromEntries(
       judgedWithProposal.flatMap((factorId) => {
+        const own = ownInputs.get(`risk.${factorId}`);
+        if (own) {
+          const shared = sharedInputs.get(`risk.${factorId}`);
+          const note = `Eigener Wert; gemeinsam ${shared === undefined ? "offen" : percent(shared, 1)}${own.note ? `. ${own.note}` : ""}`;
+          return [[factorId, { origin: "eigener Wert", note, date: own.updatedAt.slice(0, 10) }]];
+        }
         const source = manualSources.get(`risk.${factorId}`);
         return source ? [[factorId, { origin: SOURCE_LABEL[source.source], note: source.note, date: source.date }]] : [];
       }),
@@ -571,7 +592,7 @@ export default async function StockPage(props: {
           </button>
         </>
       ) : (
-        <button type="submit">Bewertung speichern</button>
+        <button type="submit">{personal ? "Eigene Werte speichern" : "Bewertung speichern"}</button>
       )}
       <span className="meta">
         {openWithJev > 0
@@ -630,7 +651,7 @@ export default async function StockPage(props: {
               {review.assessedOn && v.complete ? "Bewertung prüfen" : "Jetzt bewerten"}
             </Link>
           )}
-          {canEdit && (
+          {canEdit && admin && (
             <form action={refreshStockData.bind(null, stock.id)}>
               {origin}
               <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
@@ -647,7 +668,7 @@ export default async function StockPage(props: {
       </div>
 
       {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
-      <YahooSource stock={stock} von={von} editable={canEdit} />
+      <YahooSource stock={stock} von={von} editable={canEdit && admin} />
       {query.gespeichert && (
         <div className="notice ok" role="status">
           {savedBefore ? (
@@ -854,6 +875,12 @@ export default async function StockPage(props: {
           {!canEdit && (
             <p className="notice">Bewertungen gelten für alle Nutzer und pflegt der Verwalter; hier stehen sie zum Nachlesen.</p>
           )}
+          {canEdit && personal && (
+            <p className="notice">
+              Die Bewertung ist gemeinsam und wird vom Verwalter gepflegt. Was du hier änderst, gilt nur für dich, in deiner Watchlist und
+              deinen Portfolios; eigene Werte sind markiert und lassen sich auf den gemeinsamen zurücksetzen.
+            </p>
+          )}
           <div className="columns">
             <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
               {origin}
@@ -955,6 +982,43 @@ export default async function StockPage(props: {
 
             <div className="stack">
               <RiskDrivers drivers={drivers} total={v.riskScore} />
+              {ownInputs.size > 0 && (
+                <section className="card">
+                  <div className="card-head">
+                    <h2>Deine eigenen Werte</h2>
+                    <span className="meta">{ownInputs.size === 1 ? "1 Wert" : `${ownInputs.size} Werte`}</span>
+                  </div>
+                  <div className="card-body">
+                    <ul className="notes">
+                      {[...ownInputs.values()].map((input) => {
+                        const asPercent = input.key !== "payoutLevel";
+                        const show = (value: number | undefined) =>
+                          value === undefined ? "Vorschlag" : asPercent ? percent(value, 1) : amount(value);
+                        const label = input.key.startsWith("risk.")
+                          ? RISK_FACTORS[input.key.slice("risk.".length) as RiskFactorId].label
+                          : input.key === "payoutLevel"
+                            ? "Rückflussniveau je Aktie"
+                            : "Wachstum zu Beginn";
+                        return (
+                          <li key={input.key}>
+                            {label}: <strong>{show(input.value)}</strong> statt gemeinsam {show(sharedInputs.get(input.key))}{" "}
+                            {canEdit && (
+                              <button type="submit" form="urteil" className="link" name="zuruecksetzen" value={input.key}>
+                                zurücksetzen
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {canEdit && ownInputs.size > 1 && (
+                      <button type="submit" form="urteil" className="quiet" name="zuruecksetzen" value="*" style={{ marginTop: 8 }}>
+                        Alle auf die gemeinsamen zurücksetzen
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
               <section className="card">
                 <div className="card-head">
                   <h2>Wer bewertet hat</h2>
@@ -1000,7 +1064,7 @@ export default async function StockPage(props: {
                       reusableResearch &&
                       ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
                   </p>
-                  {canEdit && (
+                  {canEdit && admin && (
                     <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
                       {origin}
                       {canResearch ? (
@@ -1138,7 +1202,7 @@ export default async function StockPage(props: {
                 </div>
               </section>
 
-              {canEdit && (
+              {canEdit && admin && (
                 <section className="card">
                   <div className="card-head">
                     <h2>Kurs von Hand</h2>

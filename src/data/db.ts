@@ -1111,6 +1111,44 @@ export class Database {
       .all();
   }
 
+  /** Eigene Werte eines Nutzers für einen Titel (Spezifikation 6); sie übersteuern für ihn die gemeinsamen. */
+  inputOverrides(userId: number, stockId: string): ManualInput[] {
+    return this.#db
+      .select({
+        key: t.inputOverrides.key,
+        value: t.inputOverrides.value,
+        note: t.inputOverrides.note,
+        updatedAt: t.inputOverrides.updatedAt,
+      })
+      .from(t.inputOverrides)
+      .where(and(eq(t.inputOverrides.userId, userId), eq(t.inputOverrides.stockId, stockId)))
+      .orderBy(t.inputOverrides.key)
+      .all();
+  }
+
+  /** Setzt einen eigenen Wert; ein unveränderter Wert behält seinen Tag. */
+  setInputOverride(userId: number, stockId: string, key: string, value: number, note = ""): void {
+    const before = this.inputOverrides(userId, stockId).find((input) => input.key === key);
+    if (before && Math.abs(before.value - value) <= 1e-12 && before.note === note) return;
+    const updatedAt = new Date().toISOString();
+    this.#db
+      .insert(t.inputOverrides)
+      .values({ userId, stockId, key, value, note, updatedAt })
+      .onConflictDoUpdate({
+        target: [t.inputOverrides.userId, t.inputOverrides.stockId, t.inputOverrides.key],
+        set: { value, note, updatedAt },
+      })
+      .run();
+  }
+
+  /** Entfernt einen eigenen Wert; danach gilt für den Nutzer wieder der gemeinsame. */
+  clearInputOverride(userId: number, stockId: string, key: string): void {
+    this.#db
+      .delete(t.inputOverrides)
+      .where(and(eq(t.inputOverrides.userId, userId), eq(t.inputOverrides.stockId, stockId), eq(t.inputOverrides.key, key)))
+      .run();
+  }
+
   /** Speichert den Tagesstand einer Bewertung; je Aktie und Tag gilt der letzte. */
   saveValuation(stockId: string, date: string, valuation: StoredValuation): void {
     const values = {
@@ -1510,6 +1548,7 @@ export class Database {
       tx.delete(t.comdirectDepots).where(eq(t.comdirectDepots.userId, id)).run();
       tx.delete(t.userViews).where(eq(t.userViews.userId, id)).run();
       tx.delete(t.userCredentials).where(eq(t.userCredentials.userId, id)).run();
+      tx.delete(t.inputOverrides).where(eq(t.inputOverrides.userId, id)).run();
       tx.delete(t.users).where(eq(t.users.id, id)).run();
     });
   }

@@ -9,6 +9,7 @@ import { type Database, type Stock, sourceOfNote } from "../../../data/db.ts";
 import { storedEstimateTrend } from "../../../data/eodhdSnapshot.ts";
 import { currentProposals, judgeName } from "../judgement/factors.ts";
 import { dataWarnings } from "./dataChecks.ts";
+import { applyOwnInputs } from "./ownInputs.ts";
 import type { Basis, Review } from "./review.ts";
 import { basisOf, estimateShiftOf, reviewOf } from "./review.ts";
 import type { InputKey, InputValues, Proposals, Valuation } from "./valuation.ts";
@@ -45,6 +46,8 @@ export interface StockValuation {
   valuation: Valuation;
   /** Alter der Bewertung und was sich seither an den Vorschlägen verschoben hat. */
   review: Review;
+  /** Nutzer, dessen eigene Werte in dieser Bewertung stecken; `undefined` bei der gemeinsamen. */
+  ownedBy?: number | undefined;
 }
 
 /**
@@ -62,8 +65,14 @@ export function inflationGapOf(db: Database, stock: Stock): { gap: number; missi
 /**
  * Rechnet die Bewertung, ohne etwas zu speichern. @param date ISO-Datum der Bewertung, z. B. 2026-11-19.
  * @param options.manual `false` lässt die Eingaben von Hand (und damit die übernommenen Jev-Urteile) weg: nur Zahlen.
+ * @param options.user Nutzer, dessen eigene Werte die gemeinsamen übersteuern (Spezifikation 6); ohne ihn nur die gemeinsamen.
  */
-export function computeValuation(db: Database, stock: Stock, date: string, options: { manual?: boolean } = {}): StockValuation {
+export function computeValuation(
+  db: Database,
+  stock: Stock,
+  date: string,
+  options: { manual?: boolean; user?: number } = {},
+): StockValuation {
   const reportingPerEur = db.latestFxRate(stock.reportingCurrency);
   const payments = db.dividends(stock.id);
   const history = {
@@ -117,6 +126,8 @@ export function computeValuation(db: Database, stock: Stock, date: string, optio
 
   const confirmed = assessedOn === null ? null : db.assessedOn(stock.id);
   if (confirmed !== null && assessedOn !== null && confirmed > assessedOn) assessedOn = confirmed;
+  // Eigene Werte des Nutzers gelten statt der gemeinsamen; den Tag der Bewertung und damit den Prüfstand setzt nur die gemeinsame.
+  const ownedBy = applyOwnInputs(db, stock.id, options, manual, { afterSplits, splits: history.splits, notes: proposals.notes });
 
   const latest = db.latestPrice(stock.id);
   const price = latest ? priceInReportingCurrency(latest.close, db.latestFxRate(stock.priceCurrency), reportingPerEur) : null;
@@ -166,7 +177,7 @@ export function computeValuation(db: Database, stock: Stock, date: string, optio
     estimateShift: estimates && assessedOn !== null ? estimateShiftOf({ assessedOn, ...estimates }) : null,
   });
 
-  return { stock, priceDate: latest?.date ?? null, proposals, valuation, review };
+  return { stock, priceDate: latest?.date ?? null, proposals, valuation, review, ownedBy };
 }
 
 /** Manueller Betrag je Aktie, um alle Splits nach seinem Setzen bereinigt; jede Bereinigung steht in den Hinweisen. */

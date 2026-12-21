@@ -436,8 +436,15 @@ zu prüfen.
   Abgleich hält die Titel aller Watchlists aller Nutzer aktuell; das Vorwärtsprotokoll misst die Watchlist des ersten Nutzers.
   Die Daten aus der Zeit vor den Nutzern gehören dem ersten Nutzer; die erste Anmeldung einer Adresse aus `ADMIN_EMAILS`
   übernimmt ihn.
+- **Eigene Werte:** Die Bewertung eines Titels ist gemeinsam; ihre Werte von Hand (Rückflussniveau, Wachstum, Risiko- und
+  Urteilsfaktoren) schreiben der Verwalter und die Einstufungen. Jeder andere Nutzer speichert auf der Aktienseite stattdessen
+  eigene Werte (Tabelle `input_overrides`): Sie gelten nur für ihn, in seiner Watchlist, auf seiner Aktienseite und in seinen
+  Portfolios (auch in ihren Tagesständen beim Abgleich); alle anderen rechnen mit der gemeinsamen Bewertung. Ein Feld gleich dem
+  gemeinsamen Wert oder leer nimmt den eigenen Wert zurück. Die Aktienseite markiert jeden eigenen Wert mit dem gemeinsamen
+  daneben und „zurücksetzen“ (einzeln oder alle). Den Tag der Bewertung und den Prüfstand („Bewertung prüfen“) setzt nur die
+  gemeinsame Bewertung; Datenvorrat, Vorwärtsprotokoll und Rückblick kennen keine eigenen Werte.
 - **Verwalter** (`ADMIN_EMAILS`, durch Komma getrennt): Nur er nimmt Titel auf, startet Abgleich, Läufe und Einstufen,
-  ändert Bewertungen und Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
+  ändert die gemeinsamen Bewertungen und den Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
   oder gesperrt; die Server Actions lehnen sie für sie ab. comdirect und wikifolio verbindet jeder mit seinen eigenen
   Zugangsdaten.
 - **Seite „Nutzer“** (`/nutzer`, nur Verwalter): alle Nutzer mit Adresse, Name, erstem und letztem Besuch, Zahl der

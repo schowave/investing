@@ -1104,6 +1104,27 @@ button:active,
 .button:active {
   transform: translateY(1px);
 }
+/* Knopf, der wie ein Verweis aussieht (etwa „zurücksetzen“ an einem eigenen Wert). */
+button.link {
+  display: inline;
+  height: auto;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+button.link:hover {
+  background: none;
+}
+small.own {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 button.quiet,
 .button.quiet {
   color: var(--text);

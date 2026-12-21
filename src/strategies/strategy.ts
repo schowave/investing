@@ -127,8 +127,11 @@ export interface Strategy {
    * Urteil. Das Portfolio entscheidet damit, ob ein gehaltener Titel noch ein Urteil braucht oder schon ausgeschlossen ist.
    */
   judgementBonus: number;
-  /** Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). */
-  score(db: Database, stock: Stock, date: string, cache?: ScoreCache): StockScore;
+  /**
+   * Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). Mit `user` rechnet sie
+   * mit dessen eigenen Werten, wo er welche hat (Spezifikation 6); ohne ihn mit den gemeinsamen.
+   */
+  score(db: Database, stock: Stock, date: string, cache?: ScoreCache, user?: number): StockScore;
   /** Erklärung für die Aktienseite; ohne sie zeigt die Seite Kennzahl, Rang und Gründe aus `score`, ohne Herleitung. */
   explain?(db: Database, stock: Stock, date: string): StockExplanation;
   /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */

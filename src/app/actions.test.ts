@@ -612,6 +612,34 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     await expect(saveHoldings(wf, form({ cash: "5" }))).rejects.toThrow(`redirect:/portfolio/${wf}?gespeichert=1`);
   });
 
+  it("speichert Bewertungen anderer Nutzer als eigene Werte und setzt sie zurück (Spezifikation 6)", async () => {
+    db.setManualInput("IMB.LSE", "growth", 0.02, "gemeinsam");
+    signInAs(other);
+    // Gleich dem gemeinsamen Wert und leere Felder: kein eigener Wert. Abweichend: eigener Wert mit Notiz.
+    await expect(saveInputs("IMB.LSE", form({ growth: "2", "risk.moat": "4", "notiz.risk.moat": "eigene Sicht" }))).rejects.toThrow(
+      /gespeichert=1/,
+    );
+    const stefan = db.users().find((u) => u.email === other)!;
+    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => [i.key, i.value, i.note])).toEqual([["risk.moat", 0.04, "eigene Sicht"]]);
+    // Die gemeinsame Bewertung bleibt unberührt.
+    expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.value])).toEqual([["growth", 0.02]]);
+    // Die Seite sendet alle Felder mit; die Notiz eines eigenen Werts bleibt ohne neue stehen.
+    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.moat": "4" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => [i.key, i.note])).toEqual([
+      ["growth", ""],
+      ["risk.moat", "eigene Sicht"],
+    ]);
+    await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "growth", growth: "9" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => i.key)).toEqual(["risk.moat"]);
+    await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "*" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.inputOverrides(stefan.id, "IMB.LSE")).toEqual([]);
+    await expect(saveInputs("IMB.LSE", form({ growth: "viel" }))).rejects.toThrow(/fehler=/);
+    // Beim Ansehen speichert niemand, auch nicht der Verwalter.
+    signInAs(ADMIN, true);
+    cookieJar.set("ansehen", String(stefan.id));
+    await expect(saveInputs("IMB.LSE", form({ growth: "5" }))).rejects.toThrow("forbidden");
+  });
+
   it("lässt beim Ansehen nichts ändern", async () => {
     signInAs(other);
     await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "/")).rejects.toThrow("redirect:/");

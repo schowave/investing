@@ -47,7 +47,7 @@ export function loadPortfolio(
     profile,
     portfolio.cashEur,
     stocks.map((stock) => {
-      const score = strategy.score(db, stock, date, cache);
+      const score = strategy.score(db, stock, date, cache, portfolio.userId);
       if (score.doubtful) doubtful.set(stock.id, score.doubtful);
       const price = db.latestPrice(stock.id);
       const perEur = db.latestFxRate(stock.priceCurrency);

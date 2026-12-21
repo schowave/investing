@@ -11,19 +11,22 @@ import { PROFILE_FOCUSED, PROFILE_GLOBAL, RISK_FACTOR_IDS, RISK_FACTORS } from "
 import { CALC_VERSION, computeValuation, type StockValuation } from "./valuation/run.ts";
 import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./valuation/valuation.ts";
 
-const cacheKey = (stockId: string) => `rueckflussrendite:${stockId}`;
+/** Schlüssel im Zwischenspeicher; eine Bewertung mit eigenen Werten eines Nutzers liegt unter seinem eigenen. */
+const cacheKey = (stockId: string, user?: number) => `rueckflussrendite:${stockId}${user === undefined ? "" : `@${user}`}`;
 
 /**
  * Bewertung eines Titels aus dem Zwischenspeicher; fehlt sie, wird sie gerechnet und abgelegt. Scheitert sie (etwa an
  * unbrauchbaren gespeicherten Zahlen), liegt der Fehler im Zwischenspeicher, damit sie nicht für jedes Portfolio neu scheitert.
  */
-function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreCache = new Map()): StockValuation | Error {
-  const key = cacheKey(stock.id);
+function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreCache = new Map(), user?: number): StockValuation | Error {
+  // Nur wer für diesen Titel eigene Werte hat, bekommt eine eigene Rechnung; alle anderen teilen die gemeinsame.
+  const own = user !== undefined && db.inputOverrides(user, stock.id).length > 0 ? user : undefined;
+  const key = cacheKey(stock.id, own);
   const known = cache.get(key) as StockValuation | Error | undefined;
   if (known) return known;
   let valued: StockValuation | Error;
   try {
-    valued = computeValuation(db, stock, date);
+    valued = computeValuation(db, stock, date, { user: own });
   } catch (error) {
     valued = error instanceof Error ? error : new Error(String(error));
   }
@@ -33,7 +36,7 @@ function cachedValuation(db: Database, stock: Stock, date: string, cache: ScoreC
 
 /** Schon gerechnete Bewertungen (Abgleich, Rangliste) in einen Zwischenspeicher legen. */
 export function valuationCache(valuations: Iterable<StockValuation>, cache: ScoreCache = new Map()): ScoreCache {
-  for (const valued of valuations) cache.set(cacheKey(valued.stock.id), valued);
+  for (const valued of valuations) cache.set(cacheKey(valued.stock.id, valued.ownedBy), valued);
   return cache;
 }
 
@@ -67,8 +70,8 @@ export const RUECKFLUSSRENDITE: Strategy = {
     { key: "fokussiert", label: "fokussiert", values: PROFILE_FOCUSED },
     { key: "global", label: "global", values: PROFILE_GLOBAL },
   ],
-  score(db, stock, date, cache) {
-    const valued = cachedValuation(db, stock, date, cache);
+  score(db, stock, date, cache, user) {
+    const valued = cachedValuation(db, stock, date, cache, user);
     // Nicht bewertbar: weder Kandidat noch verkauft, sondern „erst bewerten“ mit dem Grund.
     if (valued instanceof Error) return { metric: null, riskScore: 0, complete: false, doubtful: `nicht bewertbar: ${valued.message}` };
     const { valuation, proposals } = valued;

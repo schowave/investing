@@ -17,6 +17,10 @@ Anmeldung selbst bleibt bei Cloudflare Access.
   Vorwärtsprotokoll misst die Watchlist des ersten Nutzers, dem die Daten aus der Zeit vor den Nutzern gehören.
 - **Je Nutzer:** Portfolios (auch Musterportfolios), Watchlists, gesehene comdirect-Depots und die Zugangsdaten zu
   comdirect und wikifolio. Kein Nutzer sieht etwas von den Daten eines anderen.
+- **Eigene Werte:** Die Bewertung bleibt gemeinsam, damit eine teure Einstufung einmal läuft und alle sie nutzen. Wer nicht
+  Verwalter ist, übersteuert einzelne Werte von Hand für sich; sichtbar markiert und zurücksetzbar. Gerechnet wird mit ihnen nur
+  für ihn, live auf seinen Seiten und in seinen Portfolios; gespeicherte Tagesstände, Datenvorrat und Vorwärtsprotokoll bleiben
+  gemeinsam.
 - **Zugangsdaten** trägt jeder selbst auf seiner Seite „Konto“ ein. Sie liegen verschlüsselt in der Datenbank (AES-256-GCM
   unter `CREDENTIALS_KEY`, der nur in der Umgebung steht; Nutzer und Broker sind an den Datensatz gebunden), also auch in
   Sicherungen nie im Klartext. Angezeigt werden sie niemandem, auch nicht dem Verwalter: Er sieht je Nutzer nur „hinterlegt“

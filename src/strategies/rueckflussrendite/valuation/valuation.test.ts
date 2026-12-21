@@ -410,6 +410,42 @@ describe("Datenbank", () => {
     db.close();
   });
 
+  it("rechnet mit den eigenen Werten eines Nutzers, nur für ihn, und lässt den gemeinsamen Tagesstand unberührt", async () => {
+    const db = new Database(":memory:");
+    db.addStockIfMissing(stock);
+    db.saveFundamentals(stock.id, steadyYears(), "eodhd");
+    db.saveRawCloses(stock.id, [{ date: "2026-11-18", close: 40 }]);
+    db.setManualInput(stock.id, "growth", 0.01, "gemeinsam");
+    db.setInputOverride(2, stock.id, "growth", 0.04, "optimistischer");
+    db.setInputOverride(2, stock.id, "unbekannt", 1);
+    db.setInputOverride(2, stock.id, "payoutLevel", 2.5);
+
+    const shared = computeValuation(db, stock, "2026-11-19");
+    const own = computeValuation(db, stock, "2026-11-19", { user: 2 });
+    const other = computeValuation(db, stock, "2026-11-19", { user: 3 });
+    expect(shared.valuation.inputs.growth).toBe(0.01);
+    expect(own.valuation.inputs.growth).toBe(0.04);
+    expect(own.valuation.inputs.payoutLevel).toBe(2.5);
+    expect(own.ownedBy).toBe(2);
+    expect(other.valuation.inputs.growth).toBe(0.01);
+    expect(other.ownedBy).toBeUndefined();
+    expect(own.valuation.returns!.base!).toBeGreaterThan(shared.valuation.returns!.base!);
+    // Der Rückblick rechnet ohne Werte von Hand, auch ohne eigene.
+    expect(computeValuation(db, stock, "2026-11-19", { manual: false, user: 2 }).valuation.inputs.growth).not.toBe(0.04);
+    // Die Strategie unterscheidet im Zwischenspeicher zwischen gemeinsamer und eigener Rechnung.
+    const { RUECKFLUSSRENDITE, valuationCache } = await import("../index.ts");
+    const cache = valuationCache([shared]);
+    expect(RUECKFLUSSRENDITE.score(db, stock, "2026-11-19", cache, 2).metric).toBeCloseTo(own.valuation.returns!.base!);
+    expect(RUECKFLUSSRENDITE.score(db, stock, "2026-11-19", cache, 3).metric).toBeCloseTo(shared.valuation.returns!.base!);
+    expect(RUECKFLUSSRENDITE.score(db, stock, "2026-11-19", cache).metric).toBeCloseTo(shared.valuation.returns!.base!);
+    expect(valuationCache([own]).has(`rueckflussrendite:${stock.id}@2`)).toBe(true);
+    db.clearInputOverride(2, stock.id, "growth");
+    db.clearInputOverride(2, stock.id, "unbekannt");
+    db.clearInputOverride(2, stock.id, "payoutLevel");
+    expect(db.inputOverrides(2, stock.id)).toEqual([]);
+    db.close();
+  });
+
   it("rechnet einen Finanzwert ohne Urteil mit Ersatzabzug, im Screening wie auf der Aktienseite", () => {
     const db = new Database(":memory:");
     const bank = { ...stock, id: "BANK.US", isFinancial: true, watched: false };

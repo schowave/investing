@@ -73,10 +73,10 @@ export function rank(valued: readonly StockValuation[], hurdle: number): Ranking
   };
 }
 
-/** Bewertet die Watchlist eines Nutzers (ohne Angabe die aller Nutzer) und ordnet sie. */
+/** Bewertet die Watchlist eines Nutzers (ohne Angabe die aller Nutzer) mit seinen eigenen Werten und ordnet sie. */
 export function rankWatchlist(db: Database, date: string, user?: number): Ranking {
   return rank(
-    db.stocks({ watchlist: "rueckflussrendite", user }).map((stock) => computeValuation(db, stock, date)),
+    db.stocks({ watchlist: "rueckflussrendite", user }).map((stock) => computeValuation(db, stock, date, { user })),
     rankingHurdle(db),
   );
 }
