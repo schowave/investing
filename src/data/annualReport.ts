@@ -17,6 +17,44 @@ export const MAX_REPORT_BYTES = 20 * 1024 * 1024;
 /** Art im Rohdatenspeicher (`raw_documents`): der letzte Vorschlag je Titel, bis zum Speichern oder zum nächsten. */
 export const PROPOSAL_KIND = "bericht-vorschlag";
 const FETCH_TIMEOUT_MS = 60_000;
+/** Längste Wartezeit auf Gemini; ein Geschäftsbericht braucht meist zwei bis vier Minuten. */
+const REPORT_TIMEOUT_MS = 8 * 60_000;
+/**
+ * Art im Rohdatenspeicher für den laufenden Vorschlag: Er läuft nach der Antwort an den Browser weiter (Cloudflare bricht
+ * Anfragen nach 100 Sekunden ab), die Seite zeigt diesen Stand, bis der Vorschlag oder ein Fehler da ist.
+ */
+export const RUN_KIND = "bericht-lauf";
+
+/** Stand des Vorschlags, der gerade läuft oder zuletzt scheiterte. */
+export interface ReportRun {
+  source: string;
+  startedAt: string;
+  error?: string;
+}
+
+const StoredRun = z.object({ source: z.string(), startedAt: z.string(), error: z.string().optional() });
+
+/** Liest den gespeicherten Stand; `null`, wenn keiner da oder er unlesbar ist. */
+export function parseStoredRun(body: string | undefined): ReportRun | null {
+  if (body === undefined) return null;
+  try {
+    const parsed = StoredRun.safeParse(JSON.parse(body));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Was die Seite zum Stand zeigt: läuft noch, gescheitert (mit Grund) oder abgebrochen, weil länger als die Wartezeit ohne
+ * Ergebnis (etwa nach einem Neustart des Servers).
+ */
+export function runStatus(run: ReportRun | null, now: Date): { status: "läuft" | "gescheitert"; reason?: string } | null {
+  if (!run) return null;
+  if (run.error !== undefined) return { status: "gescheitert", reason: run.error };
+  if (now.getTime() - Date.parse(run.startedAt) <= REPORT_TIMEOUT_MS + 60_000) return { status: "läuft" };
+  return { status: "gescheitert", reason: "Der Vorschlag kam nicht zurück (Server neu gestartet?); bitte neu holen." };
+}
 
 /** Bedeutung und Einheit jeder Kennzahl, wie sie die übrigen Abschlüsse tragen (eodhdFundamentals.ts). */
 const FIELD_NOTES: Record<FundamentalField, string> = {
@@ -243,17 +281,25 @@ export async function proposeFromReport(
       : { text: `# Report: ${source}\n\n${document.text}` };
   const model = reportModel();
   const client = deps.client ?? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const response = await client.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: [part, { text: reportPrompt(stock, existing) }] }],
-    config: {
-      systemInstruction: SYSTEM,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
-      maxOutputTokens: 32000,
-      responseMimeType: "application/json",
-      responseJsonSchema: PROPOSAL_SCHEMA,
-    },
-  });
+  const response = await client.models
+    .generateContent({
+      model,
+      contents: [{ role: "user", parts: [part, { text: reportPrompt(stock, existing) }] }],
+      config: {
+        systemInstruction: SYSTEM,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+        maxOutputTokens: 32000,
+        abortSignal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
+        responseMimeType: "application/json",
+        responseJsonSchema: PROPOSAL_SCHEMA,
+      },
+    })
+    .catch((error: unknown) => {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+        throw new Error(`Gemini hat nicht binnen ${REPORT_TIMEOUT_MS / 60_000} Minuten geantwortet.`);
+      }
+      throw error;
+    });
   const blocked = response.promptFeedback?.blockReason;
   const finishReason = response.candidates?.[0]?.finishReason;
   if (blocked || (finishReason && BLOCKED.has(finishReason))) throw new Error(`Gemini hat abgelehnt (${blocked ?? finishReason}).`);

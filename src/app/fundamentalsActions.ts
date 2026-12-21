@@ -5,8 +5,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
-import { MAX_REPORT_BYTES, PROPOSAL_KIND, parseStoredProposal, proposeFromReport, type ReportInput } from "../data/annualReport.ts";
+import {
+  MAX_REPORT_BYTES,
+  PROPOSAL_KIND,
+  parseStoredProposal,
+  parseStoredRun,
+  proposeFromReport,
+  type ReportInput,
+  RUN_KIND,
+  runStatus,
+} from "../data/annualReport.ts";
 import { parseFundamentalsCsv } from "../data/fundamentalsCsv.ts";
 import { valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { database, today } from "./server.ts";
@@ -46,20 +56,28 @@ export async function proposeFundamentals(stockId: string, form: FormData): Prom
   const parsed = ReportForm.safeParse({ url: String(form.get("url") ?? "").trim(), datei: form.get("datei") || null });
   if (!parsed.success) redirect(pageOf(stockId, { fehler: parsed.error.issues[0]?.message ?? "Ungültige Angaben." }));
   const { url, file } = parsed.data;
-  const input: ReportInput = file ? { kind: "pdf", name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : { kind: "url", url };
-  let failure: string | null = null;
-  try {
-    const proposal = await proposeFromReport(stock, db.fundamentals(stock.id), input);
-    db.saveRawDocument(stock.id, PROPOSAL_KIND, JSON.stringify(proposal));
-    // Verbrauch ins Protokoll, ohne Inhalt des Berichts.
-    console.info(
-      `Abschlüsse aus dem Bericht für ${stock.id}: ${proposal.usage.inputTokens} Tokens hinein, ${proposal.usage.outputTokens} heraus (${proposal.model}).`,
-    );
-  } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
+  if (runStatus(parseStoredRun(db.rawDocument(stock.id, RUN_KIND)?.body), new Date())?.status === "läuft") {
+    redirect(pageOf(stockId, { fehler: "Es läuft schon ein Vorschlag; bitte warten, bis er da ist." }));
   }
-  // redirect() wirft absichtlich und darf deshalb nicht im try-Block stehen.
-  if (failure !== null) redirect(pageOf(stockId, { fehler: failure }));
+  const input: ReportInput = file ? { kind: "pdf", name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : { kind: "url", url };
+  const run = { source: file ? file.name : url, startedAt: new Date().toISOString() };
+  db.saveRawDocument(stock.id, RUN_KIND, JSON.stringify(run));
+  const existing = db.fundamentals(stock.id);
+  // Gemini braucht oft länger als die 100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der
+  // Antwort weiter, die Seite zeigt den Stand und lädt sich neu, bis er da ist.
+  after(async () => {
+    try {
+      const proposal = await proposeFromReport(stock, existing, input);
+      db.saveRawDocument(stock.id, PROPOSAL_KIND, JSON.stringify(proposal));
+      db.deleteRawDocument(stock.id, RUN_KIND);
+      // Verbrauch ins Protokoll, ohne Inhalt des Berichts.
+      console.info(
+        `Abschlüsse aus dem Bericht für ${stock.id}: ${proposal.usage.inputTokens} Tokens hinein, ${proposal.usage.outputTokens} heraus (${proposal.model}).`,
+      );
+    } catch (error) {
+      db.saveRawDocument(stock.id, RUN_KIND, JSON.stringify({ ...run, error: error instanceof Error ? error.message : String(error) }));
+    }
+  });
   redirect(pageOf(stockId));
 }
 
@@ -99,6 +117,9 @@ export async function saveProposedFundamentals(stockId: string, form: FormData):
 export async function discardProposal(stockId: string): Promise<void> {
   await administrator();
   const db = database();
-  if (db.stock(stockId)) db.deleteRawDocument(stockId, PROPOSAL_KIND);
+  if (db.stock(stockId)) {
+    db.deleteRawDocument(stockId, PROPOSAL_KIND);
+    db.deleteRawDocument(stockId, RUN_KIND);
+  }
   redirect(pageOf(stockId));
 }

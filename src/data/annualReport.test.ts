@@ -4,9 +4,11 @@ import {
   mapAnswer,
   PROPOSAL_SCHEMA,
   parseStoredProposal,
+  parseStoredRun,
   proposeFromReport,
   type ReportClient,
   reportPrompt,
+  runStatus,
   toCsv,
 } from "./annualReport.ts";
 import { compareYears, costEstimate } from "./annualReportView.ts";
@@ -150,6 +152,14 @@ describe("Vorschlag holen", () => {
     expect(params().contents[0]!.parts[0]!.inlineData?.mimeType).toBe("application/pdf");
   });
 
+  it("meldet eine Zeitüberschreitung verständlich und reicht andere Fehler durch", async () => {
+    const pdf = { kind: "pdf", name: "a.pdf", data: new Uint8Array([1]) } as const;
+    const failing = (error: Error) => ({ models: { generateContent: async () => Promise.reject(error) } }) as unknown as ReportClient;
+    const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    await expect(proposeFromReport(subject, [], pdf, { client: failing(timeout) })).rejects.toThrow("nicht binnen 8 Minuten");
+    await expect(proposeFromReport(subject, [], pdf, { client: failing(new Error("503")) })).rejects.toThrow("503");
+  });
+
   it("verlangt ohne eigenen Client einen Schlüssel", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     await expect(proposeFromReport(subject, [], { kind: "pdf", name: "a.pdf", data: new Uint8Array([1]) })).rejects.toThrow(
@@ -189,5 +199,24 @@ describe("Vorschlag holen", () => {
     await expect(
       proposeFromReport(subject, [], pdf, { client: clientWith(response({ text: JSON.stringify({ years: [], remarks: "" }) })).client }),
     ).rejects.toThrow("keine Jahreszahlen");
+  });
+});
+
+describe("Stand des laufenden Vorschlags", () => {
+  const now = new Date("2026-12-21T10:00:00Z");
+  it("läuft bis zur Wartezeit, danach gilt er als abgebrochen; ein Fehler bleibt stehen", () => {
+    expect(runStatus(null, now)).toBeNull();
+    expect(runStatus({ source: "a.pdf", startedAt: "2026-12-21T09:55:00Z" }, now)).toEqual({ status: "läuft" });
+    expect(runStatus({ source: "a.pdf", startedAt: "2026-12-21T09:30:00Z" }, now)).toMatchObject({ status: "gescheitert" });
+    expect(runStatus({ source: "a.pdf", startedAt: "2026-12-21T09:59:00Z", error: "kaputt" }, now)).toEqual({
+      status: "gescheitert",
+      reason: "kaputt",
+    });
+  });
+  it("liest nur gültige Stände", () => {
+    expect(parseStoredRun(undefined)).toBeNull();
+    expect(parseStoredRun("{")).toBeNull();
+    expect(parseStoredRun("{}")).toBeNull();
+    expect(parseStoredRun(JSON.stringify({ source: "a", startedAt: "x" }))).toEqual({ source: "a", startedAt: "x" });
   });
 });

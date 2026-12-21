@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PROPOSAL_KIND, parseStoredProposal, reportModel } from "../../../../data/annualReport.ts";
+import { PROPOSAL_KIND, parseStoredProposal, parseStoredRun, RUN_KIND, reportModel, runStatus } from "../../../../data/annualReport.ts";
 import { compareYears, costEstimate } from "../../../../data/annualReportView.ts";
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
 import { amount, isoDate } from "../../../format.ts";
@@ -31,6 +31,11 @@ export default async function AnnualReport(props: {
   const proposal = parseStoredProposal(db.rawDocument(stock.id, PROPOSAL_KIND)?.body);
   const comparison = proposal ? compareYears(proposal.csv, stored) : null;
   const cost = proposal ? costEstimate(proposal) : null;
+  const run = parseStoredRun(db.rawDocument(stock.id, RUN_KIND)?.body);
+  const state = runStatus(run, new Date());
+  const startedAt = run
+    ? new Date(run.startedAt).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })
+    : "";
   const back = stockPath(stock.id, "/", { ansicht: "zahlen" });
   return (
     <>
@@ -54,6 +59,20 @@ export default async function AnnualReport(props: {
         </div>
       </div>
       {query.fehler && <div className="notice error">Nicht gelungen: {query.fehler}</div>}
+      {state?.status === "läuft" && (
+        <>
+          <meta httpEquiv="refresh" content="15" />
+          <div className="notice" role="status">
+            Gemini liest „{run!.source}“ seit {startedAt} Uhr, meist zwei bis vier Minuten. Die Seite lädt sich alle 15 Sekunden neu, bis
+            der Vorschlag da ist; du kannst sie auch verlassen und später wiederkommen.
+          </div>
+        </>
+      )}
+      {state?.status === "gescheitert" && (
+        <div className="notice error">
+          Der Vorschlag aus „{run!.source}“ ({startedAt} Uhr) ist nicht gelungen: {state.reason}
+        </div>
+      )}
       {query.gespeichert && (
         <div className="notice ok" role="status">
           {query.gespeichert === "1" ? "Ein Geschäftsjahr" : `${query.gespeichert} Geschäftsjahre`} gespeichert, die Bewertung ist neu
@@ -86,7 +105,13 @@ export default async function AnnualReport(props: {
             Vorschlag ersetzt den bisherigen.
           </p>
           <div>
-            <PendingButton label="Vorschlag holen" pendingLabel="Gemini liest den Bericht …" />
+            {state?.status === "läuft" ? (
+              <button type="submit" disabled>
+                Vorschlag läuft …
+              </button>
+            ) : (
+              <PendingButton label="Vorschlag holen" pendingLabel="Wird gestartet …" />
+            )}
           </div>
         </form>
       </section>

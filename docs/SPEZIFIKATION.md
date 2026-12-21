@@ -312,7 +312,10 @@ Regeln:
 - **Abschlüsse aus dem Geschäftsbericht:** Für Titel, die ein Verwalter gezielt bewerten will (meist solche ohne Abschlüsse
   bei EODHD), liest Gemini (dasselbe Modell wie Recherche und Einstufung, `GEMINI_MODEL`, Standard `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
   `/aktie/<id>/abschluesse`, `src/data/annualReport.ts`). Nur der Verwalter und nur auf Anstoß, weil jeder Aufruf je nach
-  Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Gemini, eine Seite
+  Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Gemini braucht dafür oft mehrere Minuten, länger als die
+  100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der Antwort an den Browser im Server
+  weiter (`after`, Stand in `raw_documents`, Art `bericht-lauf`), die Seite zeigt „läuft“ und lädt sich neu, bis er da ist; nach
+  acht Minuten ohne Antwort gilt er als gescheitert. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Gemini, eine Seite
   als Text) oder ein hochgeladenes PDF bis 20 MB. Gemini antwortet nach festem Schema (JSON-Modus) mit allen
   Spalten des CSV-Imports, Beträgen in ganzen Einheiten der Berichtswährung und einer Fundstelle je Jahr; zum Abgleich der
   Einheiten bekommt es die letzten drei gespeicherten Jahre. Der Vorschlag liegt als CSV zur Prüfung neben den gespeicherten

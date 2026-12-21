@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PROPOSAL_KIND, parseStoredProposal, type ReportProposal } from "../data/annualReport.ts";
+import { PROPOSAL_KIND, parseStoredProposal, parseStoredRun, type ReportProposal, RUN_KIND } from "../data/annualReport.ts";
 import { Database } from "../data/db.ts";
 import { CSV_HEADER } from "../data/fundamentalsCsv.ts";
 import { stock } from "../test/fixtures.ts";
@@ -14,6 +14,13 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// after() läuft hier sofort an; der Test wartet mit `settled()` darauf.
+let pending: Promise<unknown>[] = [];
+vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => pending.push(task()) }));
+const settled = async () => {
+  await Promise.all(pending);
+  pending = [];
+};
 vi.mock("next/headers", async () => {
   const { cookieStore } = await import("../test/session.ts");
   return { cookies: async () => cookieStore(new Map()), headers: async () => new Headers() };
@@ -46,6 +53,7 @@ const form = (fields: Record<string, string | File>) => {
   return data;
 };
 const stored = () => parseStoredProposal(db.rawDocument(stock.id, PROPOSAL_KIND)?.body);
+const run = () => parseStoredRun(db.rawDocument(stock.id, RUN_KIND)?.body);
 
 beforeEach(() => {
   vi.unstubAllEnvs();
@@ -68,7 +76,9 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
     proposeFromReport.mockResolvedValue(proposal);
     await expect(proposeFundamentals(stock.id, form({ url: " https://example.org/ar.pdf " }))).rejects.toThrow(`redirect:${PAGE}`);
     expect(proposeFromReport.mock.calls[0]![2]).toEqual({ kind: "url", url: "https://example.org/ar.pdf" });
+    await settled();
     expect(stored()).toEqual(proposal);
+    expect(run()).toBeNull();
     expect(db.fundamentals(stock.id)).toEqual([]);
   });
 
@@ -87,11 +97,18 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
     await expect(proposeFundamentals(stock.id, form({ url: "ftp://example.org/a.pdf" }))).rejects.toThrow("fehler=");
     const text = new File(["x"], "notiz.txt", { type: "text/plain" });
     await expect(proposeFundamentals(stock.id, form({ url: "", datei: text }))).rejects.toThrow(fehler("Nur PDF-Dateien."));
-    proposeFromReport.mockRejectedValue(new Error("Gemini hat abgelehnt."));
-    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(
-      fehler("Gemini hat abgelehnt."),
+    proposeFromReport.mockReturnValue(new Promise(() => {}));
+    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(`redirect:${PAGE}`);
+    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/b.pdf" }))).rejects.toThrow(
+      fehler("Es läuft schon ein Vorschlag; bitte warten, bis er da ist."),
     );
-    expect(proposeFromReport).toHaveBeenCalledTimes(1);
+    pending = [];
+    db.deleteRawDocument(stock.id, RUN_KIND);
+    proposeFromReport.mockRejectedValue(new Error("Gemini hat abgelehnt."));
+    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(`redirect:${PAGE}`);
+    await settled();
+    expect(run()).toMatchObject({ source: "https://example.org/a.pdf", error: "Gemini hat abgelehnt." });
+    expect(proposeFromReport).toHaveBeenCalledTimes(2);
   });
 
   it("speichert die geprüften Zeilen mit der Quelle „bericht“ und vermerkt den Tag", async () => {
