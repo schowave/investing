@@ -4,7 +4,6 @@ import { addStocks, setWatched } from "../actions.ts";
 import { admissionPicks } from "../admission.ts";
 import { amount, isoDate, percent } from "../format.ts";
 import { Help } from "../help.tsx";
-import { JudgingNotice } from "../judgeControls.tsx";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
@@ -121,7 +120,6 @@ export default async function Stockpile(props: {
       </div>
       <StockpileTabs current="/vorrat" />
       {params.fehler && <div className="notice error">{params.fehler}</div>}
-      {startedJob?.kind === "judge" && <JudgingNotice />}
       {params.lauf && startedJob?.kind !== "judge" && (
         <div className="notice ok">
           Die Titel werden im Hintergrund geladen und kommen auf die Watchlist. Stand auf der Seite <Link href="/abgleich">Abgleich</Link>.

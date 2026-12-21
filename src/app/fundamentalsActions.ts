@@ -3,7 +3,7 @@
 // Abschlüsse aus dem Geschäftsbericht (Seite /aktie/[id]/abschluesse, Spezifikation 4): Gemini schlägt Jahreszeilen vor, der
 // Verwalter prüft sie als CSV und speichert. Nur der Verwalter, weil jeder Vorschlag Geld kostet und Abschlüsse gemeinsam sind.
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -64,7 +64,7 @@ export async function proposeFundamentals(stockId: string, form: FormData): Prom
   db.saveRawDocument(stock.id, RUN_KIND, JSON.stringify(run));
   const existing = db.fundamentals(stock.id);
   // Gemini braucht oft länger als die 100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der
-  // Antwort weiter, die Seite zeigt den Stand und lädt sich neu, bis er da ist.
+  // Antwort weiter, die Seite zeigt den Stand und holt sich den Vorschlag selbst, sobald er da ist.
   after(async () => {
     try {
       const proposal = await proposeFromReport(stock, existing, input);
@@ -78,7 +78,8 @@ export async function proposeFundamentals(stockId: string, form: FormData): Prom
       db.saveRawDocument(stock.id, RUN_KIND, JSON.stringify({ ...run, error: error instanceof Error ? error.message : String(error) }));
     }
   });
-  redirect(pageOf(stockId));
+  // Kein Umleiten: Die Seite bleibt, wo sie ist, und zeigt den Lauf (LiveUpdate).
+  refresh();
 }
 
 const SaveForm = z.object({ csv: z.string().trim().min(1, "Keine Zeilen zum Speichern.").max(200_000, "Zu viele Zeilen.") });

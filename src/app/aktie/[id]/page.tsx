@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { runQuota } from "../../../data/runQuota.ts";
+import { stockJobs } from "../../../jobs/stockJobs.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../../../portfolio/target.ts";
 import type { RiskFactorId } from "../../../strategies/rueckflussrendite/calc/index.ts";
@@ -62,6 +63,7 @@ import { guideFor } from "./guide.ts";
 import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { busyWith, StockLive } from "./stockLive.tsx";
 import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView, YahooSource } from "./strategyView.tsx";
 
 export const dynamic = "force-dynamic";
@@ -143,6 +145,8 @@ export default async function StockPage(props: {
   const db = database();
   const stock = db.stock(id);
   if (!stock) notFound();
+  const jobs = stockJobs(db, stock.id);
+  const busy = busyWith(jobs);
   const years = db.fundamentals(stock.id).slice(-10);
   const currency = stock.reportingCurrency;
   const yearsTable = (
@@ -656,7 +660,13 @@ export default async function StockPage(props: {
           {canEdit && admin && (
             <form action={refreshStockData.bind(null, stock.id)}>
               {origin}
-              <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
+              {busy.refreshing ? (
+                <button type="button" className="quiet" disabled aria-busy="true">
+                  Wird aktualisiert …
+                </button>
+              ) : (
+                <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
+              )}
             </form>
           )}
           {!viewing && (
@@ -705,12 +715,7 @@ export default async function StockPage(props: {
           Sieh dir Rückfluss, Wachstum und dein Urteil noch einmal an. Speichern bestätigt die Bewertung mit dem heutigen Datum.
         </div>
       )}
-      {query.lauf && (
-        <div className="notice ok">
-          Abschlüsse und Historie werden im Hintergrund neu geladen (13 Abrufe), danach neu bewertet. Stand auf der Seite{" "}
-          <Link href="/abgleich">Abgleich</Link>; diese Seite zeigt die neuen Zahlen nach dem Neuladen.
-        </div>
-      )}
+      <StockLive jobs={jobs} bewertung={`${link({ ansicht: "bewertung" })}#urteil`} />
 
       {held.length > 0 && (
         <p className="held">
@@ -1084,11 +1089,17 @@ export default async function StockPage(props: {
                           <input type="checkbox" name="fresh" value="1" /> neu recherchieren
                         </label>
                       )}
-                      <PendingButton
-                        className={judgement && !outdated ? "quiet" : ""}
-                        label={judgement ? "Neu einstufen" : "Vorschläge holen"}
-                        pendingLabel={canResearch ? "Recherchiere, bis zu drei Minuten …" : "Stufe ein …"}
-                      />
+                      {busy.judging ? (
+                        <button type="button" disabled aria-busy="true">
+                          Wird eingestuft …
+                        </button>
+                      ) : (
+                        <PendingButton
+                          className={judgement && !outdated ? "quiet" : ""}
+                          label={judgement ? "Neu einstufen" : "Vorschläge holen"}
+                          pendingLabel="Wird eingestellt …"
+                        />
+                      )}
                     </form>
                   )}
                   {judgement?.research && (

@@ -61,13 +61,20 @@ describe("Lauf „Einstufen“", () => {
     expect(result).toEqual({ summary: "2 von 2 Titeln eingestuft; Vorschläge gelten erst nach dem Speichern", ok: true });
     expect(judgeStock.mock.calls.map((call) => [call[1].id, call[2], call[3]])).toEqual(
       expect.arrayContaining([
-        ["A.US", "2026-12-20", { research: true }],
-        ["B.US", "2026-12-20", { research: true }],
+        ["A.US", "2026-12-20", { research: true, freshResearch: false }],
+        ["B.US", "2026-12-20", { research: true, freshResearch: false }],
       ]),
     );
     expect(lines[0]).toBe("2 Titel, Einstufer Gemini, mit Recherche im Netz");
     expect(lines.find((line) => line.includes("A.US"))).toContain("sector 1.5 % (Recherche vom 2026-12-01)");
     expect(lines.find((line) => line.includes("B.US"))).not.toContain("Recherche vom");
+  });
+
+  it("recherchiert auf Wunsch neu, statt eine junge Recherche wiederzuverwenden (Aktienseite)", async () => {
+    const db = database("A.US");
+    judgeStock.mockResolvedValue(judgement("2026-12-20"));
+    await judgeStocks(context(db).ctx, { ids: ["A.US"], research: true, fresh: true });
+    expect(judgeStock.mock.calls.at(-1)?.[3]).toEqual({ research: true, freshResearch: true });
   });
 
   it("zählt unbekannte und gescheiterte Titel und hört auf Abbruch", async () => {

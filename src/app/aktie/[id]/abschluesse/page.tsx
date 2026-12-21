@@ -5,6 +5,7 @@ import { compareYears, costEstimate } from "../../../../data/annualReportView.ts
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
 import { amount, isoDate } from "../../../format.ts";
 import { discardProposal, proposeFundamentals, saveProposedFundamentals } from "../../../fundamentalsActions.ts";
+import { LiveUpdate } from "../../../liveUpdate.tsx";
 import { stockPath } from "../../../origin.ts";
 import { PendingButton } from "../../../pendingButton.tsx";
 import { database } from "../../../server.ts";
@@ -59,15 +60,19 @@ export default async function AnnualReport(props: {
         </div>
       </div>
       {query.fehler && <div className="notice error">Nicht gelungen: {query.fehler}</div>}
-      {state?.status === "läuft" && (
-        <>
-          <meta httpEquiv="refresh" content="15" />
-          <div className="notice" role="status">
-            Gemini liest „{run!.source}“ seit {startedAt} Uhr, meist zwei bis vier Minuten. Die Seite lädt sich alle 15 Sekunden neu, bis
-            der Vorschlag da ist; du kannst sie auch verlassen und später wiederkommen.
-          </div>
-        </>
-      )}
+      <LiveUpdate
+        active={state?.status === "läuft"}
+        running={`Gemini liest „${run?.source ?? ""}“ seit ${startedAt} Uhr, meist zwei bis vier Minuten. Der Vorschlag erscheint hier von selbst; du kannst die Seite auch verlassen und später wiederkommen.`}
+        done={
+          state?.status === "gescheitert"
+            ? `Der Vorschlag ist nicht gelungen: ${state.reason}`
+            : proposal
+              ? "Der Vorschlag ist da; prüfe die Zeilen unten, bevor du speicherst."
+              : null
+        }
+        failed={state?.status === "gescheitert"}
+        seconds={5}
+      />
       {state?.status === "gescheitert" && (
         <div className="notice error">
           Der Vorschlag aus „{run!.source}“ ({startedAt} Uhr) ist nicht gelungen: {state.reason}

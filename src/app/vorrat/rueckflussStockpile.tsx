@@ -9,9 +9,8 @@ import { FINANCIAL_STAND_INS } from "../../strategies/rueckflussrendite/calc/ris
 import { LEVELS_VERSION } from "../../strategies/rueckflussrendite/judgement/factors.ts";
 import { MAX_PAYOUT_YIELD, MIN_PRICE_TO_EARNINGS } from "../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { setWatched, startJudging } from "../actions.ts";
-import { AutoRefresh } from "../autoRefresh.tsx";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../format.ts";
-import { JudgeControls } from "../judgeControls.tsx";
+import { JudgeControls, JudgingLive } from "../judgeControls.tsx";
 import { JudgeMark } from "../judgeMark.tsx";
 import { stockPath } from "../origin.ts";
 import { today } from "../server.ts";
@@ -204,8 +203,8 @@ function build(context: StockpileContext): StockpileParts {
             returnTo={here(params.seite ? { seite: params.seite } : {})}
             estimate={judgeEstimates(db, [], today())}
           />
-          {/* Solange ein Lauf Titel dieser Seite einstuft, lädt sie sich neu: Spinner weg, Funkeln da. */}
-          <AutoRefresh active={[...judging.values()].includes("läuft")} seconds={5} />
+          {/* Solange ein Lauf Titel dieser Seite einstuft, tauscht sie die Werte selbst aus: Spinner weg, Funkeln da. */}
+          <JudgingLive running={[...judging.values()].filter((state) => state === "läuft").length} />
         </>
       ),
     },

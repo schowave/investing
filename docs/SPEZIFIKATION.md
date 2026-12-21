@@ -148,8 +148,8 @@ gemessenen Verbrauchs der letzten 20 Messungen desselben Modells, je Teil (Einst
 `src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage alten Recherche zählen ohne neue Recherche.
 Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind, ohne hinterlegten Preis, dass sie sich nicht schätzen lassen;
 nach dem Lauf nennt seine Zusammenfassung die in ihm bezahlten Kosten, „mindestens“, wenn Titel fehlschlugen oder keinen Preis
-haben. Während des Laufs dreht sich am Namen jedes Titels, der darin wartet oder dran ist, ein Spinner, und die Seite lädt sich
-alle fünf Sekunden neu; danach funkelt dort ein Merker, solange der Vorschlag jünger ist als die zuletzt gespeicherte
+haben. Während des Laufs dreht sich am Namen jedes Titels, der darin wartet oder dran ist, ein Spinner, und die Seite holt
+alle fünf Sekunden neue Daten (6, Läufe im Hintergrund); danach funkelt dort ein Merker, solange der Vorschlag jünger ist als die zuletzt gespeicherte
 Bewertung (`judgeStates`). Die
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil die
 Unterlagen englisch sind.
@@ -314,7 +314,7 @@ Regeln:
   `/aktie/<id>/abschluesse`, `src/data/annualReport.ts`). Nur der Verwalter und nur auf Anstoß, weil jeder Aufruf je nach
   Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Gemini braucht dafür oft mehrere Minuten, länger als die
   100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der Antwort an den Browser im Server
-  weiter (`after`, Stand in `raw_documents`, Art `bericht-lauf`), die Seite zeigt „läuft“ und lädt sich neu, bis er da ist; nach
+  weiter (`after`, Stand in `raw_documents`, Art `bericht-lauf`), die Seite zeigt „läuft“ und holt den Vorschlag selbst, sobald er da ist (6, Läufe im Hintergrund); nach
   acht Minuten ohne Antwort gilt er als gescheitert. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Gemini, eine Seite
   als Text) oder ein hochgeladenes PDF bis 20 MB. Gemini antwortet nach festem Schema (JSON-Modus) mit allen
   Spalten des CSV-Imports, Beträgen in ganzen Einheiten der Berichtswährung und einer Fundstelle je Jahr; zum Abgleich der
@@ -461,6 +461,18 @@ zu prüfen.
   Kontingent ein (andere aus ihrem Kontingent, 6.2), ändert die gemeinsamen Bewertungen und den Kurs von Hand und schaltet den nächtlichen Abgleich. Andere Nutzer sehen diese Bedienelemente nicht
   oder gesperrt; die Server Actions lehnen sie für sie ab. comdirect und wikifolio verbindet jeder mit seinen eigenen
   Zugangsdaten.
+- **Läufe im Hintergrund auf der Seite** (`src/app/liveUpdate.tsx`): Wer auf der Aktienseite Daten aktualisiert oder
+  Vorschläge holt, im Datenvorrat oder auf der Watchlist einstuft oder Abschlüsse aus dem Geschäftsbericht holt, bleibt, wo er
+  ist: Die Server Action stellt den Lauf ein und leitet nicht um (`refresh()` statt `redirect`), die Seite springt also nicht
+  nach oben; nur ungültige Angaben leiten mit Fehler um. Auch das Einstufen auf der Aktienseite ist ein Lauf (Art `judge` mit
+  einem Titel, „neu recherchieren“ als `fresh`), weil es mit Recherche länger dauert, als Cloudflare eine Anfrage offen hält;
+  ein zweiter Klick, solange der Titel eingestuft wird, kostet nichts. Solange ein Lauf für den Titel wartet oder läuft
+  (`stockJobs`), steht oben ein Hinweis mit Spinner, der Knopf dazu ist gesperrt („Wird aktualisiert …“, „Wird eingestuft …“),
+  und die Seite holt alle vier bis fünf Sekunden neue Daten (`router.refresh()`; Scrollstand und Eingaben bleiben, im
+  Hintergrund wird nicht abgefragt). Ist der Lauf fertig, während die Seite offen ist, tauscht sie die Werte aus und meldet unten
+  über der Tab-Leiste (auf der Bewertung über der Speicherleiste), was herauskam: neue Zahlen, neue Vorschläge mit Sprung zur
+  Bewertung, oder „nicht gelungen“ mit der Zusammenfassung des Laufs; die Meldung bleibt, bis man sie schließt. Wer später kommt,
+  sieht einfach die neuen Werte.
 - **Seite „Nutzer“** (`/nutzer`, nur Verwalter): alle Nutzer mit Adresse, Name, erstem und letztem Besuch, Zahl der
   Portfolios und Titel auf Watchlists, dazu je Broker, ob Zugangsdaten hinterlegt sind (seit wann; „entfernen“ löscht sie,
   lesen kann sie hier niemand). „Ansehen“ zeigt die Anwendung, wie der Nutzer sie sieht: nur lesen (jede Server

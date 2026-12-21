@@ -5,6 +5,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Stock } from "../../../data/db.ts";
+import { stockJobs } from "../../../jobs/stockJobs.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import { STRATEGIES, type Strategy } from "../../../strategies/index.ts";
 import { strategyRanking } from "../../../strategies/ranking.ts";
@@ -22,6 +23,7 @@ import { periodOf } from "../analysis.ts";
 import { rankPosition } from "./rankPosition.ts";
 import { scoreExplanation } from "./scoreExplanation.ts";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { busyWith, StockLive } from "./stockLive.tsx";
 
 /** Satz zum Rang: im Zielportfolio oder wie weit der letzte Platz entfernt ist. */
 function rankSentence(position: ReturnType<typeof rankPosition>, metric: number | null, metricLabel: string): string {
@@ -175,6 +177,8 @@ export async function StrategyStockView(props: {
   const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
   const von = safeOrigin(query.von);
   const self = stockPath(stock.id, von);
+  const jobs = stockJobs(db, stock.id);
+  const busy = busyWith(jobs);
   const link = (extra: Record<string, string>) => {
     const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
     const params: Record<string, string> = {};
@@ -294,7 +298,13 @@ export async function StrategyStockView(props: {
           {admin && !viewing && (
             <form action={refreshStockData.bind(null, stock.id)}>
               <input type="hidden" name="von" value={von} />
-              <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
+              {busy.refreshing ? (
+                <button type="button" className="quiet" disabled aria-busy="true">
+                  Wird aktualisiert …
+                </button>
+              ) : (
+                <PendingButton className="quiet" label="Daten aktualisieren" pendingLabel="Wird eingestellt …" />
+              )}
             </form>
           )}
           {!viewing && (
@@ -309,12 +319,7 @@ export async function StrategyStockView(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       <YahooSource stock={stock} von={von} editable={admin && !viewing} />
-      {query.lauf && (
-        <div className="notice ok">
-          Abschlüsse und Historie werden im Hintergrund neu geladen, danach neu bewertet. Stand auf der Seite{" "}
-          <Link href="/abgleich">Abgleich</Link>.
-        </div>
-      )}
+      <StockLive jobs={jobs} bewertung={self} />
 
       {held.length > 0 && (
         <p className="held">

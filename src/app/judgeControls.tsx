@@ -10,6 +10,7 @@ import { chosenJudgeName } from "../strategies/rueckflussrendite/judgement/judge
 import { startJudging, startJudgingOpen } from "./actions.ts";
 import { isoDate } from "./format.ts";
 import { Help } from "./help.tsx";
+import { LiveUpdate } from "./liveUpdate.tsx";
 
 export function JudgeControls(props: {
   /** Formular, zu dem die Felder gehören, wenn sie nicht darin stehen (Attribut `form`). */
@@ -63,12 +64,18 @@ export function QuotaLine({ quota }: { quota: RunQuota }) {
 }
 
 /** Hinweis nach dem Einstellen eines Laufs „Einstufen“. */
-export function JudgingNotice() {
+/**
+ * Solange Titel dieser Seite eingestuft werden: Hinweis mit Spinner, und die Seite tauscht die Werte selbst aus (Spinner weg,
+ * Funkeln da); danach eine Meldung unten. Ohne Umleiten nach dem Start bleibt die Seite, wo sie war.
+ */
+export function JudgingLive({ running }: { running: number }) {
   return (
-    <div className="notice ok">
-      Die Titel werden im Hintergrund von {chosenJudgeName()} eingestuft; danach steht in der Spalte Bewertung „Vorschlag“. Stand und
-      Abbruch auf der Seite <Link href="/abgleich">Abgleich</Link>.
-    </div>
+    <LiveUpdate
+      active={running > 0}
+      running={`${chosenJudgeName()} stuft ${running === 1 ? "einen Titel" : `${running} Titel`} ein. Die Seite tauscht die Werte selbst aus; Stand und Abbruch auf der Seite Abgleich.`}
+      done="Einstufen fertig; bei den Titeln steht jetzt ein Vorschlag."
+      seconds={5}
+    />
   );
 }
 

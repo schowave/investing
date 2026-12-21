@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
@@ -9,12 +9,12 @@ import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { fetchYahooChart, YahooSymbol } from "../data/yahoo.ts";
 import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
+import { stockJobs } from "../jobs/stockJobs.ts";
 import { isinsIn } from "../jobs/stockpile.ts";
 import { DEFAULT_START_EUR } from "../portfolio/musterportfolio.ts";
 import { allScenarios, scenarioAnchor } from "../scenarios/gherkin.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyById, strategyOf } from "../strategies/index.ts";
-import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { INPUT_KEYS, type InputKey, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import { snapshotPortfolio } from "../sync/recompute.ts";
@@ -102,8 +102,10 @@ function saveOwnInputs(stockId: string, userId: number, form: FormData, von: str
 }
 
 /**
- * Holt Vorschläge des Einstufers für die Urteilsfaktoren, auf Wunsch mit Recherche im Netz. Die Vorschläge sind gemeinsam; wer
- * nicht Verwalter ist, zahlt dafür einen Lauf aus seinem Kontingent (Spezifikation 6.2).
+ * Stellt das Einstufen eines Titels ein, auf Wunsch mit Recherche im Netz. Die Vorschläge sind gemeinsam; wer nicht Verwalter
+ * ist, zahlt dafür einen Lauf aus seinem Kontingent (Spezifikation 6.2). Der Lauf geht im Hintergrund (mit Recherche bis zu drei
+ * Minuten, länger als Cloudflare eine Anfrage offen hält); die Seite bleibt, wo sie ist, und zeigt die Vorschläge, sobald sie da
+ * sind (Spezifikation 6, Läufe im Hintergrund).
  */
 export async function requestJudgement(stockId: string, form: FormData): Promise<void> {
   const { admin, user } = await writer();
@@ -111,18 +113,23 @@ export async function requestJudgement(stockId: string, form: FormData): Promise
   const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
-  const charged = chargeRuns(db, { userId: user.id, admin }, [stock.id]);
-  if (!charged.ok) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: charged.message }));
-  let failure: string | null = null;
-  try {
-    await judgeStock(db, stock, today(), { research: form.get("research") !== "off", freshResearch: form.get("fresh") === "1" });
-  } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
+  const fail = (message: string): never => redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: message }));
+  const research = form.get("research") !== "off";
+  const blocker = judgeBlocker(research);
+  if (blocker) fail(blocker);
+  // Ein zweiter Klick, während der Titel schon eingestuft wird, kostet nichts und stellt nichts ein.
+  if (!stockJobs(db, stock.id).active.some((job) => job.kind === "judge")) {
+    const charged = chargeRuns(db, { userId: user.id, admin }, [stock.id]);
+    if (!charged.ok) fail(charged.message);
+    db.enqueueJob("judge", {
+      ids: [stock.id],
+      research,
+      ...(form.get("fresh") === "1" ? { fresh: true } : {}),
+      ...(admin ? {} : { user: user.id }),
+    });
+    revalidatePath("/abgleich");
   }
-  // redirect() wirft absichtlich und darf deshalb nicht im try-Block stehen.
-  if (failure !== null) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: failure }));
-  revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
-  redirect(stockPath(stockId, von, { ansicht: "bewertung" }, "#urteil"));
+  refresh();
 }
 
 /** Formularfelder: Text, deutsches Dezimalkomma erlaubt. Ein leeres Feld ist `null`. */
@@ -410,6 +417,23 @@ function enqueue(kind: JobKind, args: unknown, returnTo: string): never {
   redirect(`${back}${separator}lauf=${id}`);
 }
 
+/**
+ * Stellt einen Lauf ein und bleibt auf der Seite: kein Umleiten, also kein Sprung nach oben; die Seite zeigt den Lauf und lädt
+ * sich selbst nach, bis er fertig ist (`LiveUpdate`). Nur ungültige Angaben leiten mit Fehler auf `returnTo`.
+ */
+function enqueueHere(kind: JobKind, args: unknown, returnTo: string): void {
+  const parsed = JOB_KINDS[kind].args.safeParse(args);
+  if (!parsed.success) {
+    const back = LocalPath.safeParse(returnTo).success ? returnTo : "/abgleich";
+    redirect(
+      `${back}${back.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültige Angaben.")}`,
+    );
+  }
+  database().enqueueJob(kind, parsed.data);
+  revalidatePath("/abgleich");
+  refresh();
+}
+
 /** Läufe mit tausenden Abrufen brauchen ein Häkchen, damit niemand sie versehentlich startet. */
 function requireConfirmation(form: FormData, returnTo: string): void {
   if (form.get("bestaetigt") !== "on") {
@@ -443,7 +467,7 @@ export async function setAutoSync(form: FormData): Promise<void> {
 export async function refreshStockData(stockId: string, form: FormData): Promise<void> {
   await administrator();
   if (!database().stock(stockId)) redirect("/");
-  enqueue("stock-refresh", { id: stockId }, stockPath(stockId, safeOrigin(form.get("von"))));
+  enqueueHere("stock-refresh", { id: stockId }, stockPath(stockId, safeOrigin(form.get("von"))));
 }
 
 /**
@@ -467,7 +491,7 @@ export async function changeYahooSymbol(stockId: string, form: FormData): Promis
     fail(`Yahoo liefert unter ${wanted} keine Kurse; das Kürzel bleibt ${stock!.yahooSymbol}.`);
   }
   db.setYahooSymbol(stockId, wanted);
-  enqueue("stock-refresh", { id: stockId }, back);
+  enqueueHere("stock-refresh", { id: stockId }, back);
 }
 
 /** ISINs und Symbole (mit Börse, z. B. KAP.IL) aus einem Textfeld; eine kopierte Depotliste geht auch. */
@@ -515,7 +539,7 @@ export async function startRefresh(form: FormData): Promise<void> {
 
 /** Stellt den Lauf „Einstufen“ ein (Szenarien V6, R6); fehlt ein Schlüssel, steht das als Fehler auf der Seite. */
 /** Stellt den Lauf „Einstufen“ ein; wer nicht Verwalter ist, zahlt je Titel einen Lauf aus seinem Kontingent (Spezifikation 6.2). */
-function enqueueJudging(ids: string[], form: FormData, who: { userId: number; admin: boolean }): never {
+function enqueueJudging(ids: string[], form: FormData, who: { userId: number; admin: boolean }): void {
   const returnTo = LocalPath.safeParse(form.get("zurueck")).success ? String(form.get("zurueck")) : "/";
   const fail = (message: string): never =>
     redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(message)}`);
@@ -529,7 +553,7 @@ function enqueueJudging(ids: string[], form: FormData, who: { userId: number; ad
     const charged = chargeRuns(db, who, unique);
     if (!charged.ok) fail(charged.message);
   }
-  enqueue("judge", { ids: unique, research, ...(who.admin ? {} : { user: who.userId }) }, returnTo);
+  enqueueHere("judge", { ids: unique, research, ...(who.admin ? {} : { user: who.userId }) }, returnTo);
 }
 
 /** Die gewählten Titel einstufen lassen (Datenvorrat, Watchlist). */

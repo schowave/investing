@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Seiten aktualisieren sich selbst",
+    text: "Nach „Daten aktualisieren“, „Vorschläge holen“ oder dem Einstufen bleibt die Seite, wo du warst, statt nach oben zu springen. Solange der Lauf geht, zeigt sie es; sind die neuen Daten da, tauscht sie die Werte von selbst aus und meldet es unten.",
+  },
+  {
+    date: "2026-12-21",
     title: "Tabellen am iPhone",
     text: "Portfolios, Abgleich, Nutzer, Aktienseite und die übrigen Tabellen zeigen am Telefon flache Zeilen: Der Name bleibt links stehen, die Werte daneben brechen nicht mehr um und lassen sich seitlich schieben.",
   },

@@ -5,7 +5,6 @@ import { rewatchStocks, unwatchStocks } from "./actions.ts";
 import { isoDate, percent } from "./format.ts";
 import { HELD_OPEN, HeldOutsideNotice } from "./heldOutside.tsx";
 import { Help } from "./help.tsx";
-import { JudgingNotice } from "./judgeControls.tsx";
 import { stockPath } from "./origin.ts";
 import { PendingButton } from "./pendingButton.tsx";
 import { PruneBar } from "./pruneBar.tsx";
@@ -31,7 +30,7 @@ function syncProblem(report: SyncReport): string {
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export default async function Ranking(props: {
-  searchParams: Promise<{ strategie?: string; lauf?: string; fehler?: string; entfernt?: string | string[]; bestand?: string }>;
+  searchParams: Promise<{ strategie?: string; fehler?: string; entfernt?: string | string[]; bestand?: string }>;
 }) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy(params.strategie);
@@ -56,7 +55,6 @@ export default async function Ranking(props: {
       .sort()
       .at(-1) ?? null;
   const firstBelow = rows.findIndex((row) => !row.above);
-  const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   // Ausmisten (Szenario R7): Gruppen für die Leiste, Bestand je Zeile, und nach dem Entfernen die Meldung mit „Rückgängig“.
   const held = db.heldStockIds(user.id);
   const pruneRows = rows.map((row) => ({ doubtful: row.score.doubtful !== null, clears: row.clears, excluded: row.excluded }));
@@ -116,7 +114,6 @@ export default async function Ranking(props: {
           {removed.ids.length > 0 && <PendingButton className="quiet" label="Rückgängig" pendingLabel="Wird zurückgeholt …" />}
         </form>
       )}
-      {startedJob?.kind === "judge" && <JudgingNotice />}
 
       {/* Am Telefon die Kennzahlen als eine Zeile, damit die Liste beim Öffnen sichtbar ist (Vorgabe 19.12.2026). */}
       <p className="figure-line narrow-block">

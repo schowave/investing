@@ -13,7 +13,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("forbidden");
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const refresh = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => refresh() }));
 // after() läuft hier sofort an; der Test wartet mit `settled()` darauf.
 let pending: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => pending.push(task()) }));
@@ -74,7 +75,9 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
 
   it("legt einen Vorschlag aus einer Adresse zur Prüfung ab, ohne Abschlüsse zu speichern", async () => {
     proposeFromReport.mockResolvedValue(proposal);
-    await expect(proposeFundamentals(stock.id, form({ url: " https://example.org/ar.pdf " }))).rejects.toThrow(`redirect:${PAGE}`);
+    await proposeFundamentals(stock.id, form({ url: " https://example.org/ar.pdf " }));
+    // Kein Umleiten: Die Seite bleibt, wo sie ist (kein Sprung nach oben), und zeigt den Lauf.
+    expect(refresh).toHaveBeenCalledOnce();
     expect(proposeFromReport.mock.calls[0]![2]).toEqual({ kind: "url", url: "https://example.org/ar.pdf" });
     await settled();
     expect(stored()).toEqual(proposal);
@@ -85,7 +88,7 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
   it("nimmt ein hochgeladenes PDF", async () => {
     proposeFromReport.mockResolvedValue(proposal);
     const file = new File(["%PDF-1.7"], "bericht.pdf", { type: "application/pdf" });
-    await expect(proposeFundamentals(stock.id, form({ url: "", datei: file }))).rejects.toThrow(`redirect:${PAGE}`);
+    await proposeFundamentals(stock.id, form({ url: "", datei: file }));
     expect(proposeFromReport.mock.calls[0]![2]).toMatchObject({ kind: "pdf", name: "bericht.pdf" });
   });
 
@@ -98,14 +101,14 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
     const text = new File(["x"], "notiz.txt", { type: "text/plain" });
     await expect(proposeFundamentals(stock.id, form({ url: "", datei: text }))).rejects.toThrow(fehler("Nur PDF-Dateien."));
     proposeFromReport.mockReturnValue(new Promise(() => {}));
-    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(`redirect:${PAGE}`);
+    await proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }));
     await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/b.pdf" }))).rejects.toThrow(
       fehler("Es läuft schon ein Vorschlag; bitte warten, bis er da ist."),
     );
     pending = [];
     db.deleteRawDocument(stock.id, RUN_KIND);
     proposeFromReport.mockRejectedValue(new Error("Gemini hat abgelehnt."));
-    await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(`redirect:${PAGE}`);
+    await proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }));
     await settled();
     expect(run()).toMatchObject({ source: "https://example.org/a.pdf", error: "Gemini hat abgelehnt." });
     expect(proposeFromReport).toHaveBeenCalledTimes(2);

@@ -109,6 +109,7 @@ export const JOB_KINDS = {
         .min(1, "Bitte mindestens einen Titel wählen.")
         .max(JUDGE_MAX, `Höchstens ${JUDGE_MAX} Titel auf einmal.`),
       research: z.boolean(),
+      fresh: z.boolean().optional(),
       /** Wer den Lauf aus seinem Kontingent angestoßen hat; fehlt beim Verwalter. */
       user: z.number().int().positive().optional(),
     }),

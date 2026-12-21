@@ -15,7 +15,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("forbidden");
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const refresh = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => refresh() }));
 const cookieJar = new Map<string, string>();
 vi.mock("next/headers", async () => {
   const { cookieStore } = await import("../test/session.ts");
@@ -282,18 +283,24 @@ describe("Server Actions", () => {
     await expect(saveInputs("IMB.LSE", form({ weiter: "IMB.LSE" }))).rejects.toThrow(/IMB\.LSE\?ansicht=bewertung&gespeichert=1$/);
   });
 
-  it("holt Jev-Vorschläge und meldet Fehler auf der Aktienseite", async () => {
+  it("stellt das Einstufen eines Titels ein und bleibt auf der Seite (Spezifikation 6, Läufe im Hintergrund)", async () => {
+    vi.stubEnv("JUDGE_LLM", "gemini");
+    vi.stubEnv("RESEARCH_LLM", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "test");
     await expect(requestJudgement("UNBEKANNT", form({}))).rejects.toThrow(/^redirect:\/$/);
-    judgeStock.mockResolvedValueOnce({});
-    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow(
-      "redirect:/aktie/IMB.LSE?ansicht=bewertung#urteil",
-    );
-    expect(judgeStock.mock.calls.at(-1)?.[3]).toEqual({ research: false, freshResearch: false });
-    judgeStock.mockResolvedValueOnce({});
-    await expect(requestJudgement("IMB.LSE", form({ research: "on", fresh: "1" }))).rejects.toThrow(/#urteil/);
-    expect(judgeStock.mock.calls.at(-1)?.[3]).toEqual({ research: true, freshResearch: true });
-    judgeStock.mockRejectedValueOnce(new Error("Jev antwortet mit 503"));
-    await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/fehler=Jev\+antwortet\+mit\+503/);
+    refresh.mockClear();
+    await requestJudgement("IMB.LSE", form({ research: "off" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(db.activeJobs().map((j) => [j.kind, j.args])).toEqual([["judge", { ids: ["IMB.LSE"], research: false }]]);
+    // Ein zweiter Klick, solange der Titel eingestuft wird, stellt nichts ein.
+    await requestJudgement("IMB.LSE", form({ research: "on", fresh: "1" }));
+    expect(db.activeJobs()).toHaveLength(1);
+    db.finishJob(db.activeJobs()[0]!.id, "done", "", "");
+    await requestJudgement("IMB.LSE", form({ research: "on", fresh: "1" }));
+    expect(db.activeJobs().map((j) => j.args)).toEqual([{ ids: ["IMB.LSE"], research: true, fresh: true }]);
+    expect(judgeStock).not.toHaveBeenCalled();
+    vi.stubEnv("GEMINI_API_KEY", "");
+    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow(/ansicht=bewertung&fehler=GEMINI_API_KEY/);
   });
 
   it("behält den Ursprung der Aktienseite durch Speichern, Fehler, Jev und Aktualisieren", async () => {
@@ -302,14 +309,9 @@ describe("Server Actions", () => {
       "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2&ansicht=bewertung&gespeichert=1",
     );
     await expect(saveInputs("IMB.LSE", form({ growth: "viel", von }))).rejects.toThrow(/von=%2Fportfolio%2F2&ansicht=bewertung&fehler=/);
-    judgeStock.mockResolvedValueOnce({});
-    await expect(requestJudgement("IMB.LSE", form({ research: "off", von }))).rejects.toThrow(
-      "redirect:/aktie/IMB.LSE?von=%2Fportfolio%2F2&ansicht=bewertung#urteil",
-    );
     await expect(saveManualPrice("IMB.LSE", form({ price: "12,5", von }))).rejects.toThrow(
       /von=%2Fportfolio%2F2&ansicht=bewertung&gespeichert=1/,
     );
-    await expect(refreshStockData("IMB.LSE", form({ von: "/vorrat?q=imb" }))).rejects.toThrow(/von=%2Fvorrat%3Fq%3Dimb&lauf=/);
   });
 
   it("ignoriert einen fremden Ursprung", async () => {
@@ -367,7 +369,10 @@ describe("Server Actions", () => {
   it("stellt Läufe ein, fasst Doppelklicks zusammen und bricht sie ab", async () => {
     await expect(startSync("/abgleich")).rejects.toThrow("redirect:/abgleich?lauf=1");
     await expect(startSync("https://example.com")).rejects.toThrow("redirect:/abgleich?lauf=1");
-    await expect(refreshStockData("IMB.LSE", form({}))).rejects.toThrow("redirect:/aktie/IMB.LSE?lauf=2");
+    // Von der Aktienseite ohne Umleiten: kein Sprung nach oben, die Seite zeigt den Lauf selbst.
+    refresh.mockClear();
+    await refreshStockData("IMB.LSE", form({}));
+    expect(refresh).toHaveBeenCalledOnce();
     await expect(refreshStockData("FEHLT", form({}))).rejects.toThrow(/^redirect:\/$/);
     expect(db.activeJobs().map((j) => [j.kind, j.args])).toEqual([
       ["sync", {}],
@@ -550,7 +555,7 @@ describe("Rückmeldungen zu Szenarien", () => {
     expect(db.jobs(10)).toHaveLength(0);
 
     vi.stubEnv("GEMINI_API_KEY", "test");
-    await expect(startJudging(chosen)).rejects.toThrow(/^redirect:\/vorrat\?q=imb&lauf=\d+$/);
+    await startJudging(chosen);
     expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["IMB.LSE"], research: true } });
 
     await expect(startJudging(form({ zurueck: "//fremd" }))).rejects.toThrow("redirect:/?fehler=Bitte%20mindestens%20einen%20Titel");
@@ -567,7 +572,7 @@ describe("Rückmeldungen zu Szenarien", () => {
       levelsVersion: LEVELS_VERSION,
     });
     openIds = ["IMB.LSE", "B.US"];
-    await expect(startJudgingOpen(form({ zurueck: "/" }))).rejects.toThrow(/^redirect:\/\?lauf=\d+$/);
+    await startJudgingOpen(form({ zurueck: "/" }));
     expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], research: false } });
   });
 });
@@ -648,15 +653,15 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     db.addStockIfMissing({ ...stock, id: "B.US" });
     db.addStockIfMissing({ ...stock, id: "C.US" });
     signInAs(other);
-    judgeStock.mockResolvedValueOnce({});
-    await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/#urteil/);
+    await requestJudgement("IMB.LSE", form({ research: "on" }));
+    db.finishJob(db.jobs(1)[0]!.id, "done", "", "");
     const stefan = db.users().find((u) => u.email === other)!;
     const chosen = form({ zurueck: "/" });
     for (const id of ["B.US", "C.US", "UNBEKANNT"]) chosen.append("ids", id);
     await expect(startJudging(chosen)).rejects.toThrow(/fehler=Kontingent%20ersch%C3%B6pft.*nur%20noch%201%20Lauf%20f%C3%BCr%202%20Titel/);
     const one = form({ zurueck: "/" });
     one.append("ids", "B.US");
-    await expect(startJudging(one)).rejects.toThrow(/^redirect:\/\?lauf=\d+$/);
+    await startJudging(one);
     expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], user: stefan.id } });
     judgeStock.mockClear();
     await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/fehler=Kontingent\+ersch%C3%B6pft/);

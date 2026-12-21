@@ -20,6 +20,8 @@ import { costLabel, type JudgeCost, judgeCost, nextPriceChange, priceOf, totalCo
 export interface JudgeOptions {
   ids: string[];
   research: boolean;
+  /** Auch eine höchstens 30 Tage alte Recherche nicht wiederverwenden („neu recherchieren“ auf der Aktienseite). */
+  fresh?: boolean | undefined;
   /** Nutzer, der den Lauf aus seinem Kontingent angestoßen hat (Spezifikation 6.2). */
   user?: number | undefined;
 }
@@ -140,7 +142,7 @@ export async function judgeStocks(ctx: JobContext, options: JudgeOptions): Promi
     async (id) => {
       const stock = ctx.db.stock(id);
       if (!stock) throw new Error("unbekannter Titel");
-      const judgement = await judgeStock(ctx.db, stock, ctx.today, { research: options.research });
+      const judgement = await judgeStock(ctx.db, stock, ctx.today, { research: options.research, freshResearch: options.fresh === true });
       const reused = judgement.researchedAt !== null && judgement.researchedAt !== ctx.today;
       // Eine wiederverwendete Recherche trägt ihre alte Messung, bezahlt wurde sie in diesem Lauf nicht.
       const paid = judgement.usage && reused ? { ...judgement.usage, research: null } : judgement.usage;

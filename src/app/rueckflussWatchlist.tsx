@@ -10,9 +10,8 @@ import { valuationCache } from "../strategies/rueckflussrendite/index.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
 import { priceToEarnings } from "../strategies/rueckflussrendite/valuation/valuation.ts";
-import { AutoRefresh } from "./autoRefresh.tsx";
 import { amount, isoDate, percent } from "./format.ts";
-import { JudgeControls } from "./judgeControls.tsx";
+import { JudgeControls, JudgingLive } from "./judgeControls.tsx";
 import { JudgeMark } from "./judgeMark.tsx";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
@@ -55,8 +54,8 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
     controls: (
       <>
         <JudgeControls returnTo="/" open={openIds.length} estimate={estimate} quota={admin ? null : runQuota(db, user.id)} />
-        {/* Solange ein Lauf Titel dieser Seite einstuft, lädt sie sich neu: Spinner weg, Funkeln da. */}
-        <AutoRefresh active={[...judging.values()].includes("läuft")} seconds={5} />
+        {/* Solange ein Lauf Titel dieser Seite einstuft, tauscht sie die Werte selbst aus: Spinner weg, Funkeln da. */}
+        <JudgingLive running={[...judging.values()].filter((state) => state === "läuft").length} />
       </>
     ),
     nameMark: ({ stock }) => <JudgeMark state={judging.get(stock.id)} />,

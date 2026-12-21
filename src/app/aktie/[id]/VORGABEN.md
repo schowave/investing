@@ -2,6 +2,11 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **21.12.2026 · Nach „Daten aktualisieren“ und dem Einstufen nicht nach oben springen, neue Daten selbst zeigen.** Die Seite
+  bleibt, wo man war; solange der Lauf geht, steht oben ein Hinweis, der Knopf ist gesperrt und sagt, was läuft, und die Seite
+  tauscht die Werte selbst aus, sobald sie da sind. Ist der Lauf fertig, meldet sie es unten (auch weiter unten auf der Seite
+  sichtbar). Dasselbe auf der Seite „Abschlüsse aus dem Geschäftsbericht“ und beim Einstufen in Watchlist und Datenvorrat.
+
 - **20.12.2026 · Dein Urteil als Karten.** Nach dem Vergleich zweier Entwürfe (Karten je Faktor gegen die gewohnte Tabelle
   mit Grundlage darunter) gelten die Karten, vor allem wegen des Telefons und weil sichere Vorschläge beim Abarbeiten aus dem
   Weg sind. Dazu drei Anpassungen: Die Grundlage ist nur bei offenen Faktoren mit unsicherem Vorschlag aufgeklappt, ohne

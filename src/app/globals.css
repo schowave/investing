@@ -980,6 +980,62 @@ table.plain td.num {
   background: var(--pill-negative-bg);
   color: var(--pill-negative-ink);
 }
+/* Lauf im Hintergrund (liveUpdate.tsx): neutral mit Spinner, solange er läuft; fertig als Meldung unten über der Tab-Leiste, damit
+   sie auch sieht, wer weiter unten liest. */
+.notice.live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notice.live:not(.done) {
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-ink);
+}
+.notice.live .spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: judge-spin 0.8s linear infinite;
+}
+.notice.live.done {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: calc(var(--tabbar-clear) + 12px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  margin: 0;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
+}
+.notice.live > span:not(.spinner) {
+  flex: 1;
+}
+.notice-close {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Am Telefon klebt auf der Bewertung die Speicherleiste unten; die Meldung steht darüber. */
+@media (max-width: 820px) {
+  body:has(.savebar-bottom) .notice.live.done {
+    bottom: calc(var(--tabbar-clear) + 124px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice.live .spinner {
+    animation-duration: 2.4s;
+  }
+}
 .notes {
   display: grid;
   gap: 8px;
