@@ -5,9 +5,7 @@
 import { DEFAULT_BENCHMARK, fetchChart, parseChart } from "../backtest/benchmark.ts";
 import { fetchEcbHistory, parseEcbHistory } from "../backtest/fx.ts";
 import type { Database } from "../data/db.ts";
-
-/** So weit reicht der Verlauf zurück (Zeitraum „Max.“ höchstens); ältere Wechselkurse werden nicht gespeichert. */
-const HISTORY_FROM = "2006-01-01";
+import { HISTORY_FROM } from "../portfolio/history.ts";
 
 /** Vergleichsindex des Verlaufs: derselbe Fonds wie im Rückblick. */
 export const BENCHMARK = DEFAULT_BENCHMARK;
