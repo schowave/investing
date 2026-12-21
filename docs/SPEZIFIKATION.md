@@ -508,6 +508,18 @@ zu prüfen.
   Übersicht der Portfolios zeigt die Entwicklung seither („seit Start“). Bestand, Strategie und Art ändert niemand von Hand; die
   Server Actions lehnen das ab. Ein Knopf auf der Übersicht
   legt für jedes Paar ohne Musterportfolio eines an.
+- **Verlauf eines Portfolios** (`src/portfolio/history.ts`, `historyLoad.ts`, Karte „Verlauf“ auf der Portfolioseite): Wert oder
+  Performance über wählbare Zeiträume (`?zeitraum=` 1m, 6m, 1j, 3j, 5j, max; `?kurve=wert|performance`). Ab dem ersten
+  Tagesstand (`portfolio_snapshots`) ist die Linie echt, am Ende steht der heutige Stand. Davor ist sie gestrichelt
+  zurückgerechnet: der Bestand des ersten Tagesstands mit den Monatskursen (Monatsende), der Kurs je Stück in Euro relativ zum
+  Kurs dieses Stands (gleicht Notizwährung, Pence und Splits aus), Wechselkurse der EZB (seit 2006, `fx_rates`); Bargeld und
+  sonstige Anlagen bleiben gleich, Dividenden gelten dort als ausgezahlt. Beim Musterportfolio beginnt der Verlauf am Starttag.
+  Die Performance ist zeitgewichtet: Zwischen zwei Ständen zählt, was Kurse und Dividenden aus dem Bestand des früheren Stands
+  machten (beim Musterportfolio die Stückzahlen nach den Buchungen); was die Wertänderung im echten Teil darüber hinaus
+  erklärt, sind Zu- und Abflüsse. Kennzahlen: Gewinn/Verlust (Kurse und Dividenden), Performance, pro Jahr (ab einem Jahr),
+  Vergleichsindex (SPYI.DE, MSCI ACWI IMI, Kurse von Yahoo in `benchmark_prices`, vom Abgleich aktuell gehalten), Dividenden,
+  Zu- und Abflüsse, größter Rückgang, und mit Einstandswerten (`holding_costs`) der Gewinn seit Kauf; darunter der Beitrag je
+  Titel im Zeitraum und seit Kauf.
 - Technik: Next.js und TypeScript, SQLite, ein Container; Betrieb im LXC auf dem Proxmox (`deploy/`).
 - Das Rechenmodul (innere Rendite, Vorschläge, Risikowert; `src/strategies/rueckflussrendite/calc`, rein rechnende Teile von `src/strategies/rueckflussrendite/valuation`)
   und das gemeinsame Verfahren zum Zielportfolio (`src/portfolio/target.ts`) sind eigene Module ohne Datenbank- und

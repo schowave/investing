@@ -197,7 +197,10 @@ export interface PeriodSummary {
   changeEur: number;
   /** Gewinn oder Verlust aus Kursen und Dividenden. */
   gainEur: number;
-  /** Zu- und Abflüsse: Wertänderung, die kein Gewinn ist (Einzahlungen, Entnahmen, Änderungen von Hand). */
+  /**
+   * Zu- und Abflüsse: Wertänderung, die kein Gewinn ist (Einzahlungen, Entnahmen, Änderungen von Hand). Nur im echten Teil; in der
+   * Rückrechnung bleibt der Bestand gleich und die Dividenden gelten als ausgezahlt.
+   */
   flowsEur: number;
   /** Zeitgewichtete Rendite im Zeitraum. */
   performance: number;
@@ -225,6 +228,9 @@ export function summarize(points: readonly HistoryPoint[], from: string | null):
   for (const [id, value] of end.gains) gains.set(id, value - (start.gains.get(id) ?? 0));
   for (const [id, value] of start.gains) if (!end.gains.has(id)) gains.set(id, -value);
   const gainEur = [...gains.values()].reduce((sum, v) => sum + v, 0);
+  const total = (p: HistoryPoint) => [...p.gains.values()].reduce((sum, v) => sum + v, 0);
+  const realStart = shown.find((p) => p.real);
+  const flowsEur = realStart ? end.valueEur - realStart.valueEur - (total(end) - total(realStart)) : 0;
   const performance = end.index / start.index - 1;
   const years = (Date.parse(end.date) - Date.parse(start.date)) / (365.25 * DAY);
   let peak = start.index;
@@ -240,12 +246,12 @@ export function summarize(points: readonly HistoryPoint[], from: string | null):
     endEur: end.valueEur,
     changeEur: end.valueEur - start.valueEur,
     gainEur,
-    flowsEur: end.valueEur - start.valueEur - gainEur,
+    flowsEur,
     performance,
     perYear: years >= 1 ? (1 + performance) ** (1 / years) - 1 : null,
     dividendsEur: end.dividendsEur - start.dividendsEur,
     maxDrawdown,
-    realFrom: shown.find((p) => p.real)?.date ?? null,
+    realFrom: realStart?.date ?? null,
     contributions: [...gains]
       .filter(([, v]) => Math.abs(v) >= 0.005)
       .map(([id, gainEur]) => ({ id, gainEur }))

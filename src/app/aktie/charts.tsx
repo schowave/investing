@@ -52,10 +52,47 @@ export interface LineSeries {
   dashed?: boolean;
 }
 
+/** Tag kurz: „21.11.2026“. */
+function dayLabel(date: string): string {
+  const [y, m, d] = date.split("-");
+  return `${d}.${m}.${y}`;
+}
+
+/**
+ * Beschriftung einer echten Zeitachse: je nach Spanne Tage, Monate oder Jahre, höchstens `max` Stück, als Zeitpunkt und Text.
+ */
+function timeTicks(dates: readonly string[], max: number): { t: number; text: string }[] {
+  const t0 = Date.parse(dates[0]!);
+  const t1 = Date.parse(dates.at(-1)!);
+  const days = (t1 - t0) / 86_400_000;
+  const months = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
+  const candidates: { t: number; text: string }[] = [];
+  const start = new Date(t0);
+  if (days <= 75) {
+    for (let t = t0; t <= t1; t += 86_400_000) {
+      const d = new Date(t);
+      candidates.push({ t, text: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.` });
+    }
+  } else if (days <= 800) {
+    for (let y = start.getUTCFullYear(), m = start.getUTCMonth() + 1; ; m++) {
+      const t = Date.UTC(y + Math.floor(m / 12), m % 12, 1);
+      if (t > t1) break;
+      candidates.push({ t, text: m % 12 === 0 ? String(y + Math.floor(m / 12)) : months[m % 12]! });
+    }
+  } else {
+    for (let y = start.getUTCFullYear() + 1; Date.UTC(y, 0, 1) <= t1; y++) candidates.push({ t: Date.UTC(y, 0, 1), text: String(y) });
+  }
+  const step = Math.max(1, Math.ceil(candidates.length / max));
+  return candidates.filter((_, i) => i % step === 0);
+}
+
 export function LineChart(props: {
   dates: readonly string[];
   series: readonly LineSeries[];
-  unit: Unit | "index";
+  /** `euro`: ganze Euro mit Zeichen (Wert eines Portfolios). */
+  unit: Unit | "index" | "euro";
+  /** Punkte nach ihrem Datum statt in gleichen Abständen (Monats- und Tagespunkte gemischt); beschriftet Tage. */
+  timeScale?: boolean;
   log?: boolean;
   height?: number;
   /** Waagrechte Bezugslinie, etwa 100 beim Index. */
@@ -64,7 +101,7 @@ export function LineChart(props: {
   reference?: { value: number; label: string };
   label: string;
 }) {
-  const { dates, series, unit, log = false, height = 300, baseline, reference, label } = props;
+  const { dates, series, unit, log = false, height = 300, baseline, reference, label, timeScale = false } = props;
   const { ref, width } = useWidth(800);
   const [hover, setHover] = useState<number | null>(null);
   const all = series.flatMap((s) => s.values).filter((v) => Number.isFinite(v) && (!log || v > 0));
@@ -87,12 +124,20 @@ export function LineChart(props: {
   const yMax = log ? hi : Math.max(hi, ticks.at(-1) ?? hi);
   const innerW = width - PAD.left - PAD.right;
   const innerH = height - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (i / (dates.length - 1)) * innerW;
+  const t0 = Date.parse(dates[0]!);
+  const span = Date.parse(dates.at(-1)!) - t0 || 1;
+  const xAt = (t: number) => PAD.left + ((t - t0) / span) * innerW;
+  const x = (i: number) => (timeScale ? xAt(Date.parse(dates[i]!)) : PAD.left + (i / (dates.length - 1)) * innerW);
   const y = (v: number) => {
     const t = log ? (Math.log(v) - Math.log(yMin)) / (Math.log(yMax) - Math.log(yMin) || 1) : (v - yMin) / (yMax - yMin || 1);
     return PAD.top + (1 - t) * innerH;
   };
-  const fmt = (v: number) => (unit === "index" ? v.toLocaleString("de-DE", { maximumFractionDigits: 0 }) : formatUnit(v, unit));
+  const fmt = (v: number) =>
+    unit === "index"
+      ? v.toLocaleString("de-DE", { maximumFractionDigits: 0 })
+      : unit === "euro"
+        ? `${v.toLocaleString("de-DE", { maximumFractionDigits: 0 })} €`
+        : formatUnit(v, unit);
   const path = (values: readonly number[]) =>
     values
       .map((v, i) => (Number.isFinite(v) && (!log || v > 0) ? `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}` : ""))
@@ -102,24 +147,40 @@ export function LineChart(props: {
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const rel = (e.clientX - box.left) / box.width;
+    if (timeScale) {
+      // Nächster Punkt nach der Zeit.
+      const at = t0 + rel * span;
+      let best = 0;
+      dates.forEach((d, i) => {
+        if (Math.abs(Date.parse(d) - at) < Math.abs(Date.parse(dates[best]!) - at)) best = i;
+      });
+      setHover(best);
+      return;
+    }
     setHover(Math.min(dates.length - 1, Math.max(0, Math.round(rel * (dates.length - 1)))));
   };
-  const xTicks = yearTicks(dates, Math.max(2, Math.floor(innerW / 80)));
+  const xTicks = timeScale ? [] : yearTicks(dates, Math.max(2, Math.floor(innerW / 80)));
+  const timeLabels = timeScale ? timeTicks(dates, Math.max(2, Math.floor(innerW / 70))) : [];
   const shown = hover ?? dates.length - 1;
   const first = series[0]!;
   const areaPath =
-    !log && first.values.every(Number.isFinite) ? `${path(first.values)}L${x(dates.length - 1)},${y(yMin)}L${x(0)},${y(yMin)}Z` : null;
+    !log && !timeScale && first.values.every(Number.isFinite)
+      ? `${path(first.values)}L${x(dates.length - 1)},${y(yMin)}L${x(0)},${y(yMin)}Z`
+      : null;
 
   return (
     <div className="chart" ref={ref}>
       <div className="chart-readout" aria-live="polite">
-        <span className="meta">{monthLabel(dates[shown]!)}</span>
-        {series.map((s) => (
-          <span key={s.label}>
-            <i className={`swatch${s.dashed ? " dashed" : ""}`} style={s.dashed ? undefined : { background: s.color }} />
-            {s.label} <strong>{Number.isFinite(s.values[shown]) ? fmt(s.values[shown]!) : "–"}</strong>
-          </span>
-        ))}
+        <span className="meta">{timeScale ? dayLabel(dates[shown]!) : monthLabel(dates[shown]!)}</span>
+        {/* Eine Reihe ohne Wert an der Stelle (gestrichelter Teil, Index vor seinem Beginn) fehlt in der Anzeige. */}
+        {series
+          .filter((s) => series.length === 1 || Number.isFinite(s.values[shown]))
+          .map((s) => (
+            <span key={s.label}>
+              <i className={`swatch${s.dashed ? " dashed" : ""}`} style={s.dashed ? undefined : { background: s.color }} />
+              {s.label} <strong>{Number.isFinite(s.values[shown]) ? fmt(s.values[shown]!) : "–"}</strong>
+            </span>
+          ))}
         {reference && !near && Number.isFinite(reference.value) && (
           <span className="reference-note">
             {reference.label} {fmt(reference.value)}, außerhalb des Bildes
@@ -147,6 +208,11 @@ export function LineChart(props: {
         {xTicks.map((i) => (
           <text key={i} className="tick" x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === dates.length - 1 ? "end" : "middle"}>
             {dates[i]!.slice(0, 4)}
+          </text>
+        ))}
+        {timeLabels.map((tick) => (
+          <text key={tick.t} className="tick" x={xAt(tick.t)} y={height - 6} textAnchor="middle">
+            {tick.text}
           </text>
         ))}
         {areaPath && <path className="area" d={areaPath} style={{ fill: first.color }} />}

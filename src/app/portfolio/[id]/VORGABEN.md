@@ -2,6 +2,10 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **21.12.2026 · Verlauf wie bei einer Aktie.** Eine Kurve des Portfolios, um Gewinn, Verlust und Performance zu sehen:
+  echte Tagesstände, davor gestrichelt zurückgerechnet, Zeiträume 1 M. bis 5 J. und Max., umschaltbar zwischen Wert und
+  Performance. Die Performance ist bereinigt (zeitgewichtet, ohne Ein- und Auszahlungen). Dazu Vergleichsindex, Dividenden und
+  Beitrag je Titel; Einstandswerte aus der comdirect und von Hand für „seit Kauf“, wikifolio später über dessen Schnittstelle.
 - **19.12.2026 · Vorschläge beim Suchen.** In „Bestand pflegen“ ein Suchfeld mit Vorschlägen: Die Auswahl klappt die übrige
   Watchlist auf, springt zum Feld der Stückzahl und setzt den Cursor hinein.
 - **19.12.2026 · Durchsicht der ganzen Anwendung.** Über der Tabelle „Ist gegen Ziel“ eine kompakte Liste „Zu tun“: erst die

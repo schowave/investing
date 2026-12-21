@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-21",
+    title: "Verlauf der Portfolios",
+    text: "Jedes Portfolio zeigt jetzt seinen Verlauf wie eine Aktie: Wert oder Performance über einen Monat bis fünf Jahre, mit Gewinn und Verlust, Dividenden, größtem Rückgang, einem Weltindex zum Vergleich und dem Beitrag jeder Aktie. Vor dem ersten gespeicherten Tag ist die Linie gestrichelt zurückgerechnet.",
+  },
+  {
+    date: "2026-12-21",
     title: "Seiten aktualisieren sich selbst",
     text: "Nach „Daten aktualisieren“, „Vorschläge holen“ oder dem Einstufen bleibt die Seite, wo du warst, statt nach oben zu springen. Solange der Lauf geht, zeigt sie es; sind die neuen Daten da, tauscht sie die Werte von selbst aus und meldet es unten.",
   },

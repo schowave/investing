@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
+import { loadHistory } from "../../../portfolio/historyLoad.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, strategyOf } from "../../../strategies/index.ts";
@@ -21,6 +22,7 @@ import { HoldingFinder } from "../holdingFinder.tsx";
 import { SourceFields } from "../sourceFields.tsx";
 import { StrategySelect } from "../strategySelect.tsx";
 import { todoRows } from "../todo.ts";
+import { HistorySection, historyCurve, historyPeriod } from "./historySection.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +85,7 @@ function Distribution({ title, column, shares }: { title: string; column: string
 
 export default async function PortfolioPage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ fehler?: string; gespeichert?: string; lauf?: string; vorschau?: string }>;
+  searchParams: Promise<{ fehler?: string; gespeichert?: string; lauf?: string; vorschau?: string; zeitraum?: string; kurve?: string }>;
 }) {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
@@ -104,7 +106,28 @@ export default async function PortfolioPage(props: {
   const here = `/portfolio/${portfolio.id}`;
   const isModel = portfolio.source === "muster";
   const names = new Map(stocks.map((s) => [s.id, s.name]));
-  const history = db.portfolioSnapshots(portfolio.id, 12);
+  // Verlauf: gespeicherte Tagesstände bis gestern, heute der Stand, den die Seite oben zeigt.
+  const history = loadHistory(db, portfolio, { date: today(), totalEur: view.totalEur, details: { rows: view.rows } });
+  const period = historyPeriod(query.zeitraum);
+  const curve = historyCurve(query.kurve);
+  const historyLink = (extra: Record<string, string>) => {
+    const state: Record<string, string> = {
+      zeitraum: period.key,
+      kurve: curve,
+      ...(preview ? { vorschau: choiceKey(preview) } : {}),
+      ...extra,
+    };
+    const params = new URLSearchParams(
+      Object.entries(state).filter(([key, value]) => !(key === "zeitraum" && value === "1j") && !(key === "kurve" && value === "wert")),
+    );
+    return `${here}${params.size > 0 ? `?${params}` : ""}#verlauf`;
+  };
+  const costs = db.holdingCosts(portfolio.id);
+  const sinceBuy = new Map(
+    view.rows
+      .filter((r) => r.shares > 0 && r.valueEur !== null && costs.has(r.id))
+      .map((r) => [r.id, { costEur: costs.get(r.id)!, valueEur: r.valueEur! }]),
+  );
   const targetCount = view.rows.filter((r) => r.targetWeight > 0).length;
   const buys = view.rows.filter((r) => r.action === "kaufen");
   const sells = view.rows.filter((r) => r.action === "verkaufen");
@@ -413,6 +436,16 @@ export default async function PortfolioPage(props: {
         </div>
       </dl>
 
+      <HistorySection
+        points={history.points}
+        benchmark={history.benchmark}
+        period={period}
+        curve={curve}
+        link={historyLink}
+        name={(stockId) => names.get(stockId) ?? db.stock(stockId)?.name ?? stockId}
+        sinceBuy={sinceBuy}
+      />
+
       <section className="card">
         <div className="card-head">
           <h2>Ist gegen Ziel</h2>
@@ -663,31 +696,6 @@ export default async function PortfolioPage(props: {
         )}
 
         <div className="stack">
-          {history.length > 1 && (
-            <section className="card">
-              <div className="card-head">
-                <h2>Verlauf</h2>
-              </div>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Tag</th>
-                      <th className="num">Wert</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.date}>
-                        <td>{isoDate(h.date)}</td>
-                        <td className="num">{euro(h.totalEur)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
           {!isModel && !viewing && (
             <>
               <section className="card">

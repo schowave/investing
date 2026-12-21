@@ -122,7 +122,9 @@ describe("Rückrechnung vor dem ersten Tagesstand", () => {
     // Mit Dividenden: 100 × 87/100 / 1,25 = 69,6 je Stück im September.
     expect(summary.performance).toBeCloseTo(1700 / (696 + 500 + 200) - 1);
     expect(summary.contributions).toEqual([{ id: "A", gainEur: expect.closeTo(304) }]);
-    expect(summary.flowsEur).toBeCloseTo(1700 - 1420 - 304);
+    // Die Wertänderung ohne Dividenden (280 €) ist kein Abfluss: in der Rückrechnung gelten Dividenden als ausgezahlt.
+    expect(summary.changeEur).toBeCloseTo(280);
+    expect(summary.flowsEur).toBe(0);
   });
 
   it("schneidet Kennzahlen auf den Zeitraum zu und misst den größten Rückgang", () => {
