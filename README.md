@@ -111,12 +111,15 @@ git clone git@github.com:schowave/investing.git
 cd investing
 mise trust && mise run setup   # Node, pnpm, Pakete, Git-Hooks, Datenbank anlegen
 echo 'EODHD_API_TOKEN=…' > .env.local
+printf 'INVESTING_DEV_USER=ich@example.org\nADMIN_EMAILS=ich@example.org\n' >> .env.local   # lokaler Nutzer, Verwalter
 mise run sync                  # erste Kurse und Bewertungen
 mise run dev                   # http://localhost:3000
 ```
 
 Für Vorschläge zu den Urteilsfaktoren kommen optional `TYPESAFE_API_KEY` (Jev) und `ANTHROPIC_API_KEY`
 (Recherche mit Claude) in `.env.local`; ohne sie bleibt die Einstufung von Hand. Ohne Token läuft alles außer dem Kursabruf. Kurse lassen sich je Aktie auch von Hand eintragen.
+Ohne `INVESTING_DEV_USER` zeigt die Oberfläche lokal nur „Kein Zugang“: Sie kennt Nutzer (ADR 0003) und nimmt ohne
+Cloudflare Access diesen festen.
 
 ## Täglicher Betrieb
 
@@ -152,8 +155,11 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
   `ANTHROPIC_API_KEY`) stehen in `/opt/investing/.env`; `mise run deploy:env` kopiert sie aus `.env.local` und startet App und
   Worker neu.
 - **Von außen** über den Cloudflare Tunnel (LXC 102) mit Cloudflare Access, eigene Anwendung `investing` mit Policy
-  `investing` (seit 2026-12-20; Mailcode oder Google, ohne TOTP, Anmeldung gilt einen Monat).
-  Die App selbst hat keine Anmeldung.
+  `investing` (seit 2026-12-20; Mailcode oder Google, ohne TOTP, Anmeldung gilt einen Monat). Wer hinein darf, steht in der
+  Policy. Die App prüft das Token von Access selbst (ADR 0003) und braucht dafür in `/opt/investing/.env`
+  `CF_ACCESS_TEAM_DOMAIN` (Team-Domain, etwa `<team>.cloudflareaccess.com`), `CF_ACCESS_AUD` (Application Audience der
+  Anwendung `investing`) und `ADMIN_EMAILS` (Verwalter, durch Komma getrennt); fehlen die ersten beiden, antwortet jede Seite
+  mit „Kein Zugang“.
 
 | Befehl (auf dem Mac)                    | Zweck                                                                                      |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |

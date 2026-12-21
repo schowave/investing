@@ -1,0 +1,103 @@
+import { notFound } from "next/navigation";
+import { FIRST_USER_ID } from "../../data/db.ts";
+import { isoDate } from "../format.ts";
+import { database } from "../server.ts";
+import { session } from "../session.ts";
+import { deleteUser, viewAs } from "../userActions.ts";
+
+export const dynamic = "force-dynamic";
+
+const day = (iso: string | null) => (iso ? isoDate(iso.slice(0, 10)) : "–");
+
+/**
+ * Seite „Nutzer“ (nur Verwalter, Spezifikation 6): alle Nutzer mit Besuchen und Umfang ihrer Daten, „Ansehen“ (nur lesen,
+ * protokolliert) und „Löschen“ (nach einer Sicherung). Wer hereinkommt, bestimmt die Liste in Cloudflare Access.
+ */
+export default async function Users(props: { searchParams: Promise<{ fehler?: string; geloescht?: string }> }) {
+  const query = await props.searchParams;
+  const { viewer, admin, viewing } = await session();
+  if (!admin) notFound();
+  const users = database().users();
+  return (
+    <>
+      <div className="title-row">
+        <div>
+          <h1>Nutzer</h1>
+          <p className="finding">
+            {users.length === 1 ? "Ein Nutzer" : `${users.length} Nutzer`}. Wer sich anmelden darf, steht in der Access-Anwendung bei
+            Cloudflare; beim ersten Besuch entsteht hier der Nutzer.
+          </p>
+        </div>
+      </div>
+      {query.fehler && <div className="notice error">{query.fehler}</div>}
+      {query.geloescht && (
+        <div className="notice ok" role="status">
+          {query.geloescht} ist gelöscht; die Sicherung davor liegt bei den anderen Sicherungen.
+        </div>
+      )}
+      <section className="card">
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Nutzer</th>
+                <th>Erster Besuch</th>
+                <th>Letzter Besuch</th>
+                <th className="num">Portfolios</th>
+                <th className="num">Titel auf Watchlists</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => {
+                const self = user.id === viewer.id;
+                return (
+                  <tr key={user.id}>
+                    <td>
+                      <strong>{user.name}</strong>
+                      <br />
+                      <span className="meta">
+                        {user.email ?? "noch ohne Anmeldung"}
+                        {self ? " · du" : ""}
+                        {user.id === FIRST_USER_ID ? " · Daten aus der Zeit vor den Nutzern" : ""}
+                      </span>
+                    </td>
+                    <td>{day(user.createdAt)}</td>
+                    <td>{day(user.lastSeenAt)}</td>
+                    <td className="num">{user.portfolios}</td>
+                    <td className="num">{user.watched}</td>
+                    <td>
+                      {!self && !viewing && (
+                        <div className="row">
+                          <form action={viewAs.bind(null, user.id)}>
+                            <button className="quiet small" type="submit">
+                              Ansehen
+                            </button>
+                          </form>
+                          {user.id !== FIRST_USER_ID && (
+                            <details>
+                              <summary className="button quiet small">Löschen</summary>
+                              <form className="stack" action={deleteUser.bind(null, user.id)}>
+                                <label className="meta">
+                                  <input type="checkbox" name="bestaetigt" required /> {user.name} mit {user.portfolios} Portfolios und
+                                  allen Watchlists löschen; vorher wird gesichert
+                                </label>
+                                <button className="danger small" type="submit">
+                                  Endgültig löschen
+                                </button>
+                              </form>
+                            </details>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

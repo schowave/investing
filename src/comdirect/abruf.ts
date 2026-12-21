@@ -187,8 +187,10 @@ async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: D
 async function afterActivation(db: Database, vorgang: Vorgang, deps: AbrufDeps): Promise<void> {
   const list = await depots(deps.config, sessionOf(vorgang), deps.fetchFn, clock(deps));
   if (list.length === 0) throw new ComdirectError("Unter diesem Zugang gibt es kein Depot.");
-  db.rememberComdirectDepots(list, new Date(clock(deps)).toISOString());
-  const remembered = list.find((d) => d.id === db.portfolio(vorgang.portfolioId)?.comdirectDepotId);
+  const portfolio = db.portfolio(vorgang.portfolioId);
+  // Gesehene Depots merkt sich der Besitzer des Portfolios (ADR 0003).
+  db.rememberComdirectDepots(list, new Date(clock(deps)).toISOString(), portfolio?.userId);
+  const remembered = list.find((d) => d.id === portfolio?.comdirectDepotId);
   const depot = remembered ?? (list.length === 1 ? list[0]! : null);
   vorgang.state = depot ? await loadVorschau(db, vorgang, depot, list, deps) : { step: "depot", depots: list };
 }

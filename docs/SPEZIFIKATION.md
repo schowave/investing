@@ -404,7 +404,8 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
 | Fehlender Urteilsfaktor oder Eingabe | Aufgabe „Bewertung unvollständig“                                                                                       |
 | Neue `CALC_VERSION`                  | Der Worker rechnet alle gespeicherten Stände neu (`recomputeAll`); ältere Tagesstände im Verlauf bleiben, wie sie waren |
 
-Der tägliche Abgleich läuft mit `mise run sync`, im Betrieb nachts im LXC (`investing-sync.timer`). Er holt Kurse ab dem letzten
+Der tägliche Abgleich läuft mit `mise run sync`, im Betrieb nachts im LXC (`investing-sync.timer`), für die Titel aller
+Watchlists aller Nutzer und aller Portfolios. Er holt Kurse ab dem letzten
 gespeicherten Tag (höchstens ein Jahr zurück), sodass nach einer Pause keine Lücke bleibt, und richtet sich nach dem
 Tagesbudget des Tarifs (4.2). Auf der Seite „Abgleich“ lässt sich der nächtliche Lauf ausschalten, etwa um das Tagesbudget für
 Arbeit an einer lokalen Kopie freizuhalten; von Hand startet er dort weiterhin. Scheitert der Abruf für einen Titel, läuft der
@@ -417,11 +418,32 @@ zu prüfen.
 
 ## 6. Anwendung
 
-- Nutzer: feste Liste erlaubter E-Mail-Adressen, Anmeldung über einen Identitätsanbieter, keine eigene Passwortverwaltung. Die
-  Anmeldung übernimmt Cloudflare Access vor dem Tunnel (ADR 0001); die Anwendung selbst kennt keine Benutzer.
-- Bewertungen (Annahmen, Risikofaktoren) sind für alle Nutzer gemeinsam. Portfolios gehören einem Nutzer; jeder kann mehrere
-  führen, jedes mit genau einer Strategie und einem ihrer Profile (bei der Rückflussrendite Strategie 7.3). Den Datenstamm
-  teilen sich alle Strategien, die Watchlist führt jede für sich.
+- **Nutzer** (ADR 0003): feste Liste erlaubter Google-Konten in Cloudflare Access vor dem Tunnel (ADR 0001), keine eigene
+  Passwortverwaltung. Die Anwendung prüft bei jeder Anfrage das Token von Access (`Cf-Access-Jwt-Assertion`, RS256) gegen die
+  Schlüssel unter `https://<CF_ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (eine Stunde zwischengespeichert, bei unbekanntem
+  Schlüssel neu geladen), die Kennung der Access-Anwendung (`CF_ACCESS_AUD`) und die Gültigkeit, und legt zur E-Mail-Adresse
+  beim ersten Besuch einen Nutzer an (`src/app/session.ts`, `src/auth/`). Ohne gültiges Token antwortet jede Seite mit
+  „Kein Zugang“ (Status 403); nur `/healthz` bleibt offen. Lokal gilt `INVESTING_DEV_USER` aus `.env.local`, nur ohne
+  Access-Einstellung (auch im Rauchtest des Images); im LXC steht er nicht in der Umgebung. Der Name eines Nutzers ist anfangs der Teil der Adresse vor dem `@`
+  und lässt sich auf der Seite „Konto“ ändern; er steht an seinen Rückmeldungen zu Szenarien.
+- **Gemeinsam und je Nutzer:** Datenstamm, Datenvorrat, Abgleich, Strategien, Bewertungen (Annahmen, Risikofaktoren, Kurs von
+  Hand), Rückblick und Vorwärtsprotokoll teilen sich alle. Portfolios (auch Musterportfolios), Watchlists und die gesehenen
+  comdirect-Depots gehören einem Nutzer; kein Nutzer sieht die eines anderen, eine fremde Portfolio-Adresse ist „nicht
+  gefunden“. Jeder kann mehrere Portfolios führen, jedes mit genau einer Strategie und einem ihrer Profile (bei der
+  Rückflussrendite Strategie 7.3). Den Datenstamm teilen sich alle Strategien, die Watchlist führt jede für sich. Der
+  Abgleich hält die Titel aller Watchlists aller Nutzer aktuell; das Vorwärtsprotokoll misst die Watchlist des ersten Nutzers.
+  Die Daten aus der Zeit vor den Nutzern gehören dem ersten Nutzer; die erste Anmeldung einer Adresse aus `ADMIN_EMAILS`
+  übernimmt ihn.
+- **Verwalter** (`ADMIN_EMAILS`, durch Komma getrennt): Nur er nimmt Titel auf, startet Abgleich, Läufe und Einstufen,
+  ändert Bewertungen und Kurs von Hand, schaltet den nächtlichen Abgleich und verbindet Portfolios mit comdirect oder
+  wikifolio (deren Zugangsdaten stehen in der Umgebung und gehören ihm). Andere Nutzer sehen diese Bedienelemente nicht oder
+  gesperrt; die Server Actions lehnen sie für sie ab.
+- **Seite „Nutzer“** (`/nutzer`, nur Verwalter): alle Nutzer mit Adresse, Name, erstem und letztem Besuch, Zahl der
+  Portfolios und Titel auf Watchlists. „Ansehen“ zeigt die Anwendung, wie der Nutzer sie sieht: nur lesen (jede Server
+  Action, die schreibt, lehnt ab), mit einem Hinweis oben und einem Knopf zum Beenden; jedes Ansehen wird mit Zeit
+  protokolliert. „Löschen“ legt vorher eine Sicherung an (`data/backups` neben der Datenbank) und entfernt den Nutzer mit
+  seinen Portfolios, Watchlists und Depots; sich selbst und den ersten Nutzer löscht der Verwalter nicht.
+- **Seite „Konto“** (`/konto`, jeder Nutzer): Adresse, Name (änderbar), Rolle und wann ein Verwalter das Konto angesehen hat.
 - **Umschalten zwischen Strategien:** Die gewählte Strategie gilt für die ganze Oberfläche (Watchlist, Seite „Strategie“ mit
   Szenarien und Änderungsprotokoll, Vorauswahl beim neuen Portfolio). Der Umschalter steht am Rechner als Segmentschalter in der
   Kopfleiste, am Telefon im Menü oben. Die Wahl steht in der Adresse (`?strategie=<id>`), damit sich jede Ansicht teilen
@@ -482,6 +504,8 @@ Seiten:
 | Abgleich    | Läufe (Abgleich, Importe), nächtlicher Abgleich an oder aus; in der Kopfleiste mit Stand und Zahl laufender Läufe, nicht in der Tab-Leiste                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Aufgaben    | keine eigene Seite: unvollständige und zu prüfende Bewertungen stehen in der Watchlist und im Zähler der Navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Strategie   | Dokument der gewählten Strategie mit Inhaltsverzeichnis, Tageswerte (Rückflussrendite), Druckansicht; unter jedem Abschnitt aufklappbar „Beispiele“ (Szenarien, deren Zeile „Abschnitte:“ ihn nennt) und „Änderungen“ (Einträge, deren Zeile „Regel:“ ihn nennt), nicht im Druck; Reiter Dokument, Szenarien (Übersicht der Funktionalitäten, je Funktionalität eine Seite mit allen Szenarien) und Änderungen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Konto       | Adresse, Name (änderbar), Rolle und Protokoll, wann ein Verwalter das Konto angesehen hat; im Menü oben                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Nutzer      | nur Verwalter: alle Nutzer mit Besuchen, Portfolios und Watchlist-Titeln, „Ansehen“ (nur lesen) und „Löschen“ (nach Sicherung)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Start-Watchlist: Imperial Brands, Charter Communications, Halyk Savings Bank, 3i Group, Universal Health Services, BASF.
 
@@ -498,7 +522,8 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   hört nach drei auf, bis der Nutzer bestätigt, sich inzwischen im Online-Banking mit TAN angemeldet zu haben. Scheitert nach
   der Freigabe das Laden von Depot oder Bestand, lässt es sich ohne neue TAN wiederholen.
 - **Zugangsdaten:** Client-ID, Client-Secret und Zugangsnummer stehen in der Umgebung (`COMDIRECT_CLIENT_ID`,
-  `COMDIRECT_CLIENT_SECRET`, `COMDIRECT_USERNAME` in `.env.local` bzw. `/opt/investing/.env`). Die PIN wird bei jedem Abruf
+  `COMDIRECT_CLIENT_SECRET`, `COMDIRECT_USERNAME` in `.env.local` bzw. `/opt/investing/.env`) und gehören dem ersten Nutzer;
+  deshalb ruft nur der Verwalter ab, bis jeder Nutzer eigene Zugangsdaten hinterlegen kann. Die PIN wird bei jedem Abruf
   eingegeben und nie gespeichert, auch nicht im Protokoll; die Tokens der Bank liegen nur für die Dauer des Vorgangs im Speicher
   des Servers und werden am Ende widerrufen.
 - **Depot:** Jedes Portfolio merkt sich höchstens ein Depot. Beim ersten Abruf (oder wenn das gemerkte Depot fehlt) wählt der
@@ -520,8 +545,9 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
 - **Vorschau:** je Position alte und neue Stückzahl, neue und weggefallene Positionen, Barbestand und sonstige Anlagen alt und
   neu. Die Übernahme ersetzt den ganzen Bestand; zurück geht es von Hand oder über den Tagesstand. Meldet die Bank mehr
   Positionen, als sie liefert, lässt sich nichts übernehmen.
-- **Zugriff:** Die Anwendung hat keine eigene Anmeldung; erreichbar ist sie nur über den Cloudflare-Tunnel hinter Cloudflare
-  Access (Google). Antworten der Bank werden mit zod geprüft.
+- **Zugriff:** Erreichbar nur über den Cloudflare-Tunnel hinter Cloudflare Access (Google); die Anwendung prüft das Token
+  von Access (Abschnitt 6). Ein Vorgang gehört zum Portfolio eines Nutzers; einen fremden lehnt sie ab. Die gesehenen Depots
+  merkt sie sich je Nutzer. Antworten der Bank werden mit zod geprüft.
 
 ## 7. Abnahmetests für das Rechenmodul
 
@@ -684,8 +710,9 @@ mit zehn bis zwölf Titeln ist ein Unterschied der Arme erst nach etwa zwei Jahr
 
 Offene Fragen zur Methode stehen in Strategie 11.
 
-- **Lizenz für mehrere Nutzer:** Die Privattarife der Datenanbieter erlauben keine Anzeige für andere Nutzer. Vor dem
-  Freischalten weiterer Nutzer mit EODHD klären.
+- **Lizenz für mehrere Nutzer (entschieden, ADR 0003):** Die Privattarife der Datenanbieter erlauben keine Anzeige für andere
+  Nutzer. Bewusst hingenommen, solange der Kreis privat bleibt (eine feste Liste in Cloudflare Access, keine öffentliche
+  Anmeldung); wächst der Kreis oder kommt Geld ins Spiel, ist ein Tarif für mehrere Nutzer nötig.
 - **Halyk Savings Bank:** Die Zahlen des Anbieters sind je Hinterlegungsschein und passen damit zum Londoner Kurs. Das ist aus
   der Aktienzahl geschlossen, nicht am Geschäftsbericht geprüft.
 - **Gezahlte Dividenden bei Sonderfällen:** Das Feld des Anbieters enthält bei einzelnen Titeln Ausschüttungen an Minderheiten

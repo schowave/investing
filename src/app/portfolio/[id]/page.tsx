@@ -15,6 +15,7 @@ import {
 import { amount, isoDate, percent } from "../../format.ts";
 import { stockPath } from "../../origin.ts";
 import { database, today } from "../../server.ts";
+import { ownPortfolio, session } from "../../session.ts";
 import { HoldingFinder } from "../holdingFinder.tsx";
 import { SourceFields } from "../sourceFields.tsx";
 import { StrategySelect } from "../strategySelect.tsx";
@@ -86,7 +87,9 @@ export default async function PortfolioPage(props: {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
   const db = database();
-  const portfolio = Number.isInteger(id) ? db.portfolio(id) : null;
+  const { user, admin, viewing } = await session();
+  // Nur eigene Portfolios; ein fremdes ist „nicht gefunden“ (ADR 0003).
+  const portfolio = Number.isInteger(id) ? await ownPortfolio(id) : null;
   if (!portfolio) notFound();
 
   // Vorschau: dasselbe Portfolio nach einer anderen Strategie, ohne sie zu speichern (Umschalter unter dem Titel).
@@ -114,7 +117,7 @@ export default async function PortfolioPage(props: {
   const unmatched = db.unmatchedPositions(portfolio.id);
   const tradable = portfolio.wikifolio === null ? null : db.tradable(portfolio.id);
   const keysMissing = isWikifolio && wikifolioCredentials(process.env) === null;
-  const knownDepots = db.comdirectDepots();
+  const knownDepots = db.comdirectDepots(user.id);
   const depotName = knownDepots.find((d) => d.id === portfolio.comdirectDepotId)?.displayId;
   const sourceText = isComdirect
     ? `Depot bei der comdirect${depotName ? ` ${depotName}` : portfolio.comdirectDepotId ? "" : ", Depot wird beim ersten Abruf gewählt"}`
@@ -255,15 +258,17 @@ export default async function PortfolioPage(props: {
           </p>
         </div>
         <div className="title-actions">
-          {isModel ? null : fromWikifolio ? (
-            <form action={startWikifolioSync.bind(null, portfolio.id)}>
-              <button className="quiet" type="submit">
-                Jetzt abgleichen
-              </button>
-            </form>
+          {isModel || viewing ? null : fromWikifolio ? (
+            admin && (
+              <form action={startWikifolioSync.bind(null, portfolio.id)}>
+                <button className="quiet" type="submit">
+                  Jetzt abgleichen
+                </button>
+              </form>
+            )
           ) : (
             <>
-              {isComdirect && (
+              {isComdirect && admin && (
                 <Link className="button quiet" href={`${here}/comdirect`}>
                   Aus comdirect übernehmen
                 </Link>
@@ -559,85 +564,87 @@ export default async function PortfolioPage(props: {
           </section>
         ) : (
           <form className="card" id="bestand" action={saveHoldings.bind(null, portfolio.id)}>
-            <div className="card-head">
-              <h2>Bestand pflegen</h2>
-              <span className="meta">ein leeres Feld bedeutet 0</span>
-            </div>
-            <div className="card-body">
-              <HoldingFinder options={stocks.map((stock) => ({ id: stock.id, name: stock.name }))} />
-            </div>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Position</th>
-                    <th className="num">Menge</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>
-                      <label htmlFor="cash" className="factor">
-                        Barbestand
-                      </label>
-                    </td>
-                    <td className="num">
-                      <span className="field">
-                        <input
-                          id="cash"
-                          name="cash"
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          defaultValue={fieldNumber(portfolio.cashEur)}
-                        />
-                        <span className="unit">€</span>
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <label htmlFor="other" className="factor">
-                        Sonstige Anlagen
-                      </label>
-                      <span className="hint">Fonds, Anleihen und ETF, die die Strategie nicht bewertet; zählen zum Gesamtwert</span>
-                    </td>
-                    <td className="num">
-                      <span className="field">
-                        <input
-                          id="other"
-                          name="other"
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          defaultValue={fieldNumber(portfolio.otherEur)}
-                        />
-                        <span className="unit">€</span>
-                      </span>
-                    </td>
-                  </tr>
-                  {shown.map(shareRow)}
-                </tbody>
-              </table>
-            </div>
-            {rest.length > 0 && (
-              <details className="more" open={shown.length === 0}>
-                <summary>Weitere Titel der Watchlist ({rest.length}), ohne Bestand und ohne Kaufvorschlag</summary>
-                <div className="scroll">
-                  <table>
-                    <tbody>{rest.map(shareRow)}</tbody>
-                  </table>
-                </div>
-              </details>
-            )}
-            <div className="savebar">
-              <button type="submit">Bestand speichern</button>
-              <span className="meta">Titel, die hier fehlen, nimmst du im Datenvorrat auf die Watchlist.</span>
-            </div>
+            <fieldset className="plain" disabled={viewing}>
+              <div className="card-head">
+                <h2>Bestand pflegen</h2>
+                <span className="meta">ein leeres Feld bedeutet 0</span>
+              </div>
+              <div className="card-body">
+                <HoldingFinder options={stocks.map((stock) => ({ id: stock.id, name: stock.name }))} />
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Position</th>
+                      <th className="num">Menge</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <label htmlFor="cash" className="factor">
+                          Barbestand
+                        </label>
+                      </td>
+                      <td className="num">
+                        <span className="field">
+                          <input
+                            id="cash"
+                            name="cash"
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            defaultValue={fieldNumber(portfolio.cashEur)}
+                          />
+                          <span className="unit">€</span>
+                        </span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <label htmlFor="other" className="factor">
+                          Sonstige Anlagen
+                        </label>
+                        <span className="hint">Fonds, Anleihen und ETF, die die Strategie nicht bewertet; zählen zum Gesamtwert</span>
+                      </td>
+                      <td className="num">
+                        <span className="field">
+                          <input
+                            id="other"
+                            name="other"
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            defaultValue={fieldNumber(portfolio.otherEur)}
+                          />
+                          <span className="unit">€</span>
+                        </span>
+                      </td>
+                    </tr>
+                    {shown.map(shareRow)}
+                  </tbody>
+                </table>
+              </div>
+              {rest.length > 0 && (
+                <details className="more" open={shown.length === 0}>
+                  <summary>Weitere Titel der Watchlist ({rest.length}), ohne Bestand und ohne Kaufvorschlag</summary>
+                  <div className="scroll">
+                    <table>
+                      <tbody>{rest.map(shareRow)}</tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+              <div className="savebar">
+                <button type="submit">Bestand speichern</button>
+                <span className="meta">Titel, die hier fehlen, nimmst du im Datenvorrat auf die Watchlist.</span>
+              </div>
+            </fieldset>
           </form>
         )}
 
@@ -667,7 +674,7 @@ export default async function PortfolioPage(props: {
               </div>
             </section>
           )}
-          {!isModel && (
+          {!isModel && !viewing && (
             <>
               <section className="card">
                 <div className="card-head">
@@ -684,6 +691,7 @@ export default async function PortfolioPage(props: {
                     depots={knownDepots}
                     depotId={portfolio.comdirectDepotId}
                     wikifolio={portfolio.wikifolio}
+                    brokers={admin}
                   />
                   <button type="submit" style={{ marginTop: 12 }}>
                     Speichern
@@ -709,7 +717,7 @@ export default async function PortfolioPage(props: {
               </section>
             </>
           )}
-          {!isModel && (
+          {!isModel && !viewing && (
             <section className="card">
               <div className="card-head">
                 <h2>Auswahl</h2>
@@ -731,19 +739,21 @@ export default async function PortfolioPage(props: {
               </form>
             </section>
           )}
-          <section className="card">
-            <div className="card-head">
-              <h2>Portfolio löschen</h2>
-            </div>
-            <form className="card-body" action={deletePortfolio.bind(null, portfolio.id)}>
-              <label className="row meta" style={{ marginBottom: 12 }}>
-                <input type="checkbox" name="confirm" required /> Ja, „{portfolio.name}" mit allen Positionen löschen
-              </label>
-              <button className="danger" type="submit">
-                Endgültig löschen
-              </button>
-            </form>
-          </section>
+          {!viewing && (
+            <section className="card">
+              <div className="card-head">
+                <h2>Portfolio löschen</h2>
+              </div>
+              <form className="card-body" action={deletePortfolio.bind(null, portfolio.id)}>
+                <label className="row meta" style={{ marginBottom: 12 }}>
+                  <input type="checkbox" name="confirm" required /> Ja, „{portfolio.name}" mit allen Positionen löschen
+                </label>
+                <button className="danger" type="submit">
+                  Endgültig löschen
+                </button>
+              </form>
+            </section>
+          )}
         </div>
       </div>
     </>

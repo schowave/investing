@@ -83,6 +83,8 @@ export type PortfolioSource = (typeof PORTFOLIO_SOURCES)[number];
 
 export interface Portfolio {
   id: number;
+  /** Besitzer (`User.id`). */
+  userId: number;
   name: string;
   /** Kennung der Strategie (`src/strategies`); eine unbekannte ergibt dort die Standardstrategie. */
   strategy: string;
@@ -180,6 +182,8 @@ export interface ScreeningFilter {
   assessed?: "bewertet" | "opus" | "haiku" | "offen";
   /** Nur Titel, die nicht auf der Watchlist dieser Strategie stehen. */
   outsideWatchlist?: string;
+  /** Wessen Watchlist `outsideWatchlist` meint; ohne Angabe die aller Nutzer. */
+  user?: number;
 }
 
 /** Warum für einen Titel keine innere Rendite gerechnet werden kann. */
@@ -376,6 +380,7 @@ function toStock(r: StockRow): Stock {
 function toPortfolio(r: PortfolioRow): Portfolio {
   return {
     id: r.id,
+    userId: r.userId,
     name: r.name,
     strategy: r.strategy,
     profile: r.profile,
@@ -389,6 +394,26 @@ function toPortfolio(r: PortfolioRow): Portfolio {
     wikifolio: r.wikifolio,
     syncedAt: r.syncedAt,
   };
+}
+
+/** Der erste Nutzer: ihm gehören die Daten aus der Zeit vor den Nutzern (ADR 0003); Vorgabe für Abgleich und Tests. */
+export const FIRST_USER_ID = 1;
+
+const SEEN_EVERY_MS = 5 * 60 * 1000;
+
+export interface User {
+  id: number;
+  /** Adresse aus dem Token von Cloudflare Access; `null` beim ersten Nutzer, bis sich ein Verwalter anmeldet. */
+  email: string | null;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+/** Ein Nutzer mit dem Umfang seiner Daten (Seite „Nutzer“). */
+export interface UserOverview extends User {
+  portfolios: number;
+  watched: number;
 }
 
 const GZIP_MAGIC = [0x1f, 0x8b];
@@ -505,24 +530,24 @@ export class Database {
   }
 
   /** Legt eine Aktie an; vorhandene Einträge bleiben unverändert. */
-  /** Legt einen Titel an, falls er fehlt; mit `watched` steht ein neuer Titel gleich auf den Watchlists aller Strategien. */
+  /** Legt einen Titel an, falls er fehlt; mit `watched` steht ein neuer Titel gleich auf allen Watchlists des ersten Nutzers. */
   addStockIfMissing({ watched, ...stock }: NewStock): void {
     const inserted = this.#db.insert(t.stocks).values(stock).onConflictDoNothing().returning({ id: t.stocks.id }).all();
     if (watched && inserted.length > 0) for (const strategyId of STRATEGY_IDS) this.setWatched(strategyId, stock.id, true);
   }
 
   /**
-   * Ohne Angabe die Titel auf irgendeiner Watchlist (Abgleich, Kursverlauf), mit `watchlist` die einer Strategie, mit
-   * `includeStockpile` auch der Datenvorrat. Eingestellte Titel (Survivorship-Daten für den
+   * Ohne Angabe die Titel auf irgendeiner Watchlist irgendeines Nutzers (Abgleich, Kursverlauf), mit `watchlist` die einer
+   * Strategie, mit `user` nur die Watchlists dieses Nutzers, mit `includeStockpile` auch der Datenvorrat. Eingestellte Titel (Survivorship-Daten für den
    * Rückblick) gehören nicht zum Datenvorrat und kommen nur mit `includeDelisted`, damit Abgleich und Bewertung sie überspringen.
    */
-  stocks(options: { watchlist?: string; includeStockpile?: boolean; includeDelisted?: boolean } = {}): Stock[] {
+  stocks(options: { watchlist?: string; user?: number; includeStockpile?: boolean; includeDelisted?: boolean } = {}): Stock[] {
     return this.#db
       .select()
       .from(t.stocks)
       .where(
         and(
-          options.includeStockpile ? undefined : inArray(t.stocks.id, this.#watchlistIds(options.watchlist)),
+          options.includeStockpile ? undefined : inArray(t.stocks.id, this.#watchlistIds(options.watchlist, options.user)),
           options.includeDelisted ? undefined : isNull(t.stocks.delistedOn),
         ),
       )
@@ -547,35 +572,43 @@ export class Database {
     this.#db.update(t.stocks).set({ delistedOn: date }).where(eq(t.stocks.id, id)).run();
   }
 
-  /** Nimmt eine Aktie auf die Watchlist einer Strategie oder legt sie dort zurück in den Datenvorrat. */
-  setWatched(strategyId: string, id: string, watched: boolean): void {
-    if (watched) this.#db.insert(t.watchlist).values({ strategyId, stockId: id }).onConflictDoNothing().run();
+  /** Nimmt eine Aktie auf die Watchlist eines Nutzers für eine Strategie oder legt sie dort zurück in den Datenvorrat. */
+  setWatched(strategyId: string, id: string, watched: boolean, user: number = FIRST_USER_ID): void {
+    if (watched) this.#db.insert(t.watchlist).values({ userId: user, strategyId, stockId: id }).onConflictDoNothing().run();
     else
       this.#db
         .delete(t.watchlist)
-        .where(and(eq(t.watchlist.strategyId, strategyId), eq(t.watchlist.stockId, id)))
+        .where(and(eq(t.watchlist.userId, user), eq(t.watchlist.strategyId, strategyId), eq(t.watchlist.stockId, id)))
         .run();
   }
 
-  /** Titel auf der Watchlist einer Strategie, ohne Angabe auf irgendeiner. */
-  watchlistIds(strategyId?: string): Set<string> {
+  /**
+   * Titel auf der Watchlist einer Strategie, ohne Strategie auf irgendeiner; mit `user` nur die dieses Nutzers, ohne die aller
+   * Nutzer (Abgleich). Die Oberfläche gibt den Nutzer immer an (`src/repo/userScope.test.ts`).
+   */
+  watchlistIds(strategyId?: string, user?: number): Set<string> {
     return new Set(
-      this.#watchlistIds(strategyId)
+      this.#watchlistIds(strategyId, user)
         .all()
         .map((r) => r.stockId),
     );
   }
 
   /** Unterabfrage der Titel einer Watchlist (oder aller), für `inArray`. */
-  #watchlistIds(strategyId?: string) {
+  #watchlistIds(strategyId?: string, user?: number) {
     return this.#db
       .selectDistinct({ stockId: t.watchlist.stockId })
       .from(t.watchlist)
-      .where(strategyId === undefined ? undefined : eq(t.watchlist.strategyId, strategyId));
+      .where(
+        and(
+          strategyId === undefined ? undefined : eq(t.watchlist.strategyId, strategyId),
+          user === undefined ? undefined : eq(t.watchlist.userId, user),
+        ),
+      );
   }
 
-  /** Sucht in Watchlist und Datenvorrat nach Name oder Symbol (Teilwort, Groß- und Kleinschreibung egal). */
-  searchStocks(query: string, limit: number): StockSearchHit[] {
+  /** Sucht in Watchlist und Datenvorrat nach Name oder Symbol (Teilwort, Groß- und Kleinschreibung egal); die Watchlists von `user` zuerst. */
+  searchStocks(query: string, limit: number, user?: number): StockSearchHit[] {
     const pattern = containing(query);
     const fiscalYears = this.#db.select({ n: count() }).from(t.fundamentals).where(eq(t.fundamentals.stockId, t.stocks.id));
     return this.#db
@@ -587,7 +620,7 @@ export class Database {
           or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)),
         ),
       )
-      .orderBy(desc(inArray(t.stocks.id, this.#watchlistIds())), t.stocks.name)
+      .orderBy(desc(inArray(t.stocks.id, this.#watchlistIds(undefined, user))), t.stocks.name)
       .limit(limit)
       .all()
       .map((r) => ({ stock: toStock(r.stock), fiscalYears: Number(r.fiscalYears) }));
@@ -605,11 +638,13 @@ export class Database {
     strategy = STRATEGY_IDS[0]!,
     cashEur = 0,
     startedOn: string | null = null,
+    user: number = FIRST_USER_ID,
   ): number {
     const model = source === "muster";
     return this.#db
       .insert(t.portfolios)
       .values({
+        userId: user,
         name,
         strategy,
         profile,
@@ -653,27 +688,38 @@ export class Database {
     });
   }
 
-  /** Merkt sich Depots, die ein Abruf bei der comdirect gesehen hat. */
-  rememberComdirectDepots(depots: readonly { id: string; displayId: string }[], seenAt: string): void {
+  /** Merkt sich Depots, die ein Abruf eines Nutzers bei der comdirect gesehen hat. */
+  rememberComdirectDepots(depots: readonly { id: string; displayId: string }[], seenAt: string, user: number = FIRST_USER_ID): void {
     for (const depot of depots)
       this.#db
         .insert(t.comdirectDepots)
-        .values({ depotId: depot.id, displayId: depot.displayId, seenAt })
-        .onConflictDoUpdate({ target: t.comdirectDepots.depotId, set: { displayId: depot.displayId, seenAt } })
+        .values({ userId: user, depotId: depot.id, displayId: depot.displayId, seenAt })
+        .onConflictDoUpdate({
+          target: [t.comdirectDepots.userId, t.comdirectDepots.depotId],
+          set: { displayId: depot.displayId, seenAt },
+        })
         .run();
   }
 
-  /** Bekannte Depots bei der comdirect, nach Depotnummer. */
-  comdirectDepots(): { id: string; displayId: string }[] {
+  /** Depots bei der comdirect, die ein Abruf des Nutzers gesehen hat, nach Depotnummer. */
+  comdirectDepots(user: number): { id: string; displayId: string }[] {
     return this.#db
       .select({ id: t.comdirectDepots.depotId, displayId: t.comdirectDepots.displayId })
       .from(t.comdirectDepots)
+      .where(eq(t.comdirectDepots.userId, user))
       .orderBy(t.comdirectDepots.displayId)
       .all();
   }
 
-  portfolios(): Portfolio[] {
-    return this.#db.select().from(t.portfolios).orderBy(t.portfolios.name).all().map(toPortfolio);
+  /** Portfolios eines Nutzers nach Name; ohne Nutzer alle (Abgleich und Neurechnen). */
+  portfolios(user?: number): Portfolio[] {
+    return this.#db
+      .select()
+      .from(t.portfolios)
+      .where(user === undefined ? undefined : eq(t.portfolios.userId, user))
+      .orderBy(t.portfolios.name)
+      .all()
+      .map(toPortfolio);
   }
 
   portfolio(id: number): Portfolio | null {
@@ -1347,6 +1393,90 @@ export class Database {
     return result.length > 0;
   }
 
+  /**
+   * Meldet einen Nutzer an (ADR 0003): Die Adresse gibt es schon, dann zählt nur der Besuch; meldet sich ein Verwalter an und
+   * hat der erste Nutzer noch keine Adresse, übernimmt er ihn samt den Daten aus der Zeit vor den Nutzern; sonst entsteht ein
+   * neuer Nutzer mit dem Teil der Adresse vor dem `@` als Name.
+   */
+  signIn(email: string, admin: boolean, now: string = new Date().toISOString()): User {
+    const address = email.trim().toLowerCase();
+    return this.#transaction((tx) => {
+      const known = tx.select().from(t.users).where(eq(t.users.email, address)).get();
+      if (known) {
+        // Ein Besuch zählt höchstens alle fünf Minuten, damit nicht jede Anfrage schreibt.
+        if (known.lastSeenAt !== null && Date.parse(now) - Date.parse(known.lastSeenAt) < SEEN_EVERY_MS) return known;
+        tx.update(t.users).set({ lastSeenAt: now }).where(eq(t.users.id, known.id)).run();
+        return { ...known, lastSeenAt: now };
+      }
+      const name = address.split("@")[0] || address;
+      if (admin) {
+        const claimed = tx
+          .update(t.users)
+          .set({ email: address, name, lastSeenAt: now })
+          .where(and(eq(t.users.id, FIRST_USER_ID), isNull(t.users.email)))
+          .returning()
+          .get();
+        if (claimed) return claimed;
+      }
+      return tx.insert(t.users).values({ email: address, name, createdAt: now, lastSeenAt: now }).returning().get();
+    });
+  }
+
+  user(id: number): User | null {
+    return this.#db.select().from(t.users).where(eq(t.users.id, id)).get() ?? null;
+  }
+
+  /** Alle Nutzer nach dem ersten Besuch, mit der Zahl ihrer Portfolios und der Titel auf ihren Watchlists. */
+  users(): UserOverview[] {
+    const portfolios = this.#db.select({ n: count() }).from(t.portfolios).where(eq(t.portfolios.userId, t.users.id));
+    const watched = this.#db
+      .select({ n: sql`count(distinct ${t.watchlist.stockId})` })
+      .from(t.watchlist)
+      .where(eq(t.watchlist.userId, t.users.id));
+    return this.#db
+      .select({
+        user: t.users,
+        portfolios: sql<number>`(${portfolios})`.mapWith(Number),
+        watched: sql<number>`(${watched})`.mapWith(Number),
+      })
+      .from(t.users)
+      .orderBy(t.users.id)
+      .all()
+      .map((r) => ({ ...r.user, portfolios: r.portfolios, watched: r.watched }));
+  }
+
+  renameUser(id: number, name: string): void {
+    this.#db.update(t.users).set({ name }).where(eq(t.users.id, id)).run();
+  }
+
+  /** Hält fest, dass ein Verwalter den Nutzer angesehen hat. */
+  logUserView(userId: number, viewerId: number, at: string = new Date().toISOString()): void {
+    this.#db.insert(t.userViews).values({ userId, viewerId, at }).run();
+  }
+
+  /** Wann wer den Nutzer angesehen hat, neueste zuerst. */
+  userViews(userId: number, limit = 50): { at: string; viewer: string }[] {
+    return this.#db
+      .select({ at: t.userViews.at, viewer: sql<string>`coalesce(${t.users.name}, 'unbekannt')` })
+      .from(t.userViews)
+      .leftJoin(t.users, eq(t.users.id, t.userViews.viewerId))
+      .where(eq(t.userViews.userId, userId))
+      .orderBy(desc(t.userViews.at), desc(t.userViews.id))
+      .limit(limit)
+      .all();
+  }
+
+  /** Entfernt einen Nutzer mit seinen Portfolios (samt Bestand und Tagesständen), Watchlists, Depots und dem Protokoll. */
+  deleteUser(id: number): void {
+    this.#transaction((tx) => {
+      tx.delete(t.portfolios).where(eq(t.portfolios.userId, id)).run();
+      tx.delete(t.watchlist).where(eq(t.watchlist.userId, id)).run();
+      tx.delete(t.comdirectDepots).where(eq(t.comdirectDepots.userId, id)).run();
+      tx.delete(t.userViews).where(eq(t.userViews.userId, id)).run();
+      tx.delete(t.users).where(eq(t.users.id, id)).run();
+    });
+  }
+
   /** Wert einer Einstellung; `null`, wenn sie nie gesetzt wurde. */
   setting(key: string): string | null {
     return this.#db.select({ value: t.settings.value }).from(t.settings).where(eq(t.settings.key, key)).get()?.value ?? null;
@@ -1421,7 +1551,7 @@ export class Database {
 
   #strategyRated(strategy: string, filter: ScreeningFilter): SQL | undefined {
     return this.#screeningWhere(
-      { region: filter.region, query: filter.query, outsideWatchlist: filter.outsideWatchlist },
+      { region: filter.region, query: filter.query, outsideWatchlist: filter.outsideWatchlist, user: filter.user },
       eq(t.strategyScreening.strategy, strategy),
       // Zweifelhafte Werte (die Dividendenrendite speichert sie ohne Kennzahl) nur auf Wunsch, hinter allen anderen.
       filter.includeImplausible
@@ -1480,7 +1610,7 @@ export class Database {
       filter.region ? eq(t.stocks.region, filter.region) : undefined,
       pattern ? or(likeEscaped(t.stocks.name, pattern), likeEscaped(t.stocks.id, pattern), likeEscaped(t.stocks.isin, pattern)) : undefined,
       this.#assessedWhere(filter.assessed),
-      filter.outsideWatchlist ? notInArray(t.stocks.id, this.#watchlistIds(filter.outsideWatchlist)) : undefined,
+      filter.outsideWatchlist ? notInArray(t.stocks.id, this.#watchlistIds(filter.outsideWatchlist, filter.user)) : undefined,
       ...extra,
     );
   }
@@ -1817,13 +1947,13 @@ export class Database {
    * Gehaltene Titel, die nicht auf der Watchlist stehen, mit den Portfolios, die sie halten. Sie bleiben für ihr Portfolio
    * Kandidat (`loadPortfolio`), fehlen aber auf der Seite Watchlist; die nennt sie deshalb.
    */
-  heldOutsideWatchlist(strategyId: string): { stock: Stock; portfolios: string[] }[] {
+  heldOutsideWatchlist(strategyId: string, user: number): { stock: Stock; portfolios: string[] }[] {
     const rows = this.#db
       .select({ stock: t.stocks, portfolio: t.portfolios.name })
       .from(t.holdings)
       .innerJoin(t.stocks, eq(t.stocks.id, t.holdings.stockId))
       .innerJoin(t.portfolios, eq(t.portfolios.id, t.holdings.portfolioId))
-      .where(and(gt(t.holdings.shares, 0), notInArray(t.stocks.id, this.#watchlistIds(strategyId))))
+      .where(and(gt(t.holdings.shares, 0), eq(t.portfolios.userId, user), notInArray(t.stocks.id, this.#watchlistIds(strategyId, user))))
       .orderBy(t.stocks.name, t.portfolios.name)
       .all();
     const byStock = new Map<string, { stock: Stock; portfolios: string[] }>();
@@ -1835,9 +1965,14 @@ export class Database {
     return [...byStock.values()];
   }
 
-  /** Titel, die in irgendeinem Portfolio mit Stückzahl über 0 stehen. */
-  heldStockIds(): Set<string> {
-    const rows = this.#db.selectDistinct({ id: t.holdings.stockId }).from(t.holdings).where(gt(t.holdings.shares, 0)).all();
+  /** Titel, die in irgendeinem Portfolio (mit `user` in einem des Nutzers) mit Stückzahl über 0 stehen. */
+  heldStockIds(user?: number): Set<string> {
+    const rows = this.#db
+      .selectDistinct({ id: t.holdings.stockId })
+      .from(t.holdings)
+      .innerJoin(t.portfolios, eq(t.portfolios.id, t.holdings.portfolioId))
+      .where(and(gt(t.holdings.shares, 0), user === undefined ? undefined : eq(t.portfolios.userId, user)))
+      .all();
     return new Set(rows.map((r) => r.id));
   }
 

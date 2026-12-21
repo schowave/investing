@@ -11,6 +11,7 @@ import { PruneBar } from "./pruneBar.tsx";
 import { pruneCounts, pruneGroup, removedOf } from "./pruneGroups.ts";
 import { SelectAll } from "./selectAll.tsx";
 import { chosenStrategy, database } from "./server.ts";
+import { session } from "./session.ts";
 import { StockMarks } from "./stockMarks.tsx";
 import { StrategyLine } from "./strategyRanking.tsx";
 import { isCandidateRow, isOpenRow } from "./watchlistRows.ts";
@@ -34,8 +35,9 @@ export default async function Ranking(props: {
   const params = await props.searchParams;
   const strategy = await chosenStrategy(params.strategie);
   const db = database();
+  const { user, admin, viewing } = await session();
   // Dieselbe Seite für jede Strategie; was eine Strategie mehr zeigt, kommt aus ihrer Erweiterung (watchlistView.tsx).
-  const { rows, minimum, extension: ext } = watchlistView(strategy.id);
+  const { rows, minimum, extension: ext } = await watchlistView(strategy.id);
   const metric = strategy.metricLabel;
   const limitName = strategy.hurdle ? "Anleiherendite" : "Untergrenze";
   const candidates = rows.filter(isCandidateRow);
@@ -55,16 +57,17 @@ export default async function Ranking(props: {
   const firstBelow = rows.findIndex((row) => !row.above);
   const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   // Ausmisten (Szenario R7): Gruppen für die Leiste, Bestand je Zeile, und nach dem Entfernen die Meldung mit „Rückgängig“.
-  const held = db.heldStockIds();
+  const held = db.heldStockIds(user.id);
   const pruneRows = rows.map((row) => ({ doubtful: row.score.doubtful !== null, clears: row.clears, excluded: row.excluded }));
   const groups = pruneCounts(pruneRows, strategy.hurdle);
   // Nur Titel, die noch draußen sind: nach „Rückgängig“ und Zurück im Browser bietet die Seite nichts mehr an.
-  const watched = db.watchlistIds(strategy.id);
+  const watched = db.watchlistIds(strategy.id, user.id);
   const removed = removedOf(params.entfernt, (id) => db.stock(id) !== null && !watched.has(id));
   const lastSync = db.latestSyncRun();
   const problem = lastSync && !lastSync.ok ? syncProblem(lastSync.report as SyncReport) : "";
   const showOpen = strategy.judgementBonus > 0 || open.length > 0;
-  const columns = 4 + (ext.columns?.count ?? 0);
+  // Beim Ansehen nur lesen: ohne Auswahlspalte (ADR 0003).
+  const columns = (viewing ? 3 : 4) + (ext.columns?.count ?? 0);
 
   let finding: string;
   if (rows.length === 0) finding = "Die Watchlist ist leer. Im Datenvorrat findest du Titel zum Aufnehmen.";
@@ -83,15 +86,17 @@ export default async function Ranking(props: {
           <p className="finding">{finding}</p>
           <StrategyLine strategy={strategy} />
         </div>
-        <div className="title-actions">
-          <Link className="button quiet" href="/vorrat?aufnehmen=1#aufnehmen">
-            Titel aufnehmen
-          </Link>
-        </div>
+        {admin && !viewing && (
+          <div className="title-actions">
+            <Link className="button quiet" href="/vorrat?aufnehmen=1#aufnehmen">
+              Titel aufnehmen
+            </Link>
+          </div>
+        )}
       </div>
 
       {params.fehler && <div className="notice error">{params.fehler}</div>}
-      <HeldOutsideNotice db={db} strategyId={strategy.id} open={params.bestand === HELD_OPEN} />
+      <HeldOutsideNotice db={db} strategyId={strategy.id} user={user.id} open={params.bestand === HELD_OPEN} />
       {removed && (
         <form action={rewatchStocks} className="notice ok row">
           <span>{plural(removed.count, "Titel ist", "Titel sind")} zurück im Datenvorrat; ihre Bewertungen bleiben erhalten.</span>
@@ -163,15 +168,17 @@ export default async function Ranking(props: {
         ) : (
           <form action={unwatchStocks}>
             <input type="hidden" name="strategie" value={strategy.id} />
-            {ext.controls}
-            <PruneBar name="ids" groups={groups} />
+            {admin && !viewing && ext.controls}
+            {!viewing && <PruneBar name="ids" groups={groups} />}
             <div className="scroll">
               <table className="ranking">
                 <thead>
                   <tr>
-                    <th className="select" scope="col">
-                      <SelectAll name="ids" label="Alle Titel auswählen" />
-                    </th>
+                    {!viewing && (
+                      <th className="select" scope="col">
+                        <SelectAll name="ids" label="Alle Titel auswählen" />
+                      </th>
+                    )}
                     <th>Aktie</th>
                     <th className="num">{metricTitle}</th>
                     {ext.columns?.head}
@@ -194,16 +201,18 @@ export default async function Ranking(props: {
                         </tr>
                       ) : null,
                       <tr key={stock.id} className={row.above ? "" : "below"}>
-                        <td className="select">
-                          <input
-                            type="checkbox"
-                            name="ids"
-                            value={stock.id}
-                            aria-label={`${stock.name} auswählen`}
-                            data-gruppe={pruneGroup(pruneRows[index]!) ?? undefined}
-                            data-bestand={held.has(stock.id) ? "1" : undefined}
-                          />
-                        </td>
+                        {!viewing && (
+                          <td className="select">
+                            <input
+                              type="checkbox"
+                              name="ids"
+                              value={stock.id}
+                              aria-label={`${stock.name} auswählen`}
+                              data-gruppe={pruneGroup(pruneRows[index]!) ?? undefined}
+                              data-bestand={held.has(stock.id) ? "1" : undefined}
+                            />
+                          </td>
+                        )}
                         <td>
                           <Link className="name" href={stockPath(stock.id)}>
                             {todo && (

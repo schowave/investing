@@ -28,8 +28,8 @@ export const ASSESSED_OPTIONS = [
 
 type Params = Partial<Record<"q" | "region" | "risiko" | "rendite" | "alle" | "bewertung" | "strategie" | "neu", string>>;
 
-/** Filter des Datenvorrats aus der Adresse; „nur außerhalb der Watchlist“ meint die Watchlist der gezeigten Strategie. */
-export function stockpileFilter(params: Params, strategyId: string) {
+/** Filter des Datenvorrats aus der Adresse; „nur außerhalb der Watchlist“ meint die Watchlist des Nutzers für die gezeigte Strategie. */
+export function stockpileFilter(params: Params, strategyId: string, user?: number) {
   const query = (params.q ?? "").trim();
   const region = params.region ?? "";
   const maxRisk = RISK_OPTIONS.some((o) => o.value === params.risiko) && params.risiko ? Number(params.risiko) : undefined;
@@ -49,6 +49,7 @@ export function stockpileFilter(params: Params, strategyId: string) {
     assessed,
     // Szenario V1: nur Titel außerhalb der Watchlist.
     outsideWatchlist: params.neu === "1" ? strategyId : undefined,
+    user,
   };
   return { query, region, filter, assessed };
 }
@@ -58,13 +59,13 @@ export function stockpileFilter(params: Params, strategyId: string) {
  * der Strategie aus `strategie` (ohne: die Standardstrategie, ältere Adressen). Ohne Nachbarn, wenn der Titel nicht in der Liste steht
  * oder die Adresse eine Lücke zeigt (dort gibt es keine feste Reihenfolge).
  */
-export function stockpileNeighbours(db: Database, from: string, stockId: string): { previous?: Stock; following?: Stock } {
+export function stockpileNeighbours(db: Database, from: string, stockId: string, user?: number): { previous?: Stock; following?: Stock } {
   const [path, search = ""] = from.split("?");
   if (path !== "/vorrat") return {};
   const params = Object.fromEntries(new URLSearchParams(search));
   if (params.luecke) return {};
   const strategyId = strategyById(params.strategie).id;
-  const { filter } = stockpileFilter(params, strategyId);
+  const { filter } = stockpileFilter(params, strategyId, user);
   const page = Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1);
   const start = Math.max(0, (page - 1) * LIMIT - 1);
   const window = stockpileSource(strategyId)

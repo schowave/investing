@@ -2,6 +2,23 @@
 
 Bewertung von Dividendenaktien und Abgleich der eigenen Bestände mit dem Zielportfolio, das die Strategie ableitet.
 
+## Nutzer
+
+**Nutzer**:
+Eine Person, die sich über Cloudflare Access mit ihrem Google-Konto anmeldet; ihr gehören ihre Portfolios und Watchlists,
+den Datenstamm, die Strategien und die Bewertungen teilt sie mit allen. Angelegt beim ersten Besuch.
+_Avoid_: Benutzer, Konto, Mandant
+
+**Verwalter**:
+Ein Nutzer, dessen Adresse in `ADMIN_EMAILS` steht; er pflegt Datenvorrat, Abgleich, Bewertungen und Strategie-Dokumente und
+kann einen anderen Nutzer ansehen.
+_Avoid_: Admin, Administrator
+
+**Ansehen**:
+Der Verwalter sieht die Anwendung, wie ein anderer Nutzer sie sieht, ohne etwas ändern zu können; jedes Ansehen steht auf der
+Seite „Konto“ des Nutzers.
+_Avoid_: Impersonieren, simulieren
+
 ## Strategien
 
 **Strategie**:
@@ -23,8 +40,8 @@ _Avoid_: Simulation, Papierdepot, Testdepot
 ## Aktien
 
 **Watchlist**:
-Die Titel, die der Nutzer für eine Strategie beobachtet und aus denen deren Zielportfolio gewählt wird; jede Strategie hat
-ihre eigene. Auch die Seite (`/`), die die Watchlist der gewählten Strategie in der Reihenfolge der Rangliste zeigt, mit den
+Die Titel, die ein Nutzer für eine Strategie beobachtet und aus denen deren Zielportfolio gewählt wird; jeder Nutzer hat je
+Strategie seine eigene. Auch die Seite (`/`), die die Watchlist der gewählten Strategie in der Reihenfolge der Rangliste zeigt, mit den
 Kandidaten fürs Portfolio. Der tägliche Einstieg.
 
 **Rangliste**:
@@ -43,7 +60,7 @@ _Avoid_: Analyse-Seite, Detailseite
 ## Bestände
 
 **Portfolio**:
-Ein Bestand aus Aktien und Bargeld, den die Anwendung mit seinem Zielportfolio vergleicht; jedes Portfolio hat genau eine Strategie und genau ein Profil dieser Strategie.
+Ein Bestand aus Aktien und Bargeld, den die Anwendung mit seinem Zielportfolio vergleicht; jedes Portfolio gehört genau einem Nutzer und hat genau eine Strategie und genau ein Profil dieser Strategie.
 _Avoid_: Konto
 
 **Depot**:

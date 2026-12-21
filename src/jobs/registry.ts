@@ -2,7 +2,7 @@
 // geschätzte Kosten und der Lauf selbst.
 
 import { z } from "zod";
-import type { Database } from "../data/db.ts";
+import { type Database, FIRST_USER_ID } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { wikifolioCredentials } from "../data/wikifolio.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
@@ -70,12 +70,15 @@ export const JOB_KINDS = {
         watch: z.boolean().default(true),
         // Auf die Watchlist dieser Strategie; ältere Läufe ohne das Feld nehmen die erste.
         watchlist: z.enum(STRATEGY_IDS as [string, ...string[]]).default(STRATEGY_IDS[0]!),
+        // Auf die Watchlist dieses Nutzers (wer den Lauf eingestellt hat); ältere Läufe ohne das Feld nehmen den ersten.
+        user: z.number().int().positive().default(FIRST_USER_ID),
       })
       .refine((a) => a.isins.length + a.symbols.length > 0, "Bitte mindestens eine ISIN oder ein Symbol angeben."),
     cancellable: true,
-    run: async (ctx: JobContext, args: { isins: string[]; symbols: string[]; watch: boolean; watchlist: string }) => {
+    run: async (ctx: JobContext, args: { isins: string[]; symbols: string[]; watch: boolean; watchlist: string; user: number }) => {
       const results: JobResult[] = [];
-      if (args.isins.length) results.push(await addByIsin(ctx, args.isins, { watch: args.watch, watchlist: args.watchlist }));
+      if (args.isins.length)
+        results.push(await addByIsin(ctx, args.isins, { watch: args.watch, watchlist: args.watchlist, user: args.user }));
       if (args.symbols.length && !ctx.shouldStop()) {
         results.push(
           await importStockpile(ctx, {
@@ -85,6 +88,7 @@ export const JOB_KINDS = {
             refreshAll: false,
             watch: args.watch,
             watchlist: args.watchlist,
+            user: args.user,
           }),
         );
       }

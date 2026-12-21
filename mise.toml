@@ -161,7 +161,8 @@ run = '''
 set -e
 image="${IMAGE:-investing}:${VERSION:-dev}"
 docker rm -f investing-smoke >/dev/null 2>&1 || true
-docker run -d --name investing-smoke -p 3999:3000 "$image" >/dev/null
+# Ohne Access-Einstellung gilt der feste Nutzer (ADR 0003); ohne ihn antwortete jede Seite mit „Kein Zugang“.
+docker run -d --name investing-smoke -p 3999:3000 -e INVESTING_DEV_USER=rauchtest@example.invalid -e ADMIN_EMAILS=rauchtest@example.invalid "$image" >/dev/null
 trap 'docker rm -f investing-smoke >/dev/null' EXIT
 docker rm -f investing-smoke-worker >/dev/null 2>&1 || true
 docker run -d --name investing-smoke-worker "$image" node scripts/worker.ts >/dev/null
@@ -212,7 +213,10 @@ env_file="$(mktemp)"
 trap 'rm -f "$env_file"' EXIT
 (
   set -a; . ./.env.local; set +a
-  for key in $(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' .env.local); do printf '%s=%s\n' "$key" "$(printenv "$key")"; done
+  # Der feste Nutzer der Entwicklung bleibt lokal: Im LXC gilt allein das Token von Cloudflare Access (ADR 0003).
+  for key in $(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' .env.local); do
+    [ "$key" = INVESTING_DEV_USER ] || printf '%s=%s\n' "$key" "$(printenv "$key")"
+  done
 ) > "$env_file"
 echo "Schlüssel: $(cut -d= -f1 "$env_file" | tr '\n' ' ')"
 scp -i "$PVE_SSH_KEY" -o IdentitiesOnly=yes "$env_file" "$PVE_HOST:/tmp/investing.env"

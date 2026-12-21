@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
@@ -21,11 +20,12 @@ import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
 import { safeOrigin, stockPath } from "./origin.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
-import { FEEDBACK_AUTHOR_COOKIE } from "./scenarioFeedback.ts";
 import { chosenStrategy, database, today, watchlistRanking } from "./server.ts";
+import { administrator, ownPortfolio, writer } from "./session.ts";
 
 /** Speichert alle Eingabefelder einer Aktie. Ein leeres Feld löscht den manuellen Wert, dann gilt der Vorschlag. */
 export async function saveInputs(stockId: string, form: FormData): Promise<void> {
+  await administrator();
   const db = database();
   const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
@@ -61,6 +61,7 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
 
 /** Holt Vorschläge des Einstufers für die Urteilsfaktoren, auf Wunsch mit Recherche im Netz. */
 export async function requestJudgement(stockId: string, form: FormData): Promise<void> {
+  await administrator();
   const db = database();
   const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
@@ -105,10 +106,11 @@ const SourceForm = z.object({
 });
 
 /**
- * Liest Art, Depot und Symbol; ein Depot muss einer der bekannten sein. Depot und Symbol zählen nur bei ihrer Art: Das Formular
- * blendet die Felder der anderen Arten aus, sendet sie aber mit (sourceFields.tsx).
+ * Liest Art, Depot und Symbol; ein Depot muss eines der bekannten des Nutzers sein. Depot und Symbol zählen nur bei ihrer Art: Das
+ * Formular blendet die Felder der anderen Arten aus, sendet sie aber mit (sourceFields.tsx). comdirect und wikifolio verbindet nur
+ * der Verwalter: Ihre Zugangsdaten stehen in der Umgebung und gehören ihm (Spezifikation 6).
  */
-function sourceOf(form: FormData, back: string) {
+function sourceOf(form: FormData, back: string, who: { user: { id: number }; admin: boolean }) {
   const chosen = form.get("art");
   const parsed = SourceForm.safeParse({
     art: chosen,
@@ -117,15 +119,19 @@ function sourceOf(form: FormData, back: string) {
   });
   if (!parsed.success) redirect(`${back}?fehler=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Ungültige Angaben.")}`);
   const { art, depot, wikifolio } = parsed.data;
+  if (!who.admin && (art === "comdirect" || art === "wikifolio")) redirect(`${back}?fehler=${encodeURIComponent(BROKER_ONLY_ADMIN)}`);
   if (
     depot !== "" &&
     !database()
-      .comdirectDepots()
+      .comdirectDepots(who.user.id)
       .some((d) => d.id === depot)
   )
     redirect(`${back}?fehler=${encodeURIComponent("Unbekanntes Depot.")}`);
   return { art, link: { comdirectDepotId: depot || null, wikifolio: wikifolio || null } };
 }
+const BROKER_ONLY_ADMIN =
+  "Mit comdirect oder wikifolio verbindet bis auf Weiteres nur der Verwalter, weil die Zugangsdaten seine sind; leg das Portfolio von Hand an.";
+
 /** Nur Rücksprünge innerhalb der Anwendung, nie auf fremde Seiten. */
 const LocalPath = z.string().regex(/^\/(?![/\\])/);
 
@@ -134,7 +140,8 @@ const StrategyId = z.enum(STRATEGY_IDS as [string, ...string[]]);
 
 /** Nimmt eine Aktie auf die Watchlist einer Strategie oder legt sie dort zurück in den Datenvorrat. */
 export async function setWatched(strategyId: string, stockId: string, watched: boolean, returnTo: string): Promise<void> {
-  database().setWatched(StrategyId.parse(strategyId), stockId, watched);
+  const { user } = await writer();
+  database().setWatched(StrategyId.parse(strategyId), stockId, watched, user.id);
   revalidatePath("/");
   redirect(LocalPath.safeParse(returnTo).success ? returnTo : "/");
 }
@@ -146,12 +153,13 @@ const StockIds = z.array(z.string().min(1).max(40)).max(1000);
  * Die Watchlist meldet danach, wie viele es waren, und bietet „Rückgängig“ an (Szenario R7). Ohne Auswahl ändert sich nichts.
  */
 export async function unwatchStocks(form: FormData): Promise<void> {
+  const { user } = await writer();
   const ids = StockIds.safeParse(form.getAll("ids"));
   const strategyId = StrategyId.parse(form.get("strategie"));
   const db = database();
-  const watched = db.watchlistIds(strategyId);
+  const watched = db.watchlistIds(strategyId, user.id);
   const removed = ids.success ? [...new Set(ids.data)].filter((id) => watched.has(id)) : [];
-  for (const id of removed) db.setWatched(strategyId, id, false);
+  for (const id of removed) db.setWatched(strategyId, id, false, user.id);
   revalidatePath("/");
   if (removed.length === 0) redirect("/");
   const params = new URLSearchParams({ entfernt: removed.length <= UNDO_MAX ? removed.join(",") : String(removed.length) });
@@ -160,16 +168,18 @@ export async function unwatchStocks(form: FormData): Promise<void> {
 
 /** Nimmt gerade entfernte Titel wieder auf die Watchlist („Rückgängig“ auf der Seite Watchlist). */
 export async function rewatchStocks(form: FormData): Promise<void> {
+  const { user } = await writer();
   const ids = StockIds.safeParse(form.getAll("ids"));
   const strategyId = StrategyId.parse(form.get("strategie"));
   const db = database();
-  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(strategyId, id, true);
+  if (ids.success) for (const id of new Set(ids.data)) if (db.stock(id)) db.setWatched(strategyId, id, true, user.id);
   revalidatePath("/");
   redirect("/");
 }
 
 /** Trägt einen Kurs von Hand ein (Hauptwährung, Datum heute). */
 export async function saveManualPrice(stockId: string, form: FormData): Promise<void> {
+  await administrator();
   const von = safeOrigin(form.get("von"));
   const price = Price.safeParse(field(form.get("price")));
   if (!price.success) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: "Der Kurs muss eine Zahl über 0 sein." }));
@@ -179,11 +189,12 @@ export async function saveManualPrice(stockId: string, form: FormData): Promise<
 }
 
 export async function createPortfolio(form: FormData): Promise<void> {
+  const who = await writer();
   const parsed = PortfolioForm.safeParse({ name: field(form.get("name")) });
   if (!parsed.success) redirect(`/portfolio?fehler=${encodeURIComponent("Bitte einen Namen angeben.")}`);
   const choice = strategyChoice(form.get("strategie"));
   if (!choice) redirect(`/portfolio?fehler=${encodeURIComponent("Unbekannte Strategie.")}`);
-  const { art, link } = sourceOf(form, "/portfolio");
+  const { art, link } = sourceOf(form, "/portfolio", who);
   let start = 0;
   if (art === "muster") {
     const text = field(form.get("start"));
@@ -192,7 +203,16 @@ export async function createPortfolio(form: FormData): Promise<void> {
     start = capital.data;
   }
   const db = database();
-  const id = db.createPortfolio(parsed.data.name, choice.profile, art, link, choice.strategy, start, art === "muster" ? today() : null);
+  const id = db.createPortfolio(
+    parsed.data.name,
+    choice.profile,
+    art,
+    link,
+    choice.strategy,
+    start,
+    art === "muster" ? today() : null,
+    who.user.id,
+  );
   // Ein Musterportfolio legt sein Startkapital gleich an.
   if (art === "muster") snapshotPortfolio(db, db.portfolio(id)!, today(), new Map(), { follow: true });
   redirect(`/portfolio/${id}`);
@@ -200,10 +220,11 @@ export async function createPortfolio(form: FormData): Promise<void> {
 
 /** Legt für jedes Paar aus Strategie und Profil ohne Musterportfolio eines mit dem Standard-Startkapital an. */
 export async function createModelPortfolios(): Promise<void> {
+  const { user } = await writer();
   const db = database();
   const existing = new Set(
     db
-      .portfolios()
+      .portfolios(user.id)
       .filter((p) => p.source === "muster")
       // Wie die Übersicht: ein veraltetes Profil zählt als das, nach dem das Portfolio rechnet.
       .map((p) => choiceKey(strategyOf(p))),
@@ -213,7 +234,7 @@ export async function createModelPortfolios(): Promise<void> {
   for (const choice of allChoices()) {
     if (existing.has(choiceKey(choice))) continue;
     const name = `Muster ${choiceLabel(choice)}`;
-    const id = db.createPortfolio(name, choice.profile.key, "muster", {}, choice.strategy.id, DEFAULT_START_EUR, today());
+    const id = db.createPortfolio(name, choice.profile.key, "muster", {}, choice.strategy.id, DEFAULT_START_EUR, today(), user.id);
     snapshotPortfolio(db, db.portfolio(id)!, today(), valued, { follow: true });
   }
   revalidatePath("/portfolio");
@@ -222,8 +243,9 @@ export async function createModelPortfolios(): Promise<void> {
 
 /** Wechselt Strategie und Profil eines Portfolios; ein Musterportfolio behält seine, sonst mischte „seit Start“ zwei Strategien. */
 export async function setPortfolioStrategy(id: number, form: FormData): Promise<void> {
+  await writer();
   const page = `/portfolio/${id}`;
-  const portfolio = database().portfolio(id);
+  const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
   if (portfolio.source === "muster")
     redirect(`${page}?fehler=${encodeURIComponent("Ein Musterportfolio behält seine Strategie; leg für eine andere ein neues an.")}`);
@@ -239,8 +261,9 @@ const SelectionForm = z.enum(["watchlist", "bestand"]);
 
 /** Kandidaten des Zielportfolios: die Watchlist oder nur der eigene Bestand (etwa ein Wikifolio). */
 export async function setPortfolioSelection(id: number, form: FormData): Promise<void> {
+  await writer();
   const page = `/portfolio/${id}`;
-  const portfolio = database().portfolio(id);
+  const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
   // Ein Musterportfolio folgt seiner Strategie über die ganze Watchlist; „nur Bestand“ machte „seit Start“ unvergleichbar.
   if (portfolio.source === "muster")
@@ -254,15 +277,17 @@ export async function setPortfolioSelection(id: number, form: FormData): Promise
 }
 
 export async function deletePortfolio(id: number): Promise<void> {
-  database().deletePortfolio(id);
+  await writer();
+  if (await ownPortfolio(id)) database().deletePortfolio(id);
   redirect("/portfolio");
 }
 
 /** Speichert Barbestand und Stückzahlen. Ein leeres Feld bedeutet 0. */
 export async function saveHoldings(id: number, form: FormData): Promise<void> {
+  await writer();
   const db = database();
   const page = `/portfolio/${id}`;
-  const portfolio = db.portfolio(id);
+  const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
   // Beim Wikifolio ist wikifolio die Quelle; von Hand geänderte Stückzahlen überschriebe der nächste Abgleich.
   if (syncsFromWikifolio(portfolio, process.env))
@@ -281,7 +306,10 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
   };
   const cash = read("cash", "Barbestand");
   const other = read("other", "Sonstige Anlagen");
-  const ids = new Set([...db.stocks({ watchlist: portfolio.strategy }).map((stock) => stock.id), ...db.holdings(id).keys()]);
+  const ids = new Set([
+    ...db.stocks({ watchlist: portfolio.strategy, user: portfolio.userId }).map((stock) => stock.id),
+    ...db.holdings(id).keys(),
+  ]);
   const entries = [...ids].map((stockId) => ({ id: stockId, shares: read(`shares:${stockId}`, stockId) }));
 
   db.setCash(id, cash);
@@ -295,11 +323,12 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
  * Schlüsseln wird gleich abgeglichen.
  */
 export async function setPortfolioSource(id: number, form: FormData): Promise<void> {
+  const who = await writer();
   const page = `/portfolio/${id}`;
   const db = database();
-  const before = db.portfolio(id);
+  const before = await ownPortfolio(id);
   if (!before) redirect("/portfolio");
-  const { art, link } = sourceOf(form, page);
+  const { art, link } = sourceOf(form, page, who);
   // Ein Musterportfolio entsteht nur beim Anlegen (mit Startkapital), und es bleibt eines: Sonst überschriebe sein Handel einen
   // echten Bestand, oder ein echter Bestand liefe unter „seit Start“.
   if ((art === "muster") !== (before.source === "muster"))
@@ -314,6 +343,8 @@ export async function setPortfolioSource(id: number, form: FormData): Promise<vo
 
 /** Gleicht ein Wikifolio sofort ab, z. B. nach einer ausgeführten Order. */
 export async function startWikifolioSync(id: number): Promise<void> {
+  await administrator();
+  if (!(await ownPortfolio(id))) redirect("/portfolio");
   enqueue("wikifolio", { portfolioId: id }, `/portfolio/${id}`);
 }
 
@@ -340,11 +371,13 @@ function requireConfirmation(form: FormData, returnTo: string): void {
 }
 
 export async function startSync(returnTo: string): Promise<void> {
+  await administrator();
   enqueue("sync", {}, returnTo);
 }
 
 /** Bewertungen, Screening und Portfolios aus den gespeicherten Daten neu rechnen, ohne Abruf. */
 export async function startRecompute(returnTo: string): Promise<void> {
+  await administrator();
   enqueue("recompute", {}, returnTo);
 }
 
@@ -352,6 +385,7 @@ const AutoSyncForm = z.enum(["an", "aus"]);
 
 /** Schaltet den nächtlichen Abgleich ein oder aus; von Hand lässt er sich immer starten. */
 export async function setAutoSync(form: FormData): Promise<void> {
+  await administrator();
   const parsed = AutoSyncForm.safeParse(form.get("automatisch"));
   if (!parsed.success) redirect(`/abgleich?fehler=${encodeURIComponent("Unbekannte Einstellung für den Abgleich.")}`);
   database().setAutoSync(parsed.data === "an");
@@ -360,6 +394,7 @@ export async function setAutoSync(form: FormData): Promise<void> {
 }
 
 export async function refreshStockData(stockId: string, form: FormData): Promise<void> {
+  await administrator();
   if (!database().stock(stockId)) redirect("/");
   enqueue("stock-refresh", { id: stockId }, stockPath(stockId, safeOrigin(form.get("von"))));
 }
@@ -369,9 +404,10 @@ export async function refreshStockData(stockId: string, form: FormData): Promise
  * Kürzel muss bei Yahoo Kurse liefern, sonst bleibt das alte.
  */
 export async function changeYahooSymbol(stockId: string, form: FormData): Promise<void> {
+  await administrator();
   const db = database();
   const stock = db.stock(stockId);
-  if (!stock || stock.source !== "yahoo") redirect("/");
+  if (stock?.source !== "yahoo") redirect("/");
   const back = stockPath(stockId, safeOrigin(form.get("von")));
   const symbol = YahooSymbol.safeParse(form.get("kuerzel"));
   const fail = (message: string): never => redirect(`${back}${back.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(message)}`);
@@ -389,11 +425,12 @@ export async function changeYahooSymbol(stockId: string, form: FormData): Promis
 
 /** ISINs und Symbole (mit Börse, z. B. KAP.IL) aus einem Textfeld; eine kopierte Depotliste geht auch. */
 export async function addStocks(form: FormData): Promise<void> {
+  const { user } = await administrator();
   const text = field(form.get("titel"));
   const isins = isinsIn(text);
   const symbols = [...new Set(text.toUpperCase().split(/[\s,;]+/))].filter((token) => token.includes(".") && !isins.includes(token));
-  // Aufgenommene Titel kommen auf die Watchlist der gewählten Strategie.
-  enqueue("add-stocks", { isins, symbols, watchlist: (await chosenStrategy()).id }, "/vorrat");
+  // Aufgenommene Titel kommen auf die Watchlist der gewählten Strategie des Verwalters, der sie aufnimmt.
+  enqueue("add-stocks", { isins, symbols, watchlist: (await chosenStrategy()).id, user: user.id }, "/vorrat");
 }
 
 const HistoryScope = z.enum(["watchlist", "rechenbar", "alle"]);
@@ -401,6 +438,7 @@ const RefreshScope = z.enum(["watchlist", "veraltet", "alle"]);
 
 /** Dividenden und Splits laden; bestätigen muss nur, wer viele Abrufe auslöst. */
 export async function startHistory(form: FormData): Promise<void> {
+  await administrator();
   const scope = HistoryScope.safeParse(form.get("umfang"));
   if (!scope.success) redirect(`/abgleich?fehler=${encodeURIComponent("Unbekannter Umfang für die Historie.")}`);
   const options = { refresh: form.get("neu") === "on", scope: scope.data, monthly: form.get("monatskurse") === "on" };
@@ -409,6 +447,7 @@ export async function startHistory(form: FormData): Promise<void> {
 }
 
 export async function startIndexImport(form: FormData): Promise<void> {
+  await administrator();
   requireConfirmation(form, "/abgleich");
   const words = (name: string) =>
     field(form.get(name))
@@ -420,6 +459,7 @@ export async function startIndexImport(form: FormData): Promise<void> {
 
 /** Abschlüsse neu laden: Watchlist und Bestand, die wahrscheinlich veralteten oder alle. */
 export async function startRefresh(form: FormData): Promise<void> {
+  await administrator();
   const scope = RefreshScope.safeParse(form.get("umfang"));
   if (!scope.success) redirect(`/abgleich?fehler=${encodeURIComponent("Unbekannter Umfang zum Auffrischen.")}`);
   if (estimateRefresh(database(), scope.data, today()) > CONFIRM_CALLS) requireConfirmation(form, "/abgleich");
@@ -437,16 +477,19 @@ function enqueueJudging(ids: string[], form: FormData): never {
 
 /** Die gewählten Titel einstufen lassen (Datenvorrat, Watchlist). */
 export async function startJudging(form: FormData): Promise<void> {
+  await administrator();
   enqueueJudging(form.getAll("ids").map(String), form);
 }
 
 /** Alle offenen Titel der Watchlist ohne Vorschläge nach den heutigen Stufen einstufen lassen, die vordersten zuerst. */
 export async function startJudgingOpen(form: FormData): Promise<void> {
-  const open = watchlistRanking().incomplete.map((row) => row.stock.id);
+  await administrator();
+  const open = (await watchlistRanking()).incomplete.map((row) => row.stock.id);
   enqueueJudging(withoutProposals(database(), open).slice(0, JUDGE_MAX), form);
 }
 
 export async function cancelJob(id: number): Promise<void> {
+  await administrator();
   database().requestJobCancel(id);
   revalidatePath("/abgleich");
   redirect("/abgleich");
@@ -457,7 +500,6 @@ export async function cancelJob(id: number): Promise<void> {
 const FeedbackForm = z.object({
   szenario: z.string().max(200),
   urteil: z.enum(FEEDBACK_VERDICTS),
-  name: z.string().trim().min(1).max(60),
   text: z.string().trim().max(4000, "Die Begründung ist zu lang, höchstens 4000 Zeichen."),
 });
 
@@ -466,6 +508,7 @@ const FeedbackForm = z.object({
  * der Strategie stehen; „passt nicht“ und „fehlt“ brauchen eine Begründung, „passt“ nicht.
  */
 export async function submitScenarioFeedback(form: FormData): Promise<void> {
+  const { user } = await writer();
   const field = (key: string) => form.get(key) ?? "";
   const strategyId = z.string().max(64).safeParse(field("strategie"));
   const strategy = strategyById(strategyId.success ? strategyId.data : undefined);
@@ -477,7 +520,6 @@ export async function submitScenarioFeedback(form: FormData): Promise<void> {
   const parsed = FeedbackForm.safeParse({
     szenario: field("szenario"),
     urteil: field("urteil"),
-    name: field("name"),
     text: typeof text === "string" ? text.replace(/\r\n?/g, "\n") : text,
   });
   const scenarioName = parsed.success ? parsed.data.szenario : "";
@@ -486,7 +528,7 @@ export async function submitScenarioFeedback(form: FormData): Promise<void> {
   const back = (query: string): never => redirect(`${page}&${query}#${scenario ? scenarioAnchor(scenario) : "rueckmeldung"}`);
   if (!parsed.success) {
     const tooLong = parsed.error.issues.find((issue) => issue.path[0] === "text");
-    back(`fehler=${encodeURIComponent(tooLong?.message ?? "Bitte Urteil und Namen angeben.")}`);
+    back(`fehler=${encodeURIComponent(tooLong?.message ?? "Bitte ein Urteil angeben.")}`);
   }
   const data = parsed.data!;
   if (data.urteil !== "passt" && data.text === "")
@@ -497,11 +539,11 @@ export async function submitScenarioFeedback(form: FormData): Promise<void> {
     feature: file.slug,
     scenario,
     version: strategy.version,
-    author: data.name,
+    // Der Name kommt aus der Anmeldung (Seite „Konto“), nicht aus dem Formular.
+    author: user.name,
     verdict: data.urteil,
     text: data.text,
   });
-  (await cookies()).set(FEEDBACK_AUTHOR_COOKIE, data.name, { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/" });
   revalidatePath("/strategie/szenarien", "layout");
   back("gespeichert=1");
 }

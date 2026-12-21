@@ -11,7 +11,9 @@ import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
 import { StockSearch } from "./search.tsx";
 import { chosenStrategy, database } from "./server.ts";
+import { session } from "./session.ts";
 import { StrategyChip, StrategySwitch } from "./strategySwitch.tsx";
+import { ViewingBanner } from "./viewingBanner.tsx";
 import { watchlistView } from "./watchlistView.tsx";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", weight: ["400", "500", "600", "700"] });
@@ -26,9 +28,10 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const db = database();
+  const { user, viewer, admin, viewing } = await session();
   const remembered = (await chosenStrategy()).id;
   const strategies = STRATEGIES.map(({ id, name }) => ({ id, name }));
-  const { open } = watchlistView(remembered);
+  const { open } = await watchlistView(remembered);
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
     { href: "/", label: "Watchlist", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
@@ -46,9 +49,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       count: db.activeJobs().length,
       countLabel: "laufende oder wartende Läufe",
     },
+    { href: "/konto", label: "Konto", icon: "konto", sub: viewer.name },
+    ...(admin ? [{ href: "/nutzer", label: "Nutzer", icon: "nutzer" as const }] : []),
   ];
-  // Jede Strategie hat ihre eigene Watchlist; gezählt wird die der gemerkten.
-  const watchCount = db.watchlistIds(remembered).size;
+  // Jeder Nutzer hat je Strategie seine eigene Watchlist; gezählt wird die der gemerkten.
+  const watchCount = db.watchlistIds(remembered, user.id).size;
   const scope = `Watchlist mit ${watchCount} ${watchCount === 1 ? "Titel" : "Titeln"}`;
 
   return (
@@ -87,6 +92,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <Nav items={status} label="Betrieb" className="nav status" />
         </header>
         <main className="canvas">
+          {viewing && <ViewingBanner user={user} />}
           {children}
           <p className="legal">
             Eigene Rechnung auf Basis von Anbieterdaten. Keine Anlageberatung. Wechselkurse: EZB, ergänzt um{" "}

@@ -12,8 +12,8 @@ export const HELD_OPEN = "offen";
  * hier fehlten sie sonst ohne Erklärung (Szenario R8). Zugeklappt steht nur die Zahl; aufgeklappt jeder Titel mit seinem
  * Portfolio und „Aufnehmen“, daneben nimmt „Alle aufnehmen“ alle auf. Nach einem einzelnen bleibt die Liste offen.
  */
-export function HeldOutsideNotice({ db, strategyId, open }: { db: Database; strategyId: string; open?: boolean }) {
-  const outside = db.heldOutsideWatchlist(strategyId);
+export function HeldOutsideNotice({ db, strategyId, user, open }: { db: Database; strategyId: string; user: number; open?: boolean }) {
+  const outside = db.heldOutsideWatchlist(strategyId, user);
   if (outside.length === 0) return null;
   const back = `/?strategie=${strategyId}&bestand=${HELD_OPEN}`;
   return (

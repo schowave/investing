@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readScenarios } from "../../../documents.ts";
-import { FEEDBACK_AUTHOR_COOKIE } from "../../../scenarioFeedback.ts";
 import { chosenStrategy, database } from "../../../server.ts";
+import { session } from "../../../session.ts";
 import { strategyHref } from "../../../strategyRanking.tsx";
 import { PrintButton } from "../../printButton.tsx";
 import { FeedbackList, MissingScenarioForm, ScenarioFeedbackForm } from "../feedbackParts.tsx";
@@ -26,12 +25,13 @@ export default async function StrategyFeature(props: {
   const previous = files[index - 1];
   const next = files[index + 1];
   const feedback = database().scenarioFeedback({ strategy: strategy.id, feature: funktion });
-  const author = (await cookies()).get(FEEDBACK_AUTHOR_COOKIE)?.value ?? "";
+  const { user: reader, viewing } = await session();
+  const author = reader.name;
   const general = feedback.filter((f) => f.scenario === null);
   const card = (scenario: (typeof feature.scenarios)[number]) => (
     <ScenarioCard key={scenario.name} scenario={scenario}>
       <FeedbackList items={feedback.filter((f) => f.scenario === scenario.name)} />
-      <ScenarioFeedbackForm strategy={strategy} feature={funktion} author={author} scenario={scenario.name} />
+      {!viewing && <ScenarioFeedbackForm strategy={strategy} feature={funktion} author={author} scenario={scenario.name} />}
     </ScenarioCard>
   );
   const href = (slug: string) => strategyHref(`/strategie/szenarien/${slug}`, strategy);
@@ -75,7 +75,7 @@ export default async function StrategyFeature(props: {
         </section>
       ))}
       <section className="rule">
-        <MissingScenarioForm strategy={strategy} feature={funktion} author={author} />
+        {!viewing && <MissingScenarioForm strategy={strategy} feature={funktion} author={author} />}
         {general.length > 0 && (
           <div className="card card-body">
             <FeedbackList items={general} />

@@ -9,6 +9,7 @@ import { strategyRanking } from "../strategies/ranking.ts";
 import type { ScoreCache } from "../strategies/strategy.ts";
 import { rueckflussWatchlist } from "./rueckflussWatchlist.tsx";
 import { database, today } from "./server.ts";
+import { userId } from "./session.ts";
 import { isOpenRow, type WatchlistRow, watchlistRows } from "./watchlistRows.ts";
 
 /** Was eine Strategie der Watchlist hinzufügt; alles ist optional. */
@@ -36,7 +37,7 @@ export interface WatchlistExtension {
 }
 
 /** Erweiterungen der Watchlist nach Kennung der Strategie; eine Strategie ohne Eintrag bekommt die gemeinsame Seite allein. */
-const EXTENSIONS: Record<string, () => WatchlistExtension> = {
+const EXTENSIONS: Record<string, () => Promise<WatchlistExtension>> = {
   rueckflussrendite: rueckflussWatchlist,
 };
 
@@ -50,14 +51,15 @@ export interface WatchlistView {
   open: number;
 }
 
-/** Die Watchlist einer Strategie, einmal je Anfrage gerechnet: Navigation und Seite teilen sie sich. */
-export const watchlistView = cache((strategyId: string): WatchlistView => {
+/** Die Watchlist einer Strategie für den Nutzer, einmal je Anfrage gerechnet: Navigation und Seite teilen sie sich. */
+export const watchlistView = cache(async (strategyId: string): Promise<WatchlistView> => {
   const strategy = STRATEGIES.find((s) => s.id === strategyId) ?? STRATEGIES[0]!;
   const db = database();
-  const extension = EXTENSIONS[strategy.id]?.() ?? {};
+  const user = await userId();
+  const extension = (await EXTENSIONS[strategy.id]?.()) ?? {};
   // Untergrenze im ersten Profil, bei `hurdle` aus der Anleiherendite des Tages.
   const minimum = dailyProfile(db, { strategy, profile: strategy.profiles[0]! }).minReturn;
-  const rows = watchlistRows(strategyRanking(db, strategy, today(), extension.cache), minimum);
+  const rows = watchlistRows(strategyRanking(db, strategy, today(), extension.cache, user), minimum);
   return {
     strategy,
     rows,

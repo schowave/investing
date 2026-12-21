@@ -4,12 +4,20 @@ import { findVorgang } from "../comdirect/vorgang.ts";
 import { Database } from "../data/db.ts";
 import { fakeComdirect, positionRow } from "../test/comdirect.ts";
 import { stock } from "../test/fixtures.ts";
+import { ADMIN, signInAs } from "../test/session.ts";
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },
+  forbidden: () => {
+    throw new Error("forbidden");
+  },
 }));
+vi.mock("next/headers", async () => {
+  const { cookieStore } = await import("../test/session.ts");
+  return { cookies: async () => cookieStore(new Map()), headers: async () => new Headers() };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 let db: Database;
 vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-11-23" }));
@@ -37,6 +45,7 @@ async function target(action: Promise<void>): Promise<URL> {
 let portfolio: number;
 beforeEach(() => {
   resetOpenChallenges();
+  signInAs(ADMIN, true);
   vi.stubEnv("COMDIRECT_CLIENT_ID", "client");
   vi.stubEnv("COMDIRECT_CLIENT_SECRET", "geheim");
   vi.stubEnv("COMDIRECT_USERNAME", "12345678");

@@ -5,6 +5,7 @@ import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../.
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
 import { chosenStrategy, database, today } from "../server.ts";
+import { session } from "../session.ts";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 import { StrategySelect } from "./strategySelect.tsx";
 
@@ -13,10 +14,11 @@ export const dynamic = "force-dynamic";
 export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
   const { fehler } = await props.searchParams;
   const db = database();
+  const { user, admin, viewing } = await session();
   const strategy = await chosenStrategy();
   const preselected = allChoices().find((choice) => choice.strategy.id === strategy.id) ?? allChoices()[0]!;
   const valued = new Map();
-  const portfolios = db.portfolios().map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
+  const portfolios = db.portfolios(user.id).map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
   const models = portfolios.filter((p) => p.portfolio.source === "muster");
   // Dieselbe Prüfung wie `createModelPortfolios`: ein Musterportfolio zählt als das Paar, nach dem es rechnet.
   const modelKeys = new Set(models.map(({ portfolio }) => choiceKey(strategyOf(portfolio))));
@@ -91,26 +93,35 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
         </section>
       )}
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Neues Portfolio</h2>
-          <span className="meta">
-            {STRATEGIES.map((s) => `${s.name}: ${s.summary}`).join(" · ")}. Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen
-            selbst.
-          </span>
-        </div>
-        <form className="card-body new-portfolio" action={createPortfolio}>
-          <label className="field-label">
-            <span className="meta">Name</span>
-            <input className="wide" type="text" name="name" placeholder="z. B. Depot" autoComplete="off" required />
-          </label>
-          <StrategySelect value={choiceKey(preselected)} label />
-          <SourceFields source="comdirect" depots={db.comdirectDepots()} depotId={null} wikifolio={null} withStart />
-          <button type="submit">Anlegen</button>
-        </form>
-      </section>
+      {!viewing && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Neues Portfolio</h2>
+            <span className="meta">
+              {STRATEGIES.map((s) => `${s.name}: ${s.summary}`).join(" · ")}. Ein Musterportfolio ohne echtes Geld folgt den Vorschlägen
+              selbst.
+            </span>
+          </div>
+          <form className="card-body new-portfolio" action={createPortfolio}>
+            <label className="field-label">
+              <span className="meta">Name</span>
+              <input className="wide" type="text" name="name" placeholder="z. B. Depot" autoComplete="off" required />
+            </label>
+            <StrategySelect value={choiceKey(preselected)} label />
+            <SourceFields
+              source={admin ? "comdirect" : "hand"}
+              depots={db.comdirectDepots(user.id)}
+              depotId={null}
+              wikifolio={null}
+              withStart
+              brokers={admin}
+            />
+            <button type="submit">Anlegen</button>
+          </form>
+        </section>
+      )}
 
-      {missingModels.length > 0 && (
+      {!viewing && missingModels.length > 0 && (
         <section className="card">
           <div className="card-head">
             <h2>Strategien im Lauf vergleichen</h2>

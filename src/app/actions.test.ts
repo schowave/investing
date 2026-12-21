@@ -2,17 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { stock } from "../test/fixtures.ts";
+import { ADMIN, signInAs } from "../test/session.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
 
-// redirect() beendet eine Server Action in Next.js mit einer Ausnahme; hier ebenso, mit dem Ziel als Text.
+// redirect() und forbidden() beenden eine Server Action in Next.js mit einer Ausnahme; hier ebenso, mit dem Ziel als Text.
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },
+  forbidden: () => {
+    throw new Error("forbidden");
+  },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const cookieJar = new Map<string, string>();
-vi.mock("next/headers", () => ({ cookies: async () => ({ set: (name: string, value: string) => cookieJar.set(name, value) }) }));
+vi.mock("next/headers", async () => {
+  const { cookieStore } = await import("../test/session.ts");
+  return { cookies: async () => cookieStore(cookieJar), headers: async () => new Headers() };
+});
 let db: Database;
 let openIds: string[] = [];
 vi.mock("./server.ts", () => ({
@@ -65,6 +72,8 @@ const london = { ...stock, id: "IMB.LSE", priceCurrency: "GBP", reportingCurrenc
 
 beforeEach(() => {
   vi.unstubAllEnvs();
+  signInAs(ADMIN, true);
+  cookieJar.clear();
   db = new Database(":memory:");
   db.addStockIfMissing(london);
 });
@@ -411,7 +420,7 @@ describe("Server Actions", () => {
     expect(db.portfolio(2)).toMatchObject({ source: "wikifolio", wikifolio: "WF0ABC", comdirectDepotId: null });
     await expect(setPortfolioSource(1, form({ art: "comdirect", depot: "" }))).rejects.toThrow("redirect:/portfolio/1?gespeichert=1");
     expect(db.portfolio(1)!.comdirectDepotId).toBe("D1");
-    expect(db.comdirectDepots()).toEqual([{ id: "D1", displayId: "123" }]);
+    expect(db.comdirectDepots(1)).toEqual([{ id: "D1", displayId: "123" }]);
   });
 
   it("liest ISINs und Symbole aus dem Textfeld", async () => {
@@ -421,6 +430,7 @@ describe("Server Actions", () => {
       symbols: ["KAP.IL", "KSPI.US"],
       watch: true,
       watchlist: "rueckflussrendite",
+      user: 1,
     });
     await expect(addStocks(form({ titel: "nichts Brauchbares" }))).rejects.toThrow(/redirect:\/vorrat\?fehler=Bitte%20mindestens/);
   });
@@ -450,14 +460,14 @@ describe("Server Actions", () => {
 
 describe("Rückmeldungen zu Szenarien", () => {
   const page = "/strategie/szenarien/sonderdividenden?strategie=dividendenrendite";
-  const base = { strategie: "dividendenrendite", thema: "sonderdividenden", name: "Kollege" };
+  const base = { strategie: "dividendenrendite", thema: "sonderdividenden" };
 
   beforeEach(() => {
     db = new Database(":memory:");
-    cookieJar.clear();
+    signInAs("kollege@example.org");
   });
 
-  it("speichert eine Rückmeldung zu einem Szenario mit Version und merkt sich den Namen", async () => {
+  it("speichert eine Rückmeldung zu einem Szenario mit Version und dem Namen aus der Anmeldung", async () => {
     await expect(
       submitScenarioFeedback(form({ ...base, szenario: "Genau 15 % gilt noch", urteil: "passt-nicht", text: "Eher 12 %." })),
     ).rejects.toThrow(`redirect:${page}&gespeichert=1#szenario-genau-15-gilt-noch`);
@@ -467,12 +477,11 @@ describe("Rückmeldungen zu Szenarien", () => {
         feature: "sonderdividenden",
         scenario: "Genau 15 % gilt noch",
         version: "1.1",
-        author: "Kollege",
+        author: "kollege",
         verdict: "passt-nicht",
         status: "offen",
       },
     ]);
-    expect(cookieJar.get("rueckmeldung_name")).toBe("Kollege");
   });
 
   it("nimmt „passt“ ohne Text und ein fehlendes Szenario zum ganzen Thema", async () => {
@@ -488,12 +497,12 @@ describe("Rückmeldungen zu Szenarien", () => {
     ]);
   });
 
-  it("verlangt eine Begründung bei „passt nicht“ und einen Namen", async () => {
+  it("verlangt eine Begründung bei „passt nicht“ und ein Urteil", async () => {
     await expect(
       submitScenarioFeedback(form({ ...base, szenario: "Genau 15 % gilt noch", urteil: "passt-nicht", text: " " })),
     ).rejects.toThrow(/fehler=Bitte%20kurz%20beschreiben/);
-    await expect(submitScenarioFeedback(form({ ...base, name: " ", szenario: "", urteil: "fehlt", text: "x" }))).rejects.toThrow(
-      /fehler=Bitte%20Urteil%20und%20Namen.*#rueckmeldung$/,
+    await expect(submitScenarioFeedback(form({ ...base, szenario: "", urteil: "gut", text: "x" }))).rejects.toThrow(
+      /fehler=Bitte%20ein%20Urteil.*#rueckmeldung$/,
     );
     expect(db.scenarioFeedback()).toEqual([]);
   });
@@ -518,7 +527,7 @@ describe("Rückmeldungen zu Szenarien", () => {
       `redirect:${page}`,
     );
     await expect(submitScenarioFeedback(form({ ...base, szenario: "", urteil: "super", text: "x" }))).rejects.toThrow(
-      /fehler=Bitte%20Urteil/,
+      /fehler=Bitte%20ein%20Urteil/,
     );
     await expect(
       submitScenarioFeedback(form({ ...base, strategie: "erfunden", szenario: "", urteil: "fehlt", text: "x" })),
@@ -527,6 +536,7 @@ describe("Rückmeldungen zu Szenarien", () => {
   });
 
   it("stellt „Einstufen“ für gewählte oder alle offenen Titel ohne Vorschlag ein und meldet einen fehlenden Schlüssel", async () => {
+    signInAs(ADMIN, true);
     vi.stubEnv("JUDGE_LLM", "gemini");
     vi.stubEnv("RESEARCH_LLM", "gemini");
     vi.stubEnv("GEMINI_API_KEY", "");
@@ -557,5 +567,56 @@ describe("Rückmeldungen zu Szenarien", () => {
     openIds = ["IMB.LSE", "B.US"];
     await expect(startJudgingOpen(form({ zurueck: "/" }))).rejects.toThrow(/^redirect:\/\?lauf=\d+$/);
     expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], research: false } });
+  });
+});
+
+describe("Mehrere Nutzer (ADR 0003)", () => {
+  const other = "stefan@example.org";
+
+  it("gibt Aufgaben des Verwalters nur ihm und lässt andere ihre eigene Watchlist pflegen", async () => {
+    const first = db.watchlistIds("rueckflussrendite", 1);
+    signInAs(other);
+    await expect(startSync("/abgleich")).rejects.toThrow("forbidden");
+    await expect(addStocks(form({ titel: "GB0004544929" }))).rejects.toThrow("forbidden");
+    await expect(saveManualPrice("IMB.LSE", form({ price: "28,5" }))).rejects.toThrow("forbidden");
+    await expect(setAutoSync(form({ automatisch: "aus" }))).rejects.toThrow("forbidden");
+    await expect(cancelJob(1)).rejects.toThrow("forbidden");
+    expect(db.jobs(10)).toEqual([]);
+
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "/")).rejects.toThrow("redirect:/");
+    const stefan = db.users().find((u) => u.email === other)!;
+    expect(db.watchlistIds("rueckflussrendite", stefan.id)).toEqual(new Set(["IMB.LSE"]));
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", false, "/")).rejects.toThrow("redirect:/");
+    expect(db.watchlistIds("rueckflussrendite", stefan.id)).toEqual(new Set());
+    expect(db.watchlistIds("rueckflussrendite", 1)).toEqual(first);
+  });
+
+  it("legt Portfolios für den Nutzer an und schützt sie vor allen anderen", async () => {
+    const davids = db.createPortfolio("Depot", "fokussiert");
+    signInAs(other);
+    await expect(createPortfolio(form({ name: "Meins", art: "hand" }))).rejects.toThrow(/redirect:\/portfolio\/\d+/);
+    const stefan = db.users().find((u) => u.email === other)!;
+    expect(db.portfolios(stefan.id).map((p) => p.name)).toEqual(["Meins"]);
+    // Fremde Portfolios: weder ändern noch löschen.
+    await expect(saveHoldings(davids, form({ cash: "5" }))).rejects.toThrow("redirect:/portfolio");
+    await expect(setPortfolioSelection(davids, form({ auswahl: "bestand" }))).rejects.toThrow("redirect:/portfolio");
+    await expect(deletePortfolio(davids)).rejects.toThrow("redirect:/portfolio");
+    expect(db.portfolio(davids)).toMatchObject({ cashEur: 0, selection: "watchlist" });
+    // comdirect und wikifolio laufen über die Zugangsdaten des Verwalters.
+    await expect(createPortfolio(form({ name: "Bank", art: "comdirect" }))).rejects.toThrow(/fehler=Mit%20comdirect%20oder%20wikifolio/);
+    await expect(startWikifolioSync(davids)).rejects.toThrow("forbidden");
+  });
+
+  it("lässt beim Ansehen nichts ändern", async () => {
+    signInAs(other);
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "/")).rejects.toThrow("redirect:/");
+    const stefan = db.users().find((u) => u.email === other)!;
+    signInAs(ADMIN, true);
+    cookieJar.set("ansehen", String(stefan.id));
+    await expect(setWatched("rueckflussrendite", "IMB.LSE", false, "/")).rejects.toThrow("forbidden");
+    await expect(createPortfolio(form({ name: "X", art: "hand" }))).rejects.toThrow("forbidden");
+    await expect(startSync("/abgleich")).rejects.toThrow("forbidden");
+    expect(db.watchlistIds("rueckflussrendite", stefan.id)).toEqual(new Set(["IMB.LSE"]));
+    expect(db.portfolios()).toEqual([]);
   });
 });

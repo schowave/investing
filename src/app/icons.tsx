@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 
-export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich";
+export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich" | "konto" | "nutzer";
 
 const PATHS: Record<IconName, ReactNode> = {
   // Watchlist: drei Balken, nach Rang kürzer, vorne die Plätze.
@@ -47,6 +47,24 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1" />
       <path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4" />
+    </>
+  ),
+  // Konto: Person im Kreis.
+  konto: (
+    <>
+      <circle className="icon-fill" cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M6.7 18.4c1.2-2 3-3.1 5.3-3.1s4.1 1.1 5.3 3.1" />
+    </>
+  ),
+  // Nutzer: zwei Personen.
+  nutzer: (
+    <>
+      <circle className="icon-fill" cx="9" cy="8.5" r="3.25" />
+      <circle cx="9" cy="8.5" r="3.25" />
+      <path d="M3.5 19c.6-3 2.7-4.75 5.5-4.75s4.9 1.75 5.5 4.75" />
+      <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.25 14.6c1.7.6 2.8 2.1 3.25 4.4" />
     </>
   ),
 };

@@ -87,7 +87,8 @@ function FeedbackFields({ author, placeholder, required }: { author: string; pla
     <>
       <textarea name="text" rows={3} maxLength={4000} placeholder={placeholder} required={required} aria-label="Begründung" />
       <div className="feedback-submit">
-        <input type="text" name="name" defaultValue={author} placeholder="Dein Name" maxLength={60} required aria-label="Name" />
+        {/* Der Name kommt aus der Anmeldung; ändern lässt er sich auf der Seite „Konto“. */}
+        <span className="meta">als {author}</span>
         <button type="submit">Absenden</button>
       </div>
     </>

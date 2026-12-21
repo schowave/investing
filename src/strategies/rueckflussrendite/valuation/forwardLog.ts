@@ -10,7 +10,7 @@
 // Auswahl, die davon übrig bleibt.
 
 import type { Database } from "../../../data/db.ts";
-import { BOND_KEY } from "../../../data/db.ts";
+import { BOND_KEY, FIRST_USER_ID } from "../../../data/db.ts";
 import { RANKING_SIZE } from "../../../portfolio/forward.ts";
 import type { Profile } from "../../../portfolio/target.ts";
 import { isCandidate, targetPortfolio, withHurdle } from "../../../portfolio/target.ts";
@@ -78,7 +78,8 @@ function marketCapAndFingerprint(db: Database, result: StockValuation): { capEur
 
 function judgedCandidates(db: Database, valued: ReadonlyMap<string, StockValuation>, held: ReadonlyMap<string, number>): Candidate[] {
   const result: Candidate[] = [];
-  const watched = db.watchlistIds(RUECKFLUSSRENDITE.id);
+  // Gemessen wird die Watchlist des ersten Nutzers (ADR 0003).
+  const watched = db.watchlistIds(RUECKFLUSSRENDITE.id, FIRST_USER_ID);
   for (const entry of valued.values()) {
     if (!watched.has(entry.stock.id) || !entry.valuation.complete) continue;
     const candidate = candidateOf(db, entry, held);

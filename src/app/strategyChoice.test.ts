@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
-import { proxy } from "../proxy.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { proxy, config as proxyConfig } from "../proxy.ts";
 import { knownStrategy, rememberedStrategy, STRATEGY_COOKIE, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
 
 describe("strategyParam", () => {
@@ -70,28 +70,55 @@ describe("switchHref", () => {
 });
 
 describe("proxy", () => {
-  const cookieOf = (url: string, cookie?: string, headers: Record<string, string> = {}) => {
+  beforeEach(() => {
+    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "");
+    vi.stubEnv("CF_ACCESS_AUD", "");
+    vi.stubEnv("INVESTING_DEV_USER", "nutzer@example.org");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const cookieOf = async (url: string, cookie?: string, headers: Record<string, string> = {}) => {
     const request = new NextRequest(url, { headers: { ...headers, ...(cookie ? { cookie: `${STRATEGY_COOKIE}=${cookie}` } : {}) } });
-    return proxy(request).cookies.get(STRATEGY_COOKIE)?.value;
+    return (await proxy(request)).cookies.get(STRATEGY_COOKIE)?.value;
   };
 
-  it("merkt die Strategie aus der Adresse", () => {
-    expect(cookieOf("http://localhost/?strategie=dividendenrendite")).toBe("dividendenrendite");
+  it("merkt die Strategie aus der Adresse", async () => {
+    expect(await cookieOf("http://localhost/?strategie=dividendenrendite")).toBe("dividendenrendite");
   });
 
-  it("lässt das Cookie, wenn es schon stimmt oder der Wert nicht passt", () => {
-    expect(cookieOf("http://localhost/?strategie=dividendenrendite", "dividendenrendite")).toBeUndefined();
-    expect(cookieOf("http://localhost/?strategie=%3Cb%3E")).toBeUndefined();
+  it("lässt das Cookie, wenn es schon stimmt oder der Wert nicht passt", async () => {
+    expect(await cookieOf("http://localhost/?strategie=dividendenrendite", "dividendenrendite")).toBeUndefined();
+    expect(await cookieOf("http://localhost/?strategie=%3Cb%3E")).toBeUndefined();
   });
 
-  it("merkt sich keine unbekannte Strategie und lässt die gemerkte stehen", () => {
-    expect(cookieOf("http://localhost/?strategie=rueckfluss", "dividendenrendite")).toBeUndefined();
+  it("merkt sich keine unbekannte Strategie und lässt die gemerkte stehen", async () => {
+    expect(await cookieOf("http://localhost/?strategie=rueckfluss", "dividendenrendite")).toBeUndefined();
     expect(knownStrategy("rueckfluss")).toBeNull();
     expect(knownStrategy("dividendenrendite")).toBe("dividendenrendite");
   });
 
-  it("übergeht vorab geladene Seiten, die der Nutzer nicht gewählt hat", () => {
-    expect(cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { "next-router-prefetch": "1" })).toBeUndefined();
-    expect(cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { purpose: "prefetch" })).toBeUndefined();
+  it("übergeht vorab geladene Seiten, die der Nutzer nicht gewählt hat", async () => {
+    expect(await cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { "next-router-prefetch": "1" })).toBeUndefined();
+    expect(await cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { purpose: "prefetch" })).toBeUndefined();
+  });
+
+  it("lässt ohne Anmeldung niemanden herein, auch nicht mit einem erfundenen Token (ADR 0003)", async () => {
+    vi.stubEnv("INVESTING_DEV_USER", "");
+    const denied = await proxy(new NextRequest("http://localhost/portfolio"));
+    expect(denied.status).toBe(403);
+    expect(await denied.text()).toContain("Kein Zugang");
+    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "team.example.org");
+    vi.stubEnv("CF_ACCESS_AUD", "aud");
+    vi.stubEnv("INVESTING_DEV_USER", "nutzer@example.org");
+    const forged = await proxy(new NextRequest("http://localhost/", { headers: { "cf-access-jwt-assertion": "a.b.c" } }));
+    expect(forged.status).toBe(403);
+  });
+
+  it("prüft alles außer Dateien von Next.js, Symbolen und /healthz", () => {
+    const matcher = new RegExp(`^${proxyConfig.matcher[0]!}$`);
+    expect(matcher.test("/portfolio/1")).toBe(true);
+    expect(matcher.test("/")).toBe(true);
+    expect(matcher.test("/healthz")).toBe(false);
+    expect(matcher.test("/_next/static/chunk.js")).toBe(false);
   });
 });

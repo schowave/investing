@@ -7,7 +7,7 @@
 // Profils. Die Rückflussrendite schreibt ihr eigenes Protokoll mit den Armen "zahlen" und "urteil" (ihr Ordner, forwardLog.ts).
 
 import type { Database, Stock as StoredStock } from "../data/db.ts";
-import { BOND_KEY } from "../data/db.ts";
+import { BOND_KEY, FIRST_USER_ID } from "../data/db.ts";
 import { profileFor, type Strategy } from "../strategies/index.ts";
 import type { StockScore } from "../strategies/strategy.ts";
 import { isCandidate, type Stock, targetPortfolio } from "./target.ts";
@@ -46,7 +46,8 @@ function marketCapAndFingerprint(db: Database, stock: StoredStock, priceEur: num
 
 /** Kandidaten eines Arms: vollständig, belastbar, mit Kennzahl und Kurs in Euro; im Arm „vorrat“ nur zählende Stammaktien. */
 function candidatesOf(db: Database, strategy: Strategy, arm: Arm, scored: readonly ForwardScore[]): Candidate[] {
-  const watched = db.watchlistIds(strategy.id);
+  // Gemessen wird die Watchlist des ersten Nutzers (ADR 0003).
+  const watched = db.watchlistIds(strategy.id, FIRST_USER_ID);
   const best = new Map<string, { capEur: number; candidate: Candidate }>();
   for (const { stock, score } of scored) {
     if (!score.complete || score.doubtful !== null || score.metric === null) continue;

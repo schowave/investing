@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stock } from "../test/fixtures.ts";
-import { Database } from "./db.ts";
+import { Database, FIRST_USER_ID } from "./db.ts";
 
 const screened = (stockId: string) => ({
   stockId,
@@ -27,13 +27,13 @@ describe("Watchlist und Bestand", () => {
     db.setHolding(depot, "B.US", 3);
     db.setHolding(depot, "C.US", 0);
 
-    expect(db.heldOutsideWatchlist("rueckflussrendite").map(({ stock, portfolios }) => [stock.id, portfolios])).toEqual([
+    expect(db.heldOutsideWatchlist("rueckflussrendite", FIRST_USER_ID).map(({ stock, portfolios }) => [stock.id, portfolios])).toEqual([
       ["A.US", ["Depot", "Wikifolio"]],
     ]);
     db.setWatched("rueckflussrendite", "A.US", true);
-    expect(db.heldOutsideWatchlist("rueckflussrendite")).toEqual([]);
+    expect(db.heldOutsideWatchlist("rueckflussrendite", FIRST_USER_ID)).toEqual([]);
     // Jede Strategie hat ihre eigene Watchlist.
-    expect(db.heldOutsideWatchlist("dividendenrendite").map(({ stock }) => stock.id)).toEqual(["A.US"]);
+    expect(db.heldOutsideWatchlist("dividendenrendite", FIRST_USER_ID).map(({ stock }) => stock.id)).toEqual(["A.US"]);
     db.close();
   });
 

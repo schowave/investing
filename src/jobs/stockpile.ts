@@ -46,6 +46,8 @@ export interface StockpileRequest {
   watch: boolean;
   /** Strategie, auf deren Watchlist `watch` die Titel setzt; ohne Angabe die erste. */
   watchlist?: string;
+  /** Nutzer, auf dessen Watchlist `watch` die Titel setzt; ohne Angabe der erste. */
+  user?: number;
 }
 
 /** Alle gespeicherten Rohantworten ohne Abruf neu auswerten (nach einer Änderung an der Auswertung). */
@@ -151,7 +153,7 @@ export async function importStockpile(ctx: JobContext, request: StockpileRequest
   });
   if (request.watch) {
     for (const id of stored) {
-      ctx.db.setWatched(request.watchlist ?? STRATEGY_IDS[0]!, id, true);
+      ctx.db.setWatched(request.watchlist ?? STRATEGY_IDS[0]!, id, true, request.user);
       ctx.log(`ok     ${id.padEnd(12)} ${ctx.db.stock(id)?.name ?? ""} auf der Watchlist`);
     }
   }
@@ -201,7 +203,7 @@ export const isinsIn = (text: string) => [...new Set(text.toUpperCase().match(IS
 export async function addByIsin(
   ctx: JobContext,
   isins: readonly string[],
-  options: { watch?: boolean; watchlist?: string } = {},
+  options: { watch?: boolean; watchlist?: string; user?: number } = {},
 ): Promise<JobResult> {
   const token = requireToken(ctx);
   const known = ctx.db.stockIdsWithRawDocument(FUNDAMENTALS_KIND);
@@ -244,7 +246,7 @@ export async function addByIsin(
       }
       ctx.db.setIsin(stored, isin);
       markIsin(ctx.db, isin, null);
-      if (options.watch ?? true) ctx.db.setWatched(options.watchlist ?? STRATEGY_IDS[0]!, stored, true);
+      if (options.watch ?? true) ctx.db.setWatched(options.watchlist ?? STRATEGY_IDS[0]!, stored, true, options.user);
       ctx.log(`ok     ${isin}  ${stored.padEnd(12)} ${ctx.db.stock(stored)!.name} (${ctx.db.fundamentals(stored).length} Jahre)`);
     } catch (error) {
       if (isDailyLimit(error)) return { summary: `Tageslimit erreicht nach ${index} von ${isins.length} ISINs`, ok: false };

@@ -6,6 +6,7 @@ import { cache } from "react";
 import { Database } from "../data/db.ts";
 import { STRATEGIES, type Strategy, strategyById } from "../strategies/index.ts";
 import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
+import { userId } from "./session.ts";
 import { STRATEGY_COOKIE } from "./strategyChoice.ts";
 
 const holder = globalThis as { investingDb?: Database };
@@ -37,5 +38,7 @@ export async function chosenStrategy(param?: string): Promise<Strategy> {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-/** Rangliste der Watchlist, einmal je Anfrage gerechnet: Layout (Zähler) und Seite teilen sie sich. */
-export const watchlistRanking: () => Ranking = cache(() => rankWatchlist(database(), today()));
+/** Rangliste der Watchlist des Nutzers, einmal je Anfrage gerechnet: Layout (Zähler) und Seite teilen sie sich. */
+export const watchlistRanking: () => Promise<Ranking> = cache(async () => {
+  return rankWatchlist(database(), today(), await userId());
+});

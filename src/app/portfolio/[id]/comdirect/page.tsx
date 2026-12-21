@@ -14,7 +14,7 @@ import {
 } from "../../../comdirectActions.ts";
 import { amount } from "../../../format.ts";
 import { PendingButton } from "../../../pendingButton.tsx";
-import { database } from "../../../server.ts";
+import { ownPortfolio, session } from "../../../session.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -135,7 +135,9 @@ export default async function ComdirectPage(props: {
 }) {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
-  const portfolio = Number.isInteger(id) ? database().portfolio(id) : null;
+  // Abrufen darf nur der Verwalter, und nur für eigene Portfolios (Spezifikation 6.1).
+  if (!(await session()).admin) notFound();
+  const portfolio = Number.isInteger(id) ? await ownPortfolio(id) : null;
   if (!portfolio) notFound();
   const configured = comdirectConfig() !== null;
   const vorgang = query.vorgang ? findVorgang(query.vorgang, portfolio.id) : null;

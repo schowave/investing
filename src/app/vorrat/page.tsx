@@ -9,6 +9,7 @@ import { PendingButton } from "../pendingButton.tsx";
 import { SuggestField } from "../search.tsx";
 import { SelectAll } from "../selectAll.tsx";
 import { chosenStrategy, database } from "../server.ts";
+import { session } from "../session.ts";
 import { StockMarks } from "../stockMarks.tsx";
 import { WatchChip } from "../watchChip.tsx";
 import { isCandidateRow } from "../watchlistRows.ts";
@@ -44,10 +45,11 @@ export default async function Stockpile(props: {
 }) {
   const params = await props.searchParams;
   const strategy = await chosenStrategy(params.strategie);
-  const { query, region, filter, assessed } = stockpileFilter(params, strategy.id);
+  const { user, admin, viewing } = await session();
+  const { query, region, filter, assessed } = stockpileFilter(params, strategy.id, user.id);
   const db = database();
-  const held = db.heldStockIds();
-  const watched = db.watchlistIds(strategy.id);
+  const held = db.heldStockIds(user.id);
+  const watched = db.watchlistIds(strategy.id, user.id);
   // Dieselbe Seite für jede Strategie; was eine Strategie mehr zeigt, kommt aus ihrer Erweiterung (stockpileView.tsx).
   const source = stockpileSource(strategy.id);
   const extension = stockpileExtension(strategy.id);
@@ -71,14 +73,16 @@ export default async function Stockpile(props: {
   const returnTo = here(page > 1 ? { seite: String(page) } : {});
   const ext = extension.build({ db, params, filter, strategyId: strategy.id, here, watched, held, rows });
   const ranked = ext.ranked ?? strategy.metricLabel;
+  // Einstufen ist Sache des Verwalters (Spezifikation 6); andere sehen die Liste ohne Auswahl.
+  const selection = admin && !viewing ? ext.selection : undefined;
   const metricTitle = strategy.metricLabel[0]!.toUpperCase() + strategy.metricLabel.slice(1);
   const activeFilters =
     [region, filter.includeImplausible ? "1" : "", filter.outsideWatchlist ? "1" : ""].filter(Boolean).length + (ext.filterCount ?? 0);
 
   // Empfehlung „Aufnehmen?“ (Szenario V7): Titel, die das Zielportfolio nähme, wenn sie auf der Watchlist stünden. Der Vorrat dafür
   // sind die besten Titel nach den Standardfiltern, unabhängig von Suche und Seite; die Watchlist trägt ihre Kandidaten bei.
-  const candidates = watchlistView(strategy.id)
-    .rows.filter(isCandidateRow)
+  const candidates = (await watchlistView(strategy.id)).rows
+    .filter(isCandidateRow)
     .map((row) => ({ stock: row.stock, metric: row.score.metric, riskScore: row.score.riskScore, doubtful: null }));
   const pool = source.rows(db, stockpileFilter({}, strategy.id).filter, ADMISSION_POOL);
   const picks = admissionPicks(candidates, pool, watched, dailyProfile(db, { strategy, profile: strategy.profiles[0]! }));
@@ -88,15 +92,16 @@ export default async function Stockpile(props: {
   const nothingComputed = !replaced && rows.length === 0 && source.count(db, {}) === 0;
   // Titel ohne Kennzahl (kein Kurs, zu wenige Jahre) erscheinen nur bei einer Suche.
   const listedIds = new Set(rows.map((r) => r.stock.id));
-  const others = query.length >= 2 ? db.searchStocks(query, 40).filter((h) => !listedIds.has(h.stock.id)) : [];
+  const others = query.length >= 2 ? db.searchStocks(query, 40, user.id).filter((h) => !listedIds.has(h.stock.id)) : [];
   const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
-  const watchButton = (id: string, target: string) => (
-    <form action={setWatched.bind(null, strategy.id, id, !watched.has(id), target)}>
-      <button className={!watched.has(id) && picks.has(id) ? "small" : "quiet small"} type="submit">
-        {watched.has(id) ? "Entfernen" : "Aufnehmen"}
-      </button>
-    </form>
-  );
+  const watchButton = (id: string, target: string) =>
+    viewing ? null : (
+      <form action={setWatched.bind(null, strategy.id, id, !watched.has(id), target)}>
+        <button className={!watched.has(id) && picks.has(id) ? "small" : "quiet small"} type="submit">
+          {watched.has(id) ? "Entfernen" : "Aufnehmen"}
+        </button>
+      </form>
+    );
 
   return (
     <>
@@ -118,21 +123,23 @@ export default async function Stockpile(props: {
         </div>
       )}
       {/* Von der Watchlist („Titel aufnehmen“) kommt man mit ?aufnehmen=1 und landet gleich im offenen Feld. */}
-      <details className="card" id="aufnehmen" open={params.aufnehmen === "1"}>
-        <summary className="card-head">
-          <h2>Titel aufnehmen</h2>
-          <span className="meta">über ISIN oder Symbol mit Börse, je Titel rund 11 Abrufe</span>
-        </summary>
-        <form className="card-body stack" action={addStocks}>
-          <textarea
-            name="titel"
-            rows={4}
-            aria-label="ISINs oder Symbole"
-            placeholder={"GB0004544929 US16119P1084\noder KAP.IL KSPI.US – eine kopierte Depotliste geht auch"}
-          />
-          <PendingButton label="Laden und auf die Watchlist" pendingLabel="Wird eingestellt …" />
-        </form>
-      </details>
+      {admin && !viewing && (
+        <details className="card" id="aufnehmen" open={params.aufnehmen === "1"}>
+          <summary className="card-head">
+            <h2>Titel aufnehmen</h2>
+            <span className="meta">über ISIN oder Symbol mit Börse, je Titel rund 11 Abrufe</span>
+          </summary>
+          <form className="card-body stack" action={addStocks}>
+            <textarea
+              name="titel"
+              rows={4}
+              aria-label="ISINs oder Symbole"
+              placeholder={"GB0004544929 US16119P1084\noder KAP.IL KSPI.US – eine kopierte Depotliste geht auch"}
+            />
+            <PendingButton label="Laden und auf die Watchlist" pendingLabel="Wird eingestellt …" />
+          </form>
+        </details>
+      )}
       <form className="card card-body filter-form" action="/vorrat">
         <input type="hidden" name="strategie" value={strategy.id} />
         <div className="row">
@@ -187,13 +194,13 @@ export default async function Stockpile(props: {
               <p className="empty">Nichts gefunden. Ohne Filter erscheinen die Titel mit der höchsten {ranked}.</p>
             ) : (
               <div className="scroll">
-                {ext.selection?.controls}
+                {selection?.controls}
                 <table>
                   <thead>
                     <tr>
-                      {ext.selection && (
+                      {selection && (
                         <th className="select" scope="col">
-                          <SelectAll name="ids" label="Alle Titel dieser Seite auswählen" form={ext.selection.form} />
+                          <SelectAll name="ids" label="Alle Titel dieser Seite auswählen" form={selection.form} />
                         </th>
                       )}
                       <th>Aktie</th>
@@ -208,13 +215,13 @@ export default async function Stockpile(props: {
                       const { stock, price } = row;
                       return (
                         <tr key={stock.id}>
-                          {ext.selection && (
+                          {selection && (
                             <td className="select">
                               <input
                                 type="checkbox"
                                 name="ids"
                                 value={stock.id}
-                                form={ext.selection.form}
+                                form={selection.form}
                                 aria-label={`${stock.name} auswählen`}
                               />
                             </td>

@@ -18,9 +18,9 @@ import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { database, today, watchlistRanking } from "./server.ts";
 import type { WatchlistExtension } from "./watchlistView.tsx";
 
-export function rueckflussWatchlist(): WatchlistExtension {
+export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
   const db = database();
-  const ranking = watchlistRanking();
+  const ranking = await watchlistRanking();
   const { hurdle, rows } = ranking;
   const byId = new Map(rows.map((row) => [row.stock.id, row]));
   const ids = rows.map((row) => row.stock.id);

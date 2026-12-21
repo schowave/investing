@@ -13,10 +13,10 @@ export interface StrategyRankingRow {
   targetWeight: number;
 }
 
-/** Höchste Kennzahl zuerst, zweifelhafte und Titel ohne Kennzahl am Ende. */
-export function strategyRanking(db: Database, strategy: Strategy, date: string, cache?: ScoreCache): StrategyRankingRow[] {
+/** Höchste Kennzahl zuerst, zweifelhafte und Titel ohne Kennzahl am Ende; die Watchlist von `user`, ohne Angabe die aller Nutzer. */
+export function strategyRanking(db: Database, strategy: Strategy, date: string, cache?: ScoreCache, user?: number): StrategyRankingRow[] {
   const profile = dailyProfile(db, { strategy, profile: strategy.profiles[0]! });
-  const scored = db.stocks({ watchlist: strategy.id }).map((stock) => ({ stock, score: strategy.score(db, stock, date, cache) }));
+  const scored = db.stocks({ watchlist: strategy.id, user }).map((stock) => ({ stock, score: strategy.score(db, stock, date, cache) }));
   const usable = (score: StockScore) => (score.doubtful ? null : score.metric);
   const target = targetPortfolio(
     scored.map(({ stock, score }) => ({

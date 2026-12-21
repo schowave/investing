@@ -19,8 +19,10 @@ import {
 } from "../comdirect/abruf.ts";
 import { ComdirectError, comdirectConfig } from "../comdirect/api.ts";
 import { findVorgang, type Vorgang } from "../comdirect/vorgang.ts";
+import type { Portfolio } from "../data/db.ts";
 import { JOB_KINDS } from "../jobs/registry.ts";
 import { database } from "./server.ts";
+import { administrator, ownPortfolio } from "./session.ts";
 
 /** PIN oder Passwort fürs Online-Banking: beliebige Zeichen, nicht getrimmt (Leerzeichen können dazugehören). */
 const Pin = z.string().min(1).max(128);
@@ -30,6 +32,17 @@ const DepotId = z.string().min(1).max(64);
 const page = (portfolioId: number) => `/portfolio/${portfolioId}/comdirect`;
 const withQuery = (path: string, query: Record<string, string>) => `${path}?${new URLSearchParams(query)}`;
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
+
+/**
+ * Nur der Verwalter ruft ab (die Zugangsdaten in der Umgebung sind seine, Spezifikation 6.1), und nur für eigene Portfolios; ein
+ * fremdes oder unbekanntes führt zur Übersicht.
+ */
+async function brokerPortfolio(portfolioId: number): Promise<Portfolio> {
+  await administrator();
+  const portfolio = await ownPortfolio(portfolioId);
+  if (!portfolio) redirect("/portfolio");
+  return portfolio;
+}
 
 function deps(portfolioId: number): AbrufDeps {
   const config = comdirectConfig();
@@ -67,8 +80,7 @@ function vorgangOf(portfolioId: number, vorgangId: string): Vorgang {
 
 /** Meldet sich mit der PIN an und fordert die Sitzungs-TAN an. Die PIN wird nur weitergereicht, nie gespeichert. */
 export async function startComdirect(portfolioId: number, form: FormData): Promise<void> {
-  const portfolio = database().portfolio(portfolioId);
-  if (!portfolio) redirect("/portfolio");
+  const portfolio = await brokerPortfolio(portfolioId);
   if (portfolio.source !== "comdirect") {
     redirect(
       withQuery(`/portfolio/${portfolioId}`, {
@@ -89,6 +101,7 @@ export async function startComdirect(portfolioId: number, form: FormData): Promi
 
 /** Schließt die TAN ab: pushTAN ohne Eingabe, photoTAN mit der eingetippten TAN. */
 export async function confirmComdirectTan(portfolioId: number, vorgangId: string, form: FormData): Promise<void> {
+  await brokerPortfolio(portfolioId);
   const d = deps(portfolioId);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   // Doppelt abgeschickt: Die TAN ist schon freigegeben, die Seite zeigt den nächsten Schritt.
@@ -104,6 +117,7 @@ export async function confirmComdirectTan(portfolioId: number, vorgangId: string
 }
 
 export async function chooseComdirectDepot(portfolioId: number, vorgangId: string, form: FormData): Promise<void> {
+  await brokerPortfolio(portfolioId);
   const d = deps(portfolioId);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   const depotId = DepotId.safeParse(text(form.get("depot")));
@@ -116,6 +130,7 @@ export async function chooseComdirectDepot(portfolioId: number, vorgangId: strin
 
 /** Lädt Depots und Bestand erneut, wenn das nach der Freigabe der TAN scheiterte; braucht keine neue TAN. */
 export async function retryComdirect(portfolioId: number, vorgangId: string): Promise<void> {
+  await brokerPortfolio(portfolioId);
   const d = deps(portfolioId);
   const vorgang = vorgangOf(portfolioId, vorgangId);
   await step(portfolioId, vorgangId, async () => {
@@ -126,6 +141,7 @@ export async function retryComdirect(portfolioId: number, vorgangId: string): Pr
 
 /** Übernimmt die Vorschau in den Bestand und stößt die Aufnahme unbekannter Aktien an (Datenvorrat, nicht Watchlist). */
 export async function applyComdirect(portfolioId: number, vorgangId: string): Promise<void> {
+  await brokerPortfolio(portfolioId);
   deps(portfolioId); // prüft nur, dass der Abruf eingerichtet ist
   const vorgang = vorgangOf(portfolioId, vorgangId);
   await step(portfolioId, vorgangId, async () => {
@@ -147,6 +163,7 @@ export async function applyComdirect(portfolioId: number, vorgangId: string): Pr
 }
 
 export async function cancelComdirect(portfolioId: number, vorgangId: string): Promise<void> {
+  await brokerPortfolio(portfolioId);
   const vorgang = findVorgang(vorgangId, portfolioId);
   if (vorgang) cancelAbruf(vorgang);
   redirect(`/portfolio/${portfolioId}`);

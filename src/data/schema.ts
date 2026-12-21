@@ -42,16 +42,44 @@ const stockId = () =>
     .references(() => stocks.id);
 
 /**
- * Watchlist je Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines Portfolios).
- * Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus `STRATEGY_IDS`.
+ * Nutzer (ADR 0003): angelegt beim ersten Besuch mit der Adresse aus dem Token von Cloudflare Access. Der erste Nutzer
+ * (`FIRST_USER_ID`) besitzt die Daten aus der Zeit vor den Nutzern; seine Adresse ist leer, bis sich ein Verwalter anmeldet.
+ */
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  email: text("email").unique(),
+  name: text("name").notNull(),
+  createdAt: text("created_at").notNull(),
+  lastSeenAt: text("last_seen_at"),
+});
+
+const userId = () => integer("user_id").notNull().default(1);
+
+/** Protokoll: wann ein Verwalter einen Nutzer angesehen hat (Seite „Konto“ des Nutzers). */
+export const userViews = sqliteTable(
+  "user_views",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").notNull(),
+    viewerId: integer("viewer_id").notNull(),
+    at: text("at").notNull(),
+  },
+  (t) => [index("user_views_user").on(t.userId)],
+);
+
+/**
+ * Watchlist je Nutzer und Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines
+ * Portfolios). Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus
+ * `STRATEGY_IDS`.
  */
 export const watchlist = sqliteTable(
   "watchlist",
   {
+    userId: userId(),
     strategyId: text("strategy_id").notNull(),
     stockId: stockId(),
   },
-  (t) => [primaryKey({ columns: [t.strategyId, t.stockId] }), index("watchlist_stock").on(t.stockId)],
+  (t) => [primaryKey({ columns: [t.userId, t.strategyId, t.stockId] }), index("watchlist_stock").on(t.stockId)],
 );
 
 export const prices = sqliteTable(
@@ -164,6 +192,8 @@ export const valuations = sqliteTable(
 
 export const portfolios = sqliteTable("portfolios", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  /** Besitzer (`users.id`); kein anderer Nutzer sieht das Portfolio. */
+  userId: userId(),
   name: text("name").notNull(),
   /** Kennung der Strategie des Portfolios (`STRATEGIES` in src/strategies). */
   strategy: text("strategy").notNull().default("rueckflussrendite"),
@@ -222,13 +252,18 @@ export const unmatchedPositions = sqliteTable(
   (t) => [primaryKey({ columns: [t.portfolioId, t.isin] })],
 );
 
-/** Depots bei der comdirect, die ein Abruf gesehen hat; zur Auswahl beim Anlegen eines Portfolios. Ohne Geheimnisse. */
-export const comdirectDepots = sqliteTable("comdirect_depots", {
-  depotId: text("depot_id").primaryKey(),
-  /** Depotnummer, wie die Bank sie anzeigt. */
-  displayId: text("display_id").notNull(),
-  seenAt: text("seen_at").notNull(),
-});
+/** Depots bei der comdirect, die ein Abruf eines Nutzers gesehen hat; zur Auswahl beim Anlegen eines Portfolios. Ohne Geheimnisse. */
+export const comdirectDepots = sqliteTable(
+  "comdirect_depots",
+  {
+    userId: userId(),
+    depotId: text("depot_id").notNull(),
+    /** Depotnummer, wie die Bank sie anzeigt. */
+    displayId: text("display_id").notNull(),
+    seenAt: text("seen_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.depotId] })],
+);
 
 /**
  * Aktien, die im Anlageuniversum eines Wikifolios handelbar sind (Strategie 7.1). Gespeichert wird nur die Schnittmenge mit den

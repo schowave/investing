@@ -2173,6 +2173,8 @@ tr.current td:first-child a {
     margin: 0;
   }
   .appbar .nav.status {
+    display: flex;
+    gap: 4px;
     flex: none;
     margin: 0;
     white-space: nowrap;
@@ -2887,4 +2889,19 @@ label {
   .sk-block {
     animation: none;
   }
+}
+
+/* Fieldset nur zum Sperren eines Formulars (Bewertung für Nutzer ohne Verwalterrechte): ohne eigene Box. */
+fieldset.plain {
+  display: contents;
+}
+
+/* Hinweis, solange ein Verwalter einen Nutzer ansieht (ADR 0003). */
+.notice.viewing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  border-color: var(--warning);
 }

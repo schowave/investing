@@ -6,3 +6,5 @@ Die Oberfläche ist über einen Cloudflare-Tunnel öffentlich erreichbar (`inves
 
 - Anmeldung in der Anwendung (z. B. Auth.js mit OAuth): eigener Code, Sitzungen und Geheimnisse für einen einzigen Nutzer; verworfen.
 - Nur Access ohne Prüfung in der Anwendung: der Tunnel ließe sich im Heimnetz umgehen; für lesende Seiten hinnehmbar, für Orders nicht.
+
+Teilweise abgelöst durch ADR 0003: Die Anwendung kennt inzwischen Nutzer und prüft das Token bei jeder Anfrage, nicht nur vor einer Order.

@@ -175,6 +175,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
     db.setOtherAssets(id, 800);
     expect(db.portfolio(id)).toEqual({
       id,
+      userId: 1,
       name: "Depot",
       strategy: "rueckflussrendite",
       profile: "global",

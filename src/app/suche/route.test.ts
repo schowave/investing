@@ -3,6 +3,8 @@ import { Database } from "../../data/db.ts";
 
 const db = new Database(":memory:");
 vi.mock("../server.ts", () => ({ database: () => db }));
+// Der erste Nutzer fragt; seine Watchlist kommt zuerst, die eines anderen zählt nicht.
+vi.mock("../session.ts", () => ({ userId: async () => 1 }));
 const { GET } = await import("./route.ts");
 
 const base = {
