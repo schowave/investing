@@ -196,6 +196,7 @@ ul {
   font-size: 13px;
 }
 .topbar,
+.topbar-row,
 .tabbar,
 .appbar,
 .narrow-only,
@@ -1920,13 +1921,23 @@ tr.current td:first-child a {
   }
 }
 @media (max-width: 820px) {
-  .topbar {
-    display: block;
+  /* Kopfleiste und Personensymbol in einer Zeile; das Menü der Kopfleiste klappt darunter auf, das Symbol bleibt rechts oben. */
+  .topbar-row {
+    display: flex;
+    align-items: flex-start;
     position: sticky;
     top: 0;
     z-index: 5;
     background: var(--ground);
     border-bottom: 1px solid var(--border);
+  }
+  .topbar {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  .topbar-row > .user-menu {
+    margin: 4px 8px 0 -4px;
   }
   .topbar summary {
     display: flex;
@@ -2942,4 +2953,132 @@ fieldset.plain {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
+}
+
+/* Menü hinter dem Personensymbol oben rechts (userMenu.tsx): wer angemeldet ist, Konto, Nutzer, Was ist neu, Version. */
+.user-menu {
+  position: relative;
+  flex: none;
+}
+.user-menu summary {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.15s ease;
+}
+.user-menu summary::-webkit-details-marker {
+  display: none;
+}
+.user-menu summary:hover,
+.user-menu[open] summary {
+  background: rgb(118 118 128 / 0.12);
+}
+.user-menu summary .icon {
+  width: 26px;
+  height: 26px;
+}
+.user-menu[open] summary .icon-fill {
+  fill-opacity: 0.12;
+}
+.user-menu-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--data);
+  box-shadow: 0 0 0 2px var(--ground);
+}
+.user-menu-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(300px, calc(100vw - 24px));
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  font-weight: 400;
+  white-space: normal;
+}
+.user-menu-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.user-menu-who small,
+.user-menu-runs,
+.user-menu-version,
+.user-menu nav small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.user-menu-who small {
+  overflow-wrap: anywhere;
+}
+.user-menu-runs {
+  margin: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.user-menu nav {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+.user-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.user-menu nav a:hover,
+.user-menu nav a:focus-visible {
+  background: var(--raised);
+}
+.user-menu nav a > span:not(.count) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  line-height: 1.25;
+}
+.user-menu nav .count {
+  font-size: 12px;
+  color: var(--surface);
+  background: var(--data);
+  border-radius: 999px;
+  padding: 0 7px;
+  line-height: 18px;
+}
+.user-menu-version {
+  margin: 0;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--rule);
+}
+.news-entry h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.news-entry p {
+  margin: 0;
+  max-width: 70ch;
 }

@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 
-export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich" | "konto" | "nutzer";
+export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich" | "konto" | "nutzer" | "neu";
 
 const PATHS: Record<IconName, ReactNode> = {
   // Watchlist: drei Balken, nach Rang kürzer, vorne die Plätze.
@@ -65,6 +65,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="9" cy="8.5" r="3.25" />
       <path d="M3.5 19c.6-3 2.7-4.75 5.5-4.75s4.9 1.75 5.5 4.75" />
       <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.25 14.6c1.7.6 2.8 2.1 3.25 4.4" />
+    </>
+  ),
+  // Was ist neu: Funkeln.
+  neu: (
+    <>
+      <path className="icon-fill" d="M11 3.5l1.9 4.6 4.6 1.9-4.6 1.9L11 16.5l-1.9-4.6L4.5 10l4.6-1.9z" />
+      <path d="M11 3.5l1.9 4.6 4.6 1.9-4.6 1.9L11 16.5l-1.9-4.6L4.5 10l4.6-1.9z" />
+      <path d="M18 15.5v4M16 17.5h4" />
     </>
   ),
 };

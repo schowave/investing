@@ -1,0 +1,67 @@
+// Was ist neu (Seite /neu, Menü oben rechts): Neuerungen, wie ein Nutzer sie merkt, die neueste zuerst. Von Hand gepflegt,
+// kurz und ohne Technik; Commit-Nachrichten taugen dafür nicht. Einträge nur für den Verwalter tragen `admin`.
+
+export interface NewsEntry {
+  /** Tag der Auslieferung (YYYY-MM-DD). */
+  date: string;
+  title: string;
+  text: string;
+  /** Nur für den Verwalter sichtbar. */
+  admin?: boolean;
+}
+
+export const NEWS: readonly NewsEntry[] = [
+  {
+    date: "2026-12-21",
+    title: "Menü oben rechts und „Was ist neu“",
+    text: "Konto, Nutzer und diese Seite liegen jetzt hinter dem Personensymbol oben rechts. Ein Punkt daran zeigt, dass es Neues gibt.",
+  },
+  {
+    date: "2026-12-21",
+    title: "Abschlüsse aus dem Geschäftsbericht",
+    text: "Für Titel ohne Abschlüsse liest Gemini einen Geschäftsbericht (Adresse oder PDF) und schlägt die Jahreszeilen mit Fundstelle vor. Gespeichert wird erst, was du geprüft hast. Auf der Aktienseite im Reiter „Zahlen“.",
+    admin: true,
+  },
+  {
+    date: "2026-12-21",
+    title: "Selbst einstufen, 20 Läufe im Monat",
+    text: "Vorschläge für die Urteilsfaktoren holst du jetzt selbst, auf der Aktienseite und auf der Watchlist. Jeder Titel kostet einen Lauf; mehr fragst du auf der Seite „Konto“ an.",
+  },
+  {
+    date: "2026-12-21",
+    title: "Eigene Werte",
+    text: "Annahmen und Urteilsfaktoren einer Bewertung kannst du für dich übersteuern. Sie gelten in deiner Watchlist, auf deiner Aktienseite und in deinen Portfolios, stehen markiert neben dem gemeinsamen Wert und lassen sich zurücksetzen.",
+  },
+  {
+    date: "2026-12-21",
+    title: "Zugangsdaten auf der Seite „Konto“",
+    text: "Die Schlüssel für comdirect und wikifolio hinterlegt jeder selbst, verschlüsselt gespeichert. Abgerufen wird mit den Daten dessen, dem das Portfolio gehört.",
+  },
+  {
+    date: "2026-12-21",
+    title: "Eigene Watchlists und Portfolios",
+    text: "Jeder Nutzer hat seine eigene Watchlist je Strategie und seine eigenen Portfolios. Die Bewertungen der Titel sind gemeinsam.",
+  },
+  {
+    date: "2026-12-21",
+    title: "Kurse von Yahoo Finance",
+    text: "Titel, die der bisherige Anbieter nicht führt, etwa aus Japan, Hongkong oder Indien, bekommen ihre Kurse von Yahoo Finance.",
+  },
+];
+
+/** Einträge, die ein Nutzer sieht. */
+export function visibleNews(admin: boolean, entries: readonly NewsEntry[] = NEWS): NewsEntry[] {
+  return entries.filter((entry) => admin || !entry.admin);
+}
+
+/**
+ * Wie viele Einträge neu sind: jünger als der zuletzt gesehene Tag; wer die Seite nie geöffnet hat, zählt ab dem Tag, an dem er
+ * angelegt wurde, damit ein neuer Nutzer nicht die ganze Liste als neu sieht.
+ */
+export function unreadNews(entries: readonly NewsEntry[], seen: string | null, createdAt: string): number {
+  const since = seen ?? createdAt.slice(0, 10);
+  return entries.filter((entry) => (seen === null ? entry.date >= since : entry.date > since)).length;
+}
+
+/** Einstellung mit dem zuletzt gesehenen Tag je Nutzer. */
+export const newsSeenSetting = (userId: number) => `neu-gesehen:${userId}`;
