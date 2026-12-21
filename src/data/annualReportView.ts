@@ -1,7 +1,8 @@
 // Prüfhilfen für einen Vorschlag aus dem Geschäftsbericht (Seite /aktie/[id]/abschluesse): welche Jahre neu sind, wo er von den
 // gespeicherten Abschlüssen abweicht und was er ungefähr gekostet hat.
 
-import type { ReportUsage } from "./annualReport.ts";
+import { priceOf } from "../jobs/judgeCost.ts";
+import type { ReportProposal } from "./annualReport.ts";
 import { FUNDAMENTAL_FIELDS, type FundamentalsYear, toColumn } from "./db.ts";
 import { parseFundamentalsCsv } from "./fundamentalsCsv.ts";
 
@@ -38,10 +39,9 @@ export function compareYears(csv: string, stored: readonly FundamentalsYear[]): 
   return { years, error: null };
 }
 
-/** Preis von Claude Opus 5.5 in Dollar je Million Tokens (Eingabe, Ausgabe), Stand Dezember 2026. */
-const PRICE_PER_MILLION = { input: 4, output: 20 };
-
-/** Ungefähre Kosten eines Vorschlags in Dollar. */
-export function costEstimate(usage: ReportUsage): number {
-  return (usage.inputTokens * PRICE_PER_MILLION.input + usage.outputTokens * PRICE_PER_MILLION.output) / 1_000_000;
+/** Ungefähre Kosten eines Vorschlags in Dollar, zum Listenpreis seines Modells am Tag des Vorschlags; `null` ohne bekannten Preis. */
+export function costEstimate(proposal: Pick<ReportProposal, "model" | "createdAt" | "usage">): number | null {
+  const price = priceOf(proposal.model, proposal.createdAt.slice(0, 10));
+  if (!price) return null;
+  return (proposal.usage.inputTokens * price.input + proposal.usage.outputTokens * price.output) / 1_000_000;
 }

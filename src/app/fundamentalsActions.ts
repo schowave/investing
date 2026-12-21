@@ -1,6 +1,6 @@
 "use server";
 
-// Abschlüsse aus dem Geschäftsbericht (Seite /aktie/[id]/abschluesse, Spezifikation 4): Claude schlägt Jahreszeilen vor, der
+// Abschlüsse aus dem Geschäftsbericht (Seite /aktie/[id]/abschluesse, Spezifikation 4): Gemini schlägt Jahreszeilen vor, der
 // Verwalter prüft sie als CSV und speichert. Nur der Verwalter, weil jeder Vorschlag Geld kostet und Abschlüsse gemeinsam sind.
 
 import { revalidatePath } from "next/cache";

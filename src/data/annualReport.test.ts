@@ -82,72 +82,80 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
   });
 
   it("schätzt die Kosten aus dem Verbrauch", () => {
-    expect(costEstimate({ inputTokens: 500_000, outputTokens: 10_000 })).toBeCloseTo(2.2);
+    const usage = { inputTokens: 500_000, outputTokens: 10_000 };
+    expect(costEstimate({ model: "gemini-3.8-flash", createdAt: "2026-12-21T10:00:00Z", usage })).toBeCloseTo(0.4125);
+    expect(costEstimate({ model: "unbekannt", createdAt: "2026-12-21T10:00:00Z", usage })).toBeNull();
   });
 });
 
 describe("Vorschlag holen", () => {
   const response = (overrides: Record<string, unknown> = {}) => ({
-    model: "claude-opus-5-5",
-    stop_reason: "end_turn",
-    stop_details: null,
-    usage: { input_tokens: 1000, output_tokens: 200, cache_creation_input_tokens: 0, cache_read_input_tokens: 50 },
-    content: [{ type: "text", text: JSON.stringify({ years: [answerYear(2024, { revenue: 5 })], remarks: "" }) }],
+    modelVersion: "gemini-3.8-flash",
+    candidates: [{ finishReason: "STOP" }],
+    usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 150, thoughtsTokenCount: 50 },
+    text: JSON.stringify({ years: [answerYear(2024, { revenue: 5 })], remarks: "" }),
     ...overrides,
   });
-  const clientWith = (message: unknown) => {
-    const stream = vi.fn((_params: unknown) => ({ finalMessage: async () => message }));
-    return { client: { beta: { messages: { stream } } } as unknown as ReportClient, stream };
+  type Params = {
+    model: string;
+    config: { responseMimeType: string; responseJsonSchema: unknown };
+    contents: { parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] }[];
+  };
+  const clientWith = (answer: unknown) => {
+    const generateContent = vi.fn(async (_params: unknown) => answer);
+    return {
+      client: { models: { generateContent } } as unknown as ReportClient,
+      params: () => generateContent.mock.calls[0]![0] as Params,
+    };
   };
 
-  it("schickt ein hochgeladenes PDF als Dokument mit Schema und Fallback und gibt CSV mit Verbrauch zurück", async () => {
-    const { client, stream } = clientWith(response());
+  it("schickt ein hochgeladenes PDF inline mit Schema und gibt CSV mit Verbrauch zurück", async () => {
+    const { client, params } = clientWith(response());
     const proposal = await proposeFromReport(
       subject,
       [],
       { kind: "pdf", name: "bericht.pdf", data: new TextEncoder().encode("%PDF-1.7") },
       { client, now: () => new Date("2026-12-21T10:00:00Z") },
     );
-    const params = stream.mock.calls[0]![0] as {
-      model: string;
-      fallbacks: string;
-      output_config: { format: { type: string } };
-      messages: { content: { type: string; source?: { type: string; data: string } }[] }[];
-    };
-    expect(params.model).toBe("claude-opus-5-5");
-    expect(params.fallbacks).toBe("default");
-    expect(params.output_config.format.type).toBe("json_schema");
-    expect(params.messages[0]!.content[0]!.source).toEqual({
-      type: "base64",
-      media_type: "application/pdf",
+    expect(params().model).toBe("gemini-3.8-flash");
+    expect(params().config.responseMimeType).toBe("application/json");
+    expect(params().config.responseJsonSchema).toBe(PROPOSAL_SCHEMA);
+    expect(params().contents[0]!.parts[0]!.inlineData).toEqual({
+      mimeType: "application/pdf",
       data: Buffer.from("%PDF-1.7").toString("base64"),
     });
     expect(proposal).toMatchObject({
       source: "bericht.pdf",
       createdAt: "2026-12-21T10:00:00.000Z",
-      usage: { inputTokens: 1050, outputTokens: 200 },
+      model: "gemini-3.8-flash",
+      usage: { inputTokens: 1000, outputTokens: 200 },
       notes: { "2024": "S. 12" },
     });
     expect(proposal.csv.split("\n")[1]).toBe("2024,,,,,,,5,,,,,,,,,,,,");
   });
 
   it("lädt eine Seite selbst und schickt ihren Text", async () => {
-    const { client, stream } = clientWith(response());
+    const { client, params } = clientWith(response());
     const html = `<html><body><h1>Annual report</h1><p>${"Revenue 5 million. ".repeat(20)}</p></body></html>`;
     const fetcher = vi.fn(async () => new Response(html, { headers: { "content-type": "text/html" } }));
     const proposal = await proposeFromReport(subject, [], { kind: "url", url: "https://example.org/ir" }, { client, fetcher });
-    const params = stream.mock.calls[0]![0] as { messages: { content: { source?: { type: string; data: string } }[] }[] };
-    expect(params.messages[0]!.content[0]!.source?.type).toBe("text");
-    expect(params.messages[0]!.content[0]!.source?.data).toContain("Revenue 5 million.");
+    expect(params().contents[0]!.parts[0]!.text).toContain("Revenue 5 million.");
     expect(proposal.source).toBe("https://example.org/ir");
   });
 
   it("erkennt ein PDF hinter einer Adresse auch ohne passenden Inhaltstyp", async () => {
-    const { client, stream } = clientWith(response());
+    const { client, params } = clientWith(response());
     const fetcher = vi.fn(async () => new Response("%PDF-1.4 …", { headers: { "content-type": "application/octet-stream" } }));
     await proposeFromReport(subject, [], { kind: "url", url: "https://example.org/ar" }, { client, fetcher });
-    const params = stream.mock.calls[0]![0] as { messages: { content: { source?: { type: string } }[] }[] };
-    expect(params.messages[0]!.content[0]!.source?.type).toBe("base64");
+    expect(params().contents[0]!.parts[0]!.inlineData?.mimeType).toBe("application/pdf");
+  });
+
+  it("verlangt ohne eigenen Client einen Schlüssel", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    await expect(proposeFromReport(subject, [], { kind: "pdf", name: "a.pdf", data: new Uint8Array([1]) })).rejects.toThrow(
+      "GEMINI_API_KEY",
+    );
+    vi.unstubAllEnvs();
   });
 
   it("meldet Ladefehler, leere Seiten, Ablehnung, Abbruch und leere Antworten", async () => {
@@ -170,17 +178,16 @@ describe("Vorschlag holen", () => {
       }),
     ).rejects.toThrow("20 MB");
     await expect(
-      proposeFromReport(subject, [], pdf, {
-        client: clientWith(response({ stop_reason: "refusal", stop_details: { explanation: "nein" } })).client,
-      }),
-    ).rejects.toThrow("abgelehnt: nein");
+      proposeFromReport(subject, [], pdf, { client: clientWith(response({ candidates: [{ finishReason: "SAFETY" }] })).client }),
+    ).rejects.toThrow("abgelehnt (SAFETY)");
     await expect(
-      proposeFromReport(subject, [], pdf, { client: clientWith(response({ stop_reason: "max_tokens" })).client }),
+      proposeFromReport(subject, [], pdf, { client: clientWith(response({ promptFeedback: { blockReason: "OTHER" } })).client }),
+    ).rejects.toThrow("abgelehnt (OTHER)");
+    await expect(
+      proposeFromReport(subject, [], pdf, { client: clientWith(response({ candidates: [{ finishReason: "MAX_TOKENS" }] })).client }),
     ).rejects.toThrow("abgeschnitten");
     await expect(
-      proposeFromReport(subject, [], pdf, {
-        client: clientWith(response({ content: [{ type: "text", text: JSON.stringify({ years: [], remarks: "" }) }] })).client,
-      }),
+      proposeFromReport(subject, [], pdf, { client: clientWith(response({ text: JSON.stringify({ years: [], remarks: "" }) })).client }),
     ).rejects.toThrow("keine Jahreszahlen");
   });
 });

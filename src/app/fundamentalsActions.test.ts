@@ -20,7 +20,7 @@ vi.mock("next/headers", async () => {
 });
 let db: Database;
 vi.mock("./server.ts", () => ({ database: () => db, today: () => "2026-12-21" }));
-// Claude läuft nicht wirklich (kostet Geld); der Test entscheidet, was der Vorschlag ergibt.
+// Gemini läuft nicht wirklich (kostet Geld); der Test entscheidet, was der Vorschlag ergibt.
 const proposeFromReport = vi.fn();
 vi.mock("../data/annualReport.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../data/annualReport.ts")>()),
@@ -34,7 +34,7 @@ const csv = `${CSV_HEADER}\n2024,1.5,,,,,,1000,,,,,,,,,,,,`;
 const proposal: ReportProposal = {
   source: "https://example.org/ar.pdf",
   createdAt: "2026-12-21T10:00:00.000Z",
-  model: "claude-opus-5-5",
+  model: "gemini-3.8-flash",
   csv,
   notes: { "2024": "S. 80" },
   remarks: "",
@@ -87,9 +87,9 @@ describe("Abschlüsse aus dem Geschäftsbericht (Spezifikation 4)", () => {
     await expect(proposeFundamentals(stock.id, form({ url: "ftp://example.org/a.pdf" }))).rejects.toThrow("fehler=");
     const text = new File(["x"], "notiz.txt", { type: "text/plain" });
     await expect(proposeFundamentals(stock.id, form({ url: "", datei: text }))).rejects.toThrow(fehler("Nur PDF-Dateien."));
-    proposeFromReport.mockRejectedValue(new Error("Claude hat abgelehnt."));
+    proposeFromReport.mockRejectedValue(new Error("Gemini hat abgelehnt."));
     await expect(proposeFundamentals(stock.id, form({ url: "https://example.org/a.pdf" }))).rejects.toThrow(
-      fehler("Claude hat abgelehnt."),
+      fehler("Gemini hat abgelehnt."),
     );
     expect(proposeFromReport).toHaveBeenCalledTimes(1);
   });

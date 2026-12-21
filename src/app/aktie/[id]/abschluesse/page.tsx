@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PROPOSAL_KIND, parseStoredProposal, REPORT_MODEL } from "../../../../data/annualReport.ts";
+import { PROPOSAL_KIND, parseStoredProposal, reportModel } from "../../../../data/annualReport.ts";
 import { compareYears, costEstimate } from "../../../../data/annualReportView.ts";
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
 import { amount, isoDate } from "../../../format.ts";
@@ -13,7 +13,7 @@ import { session } from "../../../session.ts";
 export const dynamic = "force-dynamic";
 
 /**
- * Abschlüsse aus dem Geschäftsbericht (nur Verwalter, Spezifikation 4): Claude liest einen Bericht und schlägt Jahreszeilen vor;
+ * Abschlüsse aus dem Geschäftsbericht (nur Verwalter, Spezifikation 4): Gemini liest einen Bericht und schlägt Jahreszeilen vor;
  * der Verwalter prüft sie als CSV neben den gespeicherten Jahren und speichert sie mit der Quelle „bericht“.
  */
 export default async function AnnualReport(props: {
@@ -30,6 +30,7 @@ export default async function AnnualReport(props: {
   const stored = db.fundamentals(stock.id);
   const proposal = parseStoredProposal(db.rawDocument(stock.id, PROPOSAL_KIND)?.body);
   const comparison = proposal ? compareYears(proposal.csv, stored) : null;
+  const cost = proposal ? costEstimate(proposal) : null;
   const back = stockPath(stock.id, "/", { ansicht: "zahlen" });
   return (
     <>
@@ -42,7 +43,7 @@ export default async function AnnualReport(props: {
         <div>
           <h1>Abschlüsse aus dem Geschäftsbericht</h1>
           <p className="finding">
-            Claude ({REPORT_MODEL}) liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du geprüft hast.
+            Gemini ({reportModel()}) liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du geprüft hast.
           </p>
           <p className="meta">
             {stock.name} · {stock.id} · berichtet in {stock.reportingCurrency} ·{" "}
@@ -81,11 +82,11 @@ export default async function AnnualReport(props: {
             <input name="datei" type="file" accept="application/pdf,.pdf" />
           </label>
           <p className="meta">
-            Höchstens 20 MB. Ein Aufruf kostet je nach Länge des Berichts einige Cent bis wenige Euro und dauert bis zu ein paar Minuten.
-            Ein neuer Vorschlag ersetzt den bisherigen.
+            Höchstens 20 MB. Ein Aufruf kostet je nach Länge des Berichts meist wenige Cent und dauert bis zu ein paar Minuten. Ein neuer
+            Vorschlag ersetzt den bisherigen.
           </p>
           <div>
-            <PendingButton label="Vorschlag holen" pendingLabel="Claude liest den Bericht …" />
+            <PendingButton label="Vorschlag holen" pendingLabel="Gemini liest den Bericht …" />
           </div>
         </form>
       </section>
@@ -96,7 +97,7 @@ export default async function AnnualReport(props: {
             <h2>Vorschlag prüfen</h2>
             <span className="meta">
               {isoDate(proposal.createdAt.slice(0, 10))} · {proposal.model} · {proposal.usage.inputTokens.toLocaleString("de-DE")} +{" "}
-              {proposal.usage.outputTokens.toLocaleString("de-DE")} Tokens, etwa {amount(costEstimate(proposal.usage))} $
+              {proposal.usage.outputTokens.toLocaleString("de-DE")} Tokens{cost === null ? "" : `, etwa ${amount(cost)} $`}
               {proposal.savedAt ? ` · gespeichert am ${isoDate(proposal.savedAt.slice(0, 10))}` : ""}
             </span>
           </div>

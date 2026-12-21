@@ -310,10 +310,10 @@ Regeln:
 - **CSV:** Jede Kennzahl kann per CSV eingetragen und korrigiert werden (`pnpm run import:fundamentals`; bereinigte Gewinne,
   Titel ohne Anbieterdaten).
 - **Abschlüsse aus dem Geschäftsbericht:** Für Titel, die ein Verwalter gezielt bewerten will (meist solche ohne Abschlüsse
-  bei EODHD), liest Claude (`claude-opus-5-5`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
+  bei EODHD), liest Gemini (dasselbe Modell wie Recherche und Einstufung, `GEMINI_MODEL`, Standard `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
   `/aktie/<id>/abschluesse`, `src/data/annualReport.ts`). Nur der Verwalter und nur auf Anstoß, weil jeder Aufruf je nach
-  Länge einige Cent bis wenige Euro kostet. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Claude, eine Seite
-  als Text) oder ein hochgeladenes PDF bis 20 MB. Claude antwortet nach festem Schema (structured outputs) mit allen
+  Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Gemini, eine Seite
+  als Text) oder ein hochgeladenes PDF bis 20 MB. Gemini antwortet nach festem Schema (JSON-Modus) mit allen
   Spalten des CSV-Imports, Beträgen in ganzen Einheiten der Berichtswährung und einer Fundstelle je Jahr; zum Abgleich der
   Einheiten bekommt es die letzten drei gespeicherten Jahre. Der Vorschlag liegt als CSV zur Prüfung neben den gespeicherten
   Jahren (neue Jahre und Abweichungen über 1 % markiert, mit Verbrauch und ungefähren Kosten), lässt sich bearbeiten und

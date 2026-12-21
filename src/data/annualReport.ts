@@ -1,16 +1,17 @@
-// Vorschlag von Abschlüssen aus einem Geschäftsbericht (Spezifikation 4, „Abschlüsse aus dem Geschäftsbericht“): Claude liest
+// Vorschlag von Abschlüssen aus einem Geschäftsbericht (Spezifikation 4, „Abschlüsse aus dem Geschäftsbericht“): Gemini liest
 // den Bericht (PDF oder Seite des Unternehmens) und schlägt Jahreszeilen vor. Gespeichert wird erst, wenn der Verwalter die
 // Zeilen als CSV geprüft hat (src/app/fundamentalsActions.ts). Nur auf Anstoß, weil jeder Aufruf Geld kostet.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { type GenerateContentParameters, type GenerateContentResponse, GoogleGenAI, type Part, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { FUNDAMENTAL_FIELDS, type FundamentalField, type FundamentalsYear, type Stock, toColumn } from "./db.ts";
 import { CSV_HEADER } from "./fundamentalsCsv.ts";
 
-export const REPORT_MODEL = "claude-opus-5-5";
+/** Gemini-Modell für den Vorschlag: dasselbe wie für Recherche und Einstufung (`GEMINI_MODEL`, sonst der Standard). */
+export const reportModel = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
- * Höchstgröße eines Berichts. Die Anfrage an Claude darf 32 MB haben, und Base64 macht ein PDF um ein Drittel größer; mehr als
- * 20 MB passt deshalb nicht hinein.
+ * Höchstgröße eines Berichts. Das PDF geht inline (Base64, ein Drittel größer) in der Anfrage an Gemini mit; 20 MB reichen für
+ * jeden üblichen Geschäftsbericht.
  */
 export const MAX_REPORT_BYTES = 20 * 1024 * 1024;
 /** Art im Rohdatenspeicher (`raw_documents`): der letzte Vorschlag je Titel, bis zum Speichern oder zum nächsten. */
@@ -50,7 +51,7 @@ Rules:
 - For each year, say in source_note where the figures come from (statement and page numbers).
 - Put anything the reader must know (restatements, changed currency or units, adjusted versus reported figures) in remarks.`;
 
-/** Was Claude über den Titel erfährt; dazu die gespeicherten Jahre, damit Einheiten und Größenordnung passen. */
+/** Was Gemini über den Titel erfährt; dazu die gespeicherten Jahre, damit Einheiten und Größenordnung passen. */
 export function reportPrompt(stock: Pick<Stock, "id" | "name" | "reportingCurrency">, existing: readonly FundamentalsYear[]): string {
   const lines = [
     `Company: ${stock.name} (${stock.id}), reporting currency ${stock.reportingCurrency}.`,
@@ -66,9 +67,9 @@ export function reportPrompt(stock: Pick<Stock, "id" | "name" | "reportingCurren
   return lines.join("\n");
 }
 
-const nullableNumber = { anyOf: [{ type: "number" }, { type: "null" }] };
+const nullableNumber = { type: ["number", "null"] };
 
-/** Schema der Antwort (structured outputs): alle Felder Pflicht, fehlende Werte als `null`. */
+/** Schema der Antwort (JSON-Modus von Gemini): alle Felder Pflicht, fehlende Werte als `null`. */
 export const PROPOSAL_SCHEMA = {
   type: "object",
   properties: {
@@ -89,7 +90,7 @@ export const PROPOSAL_SCHEMA = {
   },
   required: ["years", "remarks"],
   additionalProperties: false,
-} as const;
+};
 
 const Answer = z.object({
   years: z.array(
@@ -102,7 +103,7 @@ const Answer = z.object({
   remarks: z.string(),
 });
 
-export interface ReportUsage {
+interface ReportUsage {
   inputTokens: number;
   outputTokens: number;
 }
@@ -153,7 +154,7 @@ export function toCsv(years: readonly FundamentalsYear[]): string {
   return [CSV_HEADER, ...[...years].sort((a, b) => a.fiscalYear - b.fiscalYear).map(csvLine)].join("\n");
 }
 
-/** Antwort von Claude in Jahre, Fundstellen und Hinweise; wirft, wenn sie nicht dem Schema folgt. */
+/** Antwort von Gemini in Jahre, Fundstellen und Hinweise; wirft, wenn sie nicht dem Schema folgt. */
 export function mapAnswer(text: string): { years: FundamentalsYear[]; notes: Record<string, string>; remarks: string } {
   let json: unknown;
   try {
@@ -217,18 +218,15 @@ async function fetchReport(url: string, fetcher: typeof fetch): Promise<Document
 
 /** Der Teil des Clients, den der Vorschlag braucht; Tests geben einen eigenen. */
 export interface ReportClient {
-  beta: {
-    messages: {
-      stream(params: Parameters<Anthropic["beta"]["messages"]["stream"]>[0]): {
-        finalMessage(): Promise<Anthropic.Beta.BetaMessage>;
-      };
-    };
-  };
+  models: { generateContent(params: GenerateContentParameters): Promise<GenerateContentResponse> };
 }
 
+/** Gründe, aus denen Gemini eine Antwort verweigert oder abbricht, statt zu antworten. */
+const BLOCKED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "OTHER"]);
+
 /**
- * Lässt Claude die Abschlüsse aus dem Bericht vorschlagen. Speichert nichts; das Ergebnis geht als CSV zur Prüfung.
- * Benötigt ANTHROPIC_API_KEY oder eine Anmeldung per `ant auth login` (wie die Recherche).
+ * Lässt Gemini die Abschlüsse aus dem Bericht vorschlagen. Speichert nichts; das Ergebnis geht als CSV zur Prüfung.
+ * Benötigt GEMINI_API_KEY (wie der Einstufer).
  */
 export async function proposeFromReport(
   stock: Pick<Stock, "id" | "name" | "reportingCurrency">,
@@ -236,39 +234,41 @@ export async function proposeFromReport(
   input: ReportInput,
   deps: { client?: ReportClient; fetcher?: typeof fetch; now?: () => Date } = {},
 ): Promise<ReportProposal> {
+  if (!deps.client && !process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
   const document: Document = input.kind === "pdf" ? { kind: "pdf", data: input.data } : await fetchReport(input.url, deps.fetcher ?? fetch);
   const source = input.kind === "pdf" ? input.name : input.url;
-  const block: Anthropic.Beta.BetaRequestDocumentBlock =
+  const part: Part =
     document.kind === "pdf"
-      ? {
-          type: "document",
-          title: source,
-          source: { type: "base64", media_type: "application/pdf", data: Buffer.from(document.data).toString("base64") },
-        }
-      : { type: "document", title: source, source: { type: "text", media_type: "text/plain", data: document.text } };
-  const client = deps.client ?? (new Anthropic() as unknown as ReportClient);
-  const response = await client.beta.messages
-    .stream({
-      model: REPORT_MODEL,
-      max_tokens: 32000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "high", format: { type: "json_schema", schema: PROPOSAL_SCHEMA as unknown as Record<string, unknown> } },
-      system: SYSTEM,
-      messages: [{ role: "user", content: [block, { type: "text", text: reportPrompt(stock, existing) }] }],
-    })
-    .finalMessage();
-  if (response.stop_reason === "refusal") {
-    throw new Error(`Claude hat abgelehnt${response.stop_details?.explanation ? `: ${response.stop_details.explanation}` : "."}`);
-  }
-  if (response.stop_reason === "max_tokens") throw new Error("Die Antwort wurde abgeschnitten (max_tokens).");
-  const text = response.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
-  const { years, notes, remarks } = mapAnswer(text);
+      ? { inlineData: { mimeType: "application/pdf", data: Buffer.from(document.data).toString("base64") } }
+      : { text: `# Report: ${source}\n\n${document.text}` };
+  const model = reportModel();
+  const client = deps.client ?? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const response = await client.models.generateContent({
+    model,
+    contents: [{ role: "user", parts: [part, { text: reportPrompt(stock, existing) }] }],
+    config: {
+      systemInstruction: SYSTEM,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+      maxOutputTokens: 32000,
+      responseMimeType: "application/json",
+      responseJsonSchema: PROPOSAL_SCHEMA,
+    },
+  });
+  const blocked = response.promptFeedback?.blockReason;
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (blocked || (finishReason && BLOCKED.has(finishReason))) throw new Error(`Gemini hat abgelehnt (${blocked ?? finishReason}).`);
+  if (finishReason === "MAX_TOKENS") throw new Error("Die Antwort wurde abgeschnitten (MAX_TOKENS).");
+  const { years, notes, remarks } = mapAnswer(response.text ?? "");
   if (years.length === 0) throw new Error("Im Bericht fanden sich keine Jahreszahlen.");
-  const u = response.usage;
-  const usage = {
-    inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-    outputTokens: u.output_tokens ?? 0,
+  const u = response.usageMetadata;
+  const usage = { inputTokens: u?.promptTokenCount ?? 0, outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0) };
+  return {
+    source,
+    createdAt: (deps.now?.() ?? new Date()).toISOString(),
+    model: response.modelVersion ?? model,
+    csv: toCsv(years),
+    notes,
+    remarks,
+    usage,
   };
-  return { source, createdAt: (deps.now?.() ?? new Date()).toISOString(), model: response.model, csv: toCsv(years), notes, remarks, usage };
 }
