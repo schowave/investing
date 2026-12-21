@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
+import { chargeRuns } from "../data/runQuota.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { fetchYahooChart, YahooSymbol } from "../data/yahoo.ts";
 import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
@@ -100,13 +101,18 @@ function saveOwnInputs(stockId: string, userId: number, form: FormData, von: str
   redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
-/** Holt Vorschläge des Einstufers für die Urteilsfaktoren, auf Wunsch mit Recherche im Netz. */
+/**
+ * Holt Vorschläge des Einstufers für die Urteilsfaktoren, auf Wunsch mit Recherche im Netz. Die Vorschläge sind gemeinsam; wer
+ * nicht Verwalter ist, zahlt dafür einen Lauf aus seinem Kontingent (Spezifikation 6.2).
+ */
 export async function requestJudgement(stockId: string, form: FormData): Promise<void> {
-  await administrator();
+  const { admin, user } = await writer();
   const db = database();
   const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
+  const charged = chargeRuns(db, { userId: user.id, admin }, [stock.id]);
+  if (!charged.ok) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: charged.message }));
   let failure: string | null = null;
   try {
     await judgeStock(db, stock, today(), { research: form.get("research") !== "off", freshResearch: form.get("fresh") === "1" });
@@ -508,25 +514,35 @@ export async function startRefresh(form: FormData): Promise<void> {
 }
 
 /** Stellt den Lauf „Einstufen“ ein (Szenarien V6, R6); fehlt ein Schlüssel, steht das als Fehler auf der Seite. */
-function enqueueJudging(ids: string[], form: FormData): never {
+/** Stellt den Lauf „Einstufen“ ein; wer nicht Verwalter ist, zahlt je Titel einen Lauf aus seinem Kontingent (Spezifikation 6.2). */
+function enqueueJudging(ids: string[], form: FormData, who: { userId: number; admin: boolean }): never {
   const returnTo = LocalPath.safeParse(form.get("zurueck")).success ? String(form.get("zurueck")) : "/";
+  const fail = (message: string): never =>
+    redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(message)}`);
   const research = form.get("recherche") === "on";
   const blocker = judgeBlocker(research);
-  if (blocker) redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(blocker)}`);
-  enqueue("judge", { ids: [...new Set(ids)], research }, returnTo);
+  if (blocker) fail(blocker);
+  const db = database();
+  // Nur bekannte Titel; erst dann zählen sie gegen das Kontingent.
+  const unique = [...new Set(ids)].filter((id) => db.stock(id) !== null);
+  if (unique.length > 0 && unique.length <= JUDGE_MAX) {
+    const charged = chargeRuns(db, who, unique);
+    if (!charged.ok) fail(charged.message);
+  }
+  enqueue("judge", { ids: unique, research, ...(who.admin ? {} : { user: who.userId }) }, returnTo);
 }
 
 /** Die gewählten Titel einstufen lassen (Datenvorrat, Watchlist). */
 export async function startJudging(form: FormData): Promise<void> {
-  await administrator();
-  enqueueJudging(form.getAll("ids").map(String), form);
+  const { admin, user } = await writer();
+  enqueueJudging(form.getAll("ids").map(String), form, { userId: user.id, admin });
 }
 
 /** Alle offenen Titel der Watchlist ohne Vorschläge nach den heutigen Stufen einstufen lassen, die vordersten zuerst. */
 export async function startJudgingOpen(form: FormData): Promise<void> {
-  await administrator();
+  const { admin, user } = await writer();
   const open = (await watchlistRanking()).incomplete.map((row) => row.stock.id);
-  enqueueJudging(withoutProposals(database(), open).slice(0, JUDGE_MAX), form);
+  enqueueJudging(withoutProposals(database(), open).slice(0, JUDGE_MAX), form, { userId: user.id, admin });
 }
 
 export async function cancelJob(id: number): Promise<void> {

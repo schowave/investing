@@ -2,6 +2,7 @@
 // Wachstum, Risiko mit Klasse, Limit, Stand der Bewertung mit „prüfen“, Einstufen per KI mit Spinner und Kostenschätzung.
 
 import Link from "next/link";
+import { runQuota } from "../data/runQuota.ts";
 import { JUDGE_MAX, judgeEstimates, judgeStates, withoutProposals } from "../jobs/judge.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
@@ -16,10 +17,12 @@ import { JudgeMark } from "./judgeMark.tsx";
 import { stockPath } from "./origin.ts";
 import { RangeLegend, ReturnRange, scaleFor } from "./parts.tsx";
 import { database, today, watchlistRanking } from "./server.ts";
+import { session } from "./session.ts";
 import type { WatchlistExtension } from "./watchlistView.tsx";
 
 export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
   const db = database();
+  const { admin, user } = await session();
   const ranking = await watchlistRanking();
   const { hurdle, rows } = ranking;
   const byId = new Map(rows.map((row) => [row.stock.id, row]));
@@ -51,7 +54,7 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
     legend: <RangeLegend />,
     controls: (
       <>
-        <JudgeControls returnTo="/" open={openIds.length} estimate={estimate} />
+        <JudgeControls returnTo="/" open={openIds.length} estimate={estimate} quota={admin ? null : runQuota(db, user.id)} />
         {/* Solange ein Lauf Titel dieser Seite einstuft, lädt sie sich neu: Spinner weg, Funkeln da. */}
         <AutoRefresh active={[...judging.values()].includes("läuft")} seconds={5} />
       </>

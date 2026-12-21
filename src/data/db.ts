@@ -2,7 +2,7 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, lte, max, notInArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, max, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { migrateDatabase } from "./migrate.ts";
@@ -408,6 +408,22 @@ export interface User {
   name: string;
   createdAt: string;
   lastSeenAt: string | null;
+}
+
+/** Anfrage eines Nutzers nach mehr Läufen (Spezifikation 6.2), mit seinem Namen. */
+export interface RunRequest {
+  id: number;
+  userId: number;
+  name: string;
+  reason: string;
+  createdAt: string;
+  status: "offen" | "freigegeben" | "abgelehnt";
+  /** Zusätzliche Läufe im Monat `month`. */
+  granted: number;
+  /** Dauerhaft neues Kontingent, falls so entschieden. */
+  newLimit: number | null;
+  month: string | null;
+  decidedAt: string | null;
 }
 
 /** Ein Nutzer mit dem Umfang seiner Daten (Seite „Nutzer“). */
@@ -1549,8 +1565,90 @@ export class Database {
       tx.delete(t.userViews).where(eq(t.userViews.userId, id)).run();
       tx.delete(t.userCredentials).where(eq(t.userCredentials.userId, id)).run();
       tx.delete(t.inputOverrides).where(eq(t.inputOverrides.userId, id)).run();
+      tx.delete(t.runUsage).where(eq(t.runUsage.userId, id)).run();
+      tx.delete(t.runRequests).where(eq(t.runRequests.userId, id)).run();
+      tx.delete(t.settings)
+        .where(eq(t.settings.key, `laeufe-limit:${id}`))
+        .run();
       tx.delete(t.users).where(eq(t.users.id, id)).run();
     });
+  }
+
+  /** Läufe eines Nutzers seit `since` (ISO-Zeitpunkt, etwa Monatsanfang). */
+  runsSince(userId: number, since: string): number {
+    return (
+      this.#db
+        .select({ n: count() })
+        .from(t.runUsage)
+        .where(and(eq(t.runUsage.userId, userId), gte(t.runUsage.at, since)))
+        .get()?.n ?? 0
+    );
+  }
+
+  /** Zählt angestoßene Läufe, einen je Titel. */
+  recordRuns(userId: number, stockIds: readonly string[], at: string = new Date().toISOString()): void {
+    if (stockIds.length === 0) return;
+    this.#db
+      .insert(t.runUsage)
+      .values(stockIds.map((stockId) => ({ userId, stockId, at })))
+      .run();
+  }
+
+  /** Neue Anfrage nach mehr Läufen; liefert ihre Kennung. */
+  addRunRequest(userId: number, reason: string, createdAt: string = new Date().toISOString()): number {
+    return this.#db.insert(t.runRequests).values({ userId, reason, createdAt }).returning({ id: t.runRequests.id }).get().id;
+  }
+
+  /** Anfragen eines Nutzers oder (ohne Angabe) die offenen aller, neueste zuerst, mit dem Namen des Nutzers. */
+  runRequests(options: { userId?: number; open?: boolean; limit?: number } = {}): RunRequest[] {
+    const where = and(
+      options.userId === undefined ? undefined : eq(t.runRequests.userId, options.userId),
+      options.open ? eq(t.runRequests.status, "offen") : undefined,
+    );
+    return this.#db
+      .select({ request: t.runRequests, name: sql<string>`coalesce(${t.users.name}, 'unbekannt')` })
+      .from(t.runRequests)
+      .leftJoin(t.users, eq(t.users.id, t.runRequests.userId))
+      .where(where)
+      .orderBy(desc(t.runRequests.createdAt), desc(t.runRequests.id))
+      .limit(options.limit ?? 50)
+      .all()
+      .map(({ request, name }) => ({ ...request, status: request.status as RunRequest["status"], name }));
+  }
+
+  runRequest(id: number): RunRequest | null {
+    return this.runRequests({ limit: 10_000 }).find((request) => request.id === id) ?? null;
+  }
+
+  /** Entscheidet eine offene Anfrage; eine schon entschiedene bleibt, wie sie ist. */
+  decideRunRequest(
+    id: number,
+    decision: { status: "freigegeben" | "abgelehnt"; granted?: number; newLimit?: number | null; month: string },
+    decidedAt: string = new Date().toISOString(),
+  ): boolean {
+    const result = this.#db
+      .update(t.runRequests)
+      .set({
+        status: decision.status,
+        granted: decision.granted ?? 0,
+        newLimit: decision.newLimit ?? null,
+        month: decision.month,
+        decidedAt,
+      })
+      .where(and(eq(t.runRequests.id, id), eq(t.runRequests.status, "offen")))
+      .run();
+    return Number(result.changes) > 0;
+  }
+
+  /** Im Monat `month` (JJJJ-MM) zusätzlich freigegebene Läufe eines Nutzers. */
+  grantedRuns(userId: number, month: string): number {
+    return (
+      this.#db
+        .select({ n: sql<number>`coalesce(sum(${t.runRequests.granted}), 0)`.mapWith(Number) })
+        .from(t.runRequests)
+        .where(and(eq(t.runRequests.userId, userId), eq(t.runRequests.month, month), eq(t.runRequests.status, "freigegeben")))
+        .get()?.n ?? 0
+    );
   }
 
   /** Wert einer Einstellung; `null`, wenn sie nie gesetzt wurde. */

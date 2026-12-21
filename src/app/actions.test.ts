@@ -640,6 +640,30 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     await expect(saveInputs("IMB.LSE", form({ growth: "5" }))).rejects.toThrow("forbidden");
   });
 
+  it("lässt andere Nutzer aus ihrem Kontingent einstufen und weist ab, was es übersteigt (Spezifikation 6.2)", async () => {
+    vi.stubEnv("JUDGE_LLM", "gemini");
+    vi.stubEnv("RESEARCH_LLM", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    db.setSetting("laeufe-limit", "2");
+    db.addStockIfMissing({ ...stock, id: "B.US" });
+    db.addStockIfMissing({ ...stock, id: "C.US" });
+    signInAs(other);
+    judgeStock.mockResolvedValueOnce({});
+    await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/#urteil/);
+    const stefan = db.users().find((u) => u.email === other)!;
+    const chosen = form({ zurueck: "/" });
+    for (const id of ["B.US", "C.US", "UNBEKANNT"]) chosen.append("ids", id);
+    await expect(startJudging(chosen)).rejects.toThrow(/fehler=Kontingent%20ersch%C3%B6pft.*nur%20noch%201%20Lauf%20f%C3%BCr%202%20Titel/);
+    const one = form({ zurueck: "/" });
+    one.append("ids", "B.US");
+    await expect(startJudging(one)).rejects.toThrow(/^redirect:\/\?lauf=\d+$/);
+    expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], user: stefan.id } });
+    judgeStock.mockClear();
+    await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/fehler=Kontingent\+ersch%C3%B6pft/);
+    expect(judgeStock).not.toHaveBeenCalled();
+    expect(db.runsSince(stefan.id, "2000-01-01")).toBe(2);
+  });
+
   it("lässt beim Ansehen nichts ändern", async () => {
     signInAs(other);
     await expect(setWatched("rueckflussrendite", "IMB.LSE", true, "/")).rejects.toThrow("redirect:/");

@@ -1,8 +1,11 @@
+import { isAdmin } from "../../auth/identity.ts";
 import type { Broker, CredentialState } from "../../data/credentials.ts";
+import { runQuota } from "../../data/runQuota.ts";
 import { isoDate } from "../format.ts";
 import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
 import { removeCredentials, renameSelf, saveCredentials } from "../userActions.ts";
+import { RunsSection } from "./runs.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +45,15 @@ const SAVED: Record<string, string> = {
  * Seite „Konto“ (Spezifikation 6): wer man ist, der Name an Rückmeldungen, die eigenen Zugangsdaten bei comdirect und wikifolio
  * (verschlüsselt, nie angezeigt) und wann ein Verwalter das Konto angesehen hat.
  */
-export default async function Account(props: { searchParams: Promise<{ fehler?: string; gespeichert?: string; entfernt?: string }> }) {
+export default async function Account(props: {
+  searchParams: Promise<{ fehler?: string; gespeichert?: string; entfernt?: string; angefragt?: string }>;
+}) {
   const query = await props.searchParams;
   const { user, admin, viewing } = await session();
-  const views = database().userViews(user.id);
+  const db = database();
+  const views = db.userViews(user.id);
+  // Beim Ansehen zählt die Rolle des angesehenen Nutzers, nicht die des Verwalters.
+  const userIsAdmin = viewing ? user.email !== null && isAdmin(user.email) : admin;
   const vault = credentials();
   const status = vault.status(user.id);
   return (
@@ -138,6 +146,12 @@ export default async function Account(props: { searchParams: Promise<{ fehler?: 
           );
         })}
       </section>
+      <RunsSection
+        quota={userIsAdmin ? null : runQuota(db, user.id)}
+        requests={db.runRequests({ userId: user.id, limit: 20 })}
+        viewing={viewing}
+        asked={query.angefragt === "1"}
+      />
       <section className="card">
         <div className="card-head">
           <h2>Angesehen vom Verwalter</h2>

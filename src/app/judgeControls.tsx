@@ -3,6 +3,7 @@
 // Der Lauf schreibt nur Vorschläge; Fortschritt und Abbruch auf /abgleich.
 
 import Link from "next/link";
+import type { RunQuota } from "../data/runQuota.ts";
 import { JUDGE_MAX, type JudgeEstimate } from "../jobs/judge.ts";
 import { costLabel } from "../jobs/judgeCost.ts";
 import { chosenJudgeName } from "../strategies/rueckflussrendite/judgement/judge.ts";
@@ -17,6 +18,8 @@ export function JudgeControls(props: {
   open?: number;
   /** Kostenschätzung: je Titel, auf der Watchlist auch für die offenen (mit und ohne Recherche). */
   estimate: { withResearch: JudgeEstimate; withoutResearch: JudgeEstimate };
+  /** Kontingent des Nutzers (Spezifikation 6.2); fehlt beim Verwalter. */
+  quota?: RunQuota | null | undefined;
 }) {
   const judge = chosenJudgeName();
   return (
@@ -36,11 +39,23 @@ export function JudgeControls(props: {
         <input type="checkbox" name="recherche" defaultChecked form={props.form} /> mit Recherche im Netz
       </label>
       <CostLine judge={judge} open={props.open} estimate={props.estimate} />
+      {props.quota && <QuotaLine quota={props.quota} />}
       <span className="meta">
         Nur Vorschläge, sie gelten erst nach dem Speichern auf der Aktienseite; höchstens {JUDGE_MAX} Titel je Lauf, Stand auf der Seite
         Abgleich.
       </span>
     </div>
+  );
+}
+
+/** Was vom Kontingent dieses Monats übrig ist; jeder eingestufte Titel kostet einen Lauf. */
+export function QuotaLine({ quota }: { quota: RunQuota }) {
+  return (
+    <span className="meta">
+      Noch {quota.remaining} von {quota.base + quota.granted} Läufen diesen Monat, je Titel einer
+      {quota.remaining === 0 ? ". " : "; "}
+      <Link href="/konto#laeufe">{quota.remaining === 0 ? "Mehr Läufe erfragen" : "mehr erfragen"}</Link>.
+    </span>
   );
 }
 

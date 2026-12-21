@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
+import { runQuota } from "../../../data/runQuota.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../../../portfolio/target.ts";
 import type { RiskFactorId } from "../../../strategies/rueckflussrendite/calc/index.ts";
@@ -47,6 +48,7 @@ import {
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { nextToAssess } from "../../assessQueue.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
+import { QuotaLine } from "../../judgeControls.tsx";
 import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
@@ -1064,7 +1066,12 @@ export default async function StockPage(props: {
                       reusableResearch &&
                       ` Neu einstufen verwendet die Recherche vom ${isoDate(reusableResearch)} wieder (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
                   </p>
-                  {canEdit && admin && (
+                  {canEdit && personal && (
+                    <p style={{ marginTop: 8 }}>
+                      <QuotaLine quota={runQuota(db, user.id)} />
+                    </p>
+                  )}
+                  {canEdit && (
                     <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
                       {origin}
                       {canResearch ? (

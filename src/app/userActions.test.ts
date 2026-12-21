@@ -17,7 +17,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const cookieJar = new Map<string, string>();
 vi.mock("next/headers", async () => {
   const { cookieStore: store } = await import("../test/session.ts");
-  return { cookies: async () => store(cookieJar), headers: async () => new Headers() };
+  return { cookies: async () => store(cookieJar), headers: async () => new Headers({ host: "investing.example.org" }) };
 });
 let db: Database;
 vi.mock("./server.ts", async () => {
@@ -25,9 +25,19 @@ vi.mock("./server.ts", async () => {
   return { database: () => db, today: () => "2026-12-21", credentials: () => new Credentials(db) };
 });
 
-const { deleteUser, removeCredentials, removeUserCredentials, renameSelf, saveCredentials, stopViewing, viewAs } = await import(
-  "./userActions.ts"
-);
+const {
+  decideRunRequest,
+  deleteUser,
+  removeCredentials,
+  removeUserCredentials,
+  renameSelf,
+  requestMoreRuns,
+  saveCredentials,
+  setDefaultRunLimit,
+  stopViewing,
+  viewAs,
+} = await import("./userActions.ts");
+const { runQuota } = await import("../data/runQuota.ts");
 const { Credentials } = await import("../data/credentials.ts");
 const { session } = await import("./session.ts");
 
@@ -119,5 +129,59 @@ describe("Ansehen und Konto (ADR 0003)", () => {
     await expect(saveCredentials("wikifolio", form({ clientApiKey: "c", userApiKey: "u" }))).rejects.toThrow(/gespeichert=wikifolio/);
     await expect(removeCredentials("wikifolio")).rejects.toThrow("redirect:/konto?entfernt=wikifolio#zugaenge");
     expect(new Credentials(db).status(stefan).wikifolio).toBeNull();
+  });
+});
+
+describe("Kontingent an Läufen (Spezifikation 6.2)", () => {
+  it("nimmt Anfragen an, benachrichtigt ohne Namen und lässt den Verwalter entscheiden", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubEnv("NTFY_TOPIC", "geheimes-thema");
+    signInAs("stefan@example.org");
+    await expect(requestMoreRuns(form({ begruendung: "x".repeat(501) }))).rejects.toThrow(/fehler=.*zu%20lang/);
+    await expect(requestMoreRuns(form({ begruendung: "für mein neues Depot" }))).rejects.toThrow("redirect:/konto?angefragt=1#laeufe");
+    await expect(requestMoreRuns(form({ begruendung: "noch eine" }))).rejects.toThrow(/fehler=.*noch%20offen/);
+    expect(db.runRequests({ open: true }).map((r) => [r.name, r.reason])).toEqual([["stefan", "für mein neues Depot"]]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://ntfy.sh");
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ topic: "geheimes-thema", click: "https://investing.example.org/abgleich#laeufe" });
+    expect(JSON.stringify(body)).not.toMatch(/stefan|Depot/);
+    // Entscheiden darf nur der Verwalter, und nicht beim Ansehen.
+    const [request] = db.runRequests({ open: true });
+    await expect(decideRunRequest(request!.id, form({ entscheidung: "plus10" }))).rejects.toThrow("forbidden");
+    await expect(setDefaultRunLimit(form({ limit: "50" }))).rejects.toThrow("forbidden");
+    signInAs(ADMIN, true);
+    await expect(requestMoreRuns(form({}))).rejects.toThrow("redirect:/konto#laeufe");
+    await expect(decideRunRequest(request!.id, form({ entscheidung: "plus10" }))).rejects.toThrow(
+      "redirect:/abgleich?entschieden=1#laeufe",
+    );
+    expect(runQuota(db, stefan)).toMatchObject({ base: 20, granted: 10, used: 0, remaining: 30 });
+    // Eine entschiedene Anfrage bleibt, wie sie ist.
+    await expect(decideRunRequest(request!.id, form({ entscheidung: "ablehnen" }))).rejects.toThrow("redirect:/abgleich#laeufe");
+    expect(db.runRequest(request!.id)).toMatchObject({ status: "freigegeben", granted: 10 });
+    vi.unstubAllGlobals();
+  });
+
+  it("ändert das Kontingent dauerhaft, lehnt ab und stellt das Grundkontingent ein", async () => {
+    const first = db.addRunRequest(stefan, "");
+    await expect(decideRunRequest(first, form({ entscheidung: "dauerhaft", limit: "-1" }))).rejects.toThrow(/fehler=/);
+    await expect(decideRunRequest(first, form({ entscheidung: "dauerhaft", limit: "35" }))).rejects.toThrow(/entschieden=1/);
+    expect(runQuota(db, stefan)).toMatchObject({ base: 35, personal: true, granted: 0 });
+    const second = db.addRunRequest(stefan, "mehr");
+    await expect(decideRunRequest(second, form({ entscheidung: "ablehnen" }))).rejects.toThrow(/entschieden=1/);
+    expect(db.runRequests({ userId: stefan }).map((r) => r.status)).toEqual(["abgelehnt", "freigegeben"]);
+    await expect(decideRunRequest(second, form({ entscheidung: "unsinn" }))).rejects.toThrow("redirect:/abgleich#laeufe");
+    await expect(setDefaultRunLimit(form({ limit: "2000" }))).rejects.toThrow(/fehler=/);
+    await expect(setDefaultRunLimit(form({ limit: "5" }))).rejects.toThrow(/gespeichert=1/);
+    const other = db.signIn("anna@example.org", false).id;
+    expect(runQuota(db, other).base).toBe(5);
+    expect(runQuota(db, stefan).base).toBe(35);
+    // Mit dem Nutzer verschwinden Läufe, Anfragen und sein Kontingent.
+    db.recordRuns(stefan, ["A.US"]);
+    db.deleteUser(stefan);
+    expect(db.runRequests({ userId: stefan })).toEqual([]);
+    expect(db.setting(`laeufe-limit:${stefan}`)).toBeNull();
   });
 });

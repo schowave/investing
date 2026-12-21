@@ -24,6 +24,11 @@ Ein Wert von Hand in der Bewertung eines Titels (Rückflussniveau, Wachstum, Ris
 statt des gemeinsamen setzt; er gilt nur in seiner Watchlist, auf seiner Aktienseite und in seinen Portfolios.
 _Avoid_: Override, persönliche Bewertung
 
+**Kontingent**:
+Wie viele Läufe ein Nutzer, der nicht Verwalter ist, im Kalendermonat anstoßen darf; ein Lauf ist ein eingestufter Titel. Mehr
+erfragt er auf der Seite „Konto“, der Verwalter gibt frei.
+_Avoid_: Limit, Quote, Budget
+
 **Zugangsdaten**:
 Was ein Nutzer bei comdirect (Client-ID, Client-Secret, Zugangsnummer) oder wikifolio (Client- und User-API-Key) für den Abruf
 seines Bestands braucht; jeder hinterlegt seine eigenen, verschlüsselt, angezeigt werden sie nie. PIN und TAN gehören nicht

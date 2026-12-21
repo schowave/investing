@@ -26,6 +26,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
+/** Zähler am Abgleich: laufende oder wartende Läufe, beim Verwalter dazu offene Anfragen nach mehr Läufen. */
+function abgleichCount(jobs: number, requests: number): { count: number; countLabel: string } {
+  if (requests === 0) return { count: jobs, countLabel: "laufende oder wartende Läufe" };
+  return {
+    count: jobs + requests,
+    countLabel: `laufende oder wartende Läufe und ${requests === 1 ? "eine offene Anfrage" : `${requests} offene Anfragen`}`,
+  };
+}
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const db = database();
   const { user, viewer, admin, viewing } = await session();
@@ -46,8 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       label: "Abgleich",
       icon: "abgleich",
       sub: lastSync ? `zuletzt ${isoDate(lastSync.finishedAt.slice(0, 10))}${lastSync.ok ? "" : ", unvollständig"}` : "noch keiner",
-      count: db.activeJobs().length,
-      countLabel: "laufende oder wartende Läufe",
+      ...abgleichCount(db.activeJobs().length, admin && !viewing ? db.runRequests({ open: true }).length : 0),
     },
     { href: "/konto", label: "Konto", icon: "konto", sub: viewer.name },
     ...(admin ? [{ href: "/nutzer", label: "Nutzer", icon: "nutzer" as const }] : []),

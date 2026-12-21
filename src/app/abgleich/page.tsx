@@ -13,6 +13,8 @@ import { amount, isoDate } from "../format.ts";
 import { stockPath } from "../origin.ts";
 import { PendingButton } from "../pendingButton.tsx";
 import { database, today } from "../server.ts";
+import { session } from "../session.ts";
+import { RunRequests } from "./runRequests.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -109,9 +111,12 @@ function Step(props: { id?: string; title: string; purpose: string; state: React
   );
 }
 
-export default async function Sync(props: { searchParams: Promise<{ lauf?: string; fehler?: string }> }) {
+export default async function Sync(props: {
+  searchParams: Promise<{ lauf?: string; fehler?: string; gespeichert?: string; entschieden?: string }>;
+}) {
   const query = await props.searchParams;
   const db = database();
+  const { admin, viewing } = await session();
   const date = today();
   const active = db.activeJobs();
   const running = active.find((job) => job.status === "running");
@@ -431,6 +436,17 @@ export default async function Sync(props: { searchParams: Promise<{ lauf?: strin
           <Run action={startRefresh} fields={{ umfang: "alle" }} cost={refreshAll} label="Alle neu laden" suffix=", über mehrere Tage" />
         </Step>
       </details>
+
+      {admin && !viewing && (
+        <>
+          {(query.gespeichert || query.entschieden) && (
+            <div className="notice ok" role="status">
+              {query.entschieden ? "Anfrage entschieden." : "Kontingent gespeichert."}
+            </div>
+          )}
+          <RunRequests db={db} />
+        </>
+      )}
 
       <section className="card">
         <div className="card-head">

@@ -3,12 +3,14 @@
 // Server Actions der Seiten „Konto“ und „Nutzer“ (ADR 0003, Spezifikation 6).
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rotateBackup } from "../data/backup.ts";
 import { BROKERS, CredentialsError } from "../data/credentials.ts";
 import { FIRST_USER_ID } from "../data/db.ts";
+import { MAX_RUN_LIMIT, monthOf, RUN_LIMIT_SETTING } from "../data/runQuota.ts";
+import { notify } from "../notify/ntfy.ts";
 import { credentials, database, today } from "./server.ts";
 import { administrator, session, VIEW_COOKIE, writer } from "./session.ts";
 
@@ -106,4 +108,76 @@ export async function removeUserCredentials(id: number, broker: string): Promise
   credentials().remove(user.id, which.data);
   revalidatePath("/nutzer");
   redirect(`/nutzer?entfernt=${encodeURIComponent(`${which.data} von ${user.name}`)}`);
+}
+
+// --- Kontingent an Läufen (Spezifikation 6.2) ---------------------------------------------------------------------
+
+const Reason = z.string().trim().max(500, "Die Begründung ist zu lang, höchstens 500 Zeichen.");
+const Limit = z.coerce
+  .number()
+  .int("Bitte eine ganze Zahl angeben.")
+  .min(0, "Das Kontingent kann nicht negativ sein.")
+  .max(MAX_RUN_LIMIT, `Höchstens ${MAX_RUN_LIMIT} Läufe im Monat.`);
+const Decision = z.enum(["plus10", "plus20", "dauerhaft", "ablehnen"]);
+
+/** Adresse der Anwendung, wie der Browser sie aufgerufen hat (hinter Cloudflare die öffentliche); für den Link in ntfy. */
+async function appOrigin(): Promise<string | undefined> {
+  const list = await headers();
+  const host = list.get("x-forwarded-host") ?? list.get("host");
+  if (!host || !/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) return undefined;
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  return `${local ? "http" : "https"}://${host}`;
+}
+
+/** Ein Nutzer bittet um mehr Läufe; der Verwalter bekommt eine Aufgabe auf der Seite „Abgleich“ und, falls eingerichtet, ntfy. */
+export async function requestMoreRuns(form: FormData): Promise<void> {
+  const { user, admin } = await writer();
+  if (admin) redirect("/konto#laeufe");
+  const reason = Reason.safeParse(form.get("begruendung") ?? "");
+  if (!reason.success) redirect(`/konto?fehler=${encodeURIComponent(reason.error.issues[0]!.message)}#laeufe`);
+  const db = database();
+  const open = db.runRequests({ userId: user.id, open: true, limit: 1 })[0];
+  if (open) redirect(`/konto?fehler=${encodeURIComponent("Deine letzte Anfrage ist noch offen.")}#laeufe`);
+  db.addRunRequest(user.id, reason.data);
+  const origin = await appOrigin();
+  const waiting = db.runRequests({ open: true }).length;
+  await notify({
+    title: "investing: Anfrage nach mehr Läufen",
+    message: waiting === 1 ? "Eine Anfrage wartet auf dich." : `${waiting} Anfragen warten auf dich.`,
+    ...(origin ? { click: `${origin}/abgleich#laeufe` } : {}),
+  });
+  revalidatePath("/", "layout");
+  redirect("/konto?angefragt=1#laeufe");
+}
+
+/** Der Verwalter entscheidet eine Anfrage: +10 oder +20 diesen Monat, dauerhaft anderes Kontingent oder ablehnen. */
+export async function decideRunRequest(id: number, form: FormData): Promise<void> {
+  await administrator();
+  const db = database();
+  const request = UserId.safeParse(id).success ? db.runRequest(id) : null;
+  const decision = Decision.safeParse(form.get("entscheidung"));
+  if (!request || request.status !== "offen" || !decision.success) redirect("/abgleich#laeufe");
+  const month = monthOf(new Date());
+  if (decision.data === "dauerhaft") {
+    const limit = Limit.safeParse(form.get("limit"));
+    if (!limit.success) redirect(`/abgleich?fehler=${encodeURIComponent(limit.error.issues[0]!.message)}#laeufe`);
+    db.setSetting(`${RUN_LIMIT_SETTING}:${request.userId}`, String(limit.data));
+    db.decideRunRequest(request.id, { status: "freigegeben", newLimit: limit.data, month });
+  } else if (decision.data === "ablehnen") {
+    db.decideRunRequest(request.id, { status: "abgelehnt", month });
+  } else {
+    db.decideRunRequest(request.id, { status: "freigegeben", granted: decision.data === "plus10" ? 10 : 20, month });
+  }
+  revalidatePath("/", "layout");
+  redirect("/abgleich?entschieden=1#laeufe");
+}
+
+/** Grundkontingent aller Nutzer, die kein eigenes haben. */
+export async function setDefaultRunLimit(form: FormData): Promise<void> {
+  await administrator();
+  const limit = Limit.safeParse(form.get("limit"));
+  if (!limit.success) redirect(`/abgleich?fehler=${encodeURIComponent(limit.error.issues[0]!.message)}#laeufe`);
+  database().setSetting(RUN_LIMIT_SETTING, String(limit.data));
+  revalidatePath("/abgleich");
+  redirect("/abgleich?gespeichert=1#laeufe");
 }

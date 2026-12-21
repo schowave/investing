@@ -84,6 +84,41 @@ export const userCredentials = sqliteTable(
 );
 
 /**
+ * Läufe, die ein Nutzer angestoßen hat (Spezifikation 6.2): eine Zeile je eingestuftem Titel, gezählt je Kalendermonat gegen
+ * sein Kontingent. Läufe des Verwalters zählen nicht.
+ */
+export const runUsage = sqliteTable(
+  "run_usage",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").notNull(),
+    stockId: text("stock_id").notNull(),
+    at: text("at").notNull(),
+  },
+  (t) => [index("run_usage_user_at").on(t.userId, t.at)],
+);
+
+/**
+ * Anfragen nach mehr Läufen (Spezifikation 6.2). `status`: offen, freigegeben, abgelehnt. Freigegeben heißt `granted` Läufe
+ * mehr im Monat `month` der Entscheidung, oder mit `newLimit` ein dauerhaft anderes Kontingent des Nutzers.
+ */
+export const runRequests = sqliteTable(
+  "run_requests",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").notNull(),
+    reason: text("reason").notNull().default(""),
+    createdAt: text("created_at").notNull(),
+    status: text("status").notNull().default("offen"),
+    granted: integer("granted").notNull().default(0),
+    newLimit: integer("new_limit"),
+    month: text("month"),
+    decidedAt: text("decided_at"),
+  },
+  (t) => [index("run_requests_user").on(t.userId), index("run_requests_status").on(t.status)],
+);
+
+/**
  * Watchlist je Nutzer und Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines
  * Portfolios). Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus
  * `STRATEGY_IDS`.

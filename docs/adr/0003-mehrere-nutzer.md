@@ -27,6 +27,8 @@ Anmeldung selbst bleibt bei Cloudflare Access.
   oder „fehlt“ und kann sie entfernen. PIN und TAN werden nie gespeichert. Was vorher in der Umgebung stand
   (`COMDIRECT_*`, `WIKIFOLIO_*`), übernimmt der erste Nutzer einmal; danach gehört es aus der Umgebung entfernt. Geht
   `CREDENTIALS_KEY` verloren, tragen alle ihre Zugangsdaten neu ein.
+- **Kontingent:** Einstufungen kosten Geld. Andere Nutzer stoßen sie aus einem Kontingent an (20 Titel im Monat, vom Verwalter
+  einstellbar) und erfragen mehr; der Verwalter erfährt es über ntfy und entscheidet in der Anwendung.
 - **Bestehende Daten** gehören dem ersten Nutzer; die erste Anmeldung einer Adresse aus `ADMIN_EMAILS` übernimmt ihn.
 
 ## Considered Options

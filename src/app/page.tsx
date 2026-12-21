@@ -168,7 +168,7 @@ export default async function Ranking(props: {
         ) : (
           <form action={unwatchStocks}>
             <input type="hidden" name="strategie" value={strategy.id} />
-            {admin && !viewing && ext.controls}
+            {!viewing && ext.controls}
             {!viewing && <PruneBar name="ids" groups={groups} />}
             <div className="scroll">
               <table className="ranking">

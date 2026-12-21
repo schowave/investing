@@ -20,6 +20,8 @@ import { costLabel, type JudgeCost, judgeCost, nextPriceChange, priceOf, totalCo
 export interface JudgeOptions {
   ids: string[];
   research: boolean;
+  /** Nutzer, der den Lauf aus seinem Kontingent angestoßen hat (Spezifikation 6.2). */
+  user?: number | undefined;
 }
 
 /** Höchstens so viele Titel je Lauf: jeder kostet einen Aufruf des Einstufers, mit Recherche einen zweiten mit Suche. */

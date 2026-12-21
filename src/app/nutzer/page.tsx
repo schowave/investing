@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { isAdmin } from "../../auth/identity.ts";
 import { BROKERS } from "../../data/credentials.ts";
 import { FIRST_USER_ID } from "../../data/db.ts";
+import { runQuota } from "../../data/runQuota.ts";
 import { isoDate } from "../format.ts";
 import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
@@ -9,6 +11,13 @@ import { deleteUser, removeUserCredentials, viewAs } from "../userActions.ts";
 export const dynamic = "force-dynamic";
 
 const day = (iso: string | null) => (iso ? isoDate(iso.slice(0, 10)) : "–");
+
+/** Genutzte Läufe dieses Monats von seinem Kontingent; Verwalter haben keines. */
+function runsCell(user: { id: number; email: string | null }): string {
+  if (user.email !== null && isAdmin(user.email)) return "Verwalter";
+  const quota = runQuota(database(), user.id);
+  return `${quota.used} von ${quota.base + quota.granted}`;
+}
 
 /**
  * Seite „Nutzer“ (nur Verwalter, Spezifikation 6): alle Nutzer mit Besuchen und Umfang ihrer Daten, „Ansehen“ (nur lesen,
@@ -52,6 +61,7 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
                 <th>Letzter Besuch</th>
                 <th className="num">Portfolios</th>
                 <th className="num">Titel auf Watchlists</th>
+                <th className="num">Läufe im Monat</th>
                 <th>Zugangsdaten</th>
                 <th />
               </tr>
@@ -75,6 +85,7 @@ export default async function Users(props: { searchParams: Promise<{ fehler?: st
                     <td>{day(user.lastSeenAt)}</td>
                     <td className="num">{user.portfolios}</td>
                     <td className="num">{user.watched}</td>
+                    <td className="num">{runsCell(user)}</td>
                     <td>
                       {BROKERS.map((broker) => {
                         const state = access[broker];
