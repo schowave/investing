@@ -35,13 +35,13 @@ export function comdirectConfig(env: Record<string, string | undefined> = proces
   return plain && clientId && clientSecret && username ? { clientId, clientSecret, username } : null;
 }
 
+// Ohne Parameter-Eigenschaft: Der Worker führt TypeScript ohne Übersetzung aus (Node, nur Typen entfernen).
 export class ComdirectError extends Error {
-  constructor(
-    message: string,
-    readonly status: number | null = null,
-  ) {
+  readonly status: number | null;
+  constructor(message: string, status: number | null = null) {
     super(message);
     this.name = "ComdirectError";
+    this.status = status;
   }
 }
 
