@@ -348,8 +348,11 @@ export async function setPortfolioSelection(id: number, form: FormData): Promise
 
 export async function deletePortfolio(id: number): Promise<void> {
   await writer();
-  if (await ownPortfolio(id)) database().deletePortfolio(id);
-  redirect("/portfolio");
+  const portfolio = await ownPortfolio(id);
+  if (!portfolio) redirect("/portfolio");
+  database().deletePortfolio(id);
+  revalidatePath("/portfolio");
+  redirect(`/portfolio?geloescht=${encodeURIComponent(portfolio.name)}`);
 }
 
 /** Speichert Barbestand und Stückzahlen. Ein leeres Feld bedeutet 0. */
@@ -427,7 +430,7 @@ export async function setPortfolioSource(id: number, form: FormData): Promise<vo
 export async function startWikifolioSync(id: number): Promise<void> {
   await writer();
   if (!(await ownPortfolio(id))) redirect("/portfolio");
-  enqueue("wikifolio", { portfolioId: id }, `/portfolio/${id}`);
+  enqueueHere("wikifolio", { portfolioId: id }, `/portfolio/${id}`);
 }
 
 // --- Hintergrundläufe (Seite „Abgleich“, Aktienseite, Datenvorrat) ---------------------------------------------

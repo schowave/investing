@@ -84,8 +84,15 @@ describe("wikifolio-API", () => {
       seen,
     );
     const session = await WikifolioSession.open(credentials, fetchFn);
-    expect(await session.underlyings("WF0SHYSEL")).toEqual(new Set(["GB0004544929", "US88160R1014"]));
+    const progress: number[][] = [];
+    expect(await session.underlyings("WF0SHYSEL", { onPage: (page, total) => progress.push([page, total]) })).toEqual(
+      new Set(["GB0004544929", "US88160R1014"]),
+    );
     expect(seen.filter((s) => s.path.includes("underlyings"))).toHaveLength(2);
+    expect(progress).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
   });
 
   it("bricht ab, wenn das Universum mehr Seiten hat als erlaubt", async () => {
@@ -95,7 +102,7 @@ describe("wikifolio-API", () => {
         Response.json({ results: [], pageNumber: Number(url.searchParams.get("pageNumber")), totalPages: 99 }),
     });
     const session = await WikifolioSession.open(credentials, fetchFn);
-    await expect(session.underlyings("WF0X", 3)).rejects.toThrow(/mehr als 3 Seiten/);
+    await expect(session.underlyings("WF0X", { maxPages: 3 })).rejects.toThrow(/mehr als 3 Seiten/);
   });
 
   it("meldet Fehler mit Status und Meldung, aber ohne Schlüssel", async () => {

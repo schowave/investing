@@ -3,8 +3,8 @@
 
 import { z } from "zod";
 import type { Database } from "../data/db.ts";
-import { type SearchHit, searchEodhd } from "../data/eodhdFundamentals.ts";
-import { eodhdIdOf, pickYahooQuote, searchYahoo } from "../data/yahoo.ts";
+import { searchEodhd } from "../data/eodhdFundamentals.ts";
+import { matchingListings, yahooListing } from "../data/isinMatch.ts";
 import { isDailyLimit } from "./context.ts";
 import { failedIsinsSince } from "./stockpile.ts";
 
@@ -37,28 +37,6 @@ export function recentlyFailedIsins(db: Database, now: number): Set<string> {
 /** Je Suche bei EODHD höchstens so lange warten, und für alle Suchen zusammen höchstens so lange. */
 const LOOKUP_TIMEOUT_MS = 10_000;
 const LOOKUP_BUDGET_MS = 60_000;
-
-/**
- * Notizen der Datenbank ohne ISIN, die zu den Treffern der Suche nach `isin` gehören. Eine Notiz, die schon eine ISIN hat,
- * behält sie: Sonst fände ein späterer Abruf sie unter der alten nicht mehr.
- *
- * Bei US-Titeln trifft die Suche zwar genau, die Antwort nennt aber keine ISIN. Dann zählt nur die US-Notiz oder eine, die
- * allein in der Datenbank steht: Unter den übrigen sind CEDEAR und CDR mit eigenem Bezugsverhältnis, nicht als solche erkennbar.
- */
-function matchingListings(db: Database, isin: string, hits: readonly SearchHit[]): string[] {
-  const exact = db.stockIdsWithoutIsin(hits.filter((hit) => hit.isin === isin).map((hit) => hit.symbol));
-  if (exact.length > 0) return exact;
-  const unnamed = db.stockIdsWithoutIsin(hits.filter((hit) => hit.isin === null).map((hit) => hit.symbol));
-  const home = unnamed.filter((id) => id.endsWith(".US"));
-  if (home.length > 0) return home;
-  return unnamed.length === 1 ? unnamed : [];
-}
-
-/** Notiz ohne ISIN, die Yahoo an der Heimatbörse zu `isin` nennt. Steht genau sie nicht in der Datenbank, zählt keine andere. */
-async function yahooListing(db: Database, isin: string, fetchFn: typeof fetch): Promise<string[]> {
-  const quote = pickYahooQuote(isin, await searchYahoo(isin, fetchFn));
-  return quote ? db.stockIdsWithoutIsin([eodhdIdOf(quote.symbol)]) : [];
-}
 
 /**
  * Schlägt ISINs einer Bestandsquelle (comdirect, wikifolio), die in der Datenbank fehlen, in der Symbolsuche von EODHD

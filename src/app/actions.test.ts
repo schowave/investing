@@ -128,8 +128,10 @@ describe("Server Actions", () => {
       ["Depot", "rueckflussrendite", "global"],
       ["Hochzins", "dividendenrendite", "top10"],
     ]);
-    await expect(deletePortfolio(1)).rejects.toThrow("redirect:/portfolio");
-    expect(db.portfolios()).toHaveLength(1);
+    // Danach steht die Übersicht mit dem Namen des gelöschten da; ein unbekanntes meldet nichts.
+    await expect(deletePortfolio(1)).rejects.toThrow("redirect:/portfolio?geloescht=Depot");
+    expect(db.portfolios().map((p) => p.name)).toEqual(["Hochzins"]);
+    await expect(deletePortfolio(1)).rejects.toThrow(/^redirect:\/portfolio$/);
   });
 
   it("speichert Barbestand, sonstige Anlagen und Stückzahlen; leer heißt 0", async () => {
@@ -424,7 +426,11 @@ describe("Server Actions", () => {
     await expect(saveHoldings(id, form({ cash: "7" }))).rejects.toThrow(/fehler=Der%20Bestand%20kommt%20aus%20wikifolio/);
     expect(db.portfolio(id)!.cashEur).toBe(5);
 
-    await expect(startWikifolioSync(id)).rejects.toThrow(`redirect:${page}?lauf=`);
+    // Der Knopf bleibt auf der Seite; ein zweiter Klick, solange der Lauf wartet, stellt keinen zweiten ein.
+    db.finishJob(1, "done", "fertig", "");
+    await startWikifolioSync(id);
+    await startWikifolioSync(id);
+    expect(db.activeJobs()).toMatchObject([{ kind: "wikifolio", args: { portfolioId: id } }]);
     await expect(setPortfolioSource(id, form({ art: "wikifolio", wikifolio: "kein symbol" }))).rejects.toThrow(
       /fehler=Symbol%20des%20Wikifolios/,
     );

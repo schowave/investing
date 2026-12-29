@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
+import { wikifolioRun } from "../../../jobs/wikifolioRun.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
 import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
 import { loadHistory } from "../../../portfolio/historyLoad.ts";
@@ -29,6 +30,7 @@ import { StrategySelect } from "../strategySelect.tsx";
 import { DividendSection } from "./dividendSection.tsx";
 import { HistorySection, historyCurve, historyPeriod } from "./historySection.tsx";
 import { type OrderContext, OrderList, OrderLog } from "./orderList.tsx";
+import { WikifolioLive } from "./wikifolioLive.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +167,7 @@ export default async function PortfolioPage(props: {
   const access = credentials().status(user.id);
   const brokers = { comdirect: access.comdirect !== null, wikifolio: access.wikifolio !== null };
   const fromWikifolio = syncsFromWikifolio(portfolio, brokers.wikifolio);
+  const wikifolio = fromWikifolio ? wikifolioRun(db, portfolio.id) : null;
   const isComdirect = portfolio.source === "comdirect";
   const isWikifolio = portfolio.source === "wikifolio";
   const unmatched = db.unmatchedPositions(portfolio.id);
@@ -368,8 +371,8 @@ export default async function PortfolioPage(props: {
         <div className="title-actions">
           {isModel || viewing ? null : fromWikifolio ? (
             <form action={startWikifolioSync.bind(null, portfolio.id)}>
-              <button className="quiet" type="submit">
-                Jetzt abgleichen
+              <button className="quiet" type="submit" disabled={wikifolio?.active != null}>
+                {wikifolio?.active ? "Wird abgeglichen …" : "Jetzt abgleichen"}
               </button>
             </form>
           ) : (
@@ -414,11 +417,7 @@ export default async function PortfolioPage(props: {
       ) : (
         query.gespeichert && <div className="notice ok">Gespeichert.</div>
       )}
-      {query.lauf && query.gespeichert !== "comdirect" && (
-        <div className="notice ok">
-          Abgleich mit wikifolio gestartet (<Link href="/abgleich">Lauf {query.lauf}</Link>).
-        </div>
-      )}
+      {wikifolio && <WikifolioLive run={wikifolio} positions={heldRows.length} />}
       {handled && (
         <form className="notice ok row" action={revertOrder.bind(null, portfolio.id, handled.id)}>
           <span role="status">

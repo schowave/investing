@@ -237,7 +237,7 @@ describe("Datenvorrat", () => {
       "search/US0000000001": [{ Code: "ISN", Exchange: "US", Name: "Isin Corp", Type: "Common Stock", ISIN: "US0000000001" }],
     });
     expect((await addByIsin(testContext(db, again).ctx, ["US0000000001"])).ok).toBe(true);
-    expect(again.calls).toEqual(["search/US0000000001"]);
+    expect(again.calls).toEqual([]);
     expect((await addByIsin(testContext(db, fakeEodhd({}), { shouldStop: () => true }).ctx, ["US0000000001"])).summary).toMatch(
       /abgebrochen/,
     );
@@ -363,6 +363,40 @@ describe("Fundamentaldaten aufnehmen", () => {
     expect((await addByIsin(testContext(db, fetchFn).ctx, ["US0000000009"])).ok).toBe(true);
     expect(db.stock("LEER.US")).toBeNull();
     expect(db.watchlistIds("rueckflussrendite").has("GLC.F")).toBe(true);
+  });
+});
+
+describe("Titel über die ISIN aufnehmen, ohne Doppel anzulegen", () => {
+  const KBH = "US48666K1097";
+  const hit = (Code: string, Exchange: string, ISIN: string | null) => ({ Code, Exchange, Name: Code, Type: "Common Stock", ISIN });
+  const quotes = (symbol: string) => ({ quotes: [{ symbol, quoteType: "EQUITY", longname: symbol }] });
+
+  it("nimmt einen US-Titel von EODHD, obwohl die Suche seine ISIN nicht nennt, nicht von Yahoo", async () => {
+    const db = new Database(":memory:");
+    const fetchFn = fakeEodhd({
+      [`search/${KBH}`]: [hit("KBH", "F", null), hit("KBH", "US", null)],
+      "fundamentals/KBH.US": fundamentalsAnswer("KB Home"),
+      "/v1/finance/search": quotes("KBH"),
+    });
+    expect((await addByIsin(testContext(db, fetchFn).ctx, [KBH])).ok).toBe(true);
+    expect(db.stocks().map((s) => [s.id, s.isin])).toEqual([["KBH.US", KBH]]);
+  });
+
+  it("nimmt den vorhandenen Titel, auch wenn EODHD zur ISIN nur andere Notizen nennt", async () => {
+    // Allwyn (früher OPAP): EODHD nennt London, in der Datenbank steht Athen ohne ISIN.
+    const db = new Database(":memory:");
+    db.addStockIfMissing({ ...stock, id: "ALWN.AT", name: "Allwyn AG", isin: null, watched: false });
+    db.saveRawDocument("ALWN.AT", RAW_KIND, "{}");
+    const isin = "GRS419003009";
+    const fetchFn = fakeEodhd({
+      [`search/${isin}`]: [hit("0FI1", "LSE", isin)],
+      "fundamentals/0FI1.LSE": fundamentalsAnswer("OPAP"),
+      "/v1/finance/search": quotes("ALWN.AT"),
+    });
+    expect((await addByIsin(testContext(db, fetchFn).ctx, [isin])).ok).toBe(true);
+    expect(db.stockIdsByIsin([isin]).get(isin)).toEqual(["ALWN.AT"]);
+    expect(db.stock("0FI1.LSE")).toBeNull();
+    expect(db.watchlistIds("rueckflussrendite").has("ALWN.AT")).toBe(true);
   });
 });
 

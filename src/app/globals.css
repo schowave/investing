@@ -1036,6 +1036,24 @@ table.plain td.num {
     animation-duration: 2.4s;
   }
 }
+/* Rückfrage vor dem Löschen (`popover`), mittig über der Seite. */
+.confirm-box {
+  width: min(420px, calc(100vw - 32px));
+  margin: auto;
+  padding: var(--pad);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.confirm-box::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.confirm-box p {
+  margin: 0;
+}
 .notes {
   display: grid;
   gap: 8px;

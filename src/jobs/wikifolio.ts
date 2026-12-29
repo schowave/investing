@@ -92,7 +92,7 @@ async function syncOne(
 
   const tradable = ctx.db.tradable(portfolio.id);
   if (options.reloadUniverse || !tradable || ageInDays(tradable.loadedAt, options.now) >= UNIVERSE_MAX_AGE_DAYS) {
-    const universe = await session.underlyings(portfolio.wikifolio);
+    const universe = await session.underlyings(portfolio.wikifolio, { onPage: ctx.progress });
     const byIsin = ctx.db.stocksByIsin();
     const stockIds = [...universe].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
     ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), universe.size);

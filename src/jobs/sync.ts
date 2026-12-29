@@ -29,10 +29,10 @@ export async function syncJob(ctx: JobContext, backup: { dir: string; keep: numb
   // Vor jedem Abgleich sichern: geht etwas schief, liegt der Stand vom Vortag in den Sicherungen.
   ctx.log(`Gesichert: ${rotateBackup(ctx.db, backup.dir, ctx.today, backup.keep)}`);
   // Erst den Bestand der Wikifolios, damit neue Positionen noch heute einen Kurs bekommen und in den Tagesstand eingehen.
-  // Scheitert wikifolio, läuft der Abgleich mit dem letzten Stand weiter.
+  // Seinen Fortschritt meldet er hier nicht: Er stünde sonst für den ganzen Abgleich da. Scheitert wikifolio, läuft der Abgleich mit dem letzten Stand weiter.
   let wikifolioOk = true;
   try {
-    const result = await syncWikifolios(ctx, { credentials: wikifolio, now: new Date() });
+    const result = await syncWikifolios({ ...ctx, progress: () => {} }, { credentials: wikifolio, now: new Date() });
     ctx.log(`wikifolio: ${result.summary}`);
     wikifolioOk = result.ok;
   } catch (error) {

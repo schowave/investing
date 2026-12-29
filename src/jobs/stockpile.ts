@@ -3,8 +3,10 @@
 
 import { z } from "zod";
 import { EodhdError } from "../data/eodhd.ts";
-import { fetchEodhdFundamentalsRaw, searchEodhd } from "../data/eodhdFundamentals.ts";
+import { fetchEodhdFundamentalsRaw, type SearchHit, searchEodhd } from "../data/eodhdFundamentals.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { matchingListings, yahooListing } from "../data/isinMatch.ts";
+import { listingsFor, pickListing } from "../data/listings.ts";
 import { addFromYahoo } from "../data/yahoo.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { eachParallel, isDailyLimit, type JobContext, type JobResult, reason, requireToken } from "./context.ts";
@@ -197,6 +199,33 @@ function markIsin(db: JobContext["db"], isin: string, failedOn: string | null): 
 export const isinsIn = (text: string) => [...new Set(text.toUpperCase().match(ISIN) ?? [])];
 
 /**
+ * Notizen bei EODHD, unter denen ein Titel aufgenommen werden kann, die beste zuerst. Steht der Titel schon in der Datenbank,
+ * auch ohne ISIN oder unter einer Notiz, die EODHD zur ISIN nicht nennt, kommt er zuerst: Sonst entstünde ein Doppel.
+ * Bei US-Titeln nennt die Suche keine ISIN; von diesen Treffern zählt nur die US-Notiz (`matchingListings`).
+ */
+async function candidatesFor(ctx: JobContext, isin: string, token: string, known: ReadonlySet<string>): Promise<Candidate[]> {
+  const own = listingsFor(ctx.db, [isin])
+    .get(isin)
+    ?.filter((listing) => known.has(listing.id));
+  if (own?.length) return [{ symbol: pickListing(own, new Map()), previousClose: null, previousCloseDate: null }];
+  const found = (await searchEodhd(isin, token, ctx.fetchFn)).filter((h) => h.type === "Common Stock");
+  const exact = found.filter((h) => h.isin === isin);
+  const hits = exact.length > 0 ? exact : found.filter((h) => h.isin === null && h.exchange === "US");
+  // Zuerst eine Notiz, die schon gespeichert ist, dann die Hauptnotiz, dann die übrigen.
+  hits.sort((a, b) => Number(known.has(b.symbol)) - Number(known.has(a.symbol)) || Number(b.isPrimary) - Number(a.isPrimary));
+  if (hits.some((h) => known.has(h.symbol))) return hits;
+  let stored = matchingListings(ctx.db, isin, found);
+  if (stored.length === 0) {
+    // Antwortet Yahoo nicht, bleiben die Treffer von EODHD; ohne die meldet die Aufnahme über Yahoo den Fehler.
+    stored = await yahooListing(ctx.db, isin, ctx.fetchFn).catch(() => []);
+  }
+  const first = stored.slice(0, 1).filter((symbol) => !hits.some((h) => h.symbol === symbol));
+  return [...first.map((symbol) => ({ symbol, previousClose: null, previousCloseDate: null })), ...hits];
+}
+
+type Candidate = Pick<SearchHit, "symbol" | "previousClose" | "previousCloseDate">;
+
+/**
  * Lädt Titel über ihre ISIN (Suche plus 10 Abrufe), merkt die ISIN an der Notiz und nimmt sie auf die Watchlist; mit
  * `watch: false` bleiben sie im Datenvorrat (Positionen aus dem Depot).
  */
@@ -212,9 +241,7 @@ export async function addByIsin(
   for (const [index, isin] of isins.entries()) {
     if (ctx.shouldStop()) return { summary: `abgebrochen nach ${index} von ${isins.length} ISINs`, ok: false };
     try {
-      const hits = (await searchEodhd(isin, token, ctx.fetchFn)).filter((h) => h.isin === isin && h.type === "Common Stock");
-      // Zuerst eine Notiz, die schon gespeichert ist, dann die Hauptnotiz, dann die übrigen.
-      hits.sort((a, b) => Number(known.has(b.symbol)) - Number(known.has(a.symbol)) || Number(b.isPrimary) - Number(a.isPrimary));
+      const hits = await candidatesFor(ctx, isin, token, known);
       let stored: string | null = null;
       for (const hit of hits) {
         if (known.has(hit.symbol)) {

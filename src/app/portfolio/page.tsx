@@ -3,7 +3,7 @@ import { DEFAULT_START_EUR } from "../../portfolio/musterportfolio.ts";
 import { orderSheet } from "../../portfolio/orders.ts";
 import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
-import { createModelPortfolios, createPortfolio } from "../actions.ts";
+import { createModelPortfolios, createPortfolio, deletePortfolio } from "../actions.ts";
 import { amount, isoDate, percent } from "../format.ts";
 import { Help } from "../help.tsx";
 import { chosenStrategy, credentials, database, today } from "../server.ts";
@@ -13,8 +13,8 @@ import { StrategySelect } from "./strategySelect.tsx";
 
 export const dynamic = "force-dynamic";
 
-export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string }> }) {
-  const { fehler } = await props.searchParams;
+export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string; geloescht?: string }> }) {
+  const { fehler, geloescht } = await props.searchParams;
   const db = database();
   const { user, viewing } = await session();
   const access = credentials().status(user.id);
@@ -47,6 +47,11 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
         </div>
       </div>
       {fehler && <div className="notice error">{fehler}</div>}
+      {geloescht && (
+        <div className="notice ok" role="status">
+          „{geloescht}“ gelöscht.
+        </div>
+      )}
 
       {portfolios.length > 0 && (
         <section className="card">
@@ -61,6 +66,7 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                   <th className="num">Positionen</th>
                   <th className="num">Vorschläge</th>
                   <th className="num">seit Start</th>
+                  {!viewing && <th aria-label="Löschen" />}
                 </tr>
               </thead>
               <tbody>
@@ -97,6 +103,48 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
                           );
                         })()}
                       </td>
+                      {!viewing && (
+                        <td className="num">
+                          <button
+                            className="quiet small"
+                            type="button"
+                            popoverTarget={`loeschen-${portfolio.id}`}
+                            aria-label={`„${portfolio.name}“ löschen`}
+                          >
+                            Löschen
+                          </button>
+                          {/* Eigenes Fenster statt Aufklappen: Die Spalten bleiben stehen, am Telefon ist alles lesbar. */}
+                          <div className="confirm-box" id={`loeschen-${portfolio.id}`} popover="auto">
+                            <form className="stack" action={deletePortfolio.bind(null, portfolio.id)}>
+                              {/* Art und Positionen dazu: Zwei Portfolios können gleich heißen. */}
+                              <p>
+                                <strong>„{portfolio.name}“ löschen?</strong>
+                              </p>
+                              <p className="hint">
+                                {SOURCE_LABELS[portfolio.source]}, {holdings.size === 1 ? "eine Position" : `${holdings.size} Positionen`},{" "}
+                                {amount(view.totalEur, 0)} €. Bestand, Verlauf und Orders gehen verloren
+                                {portfolio.source === "comdirect" || portfolio.source === "wikifolio"
+                                  ? `; bei ${portfolio.source === "comdirect" ? "der comdirect" : "wikifolio"} ändert sich nichts`
+                                  : ""}
+                                .
+                              </p>
+                              <div className="row">
+                                <button className="danger" type="submit">
+                                  Endgültig löschen
+                                </button>
+                                <button
+                                  className="quiet"
+                                  type="button"
+                                  popoverTarget={`loeschen-${portfolio.id}`}
+                                  popoverTargetAction="hide"
+                                >
+                                  Abbrechen
+                                </button>
+                              </div>
+                            </form>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

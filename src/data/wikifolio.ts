@@ -141,9 +141,12 @@ export class WikifolioSession {
 
   /**
    * Alle ISINs im Anlageuniversum, seitenweise (höchstens 1000 je Abruf). Ein großes Universum kostet Hunderte Abrufe;
-   * `maxPages` begrenzt das, damit ein Fehler nicht das Wochenlimit aufbraucht.
+   * `maxPages` begrenzt das, damit ein Fehler nicht das Wochenlimit aufbraucht. `onPage` meldet den Fortschritt.
    */
-  async underlyings(symbol: string, maxPages = 2000): Promise<Set<string>> {
+  async underlyings(
+    symbol: string,
+    { maxPages = 2000, onPage }: { maxPages?: number; onPage?: (page: number, total: number) => void } = {},
+  ): Promise<Set<string>> {
     const isins = new Set<string>();
     const what = `wikifolios/${symbol}/underlyings`;
     for (let page = 1; page <= maxPages; page++) {
@@ -152,6 +155,7 @@ export class WikifolioSession {
       );
       if (!parsed.success) throw new Error(`${what}: unerwartete Antwort auf Seite ${page}`);
       for (const row of parsed.data.results ?? []) if (row.isin) isins.add(row.isin.trim().toUpperCase());
+      onPage?.(page, parsed.data.totalPages);
       if (page >= parsed.data.totalPages) return isins;
     }
     throw new Error(`${what}: mehr als ${maxPages} Seiten, abgebrochen`);

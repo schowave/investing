@@ -15,6 +15,7 @@ Wann geöffnet: nach dem Abgleich oder vor dem Handeln, um die Orders einzugeben
 | P9  | Vorschlag bewusst nicht umsetzen                                           | SOLL 2  | 2                    | in der aufgeklappten Zeile; „Wieder zeigen“ unter der Liste           | `passOrder`                                                   |
 | P10 | Was hat sich seit letzter Woche geändert?                                  | SOLL 2  | 0                    | unter „Zu tun“                                                        | `changesSince` (`src/portfolio/changes.ts`)                   |
 | P11 | Welche Dividenden kommen?                                                  | KANN 1  | 1                    | Summe im Kopf der Karte                                               | `dividendOutlook` (`src/portfolio/dividends.ts`)              |
+| P12 | Wikifolio abgleichen und sehen, wie weit es ist                            | SOLL 2  | 1                    | Knopf im Titel, Fortschritt darunter; Werte kommen von selbst         | `startWikifolioSync`, `wikifolioRun`                          |
 
 „Zu tun“ fehlt bei Musterportfolios (sie handeln selbst) und wenn nichts zu tun ist; dann sagt die Feststellung unter dem Titel
 das. Gehaltene Titel, die erst bewertet oder deren Zahlen erst geprüft werden müssen, stehen am Ende mit dem Weg zur Bewertung.

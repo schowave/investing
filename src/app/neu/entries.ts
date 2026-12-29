@@ -13,6 +13,16 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-29",
+    title: "Wikifolio abgleichen mit Fortschritt",
+    text: "Nach „Jetzt abgleichen“ siehst du im Portfolio, wie weit der Abgleich ist; Bestand und Vorschläge aktualisieren sich danach von selbst. Positionen werden auch dann erkannt, wenn beim Titel noch keine ISIN gespeichert war, und „Titel aufnehmen“ legt solche Titel nicht mehr doppelt an.",
+  },
+  {
+    date: "2026-12-29",
+    title: "Portfolios in der Übersicht löschen",
+    text: "In der Liste „Portfolios“ löschst du ein Portfolio direkt in seiner Zeile, nach einer Bestätigung. Bei der Bank und bei wikifolio ändert das nichts.",
+  },
+  {
+    date: "2026-12-29",
     title: "Vom Vorschlag zur Order",
     text: "Tippst du unter „Zu tun“ auf eine Zeile, siehst du ISIN und Stückzahl zum Kopieren, Kurs, Gebühr und Gewinn. „Ausgeführt“ trägt die Order in deinen Bestand ein, „Übergehen“ blendet den Vorschlag aus; beides nimmst du mit einem Klick zurück. Vorschläge unter 1.000 € stehen eingeklappt, bei Wikifolios nicht. An „Portfolios“ steht, wie viele Vorschläge offen sind.",
   },
