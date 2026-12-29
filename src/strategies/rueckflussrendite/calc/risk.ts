@@ -49,6 +49,12 @@ export interface RiskAssessment {
   missing: RiskFactorId[];
 }
 
+/** Ob ein Abzug in den Grenzen seines Faktors liegt (Strategie 6.1). */
+export function ratingInRange(id: RiskFactorId, rating: number): boolean {
+  const { maxDeduction, bonus } = RISK_FACTORS[id];
+  return rating <= maxDeduction + 1e-12 && rating >= -bonus - 1e-12;
+}
+
 export function assessRisk(ratings: RiskRatings): RiskAssessment {
   let sum = 0;
   const missing: RiskFactorId[] = [];
@@ -59,7 +65,7 @@ export function assessRisk(ratings: RiskRatings): RiskAssessment {
       continue;
     }
     const { maxDeduction, bonus, label } = RISK_FACTORS[id];
-    if (rating > maxDeduction + 1e-12 || rating < -bonus - 1e-12) {
+    if (!ratingInRange(id, rating)) {
       throw new Error(`${label}: ${rating} liegt außerhalb von ${-bonus} bis ${maxDeduction}`);
     }
     sum += rating;

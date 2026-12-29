@@ -86,8 +86,8 @@ const EPSILON = 1e-9;
 const isHeld = (s: Stock) => s.held ?? s.heldWeight > 0;
 
 /**
- * @param reserved Anteil des Portfolios, der nicht zur Strategie gehört (sonstige Anlagen); er steht für Aktien nicht zur
- *   Verfügung, sonst übersteigen die Käufe das Geld.
+ * @param reserved Anteil des Portfolios, über den hier nicht entschieden wird (sonstige Anlagen, gehaltene Titel ohne vollständige
+ *   oder mit zweifelhaften Zahlen); er steht für Aktien nicht zur Verfügung, sonst übersteigen die Käufe das Geld.
  */
 export function targetPortfolio(stocks: readonly Stock[], profile: Profile, reserved = 0): TargetPortfolio {
   const sortKey = (s: Stock) => (s.innerReturn ?? 0) + (isHeld(s) ? profile.swapThreshold : 0);

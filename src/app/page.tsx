@@ -195,7 +195,7 @@ export default async function Ranking(props: {
                   {rows.map((row, index) => {
                     const { stock, score, targetWeight } = row;
                     // Punkt vor dem Namen statt Knopf oben (Vorgabe 20.12.2026): hier ist noch etwas zu tun.
-                    const todo = ext.todo ? ext.todo(row) : isOpenRow(row) ? "Bewertung offen" : null;
+                    const todo = ext.todo ? ext.todo(row) : isOpenRow(row) ? (strategy.incomplete?.reason ?? "Bewertung offen") : null;
                     return [
                       index === firstBelow && firstBelow > 0 ? (
                         <tr className="threshold" key="threshold">

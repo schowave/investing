@@ -1,6 +1,6 @@
 # language: de
 Funktionalität: Bewertung aus dem Datenbestand
-  Abschnitte: 3.4, 3.8, 5.3, 7.5, 10.3
+  Abschnitte: 3.4, 3.8, 5.3, 6.1, 7.5, 10.3
   Der ganze Lauf einer Bewertung, wie ihn Rangliste, Aktienseite und Abgleich rechnen: Abschlüsse, Kurse, Splits, Wechselkurse,
   Inflationsprognosen und Eingaben von Hand kommen aus dem Datenbestand. Grundlage ist das ruhige Unternehmen aus der
   Datengrundlage (Rückflussniveau 2,00, Wachstum etwa 1,9 %). „Bewertet am“ heißt: An diesem Tag wurden alle offenen Eingaben
@@ -30,6 +30,19 @@ Funktionalität: Bewertung aus dem Datenbestand
       Dann gilt für das Rückflussniveau 3
       Und gelten die Zahlen nicht als zweifelhaft
       Und ist die Bewertung nicht zu prüfen
+
+  Regel: Urteile außerhalb der Grenzen (6.1)
+
+    Szenario: Ein gespeichertes Urteil über dem Höchstabzug zählt nicht
+      Wettbewerbsvorteile ziehen höchstens 20 % ab. Ein Wert von 35 % aus einem älteren Stand macht den Faktor wieder offen.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 50
+      Und es wird am 01.06.2026 bewertet
+      Und für Faktor 7 ist ein Urteil von 35 % gespeichert
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann ist die Bewertung der Aktie unvollständig
+      Und nennt ein Hinweis "liegt außerhalb der Stufen und zählt nicht"
 
   Regel: Vergleich mit dem Tag der Bewertung (7.5)
 

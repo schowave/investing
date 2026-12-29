@@ -2,7 +2,7 @@
 // der beiden Arme einer Strategie (Datenvorrat und Watchlist).
 // Reine Rechnung; die aktuellen Kurse reicht der Aufrufer herein.
 
-import { MINOR_UNIT } from "../data/currency.ts";
+import { inMajorUnit } from "../data/currency.ts";
 import type { ForwardLogEntry, ForwardRankingEntry } from "../data/db.ts";
 
 export interface ForwardSnapshot {
@@ -169,20 +169,22 @@ export function rankingResult(
 
 /**
  * Ausschüttungen je Aktie in Euro, deren Ex-Tag nach `since` und höchstens `today` liegt. Nebenwährungen (Pence) werden in die
- * Hauptwährung umgerechnet, Zahlungen in einer Währung ohne Wechselkurs zählen nicht. Umgerechnet wird zum heutigen Kurs.
+ * Hauptwährung umgerechnet, Zahlungen in einer Währung ohne Wechselkurs zählen nicht; ohne Währung gilt `priceCurrency`.
+ * Umgerechnet wird zum heutigen Kurs.
  */
 export function dividendsSinceEur(
   payments: readonly { date: string; value: number; currency: string }[] | null,
   since: string,
   today: string,
   perEur: (currency: string) => number | null,
+  priceCurrency = "",
 ): number {
   let sum = 0;
   for (const p of payments ?? []) {
     if (p.date <= since || p.date > today) continue;
-    const minor = MINOR_UNIT[p.currency.toUpperCase()];
-    const rate = perEur(minor?.currency ?? p.currency.toUpperCase());
-    if (rate && rate > 0) sum += p.value / (minor?.divisor ?? 1) / rate;
+    const paid = inMajorUnit(p, priceCurrency);
+    const rate = perEur(paid.currency);
+    if (rate && rate > 0) sum += paid.value / rate;
   }
   return sum;
 }

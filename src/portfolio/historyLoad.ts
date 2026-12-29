@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { DEFAULT_BENCHMARK } from "../backtest/benchmark.ts";
+import { inMajorUnit } from "../data/currency.ts";
 import type { Database, Portfolio } from "../data/db.ts";
 import { splitAdjustedCloses } from "../data/monthlySplits.ts";
 import { HISTORY_FROM, type HistoryPoint, type HistoryState, type MonthlyPrice, portfolioHistory } from "./history.ts";
@@ -62,8 +63,9 @@ export function loadHistory(
     [...ids].map((id) => [
       id,
       (db.dividends(id) ?? []).flatMap((d) => {
-        const perEur = rate(d.currency, d.date);
-        return perEur ? [{ date: d.date, eur: d.value / perEur }] : [];
+        const paid = inMajorUnit(d, currency.get(id) ?? "EUR");
+        const perEur = rate(paid.currency, d.date);
+        return perEur ? [{ date: d.date, eur: paid.value / perEur }] : [];
       }),
     ]),
   );

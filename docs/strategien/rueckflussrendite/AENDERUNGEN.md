@@ -12,6 +12,23 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 29.12.2026 · Version 1.1 · angenommen · Zweifelhafte Zahlen und stehende Positionen im Zielportfolio
+
+- **Anlass:** Review der ganzen Anwendung. Ein Titel, dessen Zahlen nicht zum Kurs passen, wurde markiert, aber mit seiner
+  überhöhten Rendite zum Kauf vorgeschlagen. Und gehaltene Titel ohne vollständige Bewertung blieben stehen, ohne dass ihr
+  Anteil vom Ziel abging: Mit 60 000 € bar und zwei solchen Titeln schlug das Ziel Käufe über 100 000 € vor.
+- **Regel:** Strategie 7.1 (neue Bedingung), 7.2 (Schritt 4), 7.4 („Stehen bleiben“), 11.26; Spezifikation 2, 4.1 und 6.
+- **Vorher:** Zweifelhafte Zahlen waren nur ein Hinweis; der freie Rest zog nur sonstige Anlagen ab. **Nachher:** Ein
+  zweifelhafter Titel ist kein Kandidat; ein gehaltener bleibt stehen („Zahlen prüfen“), außer sein Risikowert erreicht den
+  Ausschluss. Stehende Titel belegen ihren Anteil vorab. Ein Rückflussniveau von Hand hebt die meisten Zweifel wie bisher auf.
+- **Kennzahlen:** schneller Rückblick vom 29.12.2026 auf dem lokalen Datenstand, fokussiert, 2016-10 bis 2026-11, nach Kosten,
+  ohne Zufallsgegenprobe und Index. Vorher und nachher gleich: +20,7 % im Jahr, Median der Fenster +67 %, besser in 0 % der
+  Fenster (alle gleich), Güte 0,77, im schwachen Viertel 0,35, Umschlag 68 %, größter Rückgang −34 %. Das zeigt nur, dass sich
+  sonst nichts verschoben hat: Rückblick und Vorwärtsprotokoll überspringen zweifelhafte Titel seit jeher und kennen keine
+  unvollständigen Bewertungen.
+- **Entscheidung:** angenommen als Schutz vor Datenfehlern, nicht wegen eines Vorsprungs. Die Anwendung handelt damit so, wie der
+  Rückblick rechnet.
+
 ## 21.12.2026 · ohne Wirkung · Anlagen außerhalb der Strategie im Zielportfolio
 
 - **Anlass:** Review der Portfolios: Beim Depot aus der comdirect mit 15 % Fonds und ETF schlug das Ziel Käufe über 55 916 €

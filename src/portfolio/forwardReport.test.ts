@@ -145,6 +145,12 @@ describe("Ausschüttungen in Euro", () => {
     expect(dividendsSinceEur(payments, "2026-11-01", "2026-11-20", perEur)).toBeCloseTo(1.1 / 1.1 + 0.9 / 0.9, 10);
   });
 
+  it("nimmt ohne Währungsangabe die Kurswährung", () => {
+    const unnamed = [{ date: "2026-11-10", value: 2.2, currency: "" }];
+    expect(dividendsSinceEur(unnamed, "2026-11-01", "2026-11-20", perEur, "USD")).toBeCloseTo(2, 10);
+    expect(dividendsSinceEur(unnamed, "2026-11-01", "2026-11-20", perEur)).toBe(0);
+  });
+
   it("liefert 0 ohne Zahlungsreihe", () => {
     expect(dividendsSinceEur(null, "2026-11-01", "2026-11-20", perEur)).toBe(0);
   });

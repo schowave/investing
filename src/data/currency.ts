@@ -6,3 +6,13 @@ export const MINOR_UNIT: Record<string, { currency: string; divisor: number }> =
   ILA: { currency: "ILS", divisor: 100 },
   ZAC: { currency: "ZAR", divisor: 100 },
 };
+
+/**
+ * Zahlung in der Hauptwährung (Pence in Pfund, Cent in Rand), Währung in Großbuchstaben. Nennt die Datenquelle keine Währung
+ * (wenige Zahlungen aus Bangkok, São Paulo, London), gilt `fallback`, die Kurswährung der Aktie.
+ */
+export function inMajorUnit<T extends { value: number; currency: string }>(payment: T, fallback: string): T {
+  const currency = (payment.currency || fallback).toUpperCase();
+  const minor = MINOR_UNIT[currency];
+  return minor ? { ...payment, currency: minor.currency, value: payment.value / minor.divisor } : { ...payment, currency };
+}

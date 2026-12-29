@@ -54,6 +54,47 @@ describe("buildPortfolioView", () => {
     expect(view.rows[0]).toMatchObject({ action: "bewerten", change: 0, changeEur: 0, reason: "Bewertung unvollständig" });
   });
 
+  it("lässt einen gehaltenen Titel mit zweifelhaften Zahlen stehen und kauft keinen neuen (Strategie 7.1, 7.4)", () => {
+    const view = buildPortfolioView(
+      PROFILE_FOCUSED,
+      8000,
+      [
+        item("GEHALTEN", { shares: 100, innerReturn: 0.9, doubtful: true }),
+        item("SCHLECHT", { shares: 100, innerReturn: 0.01, doubtful: true }),
+        item("NEU", { innerReturn: 0.9, doubtful: true }),
+      ],
+      RUECKFLUSSRENDITE,
+    );
+    // Weder aufstocken noch verkaufen, auch wenn die (unbrauchbare) Rendite dafür spräche.
+    for (const id of ["GEHALTEN", "SCHLECHT"])
+      expect(view.rows.find((r) => r.id === id)).toMatchObject({ action: "prüfen", change: 0, changeEur: 0, reason: "Zahlen zweifelhaft" });
+    expect(view.rows.some((r) => r.id === "NEU")).toBe(false);
+    expect(view.targetCashWeight).toBeCloseTo(0.8);
+    expect(view.sectors).toEqual([{ name: "Chemie", held: expect.closeTo(0.2), target: expect.closeTo(0.2) }]);
+  });
+
+  it("verkauft einen zweifelhaften Titel, den schon der Risikowert ausschließt oder dem die Strategie keine Kennzahl gibt", () => {
+    const view = buildPortfolioView(
+      PROFILE_FOCUSED,
+      1000,
+      [item("RISKANT", { shares: 100, riskScore: 0.8, doubtful: true }), item("OHNE", { shares: 100, innerReturn: null, doubtful: true })],
+      RUECKFLUSSRENDITE,
+    );
+    expect(view.rows.map((r) => r.action)).toEqual(["verkaufen", "verkaufen"]);
+  });
+
+  it("schlägt neben stehenden Positionen nicht mehr Käufe vor, als Geld da ist", () => {
+    const many = Array.from({ length: 15 }, (_, i) => item(`K${i}`, { innerReturn: 0.1 + i / 100 }));
+    const view = buildPortfolioView(
+      PROFILE_FOCUSED,
+      60_000,
+      [item("OFFEN", { shares: 2000, complete: false }), item("ZWEIFEL", { shares: 2000, doubtful: true }), ...many],
+      RUECKFLUSSRENDITE,
+    );
+    expect(view.rows.reduce((sum, r) => sum + r.changeEur, 0)).toBeLessThanOrEqual(60_000 + 1e-6);
+    expect(view.targetCashWeight).toBeCloseTo(0);
+  });
+
   it("zählt sonstige Anlagen zum Gesamtwert und verteilt im Ziel nur den Rest", () => {
     const view = buildPortfolioView(PROFILE_FOCUSED, 1000, [item("GUT", { shares: 100 })], RUECKFLUSSRENDITE, 2000);
     expect(view.totalEur).toBe(4000);

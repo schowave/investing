@@ -2,7 +2,7 @@
 // Tagesstand bucht es Splits und Dividenden, die noch nicht gebucht sind, danach setzt es die Käufe und Verkäufe des Orderzettels zum letzten
 // Kurs um, ohne Kosten, Steuern und mit Bruchstücken, damit sich Strategien im Lauf nebeneinander zeigen (Spezifikation 6).
 
-import { MINOR_UNIT } from "../data/currency.ts";
+import { inMajorUnit } from "../data/currency.ts";
 import type { Database, Portfolio } from "../data/db.ts";
 import type { PortfolioView } from "./portfolioView.ts";
 
@@ -111,7 +111,6 @@ export function settleCorporateActions(
   const ids = new Set([...shares.keys(), ...history.flatMap((h) => Object.keys(h.sharesAfter ?? {}))]);
   const lastBooked = new Set(history.at(-1)?.booked ?? []);
   for (const id of ids) {
-    // Ohne Währung in der Datenquelle (bei wenigen Zahlungen aus Bangkok, São Paulo, London) gilt die Kurswährung der Aktie.
     const priceCurrency = db.stock(id)?.priceCurrency ?? "EUR";
     const splits = db.splits(id).filter((s) => s.ratio > 0 && s.ratio !== 1 && s.date > start && s.date <= until);
     // Die Stückzahl wächst erst, wenn der letzte Kurs vom Tag des Splits oder später ist: Bis dahin bewertet der Tagesstand
@@ -146,12 +145,11 @@ export function settleCorporateActions(
         booked.add(key);
         continue;
       }
-      const currency = (payment.currency || priceCurrency).toUpperCase();
-      const minor = MINOR_UNIT[currency];
-      const perEur = db.fxRateOn(minor?.currency ?? currency, payment.date);
+      const paid = inMajorUnit(payment, priceCurrency);
+      const perEur = db.fxRateOn(paid.currency, payment.date);
       if (!perEur) continue;
       booked.add(key);
-      result.dividendsEur += (count * payment.value) / (minor?.divisor ?? 1) / perEur;
+      result.dividendsEur += (count * paid.value) / perEur;
     }
   }
   result.booked = [...booked];

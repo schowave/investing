@@ -92,3 +92,22 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | A     | 14 %    |
         | B     | 10 %    |
       Und für A gibt es keinen Auftrag
+
+  Regel: Nie geladene Dividenden (2.2)
+
+    Szenario: Ein gehaltener Titel ohne geladene Dividenden bleibt stehen
+      „–“ heißt: Die Dividenden wurden nie geladen. Das ist kein Grund zu verkaufen. C hat nachweislich nichts gezahlt und
+      wird verkauft.
+
+      Angenommen die Watchlist enthält:
+        | Titel | Kurs | Dividende |
+        | A     | 100  | 6         |
+        | B     | 100  | –         |
+        | C     | 100  | 0         |
+      Und ein Portfolio hält je 10 Stück B und C und 8000 € bar
+      Wenn das Portfolio gerechnet wird
+      Dann stehen im Portfolio diese Vorschläge:
+        | Titel | Vorschlag |
+        | A     | kaufen    |
+        | B     | bewerten  |
+        | C     | verkaufen |

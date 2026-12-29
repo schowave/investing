@@ -2,7 +2,7 @@
 // der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet. Kein Urteil, keine Eingabe von Hand.
 
 import { amount, isoDate, percent } from "../../app/format.ts";
-import { MINOR_UNIT } from "../../data/currency.ts";
+import { inMajorUnit } from "../../data/currency.ts";
 import { germanNumber } from "../../numbers.ts";
 import type { Profile } from "../../portfolio/target.ts";
 import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
@@ -19,7 +19,7 @@ interface Payment {
  * Version des Dokuments; der Hook `commit-msg` liest sie aus dieser Zeile (deshalb exportiert, auch ohne Import).
  * @public
  */
-export const VERSION = "1.1";
+export const VERSION = "1.2";
 
 /** Werte der Regeln (Dokument 2.3); `index.test.ts` vergleicht sie mit der Tabelle im Dokument. */
 export const RULES = {
@@ -44,18 +44,10 @@ function median(values: readonly number[]): number {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-/** Zahlung in der Hauptwährung (Pence in Pfund, Cent in Rand). */
-function inMajorUnit(payment: Payment): Payment {
-  const minor = MINOR_UNIT[payment.currency.toUpperCase()];
-  return minor
-    ? { ...payment, currency: minor.currency, value: payment.value / minor.divisor }
-    : { ...payment, currency: payment.currency.toUpperCase() };
-}
-
 /** Zahlungen in einer Währung, ohne die, die die Datenquelle als Sonderzahlung führt, nach Datum. */
 function ownPayments(payments: readonly Payment[], currency: string): Payment[] {
   return payments
-    .map(inMajorUnit)
+    .map((p) => inMajorUnit(p, currency))
     .filter((p) => p.currency === currency.toUpperCase() && p.value > 0 && !SPECIAL_PERIOD.test(p.period ?? ""))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -96,7 +88,7 @@ export function dividendDerivation(payments: readonly Payment[], priceCurrency: 
   const start = minusYears(today, 1);
   const own = ownPayments(payments, currency);
   return payments
-    .map(inMajorUnit)
+    .map((p) => inMajorUnit(p, currency))
     .filter((p) => p.date > start && p.date <= today && p.value > 0)
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((p) => {
@@ -124,7 +116,7 @@ export function dividendYield(payments: readonly Payment[], priceCurrency: strin
   const currency = priceCurrency.toUpperCase();
   if (price === null || !(price > 0)) return { yield: null, doubtful: null };
   // Ohne jede Zahlung zahlt der Titel keine Dividende (0); mit Zahlungen nur in anderer Währung ist die Rendite nicht berechenbar.
-  if (payments.length > 0 && !payments.some((p) => inMajorUnit(p).currency === currency)) return { yield: null, doubtful: null };
+  if (payments.length > 0 && !payments.some((p) => inMajorUnit(p, currency).currency === currency)) return { yield: null, doubtful: null };
   const value = trailingDividends(payments, currency, today) / price;
   if (value > RULES.maxYield)
     return {
@@ -208,7 +200,7 @@ export const DIVIDENDENRENDITE: Strategy = {
   summary: "die zehn Titel mit der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet",
   version: VERSION,
   // Ohne eigenes Rechenmodell neben den Regeln: steigt mit jeder Änderung der Rechnung, auch ohne neue Version.
-  calcVersion: 1,
+  calcVersion: 2,
   document: "strategien/dividendenrendite/STRATEGIE.md",
   changelog: "strategien/dividendenrendite/AENDERUNGEN.md",
   metricLabel: "Dividendenrendite",
@@ -216,6 +208,7 @@ export const DIVIDENDENRENDITE: Strategy = {
   candidateRule: () =>
     "Kandidat wird jeder Titel mit regelmäßiger Dividende in den letzten zwölf Monaten; aufgenommen werden die mit der höchsten Dividendenrendite zuerst",
   belowMinimum: "zahlt keine Dividende",
+  incomplete: { todo: "Dividenden laden", reason: "Dividenden nie geladen" },
   hurdle: false,
   judgementBonus: 0,
   profiles: [{ key: "top10", label: "Top 10", values: PROFILE_TOP10 }],
@@ -227,9 +220,14 @@ export const DIVIDENDENRENDITE: Strategy = {
     if (known) return known;
     const price = db.latestPrice(stock.id)?.close ?? null;
     const payments = db.dividends(stock.id);
-    // Nie geladene Dividenden heißen „unbekannt“, nicht „zahlt keine“.
+    // Nie geladene Dividenden heißen „unbekannt“, nicht „zahlt keine“: Ein gehaltener Titel bleibt stehen, bis sie da sind (2.2).
     const result = payments === null ? null : dividendYield(payments, stock.priceCurrency, price, date);
-    const score: StockScore = { metric: result?.yield ?? null, riskScore: 0, complete: true, doubtful: result?.doubtful ?? null };
+    const score: StockScore = {
+      metric: result?.yield ?? null,
+      riskScore: 0,
+      complete: payments !== null,
+      doubtful: result?.doubtful ?? null,
+    };
     cache?.set(key, score);
     return score;
   },

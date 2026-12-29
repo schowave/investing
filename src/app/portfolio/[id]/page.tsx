@@ -133,7 +133,13 @@ export default async function PortfolioPage(props: {
   const sells = view.rows.filter((r) => r.action === "verkaufen");
   const empty = holdings.size === 0 && portfolio.cashEur === 0 && portfolio.otherEur === 0;
   const start = isModel && portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, totalEur: portfolio.startEur } : null;
-  const unrated = view.rows.filter((r) => r.action === "bewerten").length;
+  const waiting = view.rows.filter((r) => r.action === "bewerten" || r.action === "prüfen").length;
+  /** Gehaltener Titel, der stehen bleibt: was zu tun ist, mit dem Weg dorthin. */
+  const waitingLink = (row: (typeof view.rows)[number]) => (
+    <Link className="tag warn" href={stockPath(row.id, here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
+      {row.action === "prüfen" ? "Zahlen prüfen" : (strategy.incomplete?.todo ?? "erst bewerten")}
+    </Link>
+  );
   // Art des Portfolios: comdirect übernimmt auf Knopfdruck, wikifolio gleicht ab, sobald Symbol und Schlüssel da sind.
   const access = credentials().status(user.id);
   const brokers = { comdirect: access.comdirect !== null, wikifolio: access.wikifolio !== null };
@@ -180,8 +186,8 @@ export default async function PortfolioPage(props: {
       parts.push(`${buys.length === 1 ? "ein Kauf" : `${buys.length} Käufe`} über ${euro(buys.reduce((sum, r) => sum + r.changeEur, 0))}`);
     finding = `Vorgeschlagen: ${parts.join(" und ")}.`;
   }
-  if (!empty && unrated > 0)
-    finding += ` ${unrated === 1 ? "Eine gehaltene Position ist" : `${unrated} gehaltene Positionen sind`} noch nicht vollständig bewertet.`;
+  if (!empty && waiting > 0)
+    finding += ` ${waiting === 1 ? "Eine Position wartet" : `${waiting} Positionen warten`} auf vollständige oder geprüfte Zahlen.`;
 
   if (!empty && isModel && start && view.totalEur > 0)
     finding += ` Seit dem Start ${view.totalEur >= start.totalEur ? "+" : ""}${percent(view.totalEur / start.totalEur - 1)}.`;
@@ -243,7 +249,9 @@ export default async function PortfolioPage(props: {
       </td>
       <td className="num">{row.shares > 0 ? euro(row.valueEur) : <span className="meta">–</span>}</td>
       <td className="num">{percent(row.heldWeight)}</td>
-      <td className="num">{percent(row.targetWeight)}</td>
+      <td className="num">
+        {row.action === "bewerten" || row.action === "prüfen" ? <span className="meta">bleibt</span> : percent(row.targetWeight)}
+      </td>
       <td>
         {row.action === "kaufen" && (
           <span className="buy">
@@ -258,11 +266,7 @@ export default async function PortfolioPage(props: {
           </span>
         )}
         {row.action === "halten" && <span className="meta">halten</span>}
-        {row.action === "bewerten" && (
-          <Link className="tag warn" href={stockPath(row.id, here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
-            erst bewerten
-          </Link>
-        )}
+        {(row.action === "bewerten" || row.action === "prüfen") && waitingLink(row)}
       </td>
       <td className="wrap">
         {row.reason ?? ""}
@@ -387,10 +391,8 @@ export default async function PortfolioPage(props: {
               const pieces = row.priceEur ? Math.abs(row.changeEur) / row.priceEur : null;
               return (
                 <li key={row.id}>
-                  {row.action === "bewerten" ? (
-                    <Link className="tag warn" href={stockPath(row.id, here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
-                      erst bewerten
-                    </Link>
+                  {row.action === "bewerten" || row.action === "prüfen" ? (
+                    waitingLink(row)
                   ) : (
                     <span className={row.action === "kaufen" ? "buy" : "sell"}>
                       {row.action === "kaufen" ? "Kaufen" : "Verkaufen"} {euro(Math.abs(row.changeEur))}

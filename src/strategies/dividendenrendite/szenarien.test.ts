@@ -4,6 +4,7 @@
 import { join } from "node:path";
 import { expect } from "vitest";
 import { Database } from "../../data/db.ts";
+import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
@@ -31,6 +32,8 @@ let world: {
   rows: Rows;
   ranking: StrategyRankingRow[];
   db: Database | null;
+  holding: { cash: number; shares: Map<string, number> } | null;
+  portfolio: ReturnType<typeof loadPortfolio> | null;
   /** `null`: Dividenden nie geladen (anders als „zahlt keine“). */
   loaded: boolean;
   historical: ReturnType<typeof DIVIDENDENRENDITE.scoreAt> | null;
@@ -50,6 +53,8 @@ const reset = () => {
     rows: [],
     ranking: [],
     db: null,
+    holding: null,
+    portfolio: null,
     loaded: true,
     historical: null,
   };
@@ -151,7 +156,7 @@ runScenarios(
       world.rows = rows;
       world.stocks = rows.map((r) => {
         // Die Dividende der zwölf Monate als eine Zahlung einen Monat vor dem Stichtag.
-        const dividend = parseNumber(r.Dividende!);
+        const dividend = r.Dividende === "–" ? 0 : parseNumber(r.Dividende!);
         const payments = dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency: "EUR" }] : [];
         const result = dividendYield(payments, "EUR", parseNumber(r.Kurs!), STICHTAG_ZIEL);
         return {
@@ -171,7 +176,7 @@ runScenarios(
       world.orders = proposals(world.stocks, world.target);
     });
     // Rangliste der Seite „Rangliste“ (src/strategies/ranking.ts): dieselbe Watchlist, aber aus dem Datenbestand gelesen.
-    Step("die Rangliste erstellt wird", () => {
+    const watchlistDatabase = () => {
       const db = new Database(":memory:");
       world.db = db;
       for (const r of world.rows) {
@@ -197,7 +202,34 @@ runScenarios(
         const currency = r.Währung ?? "EUR";
         db.saveDividends(id, dividend > 0 ? [{ date: "2026-11-15", value: dividend, currency, period: "" }] : []);
       }
-      world.ranking = strategyRanking(db, DIVIDENDENRENDITE, STICHTAG_ZIEL);
+      return db;
+    };
+    Step("die Rangliste erstellt wird", () => {
+      world.ranking = strategyRanking(watchlistDatabase(), DIVIDENDENRENDITE, STICHTAG_ZIEL);
+    });
+    // Portfolio aus dem Datenbestand: dieselbe Rechnung wie die Portfolio-Seite.
+    Step(
+      "ein Portfolio hält je {zahl} Stück {titel} und {titel} und {zahl} € bar",
+      (_ctx, count: number, a: string, b: string, cash: number) => {
+        world.holding = {
+          cash,
+          shares: new Map([
+            [a, count],
+            [b, count],
+          ]),
+        };
+      },
+    );
+    Step("das Portfolio gerechnet wird", () => {
+      const db = watchlistDatabase();
+      const { cash, shares } = world.holding!;
+      const id = db.createPortfolio("Szenario", "top10", "hand", {}, DIVIDENDENRENDITE.id, cash);
+      db.replaceHoldings(id, { cashEur: cash, otherEur: 0, shares });
+      world.portfolio = loadPortfolio(db, db.portfolio(id)!, STICHTAG_ZIEL);
+    });
+    Step("stehen im Portfolio diese Vorschläge:", (_ctx, rows: Rows) => {
+      const actions = world.portfolio!.view.rows.map((r) => ({ Titel: r.id, Vorschlag: r.action as string }));
+      expect(actions.sort((a, b) => a.Titel.localeCompare(b.Titel))).toEqual(rows);
     });
     Step("nennt die Aktienseite je Titel diesen Befund:", (_ctx, rows: Rows) => {
       for (const r of rows) {

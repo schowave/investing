@@ -37,7 +37,7 @@ const priceNow = (stockId: string): number | null => {
 };
 const todayDate = new Date().toISOString().slice(0, 10);
 const dividendsSince = (stockId: string, since: string) =>
-  dividendsSinceEur(db.dividends(stockId), since, todayDate, (currency) => db.latestFxRate(currency));
+  dividendsSinceEur(db.dividends(stockId), since, todayDate, (currency) => db.latestFxRate(currency), db.stock(stockId)?.priceCurrency);
 const splitFactor = (stockId: string, since: string) => splitFactorSince(db.splits(stockId), since, todayDate);
 const percent = (value: number, digits = 1) => `${(value * 100).toFixed(digits).replace(".", ",")} %`;
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${percent(value)}`;

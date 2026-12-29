@@ -81,7 +81,11 @@ describe("Musterportfolio", () => {
     expect(db.portfolio(id)!.cashEur).toBeCloseTo(0);
     expect(db.portfolio(id)).toMatchObject({ startEur: DEFAULT_START_EUR, startedOn: TODAY });
     const [snapshot] = db.portfolioSnapshots(id, 1);
-    expect(snapshot!.details).toMatchObject({ strategy: "dividendenrendite", strategyVersion: "1.1", profile: "top10" });
+    expect(snapshot!.details).toMatchObject({
+      strategy: "dividendenrendite",
+      strategyVersion: DIVIDENDENRENDITE.version,
+      profile: "top10",
+    });
 
     // Am nächsten Tag stimmt das Ziel: keine Aufträge.
     expect(snapshotPortfolio(db, db.portfolio(id)!, "2026-12-08", new Map(), FOLLOW)).toEqual([]);

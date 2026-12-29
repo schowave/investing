@@ -1,6 +1,6 @@
 # Strategie „Rückflussrendite“
 
-**Version 1.0** vom 22.11.2026
+**Version 1.1** vom 29.12.2026
 
 Dieses Dokument beschreibt die Strategie „Rückflussrendite“ vollständig: welche Regeln gelten, mit welchen Werten, warum und
 woher sie stammen. Es ist für Regeln und Werte maßgeblich; die Anwendung, die die Strategie rechnet, folgt ihm. Jede Regel
@@ -528,7 +528,7 @@ sich der Inflationsunterschied auf Dauer im Wechselkurs niederschlägt.
 **Regel.** Start ist das Top-Rating mit 0. Je Faktor gibt es einen Abzug zwischen 0 und dem Höchstabzug, bei einigen Faktoren
 stattdessen einen Bonus. Der Risikowert ist die Summe, mindestens 0. Neun Faktoren werden aus den Zahlen vorgeschlagen (6.2),
 sechs sind ein Urteil (6.3). Auch ein Vorschlag aus Zahlen kann von Hand übersteuert werden, innerhalb von Bonus und
-Höchstabzug.
+Höchstabzug; ein gespeicherter Wert außerhalb davon zählt nicht.
 
 | #   | Faktor                           | Anforderung nach dem Buch                                                                                                                                     | Höchstabzug | Bonus | Art    |
 | --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----- | ------ |
@@ -844,6 +844,7 @@ soll deshalb nicht zu niedrig angesetzt werden (Webinar).
 
 - ihre Bewertung vollständig ist (Rückflussniveau, Wachstum und alle 15 Risikofaktoren haben einen Wert, ein Kurs liegt vor und
   die innere Rendite ist berechenbar),
+- ihre Zahlen nicht zweifelhaft sind, also Kurs und Abschlüsse zusammenpassen (Grenzen in 10.3),
 - ihr Risikowert unter dem Ausschluss liegt,
 - ihre vergleichbare innere Rendite im Basisfall mindestens die Hürde erreicht und
 - das Portfolio sie kaufen kann. Ein Depot kann jede Aktie kaufen; bei einem Wikifolio muss sie im Anlageuniversum stehen. Was
@@ -864,10 +865,11 @@ ausgehen.
 **Begründung.** Was die Staatsanleihe nicht schlägt, lohnt das Risiko nicht. Ein Ziel, das sich nicht kaufen lässt, ist keines:
 Ohne die Einschränkung bliebe sein Gewicht als Bargeld liegen, statt an den nächsten Kandidaten zu gehen. Das Risiko steckt bereits zweimal in der
 Rechnung, in der Ausfallwahrscheinlichkeit und im Positionslimit; ein weiterer Aufschlag würde es dreifach zählen. Bargeld
-bringt nichts.
+bringt nichts. Passen Kurs und Zahlen nicht zusammen, ist die innere Rendite meist ein Datenfehler (andere Stückelung, falsche
+Währung, unbereinigter Split) und steht gerade deshalb oben; wer danach kauft, kauft den Fehler.
 
 **Herkunft.** Interview: „Ich habe nicht so eine klare Zielrendite“, aber Aktien müssen Anleihen schlagen; kein Bargeld.
-Anleiherendite als Hürde ohne Aufschlag und Handelbarkeit je Portfolio: eigene Setzung. Die frühere Regel (Anleiherendite plus 5 Punkte, mindestens 7 %, und
+Anleiherendite als Hürde ohne Aufschlag, Handelbarkeit je Portfolio und Ausschluss zweifelhafter Zahlen: eigene Setzung. Die frühere Regel (Anleiherendite plus 5 Punkte, mindestens 7 %, und
 das schon im vorsichtigen Fall) ist gestrichen: Sie ließ im Depot des Autors nur einen von 18 Titeln zu und hielt drei Viertel
 bar.
 
@@ -887,7 +889,8 @@ bar.
    der freie Rest reicht, auch über Positionslimit und Höchstanteile hinaus; sie zählen bei der Höchstzahl je Branche und Region
    mit.
 4. Was übrig bleibt, ist Bargeld. Der freie Rest beginnt bei dem Anteil des Portfolios, den Anlagen außerhalb der Strategie
-   (Fonds, ETF, Anleihen im Bestand) nicht belegen; sonst verlangte das Ziel mehr Käufe, als Geld da ist.
+   (Fonds, ETF, Anleihen im Bestand) und gehaltene Titel, die stehen bleiben (7.4), nicht belegen; sonst verlangte das Ziel mehr
+   Käufe, als Geld da ist. Bei Höchstanteil und Höchstzahl je Branche und Region zählen diese Titel nicht mit.
 
 Folge: Ein neuer Titel kann nur aufgenommen werden, wenn sein Positionslimit die Mindestposition erreicht. Im globalen Profil
 schließt das neue Titel mit einem Risikowert über `1 − Mindestposition / Basislimit` aus (mit den Werten aus 7.3 etwa 69 %; Beispiele in den Szenarien
@@ -934,14 +937,17 @@ im Rückblick geprüft (11.18).
   Nachkauf als zu einem Verkauf.
 - **Kauf:** Titel im Zielportfolio, deren heutiges Gewicht darunter liegt.
 - **Verkauf:** Ein gehaltener Titel ist kein Kandidat mehr (Risikowert ab dem Ausschluss, Rendite unter der Hürde), oder er
-  fällt trotz Aufschlag aus dem Zielportfolio. Eine unvollständige Bewertung ist für sich kein Verkaufsgrund: Erst wird
-  bewertet, dann entschieden. Ausnahme: Erreicht der Risikowert aus den schon gesetzten Faktoren auch nach Abzug der
+  fällt trotz Aufschlag aus dem Zielportfolio.
+- **Stehen bleiben:** Eine unvollständige Bewertung und zweifelhafte Zahlen sind für sich kein Verkaufsgrund: Erst wird
+  bewertet oder geprüft, dann entschieden. Bis dahin behält der gehaltene Titel sein Gewicht, ohne Kauf und ohne Verkauf.
+  Zweifelhafte Zahlen retten einen Titel nicht, dessen Risikowert den Ausschluss erreicht. Ausnahme bei unvollständiger Bewertung: Erreicht der Risikowert aus den schon gesetzten Faktoren auch nach Abzug der
   größtmöglichen Boni der Urteilsfaktoren (Faktoren 7 und 10) noch den Ausschluss, kann kein Urteil den Titel retten, und er
   wird zum Verkauf vorgeschlagen.
 - Alle Änderungen sind Vorschläge; ausgeführt wird nichts automatisch.
 
 **Begründung.** Umschichtungen kosten Gebühren, Spreads und gegebenenfalls Steuern; kleine Renditeunterschiede liegen
-innerhalb der Unsicherheit der Annahmen (5.2).
+innerhalb der Unsicherheit der Annahmen (5.2). Eine Rendite aus zweifelhaften Zahlen taugt weder als Grund zu kaufen noch als
+Grund zu verkaufen.
 
 **Herkunft.** Buch Kap. 6 (Umschichtung, „kein Tausch wegen 5 bis 10 %“; Limits beim Kauf). Die Tauschschwelle als Aufschlag
 in Prozentpunkten ist eigene Setzung. Herkunft der Tauschschwelle im fokussierten Profil: Rückblick vom 20.11.2026 mit 0, 1, 2,
@@ -1260,21 +1266,21 @@ Ergebnis eines Laufs, kein Parameter).
 Diese Werte gehören nicht zu den Regeln der Strategie, beeinflussen aber, welche Titel die Anwendung und der Rückblick
 überhaupt betrachten. Sie werden wie 10.1 geprüft.
 
-| Schlüssel                    | Wert       | Wofür                                                                                                                                                                                                                                    |
-| ---------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plausibilitaet.rueckfluss`  | 30 %       | Rückflussniveau über diesem Anteil des Kurses gilt als Datenfehler: Ausschluss im Rückblick, Arm „zahlen“ und Datenbestand; Warnung bei beobachteten Titeln, entfällt bei Rückflussniveau von Hand                                       |
-| `plausibilitaet.kurs_gewinn` | 2-fach     | Kurs unter diesem Vielfachen des Gewinnniveaus gilt als Datenfehler, ebenso                                                                                                                                                              |
-| `plausibilitaet.aktienzahl`  | 3-fach     | Springt die Aktienzahl um mindestens dieses Vielfache und später ungefähr zurück, gilt das als Datenfehler; nur Warnung der Anwendung, nicht im Rückblick (11.20)                                                                        |
-| `plausibilitaet.dividende`   | 3-fach     | Weist der letzte Abschluss mindestens dieses Vielfache der Dividende aus, die der Titel gezahlt hat, verbrieft er nur einen Bruchteil der Aktie (Partizipationsschein); nur Warnung der Anwendung, entfällt bei Rückflussniveau von Hand |
-| `plausibilitaet.kursalter`   | 30 Tage    | Kurs, der so weit hinter dem jüngsten Kurs seiner Börse liegt, gilt im Datenbestand als veraltet (meist ein umbenanntes Kürzel)                                                                                                          |
-| `handwert.wachstum_min`      | −20 %      | Kleinstes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                     |
-| `handwert.wachstum_max`      | 30 %       | Größtes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                       |
-| `rueckblick.marktwert`       | 300 Mio. € | Mindestmarktwert eines Titels im Rückblick und im Arm „zahlen“                                                                                                                                                                           |
-| `rueckblick.kosten`          | 0,25 %     | Kosten je Handelsumsatz im Rückblick                                                                                                                                                                                                     |
-| `rueckblick.bargeldzins`     | 3,4 %      | Verzinsung des Bargelds im Rückblick, wenn kein Zinsverlauf der EZB gilt (`--feste-zinsen` oder fehlender Wert)                                                                                                                          |
-| `rueckblick.einstellung`     | 50 %       | Verlust, der für eine eingestellte Kursreihe angesetzt wird                                                                                                                                                                              |
-| `rueckblick.zufallslaeufe`   | 200 Läufe  | Läufe der Zufallsauswahl                                                                                                                                                                                                                 |
-| `rueckblick.fenster`         | 36 Monate  | Länge der rollenden Fenster                                                                                                                                                                                                              |
+| Schlüssel                    | Wert       | Wofür                                                                                                                                                                                                                               |
+| ---------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plausibilitaet.rueckfluss`  | 30 %       | Rückflussniveau über diesem Anteil des Kurses gilt als Datenfehler: Ausschluss im Rückblick, Arm „zahlen“ und Datenbestand; kein Kandidat (7.1), entfällt bei Rückflussniveau von Hand                                              |
+| `plausibilitaet.kurs_gewinn` | 2-fach     | Kurs unter diesem Vielfachen des Gewinnniveaus gilt als Datenfehler, ebenso                                                                                                                                                         |
+| `plausibilitaet.aktienzahl`  | 3-fach     | Springt die Aktienzahl um mindestens dieses Vielfache und später ungefähr zurück, gilt das als Datenfehler; nur in der Anwendung, nicht im Rückblick (11.20)                                                                        |
+| `plausibilitaet.dividende`   | 3-fach     | Weist der letzte Abschluss mindestens dieses Vielfache der Dividende aus, die der Titel gezahlt hat, verbrieft er nur einen Bruchteil der Aktie (Partizipationsschein); nur in der Anwendung, entfällt bei Rückflussniveau von Hand |
+| `plausibilitaet.kursalter`   | 30 Tage    | Kurs, der so weit hinter dem jüngsten Kurs seiner Börse liegt, gilt im Datenbestand als veraltet (meist ein umbenanntes Kürzel)                                                                                                     |
+| `handwert.wachstum_min`      | −20 %      | Kleinstes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                |
+| `handwert.wachstum_max`      | 30 %       | Größtes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                  |
+| `rueckblick.marktwert`       | 300 Mio. € | Mindestmarktwert eines Titels im Rückblick und im Arm „zahlen“                                                                                                                                                                      |
+| `rueckblick.kosten`          | 0,25 %     | Kosten je Handelsumsatz im Rückblick                                                                                                                                                                                                |
+| `rueckblick.bargeldzins`     | 3,4 %      | Verzinsung des Bargelds im Rückblick, wenn kein Zinsverlauf der EZB gilt (`--feste-zinsen` oder fehlender Wert)                                                                                                                     |
+| `rueckblick.einstellung`     | 50 %       | Verlust, der für eine eingestellte Kursreihe angesetzt wird                                                                                                                                                                         |
+| `rueckblick.zufallslaeufe`   | 200 Läufe  | Läufe der Zufallsauswahl                                                                                                                                                                                                            |
+| `rueckblick.fenster`         | 36 Monate  | Länge der rollenden Fenster                                                                                                                                                                                                         |
 
 ## 11. Offene Fragen
 
@@ -1487,3 +1493,10 @@ Reihung verbessern, ohne schuldenfinanzierte Rückkäufer bei schrumpfendem Gesc
 bleibt. **Stand.** Geprüft und verworfen (Änderungsprotokoll vom 25.11.2026): A rund 5, B rund 6 Punkte im Jahr schlechter,
 besser nur in 28 und 38 % der Fenster, schon ohne die eingestellten Titel. Ein einzelnes Jahr hebt Titel mit einem einmaligen
 Programm nach oben. Die Abweichung vom Autor bleibt; für einzelne Titel gilt das Rückflussniveau von Hand.
+
+### 11.26 Zweifelhafte Zahlen im Zielportfolio
+
+**Vermutung.** Titel, deren Zahlen nicht zum Kurs passen, stehen wegen des Fehlers weit oben; das Zielportfolio schlug sie bis
+Version 1.0 zum Kauf vor und markierte sie nur. Sie nicht zu kaufen und gehaltene stehen zu lassen, bis die Zahlen geprüft
+sind, sollte Käufe auf Datenfehler verhindern. **Stand.** Angenommen mit Version 1.1 (Änderungsprotokoll vom 29.12.2026), ohne
+Beleg aus dem Rückblick: Er überspringt solche Titel seit jeher. Offen bleibt, wie viele echte Sonderfälle dadurch entgehen.

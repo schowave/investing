@@ -16,7 +16,7 @@ export interface PortfolioItem {
   shares: number;
   /** Kurs je Aktie in Euro; `null`, wenn Kurs oder Wechselkurs fehlen. */
   priceEur: number | null;
-  /** Zahlen und Kurs passen nicht zusammen (`doubtfulNumbers`); die Rendite zählt dann nicht in den Schnitt. */
+  /** Zahlen und Kurs passen nicht zusammen (`doubtfulNumbers`); die Rendite zählt dann weder für die Auswahl noch im Schnitt. */
   doubtful?: boolean;
   /**
    * `false`: Das Portfolio kann den Titel nicht kaufen (nicht im Anlageuniversum des Wikifolios); er ist dann kein Kandidat
@@ -34,8 +34,11 @@ interface PortfolioRow {
   priceEur: number | null;
   heldWeight: number;
   targetWeight: number;
-  /** "bewerten": gehalten, aber unvollständig bewertet; ohne Urteil gibt es keinen Verkaufsvorschlag. */
-  action: "kaufen" | "verkaufen" | "halten" | "bewerten" | null;
+  /**
+   * "bewerten": gehalten, aber unvollständig bewertet; "prüfen": gehalten, aber mit zweifelhaften Zahlen. Beide bleiben stehen
+   * und belegen ihren Anteil vorab (`Zielgewicht` 0, kein Vorschlag).
+   */
+  action: "kaufen" | "verkaufen" | "halten" | "bewerten" | "prüfen" | null;
   /** Gewichtsänderung des Vorschlags, 0 ohne Vorschlag. */
   change: number;
   changeEur: number;
@@ -87,15 +90,29 @@ function averageReturn(entries: readonly { weight: number; innerReturn: number |
 }
 
 /** Was die Ansicht von der Strategie braucht: wie die Gründe die Kennzahl nennen und wie weit ein Urteil den Risikowert senkt. */
-type Wording = Pick<Strategy, "metricLabel" | "belowMinimum" | "judgementBonus">;
+type Wording = Pick<Strategy, "metricLabel" | "belowMinimum" | "judgementBonus" | "incomplete">;
 
 function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): string {
   if (item.riskScore - (item.complete ? 0 : wording.judgementBonus) >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
-  if (!item.complete) return "Bewertung unvollständig";
+  if (!item.complete) return wording.incomplete?.reason ?? "Bewertung unvollständig";
+  if (item.doubtful && item.innerReturn !== null) return "Zahlen zweifelhaft";
   if (item.innerReturn === null) return `${wording.metricLabel} nicht berechenbar`;
   if (item.innerReturn < profile.minReturn) return wording.belowMinimum;
   return "von Titeln mit höherer Rendite verdrängt oder Regelgrenze erreicht";
 }
+
+/**
+ * Ob ein gehaltener Titel stehen bleibt, statt nach Kennzahl entschieden zu werden: Ein fehlendes Urteil oder zweifelhafte Zahlen
+ * sind kein Grund zu verkaufen. Nicht, wenn schon der Risikowert ihn ausschließt oder die Strategie einem zweifelhaften
+ * Titel gar keine Kennzahl gibt.
+ */
+function waitingFor(item: PortfolioItem, wording: Wording): "bewerten" | "prüfen" | null {
+  if (!(item.shares > 0) || item.riskScore - (item.complete ? 0 : wording.judgementBonus) >= EXCLUSION_SCORE) return null;
+  if (!item.complete) return "bewerten";
+  return item.doubtful && item.innerReturn !== null ? "prüfen" : null;
+}
+
+const isWaiting = (row: PortfolioRow) => row.action === "bewerten" || row.action === "prüfen";
 
 function shares(rows: readonly PortfolioRow[], items: ReadonlyMap<string, PortfolioItem>, pick: (i: PortfolioItem) => string): Share[] {
   const result = new Map<string, Share>();
@@ -103,7 +120,7 @@ function shares(rows: readonly PortfolioRow[], items: ReadonlyMap<string, Portfo
     const name = pick(items.get(row.id)!);
     const share = result.get(name) ?? { name, held: 0, target: 0 };
     share.held += row.heldWeight;
-    share.target += row.targetWeight;
+    share.target += isWaiting(row) ? row.heldWeight : row.targetWeight;
     result.set(name, share);
   }
   return [...result.values()].sort((a, b) => b.target - a.target || b.held - a.held);
@@ -125,9 +142,10 @@ export function buildPortfolioView(
   const otherWeight = totalEur > 0 ? otherEur / totalEur : 0;
   const weight = (item: PortfolioItem) => (totalEur > 0 ? value(item) / totalEur : 0);
 
+  const usable = (item: PortfolioItem) => (item.doubtful ? null : item.innerReturn);
   const stocks = items.map((item) => ({
     id: item.id,
-    innerReturn: item.innerReturn,
+    innerReturn: usable(item),
     riskScore: item.riskScore,
     complete: item.complete,
     sector: item.sector,
@@ -137,10 +155,12 @@ export function buildPortfolioView(
   }));
   // Nicht handelbare Titel sind keine Kandidaten; gehaltene bleiben es, denn was im Portfolio liegt, lässt sich auch verkaufen.
   const buyable = (item: PortfolioItem) => item.tradable !== false || item.shares > 0;
+  // Was stehen bleibt, belegt seinen Anteil vorab wie die sonstigen Anlagen; sonst verlangte das Ziel mehr Käufe, als Geld da ist.
+  const waitingWeight = items.reduce((sum, item) => sum + (waitingFor(item, wording) ? weight(item) : 0), 0);
   const target = targetPortfolio(
     stocks.filter((_, index) => buyable(items[index]!)),
     profile,
-    otherWeight,
+    otherWeight + waitingWeight,
   );
   const targetWeight = new Map(target.positions.map((p) => [p.id, p.weight]));
   const proposal = new Map(proposals(stocks, target).map((p) => [p.id, p]));
@@ -148,11 +168,10 @@ export function buildPortfolioView(
   const rows = items
     .filter((item) => item.shares > 0 || targetWeight.has(item.id))
     .map((item): PortfolioRow => {
-      // Ein fehlendes Urteil ist kein Grund zu verkaufen: Erst bewerten, dann entscheiden.
-      const needsRating = item.shares > 0 && !item.complete && item.riskScore - wording.judgementBonus < EXCLUSION_SCORE;
+      const waiting = waitingFor(item, wording);
       // Ohne Kurs ist das Gewicht unbekannt: kein Kauf über das volle Ziel, kein Verkauf ohne Betrag.
       const unpriced = item.shares > 0 && item.priceEur === null;
-      const suggested = needsRating || unpriced ? undefined : proposal.get(item.id);
+      const suggested = waiting || unpriced ? undefined : proposal.get(item.id);
       const inTarget = targetWeight.has(item.id);
       return {
         id: item.id,
@@ -161,7 +180,7 @@ export function buildPortfolioView(
         priceEur: item.priceEur,
         heldWeight: weight(item),
         targetWeight: targetWeight.get(item.id) ?? 0,
-        action: needsRating ? "bewerten" : (suggested?.action ?? (inTarget ? "halten" : null)),
+        action: waiting ?? suggested?.action ?? (inTarget ? "halten" : null),
         change: suggested?.change ?? 0,
         changeEur: (suggested?.change ?? 0) * totalEur,
         reason: inTarget ? null : reasonFor(item, profile, wording),
@@ -170,7 +189,6 @@ export function buildPortfolioView(
     .sort((a, b) => b.targetWeight - a.targetWeight || b.heldWeight - a.heldWeight || a.id.localeCompare(b.id));
 
   const byId = new Map(items.map((item) => [item.id, item]));
-  const usable = (item: PortfolioItem) => (item.doubtful ? null : item.innerReturn);
   return {
     totalEur,
     cashWeight: totalEur > 0 ? cashEur / totalEur : 0,

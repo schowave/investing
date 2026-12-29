@@ -1,6 +1,6 @@
 # Strategie „Höchste Dividendenrendite“
 
-**Version 1.1** vom 19.12.2026
+**Version 1.2** vom 29.12.2026
 
 Eine bewusst einfache zweite Strategie neben der Rückflussrendite (`docs/strategien/rueckflussrendite/STRATEGIE.md`). Sie dient als Messlatte: Bringt die
 aufwendige Rechnung der Rückflussrendite mit Rückfluss, Wachstum, Risikoraster und Urteil mehr als die schlichte Regel, die
@@ -21,8 +21,8 @@ Bewertung, kein Urteil, keine Eingabe von Hand, keine Grenzen je Branche oder Re
 
 **Regel.** Dividendenrendite = Summe der regelmäßigen Dividenden (2.3) mit Ex-Tag in den letzten zwölf Monaten / letzter
 Kurs. Es zählen nur Zahlungen in der Kurswährung; Zahlungen in Pence oder Cent (GBX, ZAC, ILA) werden in die Hauptwährung
-umgerechnet. Ohne Kurs oder mit Zahlungen nur in anderen Währungen gibt es keine Dividendenrendite; ein Titel ohne jede
-Zahlung hat die Dividendenrendite null. Maßgeblich ist der Ex-Tag (ab ihm wird die Aktie ohne Anspruch auf die Zahlung
+umgerechnet; nennt die Datenquelle keine Währung, gilt die Kurswährung. Ohne Kurs oder mit Zahlungen nur in anderen Währungen gibt es keine Dividendenrendite; ein Titel ohne jede
+Zahlung hat die Dividendenrendite null. Wurden die Dividenden nie geladen, ist sie unbekannt, nicht null (2.2). Maßgeblich ist der Ex-Tag (ab ihm wird die Aktie ohne Anspruch auf die Zahlung
 gehandelt), denn nur ihn nennt die Datenquelle verlässlich; der Zahltag liegt meist wenige Wochen danach.
 
 **Begründung.** Die einfachste Kennzahl, die jeder nachrechnen kann. Zahlungen in anderen Währungen bräuchten den Wechselkurs
@@ -40,9 +40,11 @@ Heimatwährung meldet, fallen heraus.
 null, die nicht zweifelhaft ist (2.3). Die
 zehn mit der höchsten kommen hinein, jeder mit 10 %. Gibt es weniger als zehn, bleibt der Rest Bargeld. Anlagen außerhalb der
 Strategie (Fonds, ETF, Anleihen im Bestand) belegen ihren Anteil vorab; die letzten Titel bekommen dann weniger oder keinen Platz. Ein gehaltener Titel,
-der aus den zehn fällt, wird verkauft; eine gewachsene Position wird nicht gekürzt.
+der aus den zehn fällt, wird verkauft; eine gewachsene Position wird nicht gekürzt. Ein gehaltener Titel, dessen Dividenden nie
+geladen wurden, bleibt stehen, bis sie da sind, und belegt seinen Anteil ebenfalls vorab.
 
 **Begründung.** Gleiche Gewichte sind die einfachste Aufteilung und vermeiden, dass ein einzelner Titel das Ergebnis trägt.
+Fehlende Daten sagen nichts über die Dividende und sind deshalb kein Grund zu verkaufen.
 
 **Herkunft.** Eigene Setzung.
 
@@ -54,7 +56,7 @@ im Jahr umsetzt, kommt der Vorlage am nächsten.
 **Regel.** Eine Zahlung zählt nicht, wenn die Datenquelle sie als Sonderzahlung führt (Art „Special“, „Extra“ oder
 „Supplemental“) oder wenn sie mehr als das Dreifache des Medians der Zahlungen aus den drei Jahren davor beträgt; liegen davor
 weniger als drei Zahlungen, zählt sie. Liegt die Dividendenrendite danach über 15 %, gilt sie als zweifelhaft: Der Titel wird
-kein Kandidat, und die Rangliste nennt den Grund.
+kein Kandidat, ein gehaltener wird verkauft, und die Rangliste nennt den Grund.
 
 | Schlüssel                        | Wert    | Bedeutung                                                      |
 | -------------------------------- | ------- | -------------------------------------------------------------- |

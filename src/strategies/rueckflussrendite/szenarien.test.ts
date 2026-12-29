@@ -972,6 +972,9 @@ runScenarios(
     Step("es wird am {datum} mit einem Rückflussniveau von {zahl} bewertet", (_ctx, date: string, level: number) => {
       assessOn(quietStock(world.company.id), date, [{ key: "payoutLevel", value: level }]);
     });
+    Step("für Faktor {zahl} ist ein Urteil von {prozent} gespeichert", (_ctx, factor: number, value: number) => {
+      database().setManualInput(quietStock(world.company.id).id, `risk.${factorByNumber(factor)}`, value);
+    });
     Step("am {datum} teilt es seine Aktien im Verhältnis {zahl} zu 1", (_ctx, date: string, ratio: number) => {
       database().saveSplits(quietStock(world.company.id).id, [{ date, ratio }]);
     });
@@ -1070,6 +1073,13 @@ runScenarios(
     };
     Step("schlägt das Portfolio für {titel} {string} vor", (_ctx, id: string, action: string) => {
       expect(loaded().view.rows.find((r) => r.id === id)?.action).toBe(action);
+    });
+    Step("kommt {titel} im Portfolio nicht vor", (_ctx, id: string) => {
+      expect(loaded().view.rows.some((r) => r.id === id)).toBe(false);
+    });
+    Step("kosten die vorgeschlagenen Käufe zusammen {zahl} €", (_ctx, euro: number) => {
+      const buys = loaded().view.rows.filter((r) => r.action === "kaufen");
+      expect(buys.reduce((sum, r) => sum + r.changeEur, 0)).toBeCloseTo(euro, 6);
     });
     Step("rechnet das Portfolio nach dem Profil {string}", (_ctx, key: string) => {
       expect(loaded().choice.profile.key).toBe(key);

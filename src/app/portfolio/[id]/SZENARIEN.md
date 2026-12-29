@@ -12,4 +12,5 @@ Wann geöffnet: nach dem Abgleich oder vor dem Handeln, um die Orders einzugeben
 | P6  | Stückzahl eines Titels eintragen, der nicht oben steht                     | SOLL 2  | 1 (Vorschlag wählen) | Suchfeld oben in „Bestand pflegen“; springt zum Feld, Cursor darin    | `matchHoldings` (`src/app/portfolio/holdingFinder.tsx`)       |
 
 „Zu tun“ fehlt bei Musterportfolios (sie handeln selbst) und wenn nichts zu tun ist; dann sagt die Feststellung unter dem Titel
-das. Verkäufe auf 0 % zeigen „alle n St.“, sonst die Stückzahl zum letzten Kurs gerundet. Test: `src/app/portfolio/todo.test.ts`.
+das. Gehaltene Titel, die erst bewertet oder deren Zahlen erst geprüft werden müssen, stehen am Ende mit dem Weg zur Bewertung.
+Verkäufe auf 0 % zeigen „alle n St.“, sonst die Stückzahl zum letzten Kurs gerundet. Test: `src/app/portfolio/todo.test.ts`.

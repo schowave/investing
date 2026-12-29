@@ -24,8 +24,8 @@ export interface StockScore {
   /** Alle Eingaben gesetzt; ohne Vollständigkeit wird ein Titel weder Kandidat noch verkauft. */
   complete: boolean;
   /**
-   * Warum die Kennzahl nicht ernst zu nehmen ist; `null`, wenn sie es ist. Die Rangliste reiht einen zweifelhaften Titel nicht;
-   * im Portfolio wird er nur markiert („Zahlen prüfen“), die Kennzahl zählt dort weiter. Wer ihn auch dort ausschließen will,
+   * Warum die Kennzahl nicht ernst zu nehmen ist; `null`, wenn sie es ist. Ein zweifelhafter Titel wird weder gereiht noch
+   * gekauft; ein gehaltener bleibt stehen, bis die Zahlen geprüft sind („Zahlen prüfen“). Wer ihn auch dann verkaufen will,
    * liefert `metric: null` (so die Dividendenrendite über ihrer Obergrenze).
    */
   doubtful: string | null;
@@ -116,6 +116,8 @@ export interface Strategy {
   candidateRule(profile: Profile): string;
   /** Grund im Portfolio, wenn die Kennzahl unter der Untergrenze des Profils liegt. */
   belowMinimum: string;
+  /** Was bei einem gehaltenen Titel ohne vollständige Eingaben zu tun ist und warum; ohne Angabe „erst bewerten“. */
+  incomplete?: { todo: string; reason: string };
   /** Die Untergrenze der Kennzahl folgt der Anleiherendite (Hürde, `withHurdle`); sonst gilt der Wert des Profils. */
   hurdle: boolean;
   /** Abschnitt ihres Dokuments, der die Hürde regelt (z. B. "7.1"); die Tageswerte der Strategie-Seite verweisen darauf. */

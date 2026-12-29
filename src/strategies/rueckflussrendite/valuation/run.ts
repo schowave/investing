@@ -8,6 +8,7 @@ import { priceInReportingCurrency, splitBasis } from "../../../data/basis.ts";
 import { type Database, type Stock, sourceOfNote } from "../../../data/db.ts";
 import { storedEstimateTrend } from "../../../data/eodhdSnapshot.ts";
 import { germanNumber } from "../../../numbers.ts";
+import { RISK_FACTOR_IDS, RISK_FACTORS, ratingInRange } from "../calc/risk.ts";
 import { currentProposals, judgeName } from "../judgement/factors.ts";
 import { dataWarnings } from "./dataChecks.ts";
 import { applyOwnInputs } from "./ownInputs.ts";
@@ -129,6 +130,13 @@ export function computeValuation(
   if (confirmed !== null && assessedOn !== null && confirmed > assessedOn) assessedOn = confirmed;
   // Eigene Werte des Nutzers gelten statt der gemeinsamen; den Tag der Bewertung und damit den Prüfstand setzt nur die gemeinsame.
   const ownedBy = applyOwnInputs(db, stock.id, options, manual, { afterSplits, splits: history.splits, notes: proposals.notes });
+  // Ein Urteil außerhalb der heutigen Grenzen (Stufen geändert, Import) hielte sonst jede Seite an, auf der der Titel steht.
+  for (const id of RISK_FACTOR_IDS) {
+    const rating = manual[`risk.${id}`];
+    if (rating === undefined || ratingInRange(id, rating)) continue;
+    delete manual[`risk.${id}`];
+    proposals.notes.push(`${RISK_FACTORS[id].label}: Das Urteil ${germanNumber(rating, 3, 0)} liegt außerhalb der Stufen und zählt nicht.`);
+  }
 
   const latest = db.latestPrice(stock.id);
   const price = latest ? priceInReportingCurrency(latest.close, db.latestFxRate(stock.priceCurrency), reportingPerEur) : null;

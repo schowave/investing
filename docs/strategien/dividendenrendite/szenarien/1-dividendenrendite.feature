@@ -41,6 +41,16 @@ Funktionalität: Dividendenrendite der letzten zwölf Monate
       Dann zählen Dividenden von 0,8 GBP
       Und die Dividendenrendite beträgt 4 %
 
+    Szenario: Nennt die Datenquelle keine Währung, gilt die Kurswährung
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 40 THB
+      Und sie hat diese Dividenden gezahlt:
+        | Ex-Tag     | Betrag | Währung |
+        | 01.05.2026 | 1,20   | THB     |
+        | 01.11.2026 | 0,80   |         |
+      Wenn die Dividendenrendite berechnet wird
+      Dann beträgt die Dividendenrendite 5 %
+
     Szenario: Zahlungen in einer anderen Währung zählen nicht
       Angenommen der Stichtag ist der 15.12.2026
       Und eine Aktie notiert zu 40 EUR

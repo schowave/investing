@@ -34,6 +34,21 @@ describe("loadHistory", () => {
     expect(benchmark).toEqual({ symbol: "SPYI.DE", points: [] });
   });
 
+  it("rechnet Dividenden in Pence und ohne Währungsangabe in Euro um", () => {
+    const db = new Database(":memory:");
+    db.addStockIfMissing({ ...stock, id: "A.US", priceCurrency: "GBP", priceDivisor: 100 });
+    db.saveFxRates("2026-11-18", { GBP: 0.8 });
+    db.saveDividends("A.US", [
+      { date: "2026-11-20", value: 40, currency: "GBX", period: "" },
+      { date: "2026-11-21", value: 0.8, currency: "", period: "" },
+    ]);
+    const id = db.createPortfolio("Depot", "fokussiert");
+    db.savePortfolioSnapshot(id, "2026-11-19", 1000, rows(10, 1000));
+    const { points } = loadHistory(db, db.portfolio(id)!, { date: "2026-11-21", totalEur: 1000, details: rows(10, 1000) });
+    // 10 × 0,40 £ / 0,8 und 10 × 0,80 £ / 0,8.
+    expect(summarize(points, "2026-11-19")).toMatchObject({ dividendsEur: 15 });
+  });
+
   it("rechnet nach einem leeren ersten Stand zurück und gibt Splits zwischen den Ständen weiter", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing({ ...stock, id: "A.US" });

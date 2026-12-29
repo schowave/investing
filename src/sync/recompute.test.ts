@@ -132,6 +132,16 @@ describe("recomputeAll", () => {
     db.close();
   });
 
+  it("übergeht ein Urteil außerhalb der heutigen Stufen, statt an dem Titel zu scheitern", () => {
+    const db = prepared();
+    db.setManualInput(stock.id, "risk.moat", 5);
+    const { valuation, proposals } = computeValuation(db, stock, "2026-11-19");
+    expect(valuation.missing).toContain("risk.moat");
+    expect(proposals.notes).toContainEqual(expect.stringMatching(/Das Urteil 5 liegt außerhalb der Stufen und zählt nicht\.$/));
+    expect(recomputeAll(db, "2026-11-19").valuationErrors).toEqual([]);
+    db.close();
+  });
+
   it("hält die Portfolios fest, auch wenn ein gehaltener oder beobachteter Titel nicht bewertbar ist", () => {
     const db = prepared();
     const fundamentals = db.fundamentals.bind(db);

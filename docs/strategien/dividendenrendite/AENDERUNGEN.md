@@ -4,6 +4,20 @@ Hier steht jede geprüfte Änderung an der Strategie (`STRATEGIE.md` in diesem O
 zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
 (Spezifikation 8.1, `pnpm run backtest --strategie dividendenrendite`).
 
+## 29.12.2026 · Version 1.2 · angenommen · Fehlende Dividenden und fehlende Währung
+
+- **Anlass:** Review der ganzen Anwendung: Ein gehaltener Titel, dessen Dividenden nie geladen wurden, stand mit „verkaufen“ im
+  Portfolio. Zahlungen ohne Währungsangabe (im lokalen Datenstand bei 27 Titeln) galten als fremde Währung und zählten nicht.
+- **Regel:** Abschnitte 2.1 und 2.2; 2.3 sagt jetzt ausdrücklich, dass ein gehaltener Titel über der Obergrenze verkauft wird
+  (unverändert).
+- **Vorher:** unbekannte Dividenden wirkten wie keine; leere Währung zählte nicht. **Nachher:** Ein gehaltener Titel ohne
+  geladene Dividenden bleibt stehen und belegt seinen Anteil vorab; ohne Währungsangabe gilt die Kurswährung.
+- **Kennzahlen:** schneller Rückblick vom 29.12.2026 auf dem lokalen Datenstand, 2016-10 bis 2026-11, nach Kosten, ohne
+  Zufallsgegenprobe und Index. Vorher und nachher gleich: +9,4 % im Jahr, Median der Fenster +29 %, besser in 0 % der Fenster
+  (alle gleich), Güte 0,32, im schwachen Viertel −0,02, Umschlag 155 %, größter Rückgang −60 %. Ein Titel mehr ist mindestens
+  einmal Kandidat (5312 statt 5311), gekauft wird er nie. Nie geladene Dividenden kommen im Rückblick nicht ins Portfolio.
+- **Entscheidung:** angenommen als Korrektur, nicht wegen eines Vorsprungs.
+
 ## 21.12.2026 · ohne Wirkung · Anlagen außerhalb der Strategie
 
 Strategie 2.2: Fonds, ETF und Anleihen im Bestand belegen ihren Anteil vor den zehn Titeln; vorher verlangte das Ziel bei

@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-29",
+    title: "Dividenden bleiben aktuell, Vorschläge vorsichtiger",
+    text: "Dividenden und Splits deiner Titel lädt der nächtliche Abgleich jetzt etwa einmal in der Woche nach. Passen Zahlen und Kurs nicht zusammen, wird ein Titel nicht mehr zum Kauf vorgeschlagen; hältst du ihn, bleibt er stehen und unter „Zu tun“ steht „Zahlen prüfen“. Solche Positionen belegen ihren Anteil, damit die Käufe nie mehr kosten, als Geld da ist.",
+  },
+  {
+    date: "2026-12-29",
     title: "Aus dem Datenvorrat bewerten",
     text: "Die Aktienseite springt beim Wechsel der Reiter nicht mehr in die andere Strategie. Titel aus dem Datenvorrat bewertest du mit einem Klick, auch aus der Ansicht der Dividendenrendite, und „Speichern, weiter“ führt zum nächsten der Liste. Vorheriger und Nächster laufen über das Seitenende hinaus und bleiben stehen, wo du warst, wenn du einen Titel aufnimmst.",
   },
