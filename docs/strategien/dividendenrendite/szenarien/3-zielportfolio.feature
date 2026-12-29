@@ -48,6 +48,7 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | A     | 10 %    |
         | B     | 10 %    |
       Und es bleiben 80 % Bargeld
+      Und die Portfolio-Seite nennt jeden Titel mit regelmäßiger Dividende einen Kandidaten
 
   Regel: Zweifelhafte Titel (2.2)
 

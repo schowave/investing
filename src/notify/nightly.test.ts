@@ -34,6 +34,8 @@ describe("Warnung an den Verwalter", () => {
     expect(syncFailure(report)).toBeNull();
     expect(syncFailure({ ...report, priceErrors: missing(5) })).toBeNull();
     expect(syncFailure({ ...report, priceErrors: missing(50) })).toMatch(/viele Kurse/);
+    // Der Datenvorrat verdeckt keine Lücken bei den Titeln, auf die es ankommt.
+    expect(syncFailure({ ...report, pricesLoaded: 3000, pricesTracked: 184, priceErrors: missing(150) })).toMatch(/viele Kurse/);
     expect(syncFailure({ ...report, fxError: "HTTP 500" })).toMatch(/Wechselkurse/);
     expect(syncFailure(null)).toMatch(/abgebrochen/);
   });
@@ -101,6 +103,18 @@ describe("Nachricht an einen Nutzer", () => {
     setDigestTopic(db, user, null, TODAY);
     db.setWatched("dividendenrendite", "B.DE", false, user);
     expect(await sendDigests(db, later(30), ntfy)).toBe(0);
+  });
+
+  it("versucht es beim nächsten Abgleich wieder, wenn die Nachricht nicht ankam", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    setDigestTopic(db, user, "annas-thema-123", TODAY);
+    db.setWatched("dividendenrendite", "B.DE", true, user);
+    reachable = false;
+    expect(await sendDigests(db, later(1), ntfy)).toBe(0);
+    reachable = true;
+    expect(await sendDigests(db, later(2), ntfy)).toBe(1);
+    expect(sent[0]?.message).toBe("Ein neuer Vorschlag.");
+    vi.restoreAllMocks();
   });
 
   it("nennt einen Auftrag erst nach zwei Wochen Pause wieder neu", async () => {

@@ -91,6 +91,7 @@ Funktionalität: Rangliste
         | B     |
         | A     |
       Und zählt die Navigation 1 offene Bewertungen
+      Und zählt die Nachricht nach dem Abgleich am 15.12.2026 A als fällige Prüfung
 
     Szenario: Unverändert gespeichert ist die Bewertung bestätigt
       Speichern bestätigt die Bewertung, auch ohne geänderten Wert. Die Werte von Hand behalten den Tag ihrer letzten

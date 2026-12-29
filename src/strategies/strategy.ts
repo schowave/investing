@@ -134,6 +134,11 @@ export interface Strategy {
    * mit dessen eigenen Werten, wo er welche hat (Spezifikation 6); ohne ihn mit den gemeinsamen.
    */
   score(db: Database, stock: Stock, date: string, cache?: ScoreCache, user?: number): StockScore;
+  /**
+   * Titel auf der Watchlist von `user`, deren fertige Bewertung wieder anzusehen ist (Nachricht nach dem Abgleich); ohne sie
+   * kennt die Strategie keine Prüfungen. Was sie dafür rechnet, legt sie in `cache`.
+   */
+  dueReviews?(db: Database, date: string, cache: ScoreCache, user: number): string[];
   /** Erklärung für die Aktienseite; ohne sie zeigt die Seite Kennzahl, Rang und Gründe aus `score`, ohne Herleitung. */
   explain?(db: Database, stock: Stock, date: string): StockExplanation;
   /** Kennzahl zu einem früheren Stichtag, nur aus dem, was damals bekannt war (Rückblick). Darf werfen; das zählt als Fehler. */

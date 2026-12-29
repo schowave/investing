@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { expect, vi } from "vitest";
-import { BOND_KEY, type NewStock as Company, Database, type FundamentalsYear } from "../../data/db.ts";
+import { BOND_KEY, type NewStock as Company, Database, FIRST_USER_ID, type FundamentalsYear } from "../../data/db.ts";
 import { type LoadedPortfolio, loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
@@ -929,6 +929,9 @@ runScenarios(
     });
     Step("liegt kein Titel unter der Hürde", () => {
       expect(ranked().firstBelow).toBe(-1);
+    });
+    Step("zählt die Nachricht nach dem Abgleich am {datum} {titel} als fällige Prüfung", (_ctx, date: string, id: string) => {
+      expect(RUECKFLUSSRENDITE.dueReviews!(database(), date, new Map(), FIRST_USER_ID)).toEqual([id]);
     });
     Step("ist als Nächstes {titel} zu bewerten", (_ctx, id: string) => {
       expect(ranked().next?.stock.id).toBe(id);

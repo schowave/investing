@@ -111,6 +111,35 @@ describe("Aufträge (Spezifikation 6.4)", () => {
     expect(db.portfolio(id)!.cashEur).toBe(1000);
   });
 
+  it("nimmt einen Verkauf, dessen Erlös ausgegeben ist, erst nach dem Kauf zurück", async () => {
+    db.setCash(id, 0);
+    await expect(executeOrder(id, "C.DE", "verkaufen", fields({ stueck: "100", bestand: "100", gebuehr: "0" }))).rejects.toThrow(
+      "auftrag=1",
+    );
+    await expect(executeOrder(id, "A.DE", "kaufen", fields({ stueck: "100", gebuehr: "0" }))).rejects.toThrow("auftrag=2");
+    expect(db.portfolio(id)!.cashEur).toBe(0);
+    await expect(revertOrder(id, 1)).rejects.toThrow("Nimm zuerst die spätere Buchung zurück");
+    await expect(revertOrder(id, 2)).rejects.toThrow("zurueck=1");
+    await expect(revertOrder(id, 1)).rejects.toThrow("zurueck=1");
+    expect(db.portfolio(id)!.cashEur).toBe(0);
+    expect(db.holdings(id)).toEqual(new Map([["C.DE", 100]]));
+  });
+
+  it("nimmt von Kauf, Verkauf und Kauf derselben Aktie nur den letzten zurück", async () => {
+    await expect(executeOrder(id, "A.DE", "kaufen", fields())).rejects.toThrow("auftrag=1");
+    await expect(executeOrder(id, "A.DE", "verkaufen", fields({ bestand: "50" }))).rejects.toThrow("auftrag=2");
+    await expect(executeOrder(id, "A.DE", "kaufen", fields())).rejects.toThrow("auftrag=3");
+    await expect(revertOrder(id, 1)).rejects.toThrow("Nimm zuerst die spätere Buchung zurück");
+    expect(db.holdings(id).get("A.DE")).toBe(50);
+  });
+
+  it("nimmt nach einer Übernahme aus wikifolio keine Buchung mehr zurück", async () => {
+    await expect(executeOrder(id, "A.DE", "kaufen", fields())).rejects.toThrow("auftrag=1");
+    db.replaceWithWikifolio(id, { cashEur: 10, holdings: new Map([["A.DE", 50]]), unmatched: [], syncedAt: `${TODAY}T01:00:00Z` });
+    await expect(revertOrder(id, 1)).rejects.toThrow("Bestand hat sich seit der Buchung geändert");
+    expect(db.portfolio(id)!.cashEur).toBe(10);
+  });
+
   it("nimmt nach einem neu gespeicherten Bestand keine Buchung mehr zurück", async () => {
     await expect(executeOrder(id, "A.DE", "kaufen", fields())).rejects.toThrow("auftrag=1");
     db.confirmHoldings(id);

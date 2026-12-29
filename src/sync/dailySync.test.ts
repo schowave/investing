@@ -205,6 +205,16 @@ describe("runDailySync", () => {
     db.close();
   });
 
+  it("stellt nach dem Tageslimit die übrigen beobachteten Titel zurück, statt sie zu verschweigen", async () => {
+    const db = setup();
+    const { fetchFn } = fakeFetch({ closes: { "A.XETRA": 402 } });
+    const report = await runDailySync(db, "geheim", NOW, fetchFn);
+    expect(report.priceErrors).toEqual([{ id: "A.XETRA", error: "HTTP 402 (Tageslimit erreicht)" }]);
+    expect(report.pricesDeferred).toEqual(["B.US"]);
+    expect(report.pricesTracked).toBe(2);
+    db.close();
+  });
+
   it("pausiert Titel im Datenvorrat, deren Kurs dreimal nicht kam, und versucht sie nach 30 Tagen erneut", async () => {
     const db = setup();
     const day = (offset: number) => new Date(NOW.getTime() + offset * 86_400_000);

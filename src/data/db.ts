@@ -876,6 +876,8 @@ export class Database {
         .set({ cashEur: state.cashEur, otherEur, syncedAt: state.syncedAt })
         .where(eq(t.portfolios.id, portfolioId))
         .run();
+      // Wie bei `confirmHoldings`: Der Stand vor einer Buchung passt nicht mehr zum Bestand.
+      tx.update(t.orderLog).set({ undo: null }).where(eq(t.orderLog.portfolioId, portfolioId)).run();
       tx.delete(t.holdings).where(eq(t.holdings.portfolioId, portfolioId)).run();
       for (const [stockId, shares] of state.holdings) {
         if (shares > 0) tx.insert(t.holdings).values({ portfolioId, stockId, shares }).run();

@@ -116,21 +116,39 @@ export function skipOrder(db: Database, portfolioId: number, order: { stockId: s
 /** Stückzahl, die nach der Buchung im Bestand stand. */
 const sharesAfter = (entry: OrderEntry) => entry.undo!.shares + (entry.action === "kaufen" ? (entry.shares ?? 0) : -(entry.shares ?? 0));
 
-/** Ob sich ein Eintrag zurücknehmen lässt: Übergangenes immer, eine Buchung nur, solange die Position noch so steht wie danach. */
-export const canUndo = (entry: OrderEntry, holdings: ReadonlyMap<string, number>): boolean =>
-  entry.status === "übergangen" || (entry.undo !== null && same(sharesAfter(entry), holdings.get(entry.stockId) ?? 0));
+/** Stand des Portfolios, an dem sich entscheidet, ob ein Eintrag zurücknehmbar ist. */
+export interface UndoState {
+  holdings: ReadonlyMap<string, number>;
+  cashEur: number;
+  /** Alle Einträge des Orderprotokolls. */
+  entries: readonly OrderEntry[];
+}
+
+/** Warum sich ein Eintrag nicht zurücknehmen lässt, als Satz; `null`, wenn es geht. Übergangenes geht immer. */
+export function undoProblem(entry: OrderEntry, state: UndoState): string | null {
+  if (entry.status === "übergangen") return null;
+  if (entry.undo === null || !same(sharesAfter(entry), state.holdings.get(entry.stockId) ?? 0))
+    return "Der Bestand hat sich seit der Buchung geändert; korrigiere ihn unter „Bestand pflegen“.";
+  // Kauf, Verkauf, Kauf derselben Aktie: Die Stückzahl passt auch zur ersten Buchung, gemeint ist aber die letzte. Und wer den
+  // Erlös eines Verkaufs schon ausgegeben hat, nimmt zuerst den Kauf zurück, sonst stünde danach zu viel Bargeld da.
+  const later = state.entries.some((e) => e.id > entry.id && e.stockId === entry.stockId && e.status === "ausgeführt");
+  if (later || round(state.cashEur - entry.undo.cashDelta, 2) < 0) return "Nimm zuerst die spätere Buchung zurück.";
+  return null;
+}
 
 /** Nimmt einen Eintrag zurück: Stückzahl und Einstand wie davor, der Barbestand um den gebuchten Betrag. */
 export function undoOrder(db: Database, portfolioId: number, entryId: number): void {
   db.atomic(() => {
-    const entry = db.orders(portfolioId).find((e) => e.id === entryId);
+    const entries = db.orders(portfolioId);
+    const entry = entries.find((e) => e.id === entryId);
     if (!entry) return;
-    if (!canUndo(entry, db.holdings(portfolioId)))
-      throw new BookingError("Der Bestand hat sich seit der Buchung geändert; korrigiere ihn unter „Bestand pflegen“.");
+    const { cashEur } = db.portfolio(portfolioId)!;
+    const problem = undoProblem(entry, { holdings: db.holdings(portfolioId), cashEur, entries });
+    if (problem !== null) throw new BookingError(problem);
     if (entry.undo) {
       db.setHolding(portfolioId, entry.stockId, entry.undo.shares);
       db.setHoldingCost(portfolioId, entry.stockId, entry.undo.costEur);
-      db.setCash(portfolioId, Math.max(0, round(db.portfolio(portfolioId)!.cashEur - entry.undo.cashDelta, 2)));
+      db.setCash(portfolioId, round(cashEur - entry.undo.cashDelta, 2));
     }
     db.deleteOrder(portfolioId, entry.id);
   });

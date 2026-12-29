@@ -7,13 +7,14 @@ import type { Database } from "../data/db.ts";
 import { dividendHints } from "../portfolio/dividends.ts";
 import { openOrders } from "../portfolio/openOrders.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
-import type { ScoreCache } from "../strategies/index.ts";
-import { valuationCache } from "../strategies/rueckflussrendite/index.ts";
-import { rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
+import { type ScoreCache, STRATEGIES } from "../strategies/index.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { notify } from "./ntfy.ts";
 
-/** Adresse der Anwendung für den Link in einer Nachricht; die Oberfläche merkt sie sich, der Worker kennt keine Anfrage. */
+/**
+ * Adresse der Anwendung für den Link in einer Nachricht; der Worker kennt keine Anfrage. Die Oberfläche merkt sie sich nur aus
+ * Anfragen des Verwalters: Der Host einer Anfrage lässt sich fälschen, und der Link geht an alle.
+ */
 export const APP_URL_SETTING = "app-adresse";
 /** Tag der letzten Warnung an den Verwalter. */
 const ALARM_SETTING = "abgleich-warnung";
@@ -32,7 +33,8 @@ export function syncFailure(report: Partial<SyncReport> | null): string | null {
   if (!report) return "Der nächtliche Abgleich ist abgebrochen.";
   if (report.fxError) return "Der nächtliche Abgleich hat keine Wechselkurse bekommen.";
   const missing = (report.priceErrors?.length ?? 0) + (report.pricesDeferred?.length ?? 0);
-  const wanted = missing + (report.pricesLoaded ?? 0) + (report.pricesCurrent ?? 0);
+  // Gemessen an den beobachteten und gehaltenen Titeln: Tausende geladene Kurse des Datenvorrats sagen über sie nichts.
+  const wanted = report.pricesTracked ?? missing + (report.pricesLoaded ?? 0) + (report.pricesCurrent ?? 0);
   return missing > 0 && missing > MISSING_SHARE * wanted ? "Dem nächtlichen Abgleich fehlen viele Kurse." : null;
 }
 
@@ -84,13 +86,12 @@ interface Task {
 
 /** Was für einen Nutzer zu tun ist: offene Aufträge, wartende Positionen, fällige Prüfungen, auffällige Dividenden. */
 function tasksOf(db: Database, user: number, date: string): Task[] {
-  const ranking = rankWatchlist(db, date, user);
-  const cache: ScoreCache = valuationCache(ranking.rows);
+  const cache: ScoreCache = new Map();
+  const review = new Set(STRATEGIES.flatMap((strategy) => strategy.dueReviews?.(db, date, cache, user) ?? []));
   const tasks: Task[] = openOrders(db, user, date, cache).map((o) => ({
     key: `auftrag:${o.portfolioId}:${o.stockId}:${o.action}`,
     kind: "auftrag",
   }));
-  const review = new Set(ranking.toReview.map((row) => row.stock.id));
   for (const portfolio of db.portfolios(user)) {
     if (portfolio.source === "muster") continue;
     const { view, holdings } = loadPortfolio(db, portfolio, date, cache);
@@ -103,24 +104,26 @@ function tasksOf(db: Database, user: number, date: string): Task[] {
 
 const minusDays = (date: string, days: number) => new Date(Date.parse(date) - days * 86_400_000).toISOString().slice(0, 10);
 
-/** Hält den heutigen Stand fest und liefert, was gegenüber den letzten `FORGET_DAYS` Tagen neu ist. */
-function newTasks(db: Database, user: number, date: string): Task[] {
+/** Was gegenüber den letzten `FORGET_DAYS` Tagen neu ist; `remember` hält den heutigen Stand fest, mit dem Neuen oder ohne. */
+function newTasks(db: Database, user: number, date: string): { fresh: Task[]; remember: (withFresh: boolean) => void } {
   const parsed = State.safeParse(JSON.parse(db.setting(stateSetting(user)) ?? "{}"));
   const known = parsed.success ? parsed.data : {};
   const recent = Object.entries(known).filter(([, seen]) => seen >= minusDays(date, FORGET_DAYS));
   const tasks = tasksOf(db, user, date);
-  db.setSetting(
-    stateSetting(user),
-    JSON.stringify({ ...Object.fromEntries(recent), ...Object.fromEntries(tasks.map((t) => [t.key, date])) }),
-  );
   const seen = new Set(recent.map(([key]) => key));
-  return tasks.filter((task) => !seen.has(task.key));
+  return {
+    fresh: tasks.filter((task) => !seen.has(task.key)),
+    remember: (withFresh) => {
+      const open = tasks.filter((task) => withFresh || seen.has(task.key)).map((task) => [task.key, date]);
+      db.setSetting(stateSetting(user), JSON.stringify({ ...Object.fromEntries(recent), ...Object.fromEntries(open) }));
+    },
+  };
 }
 
 /** Schaltet die Nachricht ein (mit Thema) oder aus (`null`); was heute schon offen ist, gilt als bekannt. */
 export function setDigestTopic(db: Database, user: number, topic: string | null, date: string): void {
   db.setSetting(topicSetting(user), topic ?? "");
-  if (topic) newTasks(db, user, date);
+  if (topic) newTasks(db, user, date).remember(true);
 }
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? `ein${one}` : `${count} ${many}`);
@@ -133,8 +136,11 @@ export async function sendDigests(db: Database, now: Date, fetcher: typeof fetch
     const topic = db.setting(topicSetting(user.id));
     if (!topic) continue;
     try {
-      const fresh = newTasks(db, user.id, date);
-      if (fresh.length === 0) continue;
+      const { fresh, remember } = newTasks(db, user.id, date);
+      if (fresh.length === 0) {
+        remember(true);
+        continue;
+      }
       const orders = fresh.filter((task) => task.kind === "auftrag").length;
       const reviews = fresh.length - orders;
       const parts = [
@@ -144,7 +150,10 @@ export async function sendDigests(db: Database, now: Date, fetcher: typeof fetch
       const text = parts.join(" und ");
       const message = `${text[0]!.toUpperCase()}${text.slice(1)}.`;
       const notice = { title: "investing: Neues zu tun", message, ...link(db, orders > 0 ? "/portfolio" : "/") };
-      if (await notify(notice, { topic, fetcher })) sent++;
+      const delivered = await notify(notice, { topic, fetcher });
+      // Kam sie nicht an, bleibt das Neue neu und der nächste Abgleich versucht es wieder.
+      remember(delivered);
+      if (delivered) sent++;
     } catch (error) {
       // Ein Nutzer, dessen Zahlen sich nicht rechnen lassen, hält die anderen nicht auf.
       console.warn(`Nachricht an Nutzer ${user.id}: ${error instanceof Error ? error.message : String(error)}`);

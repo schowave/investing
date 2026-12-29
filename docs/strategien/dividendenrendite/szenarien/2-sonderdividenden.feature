@@ -94,3 +94,13 @@ Funktionalität: Sonderdividenden und Obergrenze
         | 15.03.2026 | 0,5    | USD     | ja    |                                                              |
       Und der Befund nennt eine Dividendenrendite von 2,0 % und 3 Zahlungen, die nicht zählen
       Und eine Dividendenrendite von 4 % erreicht sie bei einem Kurs von 50 USD
+
+    Szenario: Der Befund nennt die eine Zahlung, die nicht zählt
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 50 USD
+      Und sie hat diese Dividenden gezahlt:
+        | Ex-Tag     | Betrag | Währung | Art       |
+        | 15.06.2026 | 1,00   | USD     | Quarterly |
+        | 01.10.2026 | 1,00   | USD     | Special   |
+      Wenn die Herleitung für die Aktienseite erstellt wird
+      Dann nennt der Befund eine Dividendenrendite von 2,0 % und eine Zahlung, die nicht zählt

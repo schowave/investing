@@ -142,6 +142,15 @@ runScenarios(
         expect(finding).toContain(`${count} Zahlungen zählen nicht`);
       },
     );
+    Step("nennt der Befund eine Dividendenrendite von {prozent} und eine Zahlung, die nicht zählt", (_ctx, value: number) => {
+      const { finding } = explainYield(world.payments, world.currency, world.price, null, world.today);
+      expect(finding).toContain(`Dividendenrendite ${(value * 100).toLocaleString("de-DE", { minimumFractionDigits: 1 })} %`);
+      expect(finding).toContain("eine Zahlung zählt nicht");
+    });
+    Step("die Portfolio-Seite nennt jeden Titel mit regelmäßiger Dividende einen Kandidaten", () => {
+      const rule = DIVIDENDENRENDITE.candidateRule(DIVIDENDENRENDITE.profiles[0]!.values);
+      expect(rule).toContain("Kandidat wird jeder Titel mit regelmäßiger Dividende in den letzten zwölf Monaten");
+    });
     // Linie im Kursverlauf der Aktienseite: der Kurs, zu dem die Rendite die des Zehnten erreicht (Szenario D7 der Aktienseite).
     Step("eine Dividendenrendite von {prozent} erreicht sie bei einem Kurs von {zahl} {titel}", (_ctx, value: number, price: number) => {
       const view = explainYield(world.payments, world.currency, world.price, null, world.today);

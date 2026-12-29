@@ -81,6 +81,18 @@ describe("expectedPayments", () => {
     expect(expectedPayments([], "EUR", TODAY)).toEqual([]);
   });
 
+  it("kürzt nicht noch einmal, was schon gekürzt kam, und nicht nach einem Wechsel auf häufigere Zahlung", () => {
+    const cut = [...quarterly.slice(0, 6), pay("2026-09-10", 0.5), pay("2026-12-10", 0.5)];
+    expect(expectedPayments(cut, "EUR", TODAY).map((p) => p.value)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    const switched = [pay("2024-12-10", 2), pay("2025-06-10", 2), pay("2025-12-10", 2)];
+    const quarters = ["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"].map((date) => pay(date, 1));
+    expect(expectedPayments([...switched, ...quarters], "EUR", TODAY).map((p) => p.value)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("erwartet nichts, wenn es nur Sonderdividenden gibt", () => {
+    expect(expectedPayments([pay("2026-06-01", 5, "USD", "Special")], "USD", TODAY)).toEqual([]);
+  });
+
   it("verdrängt bei monatlichen Zahlern mit einer Ankündigung nur eine Schätzung", () => {
     const monthly = Array.from({ length: 12 }, (_, i) => pay(`2026-${String(i + 1).padStart(2, "0")}-15`, 0.1));
     const result = expectedPayments([...monthly, pay("2027-01-14", 0.1)], "EUR", TODAY);

@@ -691,7 +691,8 @@ mit welchem Gewicht, entscheidet allein die Strategie.
   Hand“ kennt die Anwendung keine Gebühr.
 - **„Ausgeführt“** bucht Stückzahl, Barbestand und Einstand in einem Schritt: Der Einstand wächst um den Kaufpreis ohne Gebühr und
   sinkt beim Verkauf anteilig; ein unbekannter bleibt unbekannt. Reicht der Barbestand nicht, steht er danach auf 0. „Rückgängig“
-  geht, solange die Position so steht wie nach der Buchung und der Bestand nicht neu gespeichert oder übernommen wurde. Bei der
+  geht, solange die Position so steht wie nach der Buchung und der Bestand nicht neu gespeichert oder übernommen wurde; eine
+  spätere Buchung derselben Aktie oder ein Kauf aus dem Erlös muss zuerst zurück. Bei der
   comdirect gilt eine Buchung bis zur nächsten Übernahme, ein Wikifolio mit Schlüsseln bucht nur sein Abgleich.
 - **„Übergehen“** blendet einen Vorschlag aus, bis er die Richtung oder das Portfolio die Strategie wechselt oder sein Betrag um
   mehr als ein Viertel abweicht; ein Grund ist freiwillig.
@@ -716,19 +717,22 @@ Medians der drei Jahre davor).
   gehaltenen Titeln einen Hinweis, bei 184 beobachteten 16.
 - **Ausblick:** Karte „Dividenden, nächste 12 Monate“ mit der Summe in Euro, brutto, zum heutigen Wechselkurs, nach Monat des
   Ex-Tags. Angekündigte Zahlungen gelten, wie sie sind; sonst wiederholt sich das letzte Jahr, nach einer Kürzung nur im gekürzten
-  Anteil, eine Erhöhung wird nicht fortgeschrieben.
+  Anteil (schon gekürzte Zahlungen und ein Wechsel auf häufigere bleiben, wie sie sind), eine Erhöhung wird nicht fortgeschrieben.
 
 ### 6.6 Nachrichten nach dem Abgleich
 
 Über ntfy (6.2), ohne Namen, Titel und Beträge (`src/notify/nightly.ts`):
 
 - **Verwalter** (`NTFY_TOPIC`), höchstens eine Warnung am Tag: Der Abgleich brach ab, bekam keine Wechselkurse oder mehr als ein
-  Fünftel der Kurse fehlt; oder seit 26 Stunden lief keiner. Das zweite prüft `investing-watch.timer` täglich um 05:15 UTC in einem
+  Fünftel der Kurse beobachteter und gehaltener Titel fehlt; oder seit 26 Stunden lief keiner. Das zweite prüft `investing-watch.timer` täglich um 05:15 UTC in einem
   eigenen Container (`scripts/sync-watch.ts`), damit auch ein stehender Worker auffällt; ist der nächtliche Abgleich ausgeschaltet,
   meldet er nichts.
 - **Nutzer**, die es auf der Seite „Konto“ mit einem eigenen Thema einschalten: höchstens eine je Abgleich und nur, wenn etwas
   dazukam (offener Vorschlag, wartende Position, fällige Prüfung, auffällige Dividende). Was beim Einschalten offen ist, gilt als
-  bekannt; was 14 Tage weg war, gilt wieder als neu. Einschalten geht nur, wenn die Probe ankommt.
+  bekannt; was 14 Tage weg war, gilt wieder als neu. Kommt eine Nachricht nicht an, versucht es der nächste Abgleich wieder.
+  Einschalten geht nur, wenn die Probe ankommt.
+- **Link:** Die Adresse der Anwendung merkt sich die Oberfläche nur aus Anfragen des Verwalters (Entscheidung auf „Abgleich“ oder
+  eigenes Thema); bis dahin kommen die Nachrichten des Workers ohne Link.
 
 ## 7. Abnahmetests für das Rechenmodul
 

@@ -45,8 +45,10 @@ export interface SyncReport {
   pricesLoaded: number;
   /** Kurs war schon aktuell, kein Abruf nötig. */
   pricesCurrent: number;
-  /** Watchlist- und Portfolio-Titel, die wegen des Budgets auf den nächsten Lauf warten. */
+  /** Watchlist- und Portfolio-Titel, die wegen des Budgets oder des Tageslimits auf den nächsten Lauf warten. */
   pricesDeferred: string[];
+  /** Beobachtete und gehaltene Titel insgesamt; daran misst sich, ob viele Kurse fehlen (fehlt in älteren Läufen). */
+  pricesTracked?: number;
   priceErrors: { id: string; error: string }[];
   /** Anleiherendite oder Inflationsprognosen nicht geladen; dann gelten die alten Werte. */
   referenceErrors: string[];
@@ -246,6 +248,7 @@ export async function runDailySync(
   let queue = stale.filter((s) => !fromYahoo(s));
   // Pausierte Titel sind nicht aktuell, sie werden nur gerade nicht versucht (wie in `planPrices`).
   report.pricesCurrent = all.length - queue.length - stalePaused;
+  report.pricesTracked = all.filter((s) => group(s) < 2).length;
 
   if (token !== null) {
     try {
@@ -354,6 +357,8 @@ export async function runDailySync(
     // Der erste Abruf läuft allein, damit eine gesperrte Kurshistorie nur einmal festgestellt wird.
     await loadNext();
     await Promise.all(Array.from({ length: PARALLEL }, worker));
+    // Nach dem Tageslimit blieb der Rest liegen.
+    report.pricesDeferred.unshift(...planned.slice(next).flatMap((s) => (group(s) < 2 ? [s.id] : [])));
   }
 
   // --- Splits für beobachtete Titel mit manuellem Rückfluss: Der Betrag je Aktie wird danach bereinigt

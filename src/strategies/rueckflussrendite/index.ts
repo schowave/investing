@@ -8,6 +8,7 @@ import type { Database, Stock } from "../../data/db.ts";
 import { EXCLUSION_SCORE } from "../../portfolio/target.ts";
 import type { ScoreCache, Strategy } from "../strategy.ts";
 import { PROFILE_FOCUSED, PROFILE_GLOBAL, RISK_FACTOR_IDS, RISK_FACTORS } from "./calc/index.ts";
+import { rankWatchlist } from "./valuation/ranking.ts";
 import { CALC_VERSION, computeValuation, type StockValuation } from "./valuation/run.ts";
 import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./valuation/valuation.ts";
 
@@ -82,6 +83,11 @@ export const RUECKFLUSSRENDITE: Strategy = {
       complete: valuation.complete,
       doubtful: doubtfulNumbers(valuation, proposals),
     };
+  },
+  dueReviews(db, date, cache, user) {
+    const ranking = rankWatchlist(db, date, user);
+    valuationCache(ranking.rows, cache);
+    return ranking.toReview.map((row) => row.stock.id);
   },
   // Dieselbe Rechnung wie in der Anwendung (`proposeInputs`, `evaluate`), ohne Urteile: Der Risikowert kommt nur aus den
   // Zahlenfaktoren mit Ersatzabzügen.

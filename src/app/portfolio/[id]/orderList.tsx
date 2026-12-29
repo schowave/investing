@@ -4,7 +4,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { OrderEntry, Portfolio } from "../../../data/db.ts";
-import { canUndo } from "../../../portfolio/orderBooking.ts";
+import { undoProblem } from "../../../portfolio/orderBooking.ts";
 import { buyReason, minOrderEur, type OrderSheet, orderFee } from "../../../portfolio/orders.ts";
 import type { PortfolioView } from "../../../portfolio/portfolioView.ts";
 import { CopyButton } from "../../copyButton.tsx";
@@ -300,7 +300,7 @@ export function OrderLog(props: {
                   </small>
                 </td>
                 <td>
-                  {!context.readOnly && canUndo(entry, holdings) && (
+                  {!context.readOnly && undoProblem(entry, { holdings, entries, cashEur: context.portfolio.cashEur }) === null && (
                     <form action={revertOrder.bind(null, context.portfolio.id, entry.id)}>
                       <PendingButton className="quiet small" label="Rückgängig" pendingLabel="…" />
                     </form>

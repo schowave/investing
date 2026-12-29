@@ -1,7 +1,7 @@
 // Gemeinsamer Code behandelt jede Strategie gleich (docs/strategien/README.md): keine Kennung einer Strategie als fester Text und
 // keine Abfrage wie `strategy.id === "…"`. Was eine Strategie mehr zeigt, trägt sie als Erweiterung ein (Schlüssel ohne
-// Anführungszeichen in `watchlistView.tsx`, `vorrat/stockpileView.tsx`, `vorrat/source.ts`). Dazu greifen `src/portfolio/` und
-// die gemeinsamen Dateien in `src/strategies/` auf eine Strategie nur über das Verzeichnis (`src/strategies/index.ts`) zu.
+// Anführungszeichen in `watchlistView.tsx`, `vorrat/stockpileView.tsx`, `vorrat/source.ts`). Dazu greifen `src/portfolio/`,
+// `src/notify/` und die gemeinsamen Dateien in `src/strategies/` auf eine Strategie nur über das Verzeichnis (`src/strategies/index.ts`) zu.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -34,10 +34,11 @@ describe("Gemeinsamer Code und die Strategien", () => {
     expect(found).toEqual([]);
   });
 
-  it("greift aus src/portfolio und den gemeinsamen Dateien in src/strategies nur über das Verzeichnis zu", () => {
+  it("greift aus src/portfolio, src/notify und den gemeinsamen Dateien in src/strategies nur über das Verzeichnis zu", () => {
     const folder = new RegExp(`from "(\\.{1,2}/)*(strategies/)?(${STRATEGY_IDS.join("|")})/`);
     const shared = [
       ...sources("src/portfolio"),
+      ...sources("src/notify"),
       ...readdirSync(join(ROOT, "src/strategies"))
         .filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file))
         .map((file) => `src/strategies/${file}`),

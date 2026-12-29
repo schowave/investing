@@ -132,10 +132,17 @@ async function appOrigin(): Promise<string | undefined> {
   return `${local ? "http" : "https"}://${host}`;
 }
 
-/** Merkt sich die öffentliche Adresse für Nachrichten, die der Worker schickt; er kennt keine Anfrage. */
-function rememberOrigin(origin: string | undefined): void {
+/**
+ * Merkt sich die öffentliche Adresse für Nachrichten, die der Worker schickt; er kennt keine Anfrage. Nur aus Anfragen des
+ * Verwalters: Ein Nutzer könnte den Host seiner Anfrage fälschen und damit die Links aller Nachrichten umlenken.
+ */
+async function rememberOrigin(): Promise<void> {
+  const origin = await appOrigin();
   if (origin?.startsWith("https://")) database().setSetting(APP_URL_SETTING, origin);
 }
+
+/** Adresse für den Link einer Nachricht: die gemerkte, sonst die dieser Anfrage. */
+const linkOrigin = async () => database().setting(APP_URL_SETTING) ?? (await appOrigin());
 
 /** Ein Nutzer bittet um mehr Läufe; der Verwalter bekommt eine Aufgabe auf der Seite „Abgleich“ und, falls eingerichtet, ntfy. */
 export async function requestMoreRuns(form: FormData): Promise<void> {
@@ -147,8 +154,7 @@ export async function requestMoreRuns(form: FormData): Promise<void> {
   const open = db.runRequests({ userId: user.id, open: true, limit: 1 })[0];
   if (open) redirect(`/konto?fehler=${encodeURIComponent("Deine letzte Anfrage ist noch offen.")}#laeufe`);
   db.addRunRequest(user.id, reason.data);
-  const origin = await appOrigin();
-  rememberOrigin(origin);
+  const origin = await linkOrigin();
   const waiting = db.runRequests({ open: true }).length;
   await notify({
     title: "investing: Anfrage nach mehr Läufen",
@@ -162,6 +168,7 @@ export async function requestMoreRuns(form: FormData): Promise<void> {
 /** Der Verwalter entscheidet eine Anfrage: +10 oder +20 diesen Monat, dauerhaft anderes Kontingent oder ablehnen. */
 export async function decideRunRequest(id: number, form: FormData): Promise<void> {
   await administrator();
+  await rememberOrigin();
   const db = database();
   const request = UserId.safeParse(id).success ? db.runRequest(id) : null;
   const decision = Decision.safeParse(form.get("entscheidung"));
@@ -184,6 +191,7 @@ export async function decideRunRequest(id: number, form: FormData): Promise<void
 /** Grundkontingent aller Nutzer, die kein eigenes haben. */
 export async function setDefaultRunLimit(form: FormData): Promise<void> {
   await administrator();
+  await rememberOrigin();
   const limit = Limit.safeParse(form.get("limit"));
   if (!limit.success) redirect(`/abgleich?fehler=${encodeURIComponent(limit.error.issues[0]!.message)}#laeufe`);
   database().setSetting(RUN_LIMIT_SETTING, String(limit.data));
@@ -210,8 +218,7 @@ export async function requestStock(form: FormData): Promise<void> {
   if (open.length >= MAX_OPEN_WISHES)
     redirect(`${back}&fehler=${encodeURIComponent(`Du hast schon ${MAX_OPEN_WISHES} offene Wünsche; warte, bis sie entschieden sind.`)}`);
   db.addStockRequest(user.id, wish.data);
-  const origin = await appOrigin();
-  rememberOrigin(origin);
+  const origin = await linkOrigin();
   const waiting = db.stockRequests({ open: true }).length;
   await notify({
     title: "investing: Titel gewünscht",
@@ -225,7 +232,7 @@ export async function requestStock(form: FormData): Promise<void> {
 /** Der Verwalter nimmt einen gewünschten Titel in den Datenvorrat auf (ISIN oder Symbol mit Börse) oder lehnt ab. */
 export async function decideStockRequest(id: number, form: FormData): Promise<void> {
   await administrator();
-  rememberOrigin(await appOrigin());
+  await rememberOrigin();
   const db = database();
   const request = UserId.safeParse(id).success ? db.stockRequests({ open: true, limit: 1000 }).find((r) => r.id === id) : undefined;
   if (!request) redirect("/abgleich#wuensche");
@@ -251,7 +258,7 @@ const Topic = z.string().regex(/^[A-Za-z0-9_-]{12,64}$/, "Das Thema braucht 12 b
 
 /** Schaltet die eigene Nachricht ein oder aus; beim Einschalten kommt gleich eine zur Probe. */
 export async function saveNotifications(form: FormData): Promise<void> {
-  const { user } = await writer();
+  const { user, admin } = await writer();
   const db = database();
   if (form.get("aus") === "1") {
     setDigestTopic(db, user.id, null, today());
@@ -259,8 +266,8 @@ export async function saveNotifications(form: FormData): Promise<void> {
   }
   const topic = Topic.safeParse(String(form.get("thema") ?? "").trim());
   if (!topic.success) redirect(`/konto?fehler=${encodeURIComponent(topic.error.issues[0]!.message)}#nachricht`);
-  const origin = await appOrigin();
-  rememberOrigin(origin);
+  if (admin) await rememberOrigin();
+  const origin = await linkOrigin();
   const sent = await notify(
     { title: "investing", message: "Nachrichten sind eingeschaltet.", ...(origin ? { click: origin } : {}) },
     { topic: topic.data },

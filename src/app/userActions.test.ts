@@ -238,7 +238,12 @@ describe("Nachricht bei neuen Aufgaben (Spezifikation 6.6)", () => {
     status.value = 200;
     await expect(saveNotifications(form({ thema: "investing-abc123" }))).rejects.toThrow("nachricht=an");
     expect(db.setting(`ntfy:${stefan}`)).toBe("investing-abc123");
+    // Den Host seiner Anfrage kann ein Nutzer fälschen; gemerkt wird nur der des Verwalters.
+    expect(db.setting("app-adresse")).toBeNull();
+    signInAs(ADMIN, true);
+    await expect(saveNotifications(form({ thema: "investing-verwalter" }))).rejects.toThrow("nachricht=an");
     expect(db.setting("app-adresse")).toBe("https://investing.example.org");
+    signInAs("stefan@example.org");
     await expect(saveNotifications(form({ aus: "1" }))).rejects.toThrow("nachricht=aus");
     expect(db.setting(`ntfy:${stefan}`)).toBe("");
     db.addStockRequest(stefan, "KO.US");

@@ -17,7 +17,10 @@ if [ -n "$before" ] && [ "$before" != "$after" ] && [ "$after" = "$(cat "$failed
   docker tag "$before" "$image"
   after="$before"
 fi
-if [ "$before" = "$after" ] && [ "$(docker compose ps --status running --quiet | wc -l)" -ge 2 ]; then
+# Fehlt die Überwachung, läuft dieses Skript zum ersten Mal: Das alte hat es mit seinem letzten Image übernommen, kannte die neuen
+# Units aber nicht. Dann geht es weiter, obwohl das Image dasselbe ist; "docker compose up" lässt laufende Container stehen.
+if [ "$before" = "$after" ] && [ -f /etc/systemd/system/investing-watch.timer ] &&
+  [ "$(docker compose ps --status running --quiet | wc -l)" -ge 2 ]; then
   exit 0 # nichts Neues, Oberfläche und Worker laufen
 fi
 

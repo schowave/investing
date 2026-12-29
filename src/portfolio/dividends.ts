@@ -50,6 +50,12 @@ function near(own: readonly Payment[], date: string, tolerance: number): Payment
   return best;
 }
 
+/** Im Jahr bis `latest` kamen mehr Zahlungen als im Jahr bis `before`: Dann ist die einzelne kleiner, ohne gekürzt zu sein. */
+function paysMoreOften({ own, tolerance }: Regular, latest: Payment, before: Payment): boolean {
+  const within = (end: string) => own.filter((p) => p.date > plusDays(end, -365 + tolerance) && p.date <= end).length;
+  return within(latest.date) > within(before.date);
+}
+
 export type DividendHint =
   | { kind: "gekürzt"; date: string; before: number; after: number; currency: string }
   /** `noticed`: Tag, ab dem die Zahlung als ausgeblieben gilt. */
@@ -83,8 +89,7 @@ export function dividendHint(
   const before = near(own, plusDays(latest.date, -365), tolerance);
   if (!before || before === latest || latest.value >= before.value * (1 - CUT)) return null;
   // Öfter und dafür kleiner ist keine Kürzung (Wechsel von halbjährlich auf vierteljährlich).
-  const within = (end: string) => own.filter((p) => p.date > plusDays(end, -365 + tolerance) && p.date <= end).length;
-  if (within(latest.date) > within(before.date) && within(before.date) > 0) return null;
+  if (paysMoreOften(found, latest, before)) return null;
   return { kind: "gekürzt", date: latest.date, before: before.value, after: latest.value, currency };
 }
 
@@ -107,12 +112,21 @@ export function expectedPayments(payments: readonly Payment[], priceCurrency: st
   const { currency, own, tolerance } = found;
   const end = plusDays(today, 365);
   const announced = own.filter((p) => p.date > today && p.date <= end);
-  const latest = own.at(-1)!;
-  const before = near(own, plusDays(latest.date, -365), tolerance);
-  const factor = before && before !== latest && latest.value < before.value ? latest.value / before.value : 1;
+  // Nur Zahlungen, die als Sonderdividende gelten: Es gibt keine regelmäßige, die sich wiederholen könnte.
+  const latest = own.at(-1);
+  if (!latest) return [];
+  const yearBefore = (p: Payment) => {
+    const found = near(own, plusDays(p.date, -365), tolerance);
+    return found === p ? null : found;
+  };
+  const before = yearBefore(latest);
+  const cut = before !== null && latest.value < before.value && !paysMoreOften(found, latest, before);
+  const factor = cut ? latest.value / before.value : 1;
+  // Was selbst schon gekürzt kam, wird nicht noch einmal gekürzt.
+  const alreadyCut = (p: Payment) => p === latest || p.value < (yearBefore(p)?.value ?? 0) * (1 - CUT);
   const estimated = own
     .filter((p) => p.date > plusDays(today, -365) && p.date <= today)
-    .map((p) => ({ date: plusDays(p.date, 365), value: p.date >= latest.date ? p.value : p.value * factor }))
+    .map((p) => ({ date: plusDays(p.date, 365), value: alreadyCut(p) ? p.value : p.value * factor }))
     .filter((p) => near(announced, p.date, tolerance) === null);
   return [
     ...announced.map((p) => ({ date: p.date, value: p.value, currency, announced: true })),
