@@ -13,6 +13,27 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-29",
+    title: "Vom Vorschlag zur Order",
+    text: "Tippst du unter „Zu tun“ auf eine Zeile, siehst du ISIN und Stückzahl zum Kopieren, Kurs, Gebühr und Gewinn. „Ausgeführt“ trägt die Order in deinen Bestand ein, „Übergehen“ blendet den Vorschlag aus; beides nimmst du mit einem Klick zurück. Vorschläge unter 1.000 € stehen eingeklappt, bei Wikifolios nicht. An „Portfolios“ steht, wie viele Vorschläge offen sind.",
+  },
+  {
+    date: "2026-12-29",
+    title: "Dividenden im Blick",
+    text: "Jedes Portfolio zeigt, welche Dividenden in den nächsten zwölf Monaten zu erwarten sind. Wird eine gekürzt oder bleibt sie aus, steht es auf der Aktienseite und im Portfolio. „Neu seit …“ nennt, was sich am Ziel in der letzten Woche geändert hat.",
+  },
+  {
+    date: "2026-12-29",
+    title: "Nachricht aufs Telefon, Titel wünschen",
+    text: "Unter „Konto“ schaltest du eine Nachricht ein, die nach dem nächtlichen Abgleich kommt, wenn etwas Neues zu tun ist. Fehlt ein Titel im Datenvorrat, wünschst du ihn dir direkt aus der Suche.",
+  },
+  {
+    date: "2026-12-29",
+    title: "Warnung, wenn der Abgleich ausfällt",
+    text: "Bricht der nächtliche Abgleich ab, fehlen viele Kurse oder läuft er gar nicht, bekommst du eine Nachricht über ntfy. Gewünschte Titel der Nutzer stehen auf der Seite „Abgleich“.",
+    admin: true,
+  },
+  {
+    date: "2026-12-29",
     title: "Dividenden bleiben aktuell, Vorschläge vorsichtiger",
     text: "Dividenden und Splits deiner Titel lädt der nächtliche Abgleich jetzt etwa einmal in der Woche nach. Passen Zahlen und Kurs nicht zusammen, wird ein Titel nicht mehr zum Kauf vorgeschlagen; hältst du ihn, bleibt er stehen und unter „Zu tun“ steht „Zahlen prüfen“. Solche Positionen belegen ihren Anteil, damit die Käufe nie mehr kosten, als Geld da ist.",
   },

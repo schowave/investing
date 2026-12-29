@@ -12,6 +12,7 @@ import { SelectAll } from "../selectAll.tsx";
 import { chosenStrategy, database } from "../server.ts";
 import { session } from "../session.ts";
 import { StockMarks } from "../stockMarks.tsx";
+import { requestStock } from "../userActions.ts";
 import { WatchChip } from "../watchChip.tsx";
 import { isCandidateRow } from "../watchlistRows.ts";
 import { watchlistView } from "../watchlistView.tsx";
@@ -26,6 +27,16 @@ export const dynamic = "force-dynamic";
 /** So viele der besten Titel des Datenvorrats rechnet die Empfehlung mit; ein fokussiertes Ziel braucht ein bis zwei Dutzend. */
 const ADMISSION_POOL = 100;
 const number = (value: number) => germanNumber(value, 3, 0);
+
+function WishForm({ query, wished }: { query: string; wished: boolean }) {
+  if (wished) return <p role="status">Gewünscht; der Verwalter entscheidet, den Stand siehst du unter „Konto“.</p>;
+  return (
+    <form action={requestStock}>
+      <input type="hidden" name="titel" value={query} />
+      <PendingButton className="quiet" label={`„${query.slice(0, 40)}“ wünschen`} pendingLabel="Wird gesendet …" />
+    </form>
+  );
+}
 
 export default async function Stockpile(props: {
   searchParams: Promise<{
@@ -94,6 +105,9 @@ export default async function Stockpile(props: {
   // Titel ohne Kennzahl (kein Kurs, zu wenige Jahre) erscheinen nur bei einer Suche.
   const listedIds = new Set(rows.map((r) => r.stock.id));
   const others = query.length >= 2 ? db.searchStocks(query, 40, user.id).filter((h) => !listedIds.has(h.stock.id)) : [];
+  // Wer nicht selbst aufnehmen darf, wünscht sich einen unbekannten Titel (Spezifikation 6.3).
+  const wishable = !admin && !viewing && query.length >= 2 && others.length === 0;
+  const wished = wishable && db.stockRequests({ userId: user.id, open: true }).some((r) => r.query.toLowerCase() === query.toLowerCase());
   const startedJob = params.lauf ? db.job(Number(params.lauf)) : null;
   const watchButton = (id: string, target: string) =>
     viewing ? null : (
@@ -195,7 +209,10 @@ export default async function Stockpile(props: {
               </span>
             </div>
             {rows.length === 0 ? (
-              <p className="empty">Kein Titel passt zu Suche und Filter.</p>
+              <div className="empty stack">
+                <p>Kein Titel passt zu Suche und Filter.</p>
+                {wishable && <WishForm query={query} wished={wished} />}
+              </div>
             ) : (
               <>
                 {selection?.controls}

@@ -302,6 +302,7 @@ export async function applyVorschau(db: Database, vorgang: Vorgang): Promise<str
       ),
     );
     db.setComdirectDepot(vorgang.portfolioId, depot.id);
+    db.confirmHoldings(vorgang.portfolioId);
     closeVorgang(vorgang);
     return preview.missingIsins;
   });

@@ -6,12 +6,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Stock } from "../../../data/db.ts";
 import { stockJobs } from "../../../jobs/stockJobs.ts";
+import { dividendHints } from "../../../portfolio/dividends.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import { STRATEGIES, type Strategy } from "../../../strategies/index.ts";
 import { strategyRanking } from "../../../strategies/ranking.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import type { StockExplanation } from "../../../strategies/strategy.ts";
 import { changeYahooSymbol, refreshStockData, setWatched } from "../../actions.ts";
+import { dividendHintText } from "../../dividendText.ts";
 import { amount, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
 import { LinkPending } from "../../linkPending.tsx";
@@ -212,6 +214,7 @@ export async function StrategyStockView(props: {
   };
 
   const score = strategy.score(db, stock, day, undefined, user.id);
+  const dividend = dividendHints(db, [stock.id], day).get(stock.id);
   const view = strategy.explain?.(db, stock, day) ?? scoreExplanation(strategy, score);
   const ranking = strategyRanking(db, strategy, day, undefined, user.id);
   const usableRows = ranking.map((row) => ({
@@ -316,6 +319,11 @@ export async function StrategyStockView(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       <YahooSource stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
+      {dividend && (
+        <div className="notice">
+          <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.
+        </div>
+      )}
       <StockLive jobs={jobs} bewertung={assessmentPath(stock.id, von) ?? self} />
 
       {held.length > 0 && (

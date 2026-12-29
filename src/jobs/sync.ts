@@ -1,6 +1,7 @@
 // Täglicher Abgleich als Lauf: erst sichern, dann Kurse, Wechselkurse, Bewertungen (nächtlicher Timer, Knopf, pnpm run sync).
 
 import { rotateBackup } from "../data/backup.ts";
+import { backfillIsins } from "../data/listings.ts";
 import { START_WATCHLIST } from "../data/seed.ts";
 import { runDailySync, type SyncReport, syncSucceeded } from "../sync/dailySync.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
@@ -39,6 +40,8 @@ export async function syncJob(ctx: JobContext, backup: { dir: string; keep: numb
     wikifolioOk = false;
   }
   if (!ctx.token) ctx.log("EODHD_API_TOKEN fehlt, Kurse werden nicht geladen.");
+  // Der Orderzettel braucht die ISIN; ältere Titel tragen sie nur in der gespeicherten Antwort des Anbieters.
+  backfillIsins(ctx.db, [...new Set([...ctx.db.watchlistIds(), ...ctx.db.heldStockIds()])]);
   const report = await runDailySync(ctx.db, ctx.token, new Date(), ctx.fetchFn);
   for (const line of describeSyncReport(report)) ctx.log(line);
   const ok = syncSucceeded(report) && wikifolioOk;

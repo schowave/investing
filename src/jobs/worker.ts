@@ -2,9 +2,13 @@
 // Läuft als eigener Prozess (scripts/worker.ts), damit lange Läufe die Oberfläche nicht ausbremsen.
 
 import type { Database } from "../data/db.ts";
+import { alarmAfterSync, sendDigests } from "../notify/nightly.ts";
+import type { SyncReport } from "../sync/dailySync.ts";
 import { enqueueRecomputeIfOutdated } from "../sync/recompute.ts";
 import { type JobContext, reason } from "./context.ts";
-import { isJobKind, JOB_KINDS, runJob } from "./registry.ts";
+import { isJobKind, JOB_KINDS, type JobKind, runJob } from "./registry.ts";
+
+const SYNC_JOB: JobKind = "sync";
 
 /** So viele Zeilen Protokoll bleiben je Lauf gespeichert. */
 const LOG_LINES = 400;
@@ -57,8 +61,21 @@ export async function runNextJob(db: Database, deps: WorkerDeps): Promise<boolea
     lines.push(`Fehler: ${reason(error)}`);
     flush(true);
     db.finishJob(job.id, "failed", reason(error), text());
+    if (job.kind === SYNC_JOB) await afterSync(db, null, deps);
+    return true;
   }
+  if (job.kind === SYNC_JOB) await afterSync(db, db.latestSyncRun()?.report ?? null, deps);
   return true;
+}
+
+/** Nachrichten nach dem Abgleich (Spezifikation 6.6). Sie sind ein Nebenprodukt: Ein Fehler hält den Worker nicht auf. */
+async function afterSync(db: Database, report: unknown, deps: WorkerDeps): Promise<void> {
+  try {
+    await alarmAfterSync(db, report as Partial<SyncReport> | null, deps.now(), deps.fetchFn);
+    if (report !== null) await sendDigests(db, deps.now(), deps.fetchFn);
+  } catch (error) {
+    console.warn(`Nachricht nach dem Abgleich: ${reason(error)}`);
+  }
 }
 
 /** Wartet auf Läufe, bis `signal` abbricht. */

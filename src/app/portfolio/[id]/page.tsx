@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
+import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
+import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
 import { loadHistory } from "../../../portfolio/historyLoad.ts";
+import { minOrderEur, orderSheet } from "../../../portfolio/orders.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
-import { allChoices, choiceByKey, choiceKey, choiceLabel, strategyOf } from "../../../strategies/index.ts";
+import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../../strategies/index.ts";
 import {
   deletePortfolio,
   saveHoldings,
@@ -13,18 +16,24 @@ import {
   setPortfolioStrategy,
   startWikifolioSync,
 } from "../../actions.ts";
+import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
+import { revertOrder } from "../../orderActions.ts";
 import { stockPath } from "../../origin.ts";
 import { credentials, database, today } from "../../server.ts";
 import { ownPortfolio, session } from "../../session.ts";
 import { HoldingFinder } from "../holdingFinder.tsx";
 import { SourceFields } from "../sourceFields.tsx";
 import { StrategySelect } from "../strategySelect.tsx";
-import { todoRows } from "../todo.ts";
+import { DividendSection } from "./dividendSection.tsx";
 import { HistorySection, historyCurve, historyPeriod } from "./historySection.tsx";
+import { type OrderContext, OrderList, OrderLog } from "./orderList.tsx";
 
 export const dynamic = "force-dynamic";
+
+/** So viele Änderungen nennt „Neu seit …“; mehr wäre eine zweite Liste statt eines Blicks. */
+const CHANGES_SHOWN = 5;
 
 const euro = (value: number | null) => (value === null ? "–" : `${amount(value, 0)} €`);
 const fieldNumber = (value: number | undefined) => (value ? String(Math.round(value * 10000) / 10000) : "");
@@ -85,7 +94,16 @@ function Distribution({ title, column, shares }: { title: string; column: string
 
 export default async function PortfolioPage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ fehler?: string; gespeichert?: string; lauf?: string; vorschau?: string; zeitraum?: string; kurve?: string }>;
+  searchParams: Promise<{
+    fehler?: string;
+    gespeichert?: string;
+    auftrag?: string;
+    zurueck?: string;
+    lauf?: string;
+    vorschau?: string;
+    zeitraum?: string;
+    kurve?: string;
+  }>;
 }) {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
@@ -129,8 +147,11 @@ export default async function PortfolioPage(props: {
       .map((r) => [r.id, { costEur: costs.get(r.id)!, valueEur: r.valueEur! }]),
   );
   const targetCount = view.rows.filter((r) => r.targetWeight > 0).length;
-  const buys = view.rows.filter((r) => r.action === "kaufen");
-  const sells = view.rows.filter((r) => r.action === "verkaufen");
+  // Was jetzt zu tun ist, zuerst und geordnet (Szenario P1); Kleines und Übergangenes eingeklappt darunter.
+  const entries = db.orders(portfolio.id);
+  const sheet = orderSheet(view.rows, { source: portfolio.source, strategy: strategy.id, entries });
+  const buys = sheet.now.filter((r) => r.action === "kaufen");
+  const sells = sheet.now.filter((r) => r.action === "verkaufen");
   const empty = holdings.size === 0 && portfolio.cashEur === 0 && portfolio.otherEur === 0;
   const start = isModel && portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, totalEur: portfolio.startEur } : null;
   const waiting = view.rows.filter((r) => r.action === "bewerten" || r.action === "prüfen").length;
@@ -160,9 +181,35 @@ export default async function PortfolioPage(props: {
       : isModel
         ? `Musterportfolio${start ? ` seit ${isoDate(start.date)} mit ${euro(start.totalEur)}` : ""}, folgt den Vorschlägen mit jedem Abgleich`
         : "Bestand von Hand";
+  const confirmed =
+    !fromWikifolio && !isModel && portfolio.confirmedAt ? `, bestätigt am ${isoDate(portfolio.confirmedAt.slice(0, 10))}` : "";
   const heldRows = view.rows.filter((r) => r.shares > 0);
-  // Was jetzt zu tun ist, zuerst und geordnet (Szenario P1 der Portfolio-Seite).
-  const todo = todoRows(view.rows);
+  const nameOf = (stockId: string) => names.get(stockId) ?? db.stock(stockId)?.name ?? stockId;
+  const isins = new Map(stocks.map((s) => [s.id, s.isin ?? null]));
+  const orders: OrderContext = {
+    portfolio,
+    here,
+    name: nameOf,
+    isin: (stockId) => isins.get(stockId) ?? null,
+    priceDate: (stockId) => db.latestPrice(stockId)?.date ?? null,
+    costs,
+    waitingLink,
+    readOnly: viewing || preview !== null,
+    synced: fromWikifolio,
+  };
+  const handled = query.auftrag ? entries.find((e) => e.id === Number(query.auftrag)) : undefined;
+  const hints = dividendHints(db, holdings.keys(), today());
+  // „Neu seit …“ (Szenario P10): das Ziel gegen einen Tagesstand von vor einer Woche; in der Vorschau verglicht es zwei Strategien.
+  const baseline = preview ? null : baselineOf(db.portfolioSnapshots(portfolio.id, 10), today());
+  const changes = baseline
+    ? changesSince(baseline.details, baseline.date, {
+        strategy: strategy.id,
+        profile: choice.profile.key,
+        rows: view.rows,
+        hints,
+        today: today(),
+      })
+    : [];
   const newRows = view.rows.filter((r) => r.shares === 0);
 
   let finding: string;
@@ -175,7 +222,14 @@ export default async function PortfolioPage(props: {
           ? "Noch kein Bestand; übernimm ihn aus der comdirect oder trag ihn unten ein."
           : "Noch kein Bestand; trag unten Stückzahlen und Barbestand ein.";
   else if (sells.length + buys.length === 0)
-    finding = targetCount === 0 ? "Kein Kandidat; das Ziel ist nur Barbestand." : "Bestand und Ziel stimmen überein.";
+    finding =
+      targetCount === 0
+        ? "Kein Kandidat; das Ziel ist nur Barbestand."
+        : sheet.small.length > 0
+          ? `Nur Abweichungen unter ${euro(minOrderEur(portfolio.source))}.`
+          : sheet.skipped.length > 0
+            ? "Nichts offen; Vorschläge übergangen."
+            : "Bestand und Ziel stimmen überein.";
   else {
     const parts = [];
     if (sells.length > 0)
@@ -271,6 +325,7 @@ export default async function PortfolioPage(props: {
       <td className="wrap">
         {row.reason ?? ""}
         {doubtful.has(row.id) && <small className="unsure">Zahlen prüfen: {doubtful.get(row.id)}</small>}
+        {hints.has(row.id) && <small className="unsure">{dividendHintText(hints.get(row.id)!)}</small>}
       </td>
     </tr>
   );
@@ -298,7 +353,8 @@ export default async function PortfolioPage(props: {
           </div>
           <p className="finding">{finding}</p>
           <p className="meta">
-            {sourceText} · {choiceLabel(own)}
+            {sourceText}
+            {confirmed} · {choiceLabel(own)}
             {preview ? (
               ""
             ) : (
@@ -363,6 +419,17 @@ export default async function PortfolioPage(props: {
           Abgleich mit wikifolio gestartet (<Link href="/abgleich">Lauf {query.lauf}</Link>).
         </div>
       )}
+      {handled && (
+        <form className="notice ok row" action={revertOrder.bind(null, portfolio.id, handled.id)}>
+          <span role="status">
+            {nameOf(handled.stockId)}: {handled.status === "ausgeführt" ? "gebucht" : "übergangen"}.
+          </span>
+          <button className="quiet" type="submit">
+            Rückgängig
+          </button>
+        </form>
+      )}
+      {query.zurueck && <div className="notice ok">Zurückgenommen.</div>}
       {keysMissing && (
         <div className="notice">
           Schlüssel für wikifolio fehlen: <Link href="/konto">Konto</Link>. Bis dahin Bestand von Hand pflegen.
@@ -380,42 +447,26 @@ export default async function PortfolioPage(props: {
         <div className="notice">Ohne Kurs, nicht im Wert: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
       )}
 
-      {todo.length > 0 && !isModel && (
-        <section className="card" aria-labelledby="zu-tun">
+      {!isModel && <OrderList sheet={sheet} context={orders} />}
+
+      {baseline && changes.length > 0 && (
+        <section className="card" aria-labelledby="neu">
           <div className="card-head">
-            <h2 id="zu-tun">Zu tun</h2>
-            <span className="meta">Stückzahl zum letzten Kurs gerundet</span>
+            <h2 id="neu">Neu seit {isoDate(baseline.date)}</h2>
           </div>
-          <ol className="todo">
-            {todo.map((row) => {
-              const pieces = row.priceEur ? Math.abs(row.changeEur) / row.priceEur : null;
-              return (
-                <li key={row.id}>
-                  {row.action === "bewerten" || row.action === "prüfen" ? (
-                    waitingLink(row)
-                  ) : (
-                    <span className={row.action === "kaufen" ? "buy" : "sell"}>
-                      {row.action === "kaufen" ? "Kaufen" : "Verkaufen"} {euro(Math.abs(row.changeEur))}
-                      {row.action === "verkaufen" && row.targetWeight === 0 ? (
-                        <small>alle {amount(row.shares, 0)} St.</small>
-                      ) : (
-                        pieces !== null && pieces >= 0.5 && <small>ca. {amount(pieces, 0)} St.</small>
-                      )}
-                    </span>
-                  )}
-                  <span>
-                    <Link className="name" href={stockPath(row.id, here)}>
-                      {names.get(row.id)}
-                    </Link>
-                    <small>
-                      {percent(row.heldWeight)} → {percent(row.targetWeight)}
-                      {row.reason ? ` · ${row.reason}` : ""}
-                    </small>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+          <ul className="todo">
+            {changes.slice(0, CHANGES_SHOWN).map((change) => (
+              <li key={`${change.id}-${change.text}`}>
+                <Link className="name" href={stockPath(change.id, here)}>
+                  {nameOf(change.id)}
+                </Link>{" "}
+                <span className="meta">{change.text}</span>
+              </li>
+            ))}
+            {changes.length > CHANGES_SHOWN && (
+              <li className="meta">und {changes.length - CHANGES_SHOWN} weitere, siehe „Ist gegen Ziel“</li>
+            )}
+          </ul>
         </section>
       )}
 
@@ -454,10 +505,13 @@ export default async function PortfolioPage(props: {
         period={period}
         curve={curve}
         link={historyLink}
-        name={(stockId) => names.get(stockId) ?? db.stock(stockId)?.name ?? stockId}
+        name={nameOf}
+        here={here}
         sinceBuy={sinceBuy}
         notInStocks={view.cashWeight + view.otherWeight}
       />
+
+      <DividendSection outlook={dividendOutlook(db, holdings, today())} name={nameOf} here={here} />
 
       <section className="card">
         <div className="card-head">
@@ -528,6 +582,13 @@ export default async function PortfolioPage(props: {
           </div>
         )}
       </section>
+
+      <OrderLog
+        entries={entries}
+        holdings={holdings}
+        context={orders}
+        strategyName={(id) => STRATEGIES.find((s) => s.id === id)?.name ?? id}
+      />
 
       <section className="card" id="vergleich">
         <div className="card-head">

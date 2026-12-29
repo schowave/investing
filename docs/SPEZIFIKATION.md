@@ -666,6 +666,70 @@ zahlt dafür aus einem Kontingent (`src/data/runQuota.ts`):
   trotzdem stehen.
 - **Seite „Nutzer“:** je Nutzer die genutzten Läufe des Monats von seinem Kontingent.
 
+### 6.3 Titelwünsche
+
+Neue Titel kosten Abrufe, deshalb nimmt nur der Verwalter auf. Findet eine Suche im Datenvorrat nichts, wünscht sich ein anderer
+Nutzer den Suchtext mit einem Klick (Tabelle `stock_requests`, höchstens zehn offene je Nutzer, derselbe Text nur einmal). Der
+Verwalter sieht die Wünsche auf der Seite „Abgleich“ (Abschnitt „Gewünschte Titel“, Zähler am Menüpunkt), trägt ISIN oder Symbol
+mit Börse ein und nimmt auf (Datenvorrat, nicht Watchlist) oder lehnt ab; das Ergebnis steht beim Nutzer auf der Seite „Konto“.
+Die Nachricht über ntfy nennt weder Nutzer noch Titel.
+
+### 6.4 Vom Vorschlag zur Order
+
+„Zu tun“ auf der Portfolioseite (`src/portfolio/orders.ts`, `orderBooking.ts`) ist reine Anzeige; welche Titel ins Ziel gehören und
+mit welchem Gewicht, entscheidet allein die Strategie.
+
+- **Orderzettel:** Jede Zeile klappt auf: ISIN und Stückzahl zum Kopieren, Kurs mit seinem Tag, geschätzte Gebühr, bei einem Verkauf
+  auf 0 der Gewinn nach Gebühr und vor Steuer. Ein Limit schlägt die Anwendung nicht vor. Der Abgleich trägt fehlende ISINs aus den
+  gespeicherten Abschlüssen nach.
+- **Mindestbetrag:** Vorschläge unter 1.000 € stehen bei „comdirect“ und „von Hand“ eingeklappt darunter und zählen nirgends mit
+  (Feststellung, Spalte „Vorschläge“, Zähler, Nachricht), weil die Gebühr dort mehr als 1 % kostet; ein Verkauf auf 0 steht immer
+  oben. Wikifolio und Musterportfolio handeln ohne Gebühr, für sie gilt kein Mindestbetrag. Musterportfolios und Rückblick
+  setzen weiter jeden Vorschlag um.
+- **Gebühr:** comdirect 4,90 € und 0,25 % des Volumens, mindestens 9,90 €, höchstens 59,90 €, ohne Entgelt des Börsenplatzes. Die
+  Werte stammen aus Vergleichsportalen (12/2026), nicht aus dem Preisverzeichnis der Bank, und sind im Orderzettel änderbar. „Von
+  Hand“ kennt die Anwendung keine Gebühr.
+- **„Ausgeführt“** bucht Stückzahl, Barbestand und Einstand in einem Schritt: Der Einstand wächst um den Kaufpreis ohne Gebühr und
+  sinkt beim Verkauf anteilig; ein unbekannter bleibt unbekannt. Reicht der Barbestand nicht, steht er danach auf 0. „Rückgängig“
+  geht, solange die Position so steht wie nach der Buchung und der Bestand nicht neu gespeichert oder übernommen wurde. Bei der
+  comdirect gilt eine Buchung bis zur nächsten Übernahme, ein Wikifolio mit Schlüsseln bucht nur sein Abgleich.
+- **„Übergehen“** blendet einen Vorschlag aus, bis er die Richtung oder das Portfolio die Strategie wechselt oder sein Betrag um
+  mehr als ein Viertel abweicht; ein Grund ist freiwillig.
+- **Orderprotokoll** (Tabelle `order_log`): jede dieser Entscheidungen mit Betrag, Kennzahl, Rang und Version der Strategie.
+- **Bestand bestätigt am:** Tag, an dem der Nutzer den Bestand zuletzt gespeichert, übernommen oder eine Order gebucht hat.
+- **Neu seit …** (`src/portfolio/changes.ts`): Was gegenüber dem jüngsten Tagesstand, der mindestens sieben Tage alt ist, neu im
+  Ziel ist, herausfällt oder zweifelhaft wurde, dazu auffällige Dividenden (6.5); höchstens fünf Zeilen. Nach einem Wechsel von
+  Strategie oder Profil gibt es keinen Vergleich.
+- **Zähler** an „Portfolios“: offene Vorschläge aller Portfolios des Nutzers, ohne Musterportfolios.
+
+### 6.5 Dividenden: Hinweis und Ausblick
+
+Beides ist Anzeige (`src/portfolio/dividends.ts`): Keine Strategie entscheidet danach, ein Hinweis macht keinen Titel zweifelhaft.
+Verglichen wird in der Währung der Zahlung; Sonderdividenden zählen nicht (Kennzeichen der Quelle oder mehr als das Dreifache des
+Medians der drei Jahre davor).
+
+- **Gekürzt:** Die jüngste Zahlung, auch eine angekündigte, liegt mehr als 5 % unter der Zahlung desselben Termins im Vorjahr; der
+  Hinweis steht bis 120 Tage nach dem Ex-Tag. Wer öfter und dafür kleiner zahlt, kürzt nicht.
+- **Ausgeblieben:** 45 Tage nach dem Jahrestag einer Zahlung gibt es um ihn herum keine, und die Dividenden wurden seither geladen;
+  der Hinweis steht bis 180 Tage nach dem Jahrestag.
+- **Wo:** Aktienseite, Spalte „Grund“ der Tabelle „Ist gegen Ziel“, „Neu seit …“. Am Bestand vom 20.11.2026 gab die Regel bei 33
+  gehaltenen Titeln einen Hinweis, bei 184 beobachteten 16.
+- **Ausblick:** Karte „Dividenden, nächste 12 Monate“ mit der Summe in Euro, brutto, zum heutigen Wechselkurs, nach Monat des
+  Ex-Tags. Angekündigte Zahlungen gelten, wie sie sind; sonst wiederholt sich das letzte Jahr, nach einer Kürzung nur im gekürzten
+  Anteil, eine Erhöhung wird nicht fortgeschrieben.
+
+### 6.6 Nachrichten nach dem Abgleich
+
+Über ntfy (6.2), ohne Namen, Titel und Beträge (`src/notify/nightly.ts`):
+
+- **Verwalter** (`NTFY_TOPIC`), höchstens eine Warnung am Tag: Der Abgleich brach ab, bekam keine Wechselkurse oder mehr als ein
+  Fünftel der Kurse fehlt; oder seit 26 Stunden lief keiner. Das zweite prüft `investing-watch.timer` täglich um 05:15 UTC in einem
+  eigenen Container (`scripts/sync-watch.ts`), damit auch ein stehender Worker auffällt; ist der nächtliche Abgleich ausgeschaltet,
+  meldet er nichts.
+- **Nutzer**, die es auf der Seite „Konto“ mit einem eigenen Thema einschalten: höchstens eine je Abgleich und nur, wenn etwas
+  dazukam (offener Vorschlag, wartende Position, fällige Prüfung, auffällige Dividende). Was beim Einschalten offen ist, gilt als
+  bekannt; was 14 Tage weg war, gilt wieder als neu. Einschalten geht nur, wenn die Probe ankommt.
+
 ## 7. Abnahmetests für das Rechenmodul
 
 | Fall                                                   | Eingaben                                                                                                                 | Erwartet                                                                | Toleranz             |
@@ -846,6 +910,6 @@ Offene Fragen zur Methode stehen in Strategie 11.
 
 ## 10. Nicht in Version 1
 
-Steuern (Quellensteuer, Abgeltungsteuer), Transaktionskosten in der Anwendung, Screening über den Gesamtmarkt,
-Aufträge an die Bank und Orders bei wikifolio (comdirect und wikifolio liefern nur den Bestand, 6.1 und 4), Backtest als Funktion der Oberfläche (als Werkzeug gibt es ihn, Abschnitt 8.1; er setzt Kosten an, die
-Anwendung nicht), maximaler Kaufpreis nach Buchmethode, Währungsprognosen, Einstellungen für Strategie-Parameter (Abschnitt 1).
+Steuern (Quellensteuer, Abgeltungsteuer), Transaktionskosten in der Auswahl des Zielportfolios (geschätzt nur im Orderzettel, 6.4), Screening über den Gesamtmarkt,
+Aufträge an die Bank und Orders bei wikifolio (comdirect und wikifolio liefern nur den Bestand, 6.1 und 4), Backtest als Funktion der Oberfläche (als Werkzeug gibt es ihn, Abschnitt 8.1; er setzt Kosten an, das
+Zielportfolio nicht), maximaler Kaufpreis nach Buchmethode, Währungsprognosen, Einstellungen für Strategie-Parameter (Abschnitt 1).

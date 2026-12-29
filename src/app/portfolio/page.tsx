@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DEFAULT_START_EUR } from "../../portfolio/musterportfolio.ts";
+import { orderSheet } from "../../portfolio/orders.ts";
 import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { allChoices, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../strategies/index.ts";
 import { createModelPortfolios, createPortfolio } from "../actions.ts";
@@ -64,7 +65,13 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
               </thead>
               <tbody>
                 {portfolios.map(({ portfolio, holdings, view }) => {
-                  const actions = view.rows.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
+                  // Dieselbe Auswahl wie „Zu tun“: ab dem Mindestbetrag, ohne Übergangenes.
+                  const sheet = orderSheet(view.rows, {
+                    source: portfolio.source,
+                    strategy: strategyOf(portfolio).strategy.id,
+                    entries: db.orders(portfolio.id),
+                  });
+                  const actions = sheet.now.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
                   return (
                     <tr key={portfolio.id}>
                       <td>

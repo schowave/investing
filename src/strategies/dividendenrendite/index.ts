@@ -3,17 +3,10 @@
 
 import { amount, isoDate, percent } from "../../app/format.ts";
 import { inMajorUnit } from "../../data/currency.ts";
+import { isSpecial, median, minusYears, ownPayments, type Payment, SPECIAL_PERIOD } from "../../data/payments.ts";
 import { germanNumber } from "../../numbers.ts";
 import type { Profile } from "../../portfolio/target.ts";
 import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
-
-/** Eine Dividendenzahlung; `period` ist die Art laut Datenquelle („Quarterly“, „Special“ …), oft leer. */
-interface Payment {
-  date: string;
-  value: number;
-  currency: string;
-  period?: string;
-}
 
 /**
  * Version des Dokuments; der Hook `commit-msg` liest sie aus dieser Zeile (deshalb exportiert, auch ohne Import).
@@ -33,40 +26,11 @@ export const RULES = {
   maxYield: 0.15,
 } as const;
 
-/** Art der Zahlung laut Datenquelle, die eine einmalige Zahlung kennzeichnet. */
-const SPECIAL_PERIOD = /special|extra|supplement/i;
-
-const minusYears = (date: string, years: number) => `${Number(date.slice(0, 4)) - years}${date.slice(4)}`;
-
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
-}
-
-/** Zahlungen in einer Währung, ohne die, die die Datenquelle als Sonderzahlung führt, nach Datum. */
-function ownPayments(payments: readonly Payment[], currency: string): Payment[] {
-  return payments
-    .map((p) => inMajorUnit(p, currency))
-    .filter((p) => p.currency === currency.toUpperCase() && p.value > 0 && !SPECIAL_PERIOD.test(p.period ?? ""))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-
-/**
- * Sonderdividende nach Dokument 2.3: mehr als das `specialFactor`-fache des Medians der Zahlungen aus den
- * `specialLookbackYears` Jahren davor; mit weniger als `specialMinPayments` Zahlungen davor zählt jede Zahlung.
- */
-function isSpecial(payment: Payment, own: readonly Payment[]): boolean {
-  const from = minusYears(payment.date, RULES.specialLookbackYears);
-  const before = own.filter((p) => p.date < payment.date && p.date >= from).map((p) => p.value);
-  return before.length >= RULES.specialMinPayments && payment.value > RULES.specialFactor * median(before);
-}
-
 /** Summe der regelmäßigen Dividenden der letzten zwölf Monate bis `today` in einer Währung (Hauptwährung). */
 export function trailingDividends(payments: readonly Payment[], currency: string, today: string): number {
   const start = minusYears(today, 1);
   const own = ownPayments(payments, currency);
-  return own.filter((p) => p.date > start && p.date <= today && !isSpecial(p, own)).reduce((s, p) => s + p.value, 0);
+  return own.filter((p) => p.date > start && p.date <= today && !isSpecial(p, own, RULES)).reduce((s, p) => s + p.value, 0);
 }
 
 /** Eine Zahlung der letzten zwölf Monate in der Herleitung: Betrag in der Hauptwährung, `reason` sagt, warum sie nicht zählt. */
@@ -96,7 +60,7 @@ export function dividendDerivation(payments: readonly Payment[], priceCurrency: 
       let reason: string | null = null;
       if (p.currency !== currency) reason = `in ${p.currency}, der Kurs in ${currency}; ohne Wechselkurs zum Ex-Tag nicht vergleichbar`;
       else if (SPECIAL_PERIOD.test(period)) reason = `Sonderzahlung laut Datenquelle („${period}“)`;
-      else if (isSpecial(p, own)) {
+      else if (isSpecial(p, own, RULES)) {
         const from = minusYears(p.date, RULES.specialLookbackYears);
         const before = own.filter((q) => q.date < p.date && q.date >= from).map((q) => q.value);
         reason = `mehr als das ${RULES.specialFactor}-Fache des Medians der ${RULES.specialLookbackYears} Jahre davor (${germanNumber(median(before), 4, 0)} ${currency})`;

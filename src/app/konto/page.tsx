@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { isAdmin } from "../../auth/identity.ts";
 import type { Broker, CredentialState } from "../../data/credentials.ts";
 import { runQuota } from "../../data/runQuota.ts";
+import { topicSetting } from "../../notify/nightly.ts";
 import { isoDate } from "../format.ts";
 import { Help } from "../help.tsx";
 import { credentials, database } from "../server.ts";
 import { session } from "../session.ts";
 import { removeCredentials, renameSelf, saveCredentials } from "../userActions.ts";
+import { Notifications } from "./notifications.tsx";
 import { RunsSection } from "./runs.tsx";
 
 export const dynamic = "force-dynamic";
@@ -47,12 +50,13 @@ const SAVED: Record<string, string> = {
  * (verschlüsselt, nie angezeigt) und wann ein Verwalter das Konto angesehen hat.
  */
 export default async function Account(props: {
-  searchParams: Promise<{ fehler?: string; gespeichert?: string; entfernt?: string; angefragt?: string }>;
+  searchParams: Promise<{ fehler?: string; gespeichert?: string; entfernt?: string; angefragt?: string; nachricht?: string }>;
 }) {
   const query = await props.searchParams;
   const { user, admin, viewing } = await session();
   const db = database();
   const views = db.userViews(user.id);
+  const wishes = db.stockRequests({ userId: user.id, limit: 20 });
   // Beim Ansehen zählt die Rolle des angesehenen Nutzers, nicht die des Verwalters.
   const userIsAdmin = viewing ? user.email !== null && isAdmin(user.email) : admin;
   const vault = credentials();
@@ -154,12 +158,48 @@ export default async function Account(props: {
           );
         })}
       </section>
+      <Notifications
+        topic={db.setting(topicSetting(user.id)) || null}
+        suggestion={`investing-${randomUUID().slice(0, 13)}`}
+        viewing={viewing}
+        result={query.nachricht}
+      />
       <RunsSection
         quota={userIsAdmin ? null : runQuota(db, user.id)}
         requests={db.runRequests({ userId: user.id, limit: 20 })}
         viewing={viewing}
         asked={query.angefragt === "1"}
       />
+      {wishes.length > 0 && (
+        <section className="card" id="wuensche">
+          <div className="card-head">
+            <h2>Gewünschte Titel</h2>
+          </div>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Titel</th>
+                  <th>Gewünscht</th>
+                  <th>Ergebnis</th>
+                </tr>
+              </thead>
+              <tbody>
+                {wishes.map((wish) => (
+                  <tr key={wish.id}>
+                    <td>{wish.query}</td>
+                    <td>{isoDate(wish.createdAt.slice(0, 10))}</td>
+                    <td>
+                      {wish.status}
+                      {wish.decidedAt ? ` (${isoDate(wish.decidedAt.slice(0, 10))})` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="card">
         <div className="card-head">
           <h2>Angesehen vom Verwalter</h2>

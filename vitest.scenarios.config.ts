@@ -7,7 +7,7 @@ export default defineConfig({
     include: ["src/strategies/*/szenarien.test.ts"],
     coverage: {
       provider: "v8",
-      include: ["src/strategies/**/*.ts", "src/portfolio/target.ts"],
+      include: ["src/strategies/**/*.ts", "src/portfolio/target.ts", "src/data/payments.ts"],
       exclude: [
         "src/**/*.test.ts",
         "src/strategies/rueckflussrendite/judgement/**",
@@ -29,7 +29,9 @@ export default defineConfig({
         "src/strategies/rueckflussrendite/valuation/ranking.ts": { statements: 100, branches: 89, functions: 100 },
         "src/strategies/ranking.ts": { statements: 100, branches: 100, functions: 100, lines: 100 },
         "src/portfolio/target.ts": { statements: 100, branches: 97, functions: 100, lines: 100 },
-        "src/strategies/dividendenrendite/index.ts": { statements: 97, branches: 97, functions: 96 },
+        // Vier ganz abgedeckte Funktionen zogen nach payments.ts; was hier fehlt, ist dasselbe wie vorher.
+        "src/strategies/dividendenrendite/index.ts": { statements: 97, branches: 96, functions: 95 },
+        "src/data/payments.ts": { statements: 100, branches: 100, functions: 100 },
       },
     },
   },

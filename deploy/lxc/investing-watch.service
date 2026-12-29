@@ -1,0 +1,10 @@
+[Unit]
+Description=investing: warnen, wenn der nächtliche Abgleich ausgeblieben ist
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/investing
+# Eigener Container statt "exec worker": Ein stehender Worker ist genau der Fall, der auffallen soll.
+ExecStart=/usr/bin/docker compose run --rm -T --no-deps worker node scripts/sync-watch.ts

@@ -100,6 +100,10 @@ Eine Ausprägung einer Strategie für Positionsgrößen und Tausch; bei der Rüc
 **Handelbar**:
 Ein Titel ist in einem Portfolio handelbar, wenn es ihn nach seiner Art des Portfolios kaufen kann; bei einem Eigenen Wikifolio entscheidet dessen Anlageuniversum.
 
+**Titelwunsch**:
+Ein Titel, den ein Nutzer im Datenvorrat vermisst und den der Verwalter aufnimmt oder ablehnt.
+_Avoid_: Anfrage (das ist die nach mehr Läufen)
+
 ## Handeln
 
 **Vorschlag**:
@@ -107,13 +111,15 @@ Eine Gewichtsänderung eines Titels, die die Anwendung aus Ist-Bestand und Zielp
 _Avoid_: Empfehlung, Signal
 
 **Orderzettel**:
-Die aus den Vorschlägen eines Eigenen Wikifolios berechneten Orders, bevor der Nutzer sie bestätigt hat.
+Was der Nutzer zum Eingeben einer Order braucht, aus einem Vorschlag berechnet: ISIN, Stückzahl, Kurs mit Tag, geschätzte
+Gebühr; aufgeklappt in der Liste „Zu tun“ des Portfolios.
 _Avoid_: Entwurf, Orderliste
 
 **Order**:
-Ein bestätigter Kauf- oder Verkaufsauftrag mit Stückzahl und Limit, der an wikifolio übergeben wurde.
+Ein Kauf oder Verkauf, den der Nutzer bei seiner Bank oder bei wikifolio eingegeben hat; die Anwendung gibt keine Orders auf.
 _Avoid_: Trade, Auftrag
 
 **Orderprotokoll**:
-Die Liste aller Orders eines Portfolios mit Status und Ausführungskurs.
+Was der Nutzer mit den Vorschlägen eines Portfolios gemacht hat: _ausgeführt_ (mit Stückzahl, Kurs und Gebühr) oder _übergangen_
+(mit Grund), dazu Kennzahl, Rang und Version der Strategie in diesem Moment.
 _Avoid_: Handelshistorie

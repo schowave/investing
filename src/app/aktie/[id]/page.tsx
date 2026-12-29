@@ -6,6 +6,7 @@ import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { recentPriceJumps } from "../../../data/priceJumps.ts";
 import { runQuota } from "../../../data/runQuota.ts";
 import { stockJobs } from "../../../jobs/stockJobs.ts";
+import { dividendHints } from "../../../portfolio/dividends.ts";
 import { loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import { EXCLUSION_SCORE, positionLimit } from "../../../portfolio/target.ts";
 import type { RiskFactorId } from "../../../strategies/rueckflussrendite/calc/index.ts";
@@ -49,6 +50,7 @@ import {
 } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
 import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { nextToAssess } from "../../assessQueue.ts";
+import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
 import { Help } from "../../help.tsx";
 import { QuotaLine } from "../../judgeControls.tsx";
@@ -205,6 +207,7 @@ export default async function StockPage(props: {
   const watched = db.watchlistIds(strategy.id, user.id).has(stock.id);
   const doubtful = doubtfulNumbers(v, proposals);
   const jump = recentPriceJumps(db, stock.id, today())[0];
+  const dividend = dividendHints(db, [stock.id], today()).get(stock.id);
   const history = db.valuationHistory(stock.id, 12);
   const d = proposals.details;
   const pe = priceToEarnings(v.price, d.earningsLevel);
@@ -688,6 +691,11 @@ export default async function StockPage(props: {
         <div className="notice error">
           <strong>Zahlen passen nicht zum Kurs.</strong> {doubtful} Meist ein Hinterlegungsschein mit anderer Stückelung oder Währung; setze
           das Rückflussniveau von Hand passend zum Kurs.
+        </div>
+      )}
+      {dividend && (
+        <div className="notice">
+          <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.
         </div>
       )}
       {v.complete && needsReview(review) && (

@@ -243,6 +243,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
       comdirectDepotId: null,
       wikifolio: null,
       syncedAt: null,
+      confirmedAt: null,
       selection: "watchlist",
       startEur: null,
       startedOn: null,

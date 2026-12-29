@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BOND_KEY } from "../data/db.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { rewatchStocks, unwatchStocks } from "./actions.ts";
@@ -68,8 +69,13 @@ export default async function Ranking(props: {
   // Beim Ansehen nur lesen: ohne Auswahlspalte (ADR 0003).
   const columns = (viewing ? 3 : 4) + (ext.columns?.count ?? 0);
 
-  let finding: string;
-  if (rows.length === 0) finding = "Noch leer; Titel findest du im Datenvorrat.";
+  let finding: ReactNode;
+  if (rows.length === 0)
+    finding = (
+      <>
+        Noch leer; Titel findest du im <Link href={`/vorrat?strategie=${strategy.id}`}>Datenvorrat</Link>.
+      </>
+    );
   else if (candidates.length > 0) {
     const into = chosen.length === candidates.length ? "alle" : `${chosen.length} davon`;
     finding = `${plural(candidates.length, "Kandidat", "Kandidaten")}, ${into} im Zielportfolio.`;

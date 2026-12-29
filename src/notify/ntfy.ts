@@ -16,9 +16,14 @@ export interface Notice {
 /** Ob Benachrichtigungen eingerichtet sind. */
 export const notifyConfigured = () => Boolean(process.env.NTFY_TOPIC?.trim());
 
-/** Schickt die Benachrichtigung; ein Fehler wird protokolliert und nicht weitergereicht. @returns ob sie angekommen ist. */
-export async function notify(notice: Notice, fetcher: typeof fetch = fetch): Promise<boolean> {
-  const topic = process.env.NTFY_TOPIC?.trim();
+/**
+ * Schickt die Benachrichtigung; ein Fehler wird protokolliert und nicht weitergereicht.
+ * @param options.topic Thema eines Nutzers; ohne Angabe das des Verwalters (`NTFY_TOPIC`).
+ * @returns ob sie angekommen ist.
+ */
+export async function notify(notice: Notice, options: { topic?: string; fetcher?: typeof fetch } = {}): Promise<boolean> {
+  const fetcher = options.fetcher ?? fetch;
+  const topic = options.topic ?? process.env.NTFY_TOPIC?.trim();
   if (!topic) return false;
   const base = (process.env.NTFY_URL?.trim() || DEFAULT_URL).replace(/\/+$/, "");
   const headers: Record<string, string> = { "Content-Type": "application/json" };

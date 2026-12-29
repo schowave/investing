@@ -1,0 +1,10 @@
+[Unit]
+Description=investing: täglich um 05:15 UTC prüfen, ob der Abgleich lief
+
+[Timer]
+# Fünf Stunden nach dem Abgleich (00:15 UTC); so lange darf ein großer Lauf davor in der Warteschlange stehen.
+OnCalendar=*-*-* 05:15:00 UTC
+# Ohne Persistent: Nach einer Pause des LXC holt erst der Abgleich nach, die Prüfung folgt am nächsten Morgen.
+
+[Install]
+WantedBy=timers.target

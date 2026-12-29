@@ -142,6 +142,7 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
                          prüft /healthz, bei Fehler zurück auf die vorherige Version
                          investing-sync.timer (täglich 00:15 UTC, nach dem Zurücksetzen des EODHD-Limits):
                          Sicherung und Abgleich im Container
+                         investing-watch.timer (täglich 05:15 UTC): warnt über ntfy, wenn der Abgleich ausblieb
 ```
 
 - **Nächtlicher Abgleich** lässt sich auf der Seite „Abgleich“ aus- und einschalten (der Timer läuft weiter,

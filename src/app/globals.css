@@ -1079,6 +1079,58 @@ table.plain td.num {
 .todo .name {
   font-weight: 500;
 }
+/* Ein Auftrag ist eine Zeile zum Aufklappen; die Spalten sitzen dann auf der Zeile statt auf dem Listeneintrag. */
+.todo li:has(> .order),
+.todo li:has(> .order-wait) {
+  display: block;
+  padding: 0;
+}
+.order > summary,
+.order-wait {
+  display: grid;
+  grid-template-columns: 190px 1fr auto;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 10px var(--pad);
+}
+.order > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.order > summary::-webkit-details-marker {
+  display: none;
+}
+/* Am Telefon trägt ::after die größere Tippfläche; dort sagt es der Hinweis neben der Überschrift. */
+@media (width > 820px) {
+  .order > summary::after {
+    content: "▸";
+    color: var(--muted);
+  }
+  .order[open] > summary::after {
+    content: "▾";
+  }
+}
+.order > summary:hover {
+  background: var(--rule);
+}
+@media (width <= 820px) {
+  .order > summary,
+  .order-wait {
+    grid-template-columns: 132px 1fr;
+    gap: 4px 12px;
+  }
+}
+.order-slip {
+  display: grid;
+  gap: 12px;
+  padding: 4px var(--pad) 18px;
+}
+.order-slip .row {
+  gap: 10px 16px;
+}
+.order-slip input[type="number"] {
+  width: 110px;
+}
 
 /* ---------- Formulare ---------- */
 label {

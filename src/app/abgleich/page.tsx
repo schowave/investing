@@ -17,6 +17,7 @@ import { PendingButton } from "../pendingButton.tsx";
 import { database, today } from "../server.ts";
 import { session } from "../session.ts";
 import { RunRequests } from "./runRequests.tsx";
+import { StockRequests } from "./stockRequests.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +77,11 @@ function Run(props: {
   suffix?: string;
   label: string;
   primary?: boolean;
+  /** `false`: nur nachlesen, was offen ist (wer nicht Verwalter ist). */
+  enabled: boolean;
 }) {
   if (props.cost === 0) return <span className="meta">{props.label}: nichts offen</span>;
+  if (!props.enabled) return <span className="meta">{calls(props.cost)}</span>;
   return (
     <form action={props.action}>
       {Object.entries(props.fields).map(([name, value]) => (
@@ -119,6 +123,8 @@ export default async function Sync(props: {
   const query = await props.searchParams;
   const db = database();
   const { admin, viewing } = await session();
+  // Läufe kosten Abrufe und schreiben den gemeinsamen Datenstamm: Starten und abbrechen kann nur der Verwalter.
+  const operator = admin && !viewing;
   const date = today();
   const active = db.activeJobs();
   const running = active.find((job) => job.status === "running");
@@ -182,7 +188,7 @@ export default async function Sync(props: {
           <p className="finding">
             {running ? (
               `Läuft gerade: ${label(running)}${running.progressTotal ? ` (${running.progressDone ?? 0} von ${running.progressTotal})` : ""}.`
-            ) : next ? (
+            ) : next && operator ? (
               <>
                 Als Nächstes: <a href={`#schritt-${first === "ratedHistory" ? "trackedHistory" : first}`}>{next}</a>.
               </>
@@ -193,14 +199,16 @@ export default async function Sync(props: {
             )}
           </p>
         </div>
-        <div className="title-actions">
-          <form action={startRecompute.bind(null, self)}>
-            <PendingButton className="quiet" label="Neu rechnen" pendingLabel="Wird eingestellt …" />
-          </form>
-          <form action={startSync.bind(null, self)}>
-            <PendingButton className={first ? "quiet" : ""} label="Jetzt abgleichen" pendingLabel="Wird eingestellt …" />
-          </form>
-        </div>
+        {operator && (
+          <div className="title-actions">
+            <form action={startRecompute.bind(null, self)}>
+              <PendingButton className="quiet" label="Neu rechnen" pendingLabel="Wird eingestellt …" />
+            </form>
+            <form action={startSync.bind(null, self)}>
+              <PendingButton className={first ? "quiet" : ""} label="Jetzt abgleichen" pendingLabel="Wird eingestellt …" />
+            </form>
+          </div>
+        )}
       </div>
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       {yahooFailing.length > 0 && (
@@ -279,13 +287,15 @@ export default async function Sync(props: {
                     Lauf {job.id}
                     {job.startedAt ? `, seit ${when(job.startedAt)} (${duration(job)})` : `, eingestellt ${when(job.createdAt)}`}
                   </span>
-                  {(job.status === "queued" || (isJobKind(job.kind) && JOB_KINDS[job.kind].cancellable)) && !job.cancelRequested && (
-                    <form action={cancelJob.bind(null, job.id)}>
-                      <button type="submit" className="small quiet">
-                        Abbrechen
-                      </button>
-                    </form>
-                  )}
+                  {(job.status === "queued" || (isJobKind(job.kind) && JOB_KINDS[job.kind].cancellable)) &&
+                    !job.cancelRequested &&
+                    operator && (
+                      <form action={cancelJob.bind(null, job.id)}>
+                        <button type="submit" className="small quiet">
+                          Abbrechen
+                        </button>
+                      </form>
+                    )}
                   {job.cancelRequested && <span className="meta">hört beim nächsten Titel auf</span>}
                 </div>
                 {job.progressTotal ? (
@@ -315,7 +325,7 @@ export default async function Sync(props: {
           id="prices"
           title="Kurse"
           purpose="Ohne Kurs keine Rendite."
-          recommended={first === "prices"}
+          recommended={operator && first === "prices"}
           state={
             <>
               {n(prices.current)} aktuell, {n(prices.stale)} veraltet
@@ -326,21 +336,23 @@ export default async function Sync(props: {
           }
         >
           <span className="meta">{calls(priceCalls)} je Nacht</span>
-          <form action={setAutoSync}>
-            <input type="hidden" name="automatisch" value={auto ? "aus" : "an"} />
-            <PendingButton
-              className={first === "prices" ? "" : "quiet"}
-              label={auto ? "Nachts ausschalten" : "Nachts einschalten"}
-              pendingLabel="Wird gespeichert …"
-            />
-          </form>
+          {operator && (
+            <form action={setAutoSync}>
+              <input type="hidden" name="automatisch" value={auto ? "aus" : "an"} />
+              <PendingButton
+                className={first === "prices" ? "" : "quiet"}
+                label={auto ? "Nachts ausschalten" : "Nachts einschalten"}
+                pendingLabel="Wird gespeichert …"
+              />
+            </form>
+          )}
         </Step>
 
         <Step
           id="trackedFundamentals"
           title="Abschlüsse von Watchlist und Bestand"
           purpose="Einmal nach der Berichtssaison (März bis Mai)."
-          recommended={first === "trackedFundamentals"}
+          recommended={operator && first === "trackedFundamentals"}
           state={
             trackedStale > 0
               ? `${n(trackedStale)} von ${n(trackedCount)} Titeln mit wahrscheinlich fehlendem Geschäftsjahr ${expectedFiscalYear(date)}.`
@@ -348,6 +360,7 @@ export default async function Sync(props: {
           }
         >
           <Run
+            enabled={operator}
             action={startRefresh}
             fields={{ umfang: "watchlist" }}
             cost={tracked.length * FUNDAMENTALS_CALLS}
@@ -360,10 +373,11 @@ export default async function Sync(props: {
           id="trackedHistory"
           title="Dividenden und Splits"
           purpose="Zahlen je Aktie gegen den Kurs prüfen; Titel mit unbereinigtem Split fallen aus."
-          recommended={first === "trackedHistory" || first === "ratedHistory"}
+          recommended={operator && (first === "trackedHistory" || first === "ratedHistory")}
           state={`Fehlen für Watchlist und Bestand: ${calls(trackedHistory)}; für alle ${n(rated)} Titel mit berechenbarer Rendite: ${calls(ratedHistory)}.`}
         >
           <Run
+            enabled={operator}
             action={startHistory}
             fields={{ umfang: "watchlist" }}
             cost={trackedHistory}
@@ -371,6 +385,7 @@ export default async function Sync(props: {
             primary={first === "trackedHistory"}
           />
           <Run
+            enabled={operator}
             action={startHistory}
             fields={{ umfang: "rechenbar" }}
             cost={ratedHistory}
@@ -383,7 +398,7 @@ export default async function Sync(props: {
           id="staleFundamentals"
           title="Veraltete Abschlüsse im Datenvorrat"
           purpose="Nur Titel, deren letzter Abruf älter als 90 Tage ist."
-          recommended={first === "staleFundamentals"}
+          recommended={operator && first === "staleFundamentals"}
           state={
             stale.size > 0
               ? `${n(stale.size)} von ${n(withFundamentals)} Titeln wahrscheinlich veraltet.`
@@ -391,6 +406,7 @@ export default async function Sync(props: {
           }
         >
           <Run
+            enabled={operator}
             action={startRefresh}
             fields={{ umfang: "veraltet" }}
             cost={stale.size * FUNDAMENTALS_CALLS}
@@ -400,77 +416,90 @@ export default async function Sync(props: {
         </Step>
       </section>
 
-      <section className="card">
-        <div className="card-head">
-          <div className="title-line">
-            <h2>Neue Titel in den Datenvorrat</h2>
-            <Help label="Was lässt sich laden?">
-              <p>
-                Alle Bestandteile eines Index (z. B. GSPC.INDX, STOXX.INDX) oder alle Stammaktien einer Börse (z. B. IL). Eine Börse mit
-                1.000 Aktien kostet etwa 10.000 Abrufe; was heute nicht passt, setzt ein neuer Start morgen fort.
-              </p>
-              <p>Nur ausschüttende Titel werden bewertet; die übrigen landen in der Gruppe „Rückfluss 0“.</p>
-            </Help>
-          </div>
-          <span className="meta">
-            je Titel {calls(FUNDAMENTALS_CALLS)}
-            {importable !== null ? `; heute passen noch etwa ${n(importable)} Titel` : ""}
-          </span>
-        </div>
-        <form className="card-body stack" action={startIndexImport}>
-          <div className="row">
-            <input
-              className="wide"
-              type="text"
-              name="indizes"
-              placeholder="Indizes, z. B. GSPC.INDX"
-              aria-label="Indizes"
-              autoComplete="off"
-            />
-            <input type="text" name="boersen" placeholder="Börsen, z. B. IL" aria-label="Börsen" autoComplete="off" />
-          </div>
-          <label className="meta confirm">
-            <input type="checkbox" name="bestaetigt" required /> Mir ist klar: je neuem Titel {calls(FUNDAMENTALS_CALLS)}
-          </label>
-          <div>
-            <PendingButton label="Laden" pendingLabel="Wird eingestellt …" className="quiet" />
-          </div>
-        </form>
-      </section>
+      {operator && (
+        <>
+          <section className="card">
+            <div className="card-head">
+              <div className="title-line">
+                <h2>Neue Titel in den Datenvorrat</h2>
+                <Help label="Was lässt sich laden?">
+                  <p>
+                    Alle Bestandteile eines Index (z. B. GSPC.INDX, STOXX.INDX) oder alle Stammaktien einer Börse (z. B. IL). Eine Börse mit
+                    1.000 Aktien kostet etwa 10.000 Abrufe; was heute nicht passt, setzt ein neuer Start morgen fort.
+                  </p>
+                  <p>Nur ausschüttende Titel werden bewertet; die übrigen landen in der Gruppe „Rückfluss 0“.</p>
+                </Help>
+              </div>
+              <span className="meta">
+                je Titel {calls(FUNDAMENTALS_CALLS)}
+                {importable !== null ? `; heute passen noch etwa ${n(importable)} Titel` : ""}
+              </span>
+            </div>
+            <form className="card-body stack" action={startIndexImport}>
+              <div className="row">
+                <input
+                  className="wide"
+                  type="text"
+                  name="indizes"
+                  placeholder="Indizes, z. B. GSPC.INDX"
+                  aria-label="Indizes"
+                  autoComplete="off"
+                />
+                <input type="text" name="boersen" placeholder="Börsen, z. B. IL" aria-label="Börsen" autoComplete="off" />
+              </div>
+              <label className="meta confirm">
+                <input type="checkbox" name="bestaetigt" required /> Mir ist klar: je neuem Titel {calls(FUNDAMENTALS_CALLS)}
+              </label>
+              <div>
+                <PendingButton label="Laden" pendingLabel="Wird eingestellt …" className="quiet" />
+              </div>
+            </form>
+          </section>
 
-      <details className="card">
-        <summary className="card-head">
-          <h2>Selten nötig</h2>
-        </summary>
-        <Step
-          title="Monatskurse"
-          purpose="Nur für den Rückblick; die Bewertung nutzt sie nicht."
-          state={`Fehlen für ${n(monthlyMissing)} Titel.`}
-        >
-          <Run
-            action={startHistory}
-            fields={{ umfang: "alle", monatskurse: "on" }}
-            cost={monthlyMissing === 0 ? 0 : monthlyCost}
-            label="Laden"
-            suffix=" mit fehlenden Dividenden und Splits"
-          />
-        </Step>
-        <Step
-          title="Alle Abschlüsse neu laden"
-          purpose="Nur vor einer Kündigung des Tarifs oder nach Änderung beim Anbieter. Neue Kennzahlen: „Neu rechnen“, ohne Abruf."
-          state={`${n(withFundamentals)} Titel.`}
-        >
-          <Run action={startRefresh} fields={{ umfang: "alle" }} cost={refreshAll} label="Alle neu laden" suffix=", über mehrere Tage" />
-        </Step>
-      </details>
+          <details className="card">
+            <summary className="card-head">
+              <h2>Selten nötig</h2>
+            </summary>
+            <Step
+              title="Monatskurse"
+              purpose="Nur für den Rückblick; die Bewertung nutzt sie nicht."
+              state={`Fehlen für ${n(monthlyMissing)} Titel.`}
+            >
+              <Run
+                enabled={operator}
+                action={startHistory}
+                fields={{ umfang: "alle", monatskurse: "on" }}
+                cost={monthlyMissing === 0 ? 0 : monthlyCost}
+                label="Laden"
+                suffix=" mit fehlenden Dividenden und Splits"
+              />
+            </Step>
+            <Step
+              title="Alle Abschlüsse neu laden"
+              purpose="Nur vor einer Kündigung des Tarifs oder nach Änderung beim Anbieter. Neue Kennzahlen: „Neu rechnen“, ohne Abruf."
+              state={`${n(withFundamentals)} Titel.`}
+            >
+              <Run
+                enabled={operator}
+                action={startRefresh}
+                fields={{ umfang: "alle" }}
+                cost={refreshAll}
+                label="Alle neu laden"
+                suffix=", über mehrere Tage"
+              />
+            </Step>
+          </details>
+        </>
+      )}
 
-      {admin && !viewing && (
+      {operator && (
         <>
           {(query.gespeichert || query.entschieden) && (
             <div className="notice ok" role="status">
               {query.entschieden ? "Anfrage entschieden." : "Kontingent gespeichert."}
             </div>
           )}
+          <StockRequests db={db} />
           <RunRequests db={db} />
         </>
       )}

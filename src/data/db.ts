@@ -106,6 +106,46 @@ export interface Portfolio {
   syncedAt: string | null;
   /** Kandidaten des Zielportfolios: die Watchlist oder nur die gehaltenen Titel. */
   selection: PortfolioSelection;
+  /** Wann der Nutzer den Bestand zuletzt bestätigt hat (gespeichert, übernommen oder einen Auftrag gebucht; ISO-Zeitpunkt). */
+  confirmedAt: string | null;
+}
+
+/** Stand einer Position vor einer Buchung; damit nimmt „Rückgängig“ sie zurück. */
+interface OrderUndo {
+  shares: number;
+  costEur: number | null;
+  /** Um so viel hat die Buchung den Barbestand geändert. */
+  cashDelta: number;
+}
+
+/** Eintrag im Orderprotokoll (Spezifikation 6.4). */
+export interface OrderEntry {
+  id: number;
+  stockId: string;
+  at: string;
+  action: "kaufen" | "verkaufen";
+  status: "ausgeführt" | "übergangen";
+  proposedEur: number;
+  shares: number | null;
+  priceEur: number | null;
+  feeEur: number | null;
+  note: string;
+  metric: number | null;
+  rank: number | null;
+  strategy: string;
+  strategyVersion: string;
+  undo: OrderUndo | null;
+}
+
+/** Titelwunsch eines Nutzers (Spezifikation 6.3), mit seinem Namen. */
+export interface StockRequest {
+  id: number;
+  userId: number;
+  name: string;
+  query: string;
+  createdAt: string;
+  status: "offen" | "aufgenommen" | "abgelehnt";
+  decidedAt: string | null;
 }
 
 /** Position eines Wikifolios oder comdirect-Depots ohne passende Aktie in der Datenbank. */
@@ -393,6 +433,7 @@ function toPortfolio(r: PortfolioRow): Portfolio {
     selection: r.selection === "bestand" ? "bestand" : "watchlist",
     wikifolio: r.wikifolio,
     syncedAt: r.syncedAt,
+    confirmedAt: r.confirmedAt,
   };
 }
 
@@ -745,6 +786,54 @@ export class Database {
 
   deletePortfolio(id: number): void {
     this.#db.delete(t.portfolios).where(eq(t.portfolios.id, id)).run();
+  }
+
+  /**
+   * Der Bestand ist ganz ersetzt oder neu eingetragen und gilt als bestätigt. Frühere Buchungen lassen sich danach nicht mehr
+   * zurücknehmen: Ihr „Stand davor“ passt nicht mehr zum Bestand.
+   */
+  confirmHoldings(portfolioId: number, at: string = new Date().toISOString()): void {
+    this.#transaction((tx) => {
+      tx.update(t.portfolios).set({ confirmedAt: at }).where(eq(t.portfolios.id, portfolioId)).run();
+      tx.update(t.orderLog).set({ undo: null }).where(eq(t.orderLog.portfolioId, portfolioId)).run();
+    });
+  }
+
+  /** Einträge des Orderprotokolls eines Portfolios, neueste zuerst. */
+  orders(portfolioId: number, limit = 500): OrderEntry[] {
+    return this.#db
+      .select()
+      .from(t.orderLog)
+      .where(eq(t.orderLog.portfolioId, portfolioId))
+      .orderBy(desc(t.orderLog.id))
+      .limit(limit)
+      .all()
+      .map(({ portfolioId: _, ...row }) => ({
+        ...row,
+        action: row.action as OrderEntry["action"],
+        status: row.status as OrderEntry["status"],
+        undo: (row.undo as OrderUndo | null) ?? null,
+      }));
+  }
+
+  addOrder(portfolioId: number, entry: Omit<OrderEntry, "id">): number {
+    return this.#db
+      .insert(t.orderLog)
+      .values({ portfolioId, ...entry })
+      .returning({ id: t.orderLog.id })
+      .get().id;
+  }
+
+  deleteOrder(portfolioId: number, id: number): void {
+    this.#db
+      .delete(t.orderLog)
+      .where(and(eq(t.orderLog.portfolioId, portfolioId), eq(t.orderLog.id, id)))
+      .run();
+  }
+
+  /** Merkt sich, dass der Nutzer den Bestand mit einer Buchung bestätigt hat; frühere Buchungen bleiben rücknehmbar. */
+  touchHoldings(portfolioId: number, at: string): void {
+    this.#db.update(t.portfolios).set({ confirmedAt: at }).where(eq(t.portfolios.id, portfolioId)).run();
   }
 
   setCash(portfolioId: number, cashEur: number): void {
@@ -1678,8 +1767,9 @@ export class Database {
       tx.delete(t.inputOverrides).where(eq(t.inputOverrides.userId, id)).run();
       tx.delete(t.runUsage).where(eq(t.runUsage.userId, id)).run();
       tx.delete(t.runRequests).where(eq(t.runRequests.userId, id)).run();
+      tx.delete(t.stockRequests).where(eq(t.stockRequests.userId, id)).run();
       tx.delete(t.settings)
-        .where(eq(t.settings.key, `laeufe-limit:${id}`))
+        .where(inArray(t.settings.key, [`laeufe-limit:${id}`, `ntfy:${id}`, `ntfy-stand:${id}`]))
         .run();
       tx.delete(t.users).where(eq(t.users.id, id)).run();
     });
@@ -1747,6 +1837,38 @@ export class Database {
         decidedAt,
       })
       .where(and(eq(t.runRequests.id, id), eq(t.runRequests.status, "offen")))
+      .run();
+    return Number(result.changes) > 0;
+  }
+
+  addStockRequest(userId: number, query: string, createdAt: string = new Date().toISOString()): number {
+    return this.#db.insert(t.stockRequests).values({ userId, query, createdAt }).returning({ id: t.stockRequests.id }).get().id;
+  }
+
+  /** Titelwünsche eines Nutzers oder (ohne Angabe) aller, neueste zuerst. */
+  stockRequests(options: { userId?: number; open?: boolean; limit?: number } = {}): StockRequest[] {
+    return this.#db
+      .select({ request: t.stockRequests, name: sql<string>`coalesce(${t.users.name}, 'unbekannt')` })
+      .from(t.stockRequests)
+      .leftJoin(t.users, eq(t.users.id, t.stockRequests.userId))
+      .where(
+        and(
+          options.userId === undefined ? undefined : eq(t.stockRequests.userId, options.userId),
+          options.open ? eq(t.stockRequests.status, "offen") : undefined,
+        ),
+      )
+      .orderBy(desc(t.stockRequests.id))
+      .limit(options.limit ?? 50)
+      .all()
+      .map(({ request, name }) => ({ ...request, status: request.status as StockRequest["status"], name }));
+  }
+
+  /** Entscheidet einen offenen Wunsch; ein schon entschiedener bleibt, wie er ist. */
+  decideStockRequest(id: number, status: "aufgenommen" | "abgelehnt", decidedAt: string = new Date().toISOString()): boolean {
+    const result = this.#db
+      .update(t.stockRequests)
+      .set({ status, decidedAt })
+      .where(and(eq(t.stockRequests.id, id), eq(t.stockRequests.status, "offen")))
       .run();
     return Number(result.changes) > 0;
   }

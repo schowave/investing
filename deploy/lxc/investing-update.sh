@@ -38,7 +38,10 @@ adopt_files() {
       log "$f aus dem Image übernommen"
     fi
   done
-  for f in investing-update.service investing-update.timer investing-sync.service investing-sync.timer; do
+  for f in investing-update.service investing-update.timer investing-sync.service investing-sync.timer \
+    investing-watch.service investing-watch.timer; do
+    # Ein Image von vor dieser Unit enthält sie nicht (Rückkehr zur vorherigen Version).
+    [ -f "$tmp/$f" ] || continue
     if ! cmp -s "$tmp/$f" "/etc/systemd/system/$f"; then
       install -m 644 "$tmp/$f" "/etc/systemd/system/$f"
       units_changed=1
@@ -49,13 +52,15 @@ adopt_files() {
 }
 adopt_files
 
-# Der Timer für den Abgleich kam nach der Erstinstallation dazu; nur install.sh schaltete ihn ein. Ein kopierter, aber
+# Die Timer für Abgleich und Überwachung kamen nach der Erstinstallation dazu; nur install.sh schaltete sie ein. Ein kopierter, aber
 # nicht eingeschalteter Timer läuft nie (so stand der Abgleich vom 20. bis 25.11.2026). An und aus geht über die Seite
 # „Abgleich“: Der Timer stellt den Lauf nur ein, wenn der nächtliche Abgleich dort an ist.
-if ! systemctl is-enabled --quiet investing-sync.timer; then
-  systemctl enable --now investing-sync.timer
-  log "investing-sync.timer eingeschaltet"
-fi
+for timer in investing-sync.timer investing-watch.timer; do
+  if [ -f "/etc/systemd/system/$timer" ] && ! systemctl is-enabled --quiet "$timer"; then
+    systemctl enable --now "$timer"
+    log "$timer eingeschaltet"
+  fi
+done
 
 version="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")"
 log "neue Version $version wird gestartet"

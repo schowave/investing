@@ -119,6 +119,23 @@ export const runRequests = sqliteTable(
 );
 
 /**
+ * Titelwünsche (Spezifikation 6.3): Was ein Nutzer im Datenvorrat vermisst, als Suchtext (Name, Symbol oder ISIN). `status`:
+ * offen, aufgenommen, abgelehnt; entscheiden kann nur der Verwalter, weil jeder neue Titel Abrufe kostet.
+ */
+export const stockRequests = sqliteTable(
+  "stock_requests",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").notNull(),
+    query: text("query").notNull(),
+    createdAt: text("created_at").notNull(),
+    status: text("status").notNull().default("offen"),
+    decidedAt: text("decided_at"),
+  },
+  (t) => [index("stock_requests_user").on(t.userId), index("stock_requests_status").on(t.status)],
+);
+
+/**
  * Watchlist je Nutzer und Strategie: die Titel, aus denen die Strategie ihre Kandidaten nimmt (dazu kommt der Bestand eines
  * Portfolios). Jede Strategie kuratiert ihre eigene; ein Titel kann auf mehreren stehen. `strategy_id` ist die Kennung aus
  * `STRATEGY_IDS`.
@@ -298,6 +315,11 @@ export const portfolios = sqliteTable("portfolios", {
   startedOn: text("started_on"),
   /** Kandidaten des Zielportfolios: "watchlist" (Strategie 7.1) oder "bestand" (nur gehaltene Titel, z. B. ein Wikifolio). */
   selection: text("selection").notNull().default("watchlist"),
+  /**
+   * Wann der Nutzer den Bestand zuletzt bestätigt hat (ISO): gespeichert, aus der comdirect übernommen oder einen Auftrag
+   * gebucht. Bei wikifolio und Musterportfolio `null`; dort gilt `synced_at` bzw. der Abgleich.
+   */
+  confirmedAt: text("confirmed_at"),
 });
 
 const portfolioId = () =>
@@ -328,6 +350,39 @@ export const holdingCosts = sqliteTable(
     costEur: real("cost_eur").notNull(),
   },
   (t) => [primaryKey({ columns: [t.portfolioId, t.stockId] })],
+);
+
+/**
+ * Orderprotokoll (ADR 0002, Spezifikation 6.4): was der Nutzer mit einem Vorschlag gemacht hat. `status` "ausgeführt" bucht
+ * Stückzahl, Barbestand und Einstand, "übergangen" blendet den Vorschlag aus, bis er sich deutlich ändert. Kennzahl, Rang und
+ * Version halten fest, worauf die Entscheidung stand.
+ */
+export const orderLog = sqliteTable(
+  "order_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    portfolioId: portfolioId(),
+    stockId: stockId(),
+    /** Zeitpunkt der Eingabe (ISO). */
+    at: text("at").notNull(),
+    action: text("action").notNull(),
+    status: text("status").notNull(),
+    /** Vorgeschlagener Betrag in Euro, immer positiv. */
+    proposedEur: real("proposed_eur").notNull(),
+    /** Nur bei "ausgeführt": Stückzahl, Kurs je Stück und Gebühr in Euro. */
+    shares: real("shares"),
+    priceEur: real("price_eur"),
+    feeEur: real("fee_eur"),
+    note: text("note").notNull().default(""),
+    /** Kennzahl der Strategie und Rang unter den Titeln des Portfolios in diesem Moment. */
+    metric: real("metric"),
+    rank: integer("rank"),
+    strategy: text("strategy").notNull(),
+    strategyVersion: text("strategy_version").notNull(),
+    /** Stand vor der Buchung für „Rückgängig“; `null`, wenn es nichts zurückzunehmen gibt oder der Bestand inzwischen ersetzt ist. */
+    undo: text("undo", { mode: "json" }).$type<unknown>(),
+  },
+  (t) => [index("order_log_portfolio").on(t.portfolioId, t.stockId)],
 );
 
 /**

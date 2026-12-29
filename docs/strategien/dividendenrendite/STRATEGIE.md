@@ -87,5 +87,4 @@ Die Strategie läuft durch denselben Rückblick wie die Rückflussrendite (Spezi
 
 ## 4. Offene Fragen
 
-- Umschichtung: jährlich statt bei jedem Lauf?
 - Werte in 2.3: Faktor 2 oder 4, Obergrenze 10 % oder 20 % im Rückblick prüfen.

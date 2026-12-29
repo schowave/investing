@@ -10,6 +10,9 @@ import { rotateBackup } from "../data/backup.ts";
 import { BROKERS, CredentialsError } from "../data/credentials.ts";
 import { FIRST_USER_ID } from "../data/db.ts";
 import { MAX_RUN_LIMIT, monthOf, RUN_LIMIT_SETTING } from "../data/runQuota.ts";
+import { JOB_KINDS } from "../jobs/registry.ts";
+import { isinsIn } from "../jobs/stockpile.ts";
+import { APP_URL_SETTING, setDigestTopic } from "../notify/nightly.ts";
 import { notify } from "../notify/ntfy.ts";
 import { credentials, database, today } from "./server.ts";
 import { administrator, session, VIEW_COOKIE, writer } from "./session.ts";
@@ -129,6 +132,11 @@ async function appOrigin(): Promise<string | undefined> {
   return `${local ? "http" : "https"}://${host}`;
 }
 
+/** Merkt sich die öffentliche Adresse für Nachrichten, die der Worker schickt; er kennt keine Anfrage. */
+function rememberOrigin(origin: string | undefined): void {
+  if (origin?.startsWith("https://")) database().setSetting(APP_URL_SETTING, origin);
+}
+
 /** Ein Nutzer bittet um mehr Läufe; der Verwalter bekommt eine Aufgabe auf der Seite „Abgleich“ und, falls eingerichtet, ntfy. */
 export async function requestMoreRuns(form: FormData): Promise<void> {
   const { user, admin } = await writer();
@@ -140,6 +148,7 @@ export async function requestMoreRuns(form: FormData): Promise<void> {
   if (open) redirect(`/konto?fehler=${encodeURIComponent("Deine letzte Anfrage ist noch offen.")}#laeufe`);
   db.addRunRequest(user.id, reason.data);
   const origin = await appOrigin();
+  rememberOrigin(origin);
   const waiting = db.runRequests({ open: true }).length;
   await notify({
     title: "investing: Anfrage nach mehr Läufen",
@@ -180,4 +189,83 @@ export async function setDefaultRunLimit(form: FormData): Promise<void> {
   database().setSetting(RUN_LIMIT_SETTING, String(limit.data));
   revalidatePath("/abgleich");
   redirect("/abgleich?gespeichert=1#laeufe");
+}
+
+// --- Titelwünsche (Spezifikation 6.3) -----------------------------------------------------------------------------
+
+const Wish = z.string().trim().min(2, "Bitte Name, Symbol oder ISIN angeben.").max(80, "Höchstens 80 Zeichen.");
+/** So viele Wünsche darf ein Nutzer offen haben. */
+const MAX_OPEN_WISHES = 10;
+
+/** Ein Nutzer wünscht sich einen Titel, den der Datenvorrat nicht kennt; der Verwalter bekommt eine Aufgabe auf „Abgleich“. */
+export async function requestStock(form: FormData): Promise<void> {
+  const { user } = await writer();
+  const wish = Wish.safeParse(form.get("titel") ?? "");
+  if (!wish.success) redirect(`/vorrat?fehler=${encodeURIComponent(wish.error.issues[0]!.message)}`);
+  const back = `/vorrat?${new URLSearchParams({ q: wish.data })}`;
+  const db = database();
+  const open = db.stockRequests({ userId: user.id, open: true });
+  // Ein zweiter Klick ist kein zweiter Wunsch.
+  if (open.some((request) => request.query.toLowerCase() === wish.data.toLowerCase())) redirect(back);
+  if (open.length >= MAX_OPEN_WISHES)
+    redirect(`${back}&fehler=${encodeURIComponent(`Du hast schon ${MAX_OPEN_WISHES} offene Wünsche; warte, bis sie entschieden sind.`)}`);
+  db.addStockRequest(user.id, wish.data);
+  const origin = await appOrigin();
+  rememberOrigin(origin);
+  const waiting = db.stockRequests({ open: true }).length;
+  await notify({
+    title: "investing: Titel gewünscht",
+    message: waiting === 1 ? "Ein Wunsch wartet auf dich." : `${waiting} Wünsche warten auf dich.`,
+    ...(origin ? { click: `${origin}/abgleich#wuensche` } : {}),
+  });
+  revalidatePath("/", "layout");
+  redirect(back);
+}
+
+/** Der Verwalter nimmt einen gewünschten Titel in den Datenvorrat auf (ISIN oder Symbol mit Börse) oder lehnt ab. */
+export async function decideStockRequest(id: number, form: FormData): Promise<void> {
+  await administrator();
+  rememberOrigin(await appOrigin());
+  const db = database();
+  const request = UserId.safeParse(id).success ? db.stockRequests({ open: true, limit: 1000 }).find((r) => r.id === id) : undefined;
+  if (!request) redirect("/abgleich#wuensche");
+  if (form.get("entscheidung") === "ablehnen") {
+    db.decideStockRequest(request.id, "abgelehnt");
+  } else {
+    const text = String(form.get("titel") ?? "").toUpperCase();
+    const isins = isinsIn(text);
+    const symbols = text.split(/[\s,;]+/).filter((token) => token.includes(".") && !isins.includes(token));
+    const args = JOB_KINDS["add-stocks"].args.safeParse({ isins, symbols, watch: false, user: request.userId });
+    if (!args.success)
+      redirect(`/abgleich?fehler=${encodeURIComponent("Bitte eine ISIN oder ein Symbol mit Börse angeben, etwa KO.US.")}#wuensche`);
+    db.enqueueJob("add-stocks", args.data);
+    db.decideStockRequest(request.id, "aufgenommen");
+  }
+  revalidatePath("/", "layout");
+  redirect("/abgleich?entschieden=1#wuensche");
+}
+
+// --- Nachricht bei neuen Aufgaben (Spezifikation 6.6) -------------------------------------------------------------
+
+const Topic = z.string().regex(/^[A-Za-z0-9_-]{12,64}$/, "Das Thema braucht 12 bis 64 Zeichen: Buchstaben, Ziffern, - und _.");
+
+/** Schaltet die eigene Nachricht ein oder aus; beim Einschalten kommt gleich eine zur Probe. */
+export async function saveNotifications(form: FormData): Promise<void> {
+  const { user } = await writer();
+  const db = database();
+  if (form.get("aus") === "1") {
+    setDigestTopic(db, user.id, null, today());
+    redirect("/konto?nachricht=aus#nachricht");
+  }
+  const topic = Topic.safeParse(String(form.get("thema") ?? "").trim());
+  if (!topic.success) redirect(`/konto?fehler=${encodeURIComponent(topic.error.issues[0]!.message)}#nachricht`);
+  const origin = await appOrigin();
+  rememberOrigin(origin);
+  const sent = await notify(
+    { title: "investing", message: "Nachrichten sind eingeschaltet.", ...(origin ? { click: origin } : {}) },
+    { topic: topic.data },
+  );
+  if (!sent) redirect(`/konto?fehler=${encodeURIComponent("Die Probe kam nicht an; nichts geändert.")}#nachricht`);
+  setDigestTopic(db, user.id, topic.data, today());
+  redirect("/konto?nachricht=an#nachricht");
 }

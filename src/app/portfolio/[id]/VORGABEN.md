@@ -2,6 +2,9 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **29.12.2026 · Vom Vorschlag zur Order.** Umgesetzt, was die Recherche empfahl: Orderzettel zum Kopieren, „Ausgeführt“ und
+  „Übergehen“ je Vorschlag, „Neu seit …“, erwartete Dividenden. Vorschläge unter 1.000 € werden bei comdirect und „von Hand“ nur in
+  der Anzeige abgesetzt, die Strategie bleibt, wie sie ist; bei wikifolio gilt keine Schwelle. Gebühr und Gewinn ja, Steuer nein.
 - **21.12.2026 · Verlauf wie bei einer Aktie.** Eine Kurve des Portfolios, um Gewinn, Verlust und Performance zu sehen:
   echte Tagesstände, davor gestrichelt zurückgerechnet, Zeiträume 1 M. bis 5 J. und Max., umschaltbar zwischen Wert und
   Performance. Die Performance ist bereinigt (zeitgewichtet, ohne Ein- und Auszahlungen). Dazu Vergleichsindex, Dividenden und

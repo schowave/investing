@@ -27,12 +27,15 @@ vi.mock("./server.ts", async () => {
 
 const {
   decideRunRequest,
+  decideStockRequest,
   deleteUser,
   removeCredentials,
   removeUserCredentials,
   renameSelf,
   requestMoreRuns,
+  requestStock,
   saveCredentials,
+  saveNotifications,
   setDefaultRunLimit,
   stopViewing,
   viewAs,
@@ -183,5 +186,67 @@ describe("Kontingent an Läufen (Spezifikation 6.2)", () => {
     db.deleteUser(stefan);
     expect(db.runRequests({ userId: stefan })).toEqual([]);
     expect(db.setting(`laeufe-limit:${stefan}`)).toBeNull();
+  });
+});
+
+describe("Titelwünsche (Spezifikation 6.3)", () => {
+  it("nimmt einen Wunsch einmal an; der Verwalter nimmt auf oder lehnt ab", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubEnv("NTFY_TOPIC", "geheimes-thema");
+    signInAs("stefan@example.org");
+    await expect(requestStock(form({ titel: "x" }))).rejects.toThrow(/fehler=/);
+    await expect(requestStock(form({ titel: " Nestlé " }))).rejects.toThrow("redirect:/vorrat?q=Nestl%C3%A9");
+    await expect(requestStock(form({ titel: "nestlé" }))).rejects.toThrow("redirect:/vorrat?q=nestl%C3%A9");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(fetcher.mock.calls)).not.toMatch(/stefan|Nestl/);
+    for (let i = 0; i < 9; i++) await expect(requestStock(form({ titel: `Wunsch ${i}` }))).rejects.toThrow("redirect:/vorrat");
+    await expect(requestStock(form({ titel: "einer zu viel" }))).rejects.toThrow(/fehler=/);
+    const [first, second] = db.stockRequests({ userId: stefan }).toReversed();
+    expect(first).toMatchObject({ query: "Nestlé", name: "stefan", status: "offen" });
+    await expect(decideStockRequest(first!.id, form({ titel: "NESN.SW" }))).rejects.toThrow("forbidden");
+
+    signInAs(ADMIN, true);
+    await expect(decideStockRequest(first!.id, form({ titel: "Nestlé" }))).rejects.toThrow(/fehler=/);
+    expect(db.activeJobs()).toEqual([]);
+    await expect(decideStockRequest(first!.id, form({ titel: "nesn.sw" }))).rejects.toThrow("entschieden=1");
+    expect(db.activeJobs()[0]).toMatchObject({ kind: "add-stocks", args: { symbols: ["NESN.SW"], watch: false, user: stefan } });
+    await expect(decideStockRequest(second!.id, form({ entscheidung: "ablehnen" }))).rejects.toThrow("entschieden=1");
+    // Entschieden bleibt entschieden.
+    await expect(decideStockRequest(second!.id, form({ titel: "KO.US" }))).rejects.toThrow("redirect:/abgleich#wuensche");
+    expect(
+      db
+        .stockRequests({ userId: stefan })
+        .toReversed()
+        .slice(0, 2)
+        .map((r) => r.status),
+    ).toEqual(["aufgenommen", "abgelehnt"]);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("Nachricht bei neuen Aufgaben (Spezifikation 6.6)", () => {
+  it("schaltet nur ein, wenn die Probe ankommt, und mit dem Nutzer verschwindet das Thema", async () => {
+    const status = { value: 500 };
+    const fetcher = vi.fn(async () => new Response("{}", { status: status.value }));
+    vi.stubGlobal("fetch", fetcher);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    signInAs("stefan@example.org");
+    await expect(saveNotifications(form({ thema: "kurz" }))).rejects.toThrow(/fehler=Das%20Thema/);
+    await expect(saveNotifications(form({ thema: "investing-abc123" }))).rejects.toThrow(/fehler=Die%20Probe/);
+    expect(db.setting(`ntfy:${stefan}`)).toBeNull();
+    status.value = 200;
+    await expect(saveNotifications(form({ thema: "investing-abc123" }))).rejects.toThrow("nachricht=an");
+    expect(db.setting(`ntfy:${stefan}`)).toBe("investing-abc123");
+    expect(db.setting("app-adresse")).toBe("https://investing.example.org");
+    await expect(saveNotifications(form({ aus: "1" }))).rejects.toThrow("nachricht=aus");
+    expect(db.setting(`ntfy:${stefan}`)).toBe("");
+    db.addStockRequest(stefan, "KO.US");
+    db.deleteUser(stefan);
+    expect(db.setting(`ntfy:${stefan}`)).toBeNull();
+    expect(db.setting(`ntfy-stand:${stefan}`)).toBeNull();
+    expect(db.stockRequests()).toEqual([]);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 });

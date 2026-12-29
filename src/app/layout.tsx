@@ -11,6 +11,7 @@ import "./globals.css";
 import type { NavItem } from "./nav.tsx";
 import { Nav } from "./nav.tsx";
 import { NEWS, newsSeenSetting, unreadNews, visibleNews } from "./neu/entries.ts";
+import { openOrderCount } from "./openOrders.ts";
 import { StockSearch } from "./search.tsx";
 import { SearchToggle } from "./searchToggle.tsx";
 import { chosenStrategy, database } from "./server.ts";
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f2f4f7" };
 export const dynamic = "force-dynamic";
 
-/** Zähler am Abgleich: laufende oder wartende Läufe, beim Verwalter dazu offene Anfragen nach mehr Läufen. */
+/** Zähler am Abgleich: laufende oder wartende Läufe, beim Verwalter dazu offene Anfragen nach mehr Läufen und Titeln. */
 function abgleichCount(jobs: number, requests: number): { count: number; countLabel: string } {
   if (requests === 0) return { count: jobs, countLabel: "laufende oder wartende Läufe" };
   return {
@@ -50,7 +51,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const lastSync = db.latestSyncRun();
   const items: NavItem[] = [
     { href: "/", label: "Watchlist", icon: "rangliste", count: open, countLabel: "offene oder zu prüfende Bewertungen" },
-    { href: "/portfolio", label: "Portfolios", icon: "portfolio" },
+    { href: "/portfolio", label: "Portfolios", icon: "portfolio", count: await openOrderCount(), countLabel: "offene Vorschläge" },
     { href: "/vorrat", label: "Datenvorrat", icon: "vorrat" },
     { href: "/strategie", label: "Strategie", icon: "strategie" },
   ];
@@ -67,7 +68,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       version={process.env.INVESTING_VERSION ?? "dev"}
       abgleich={{
         sub: lastSync ? `zuletzt ${isoDate(lastSync.finishedAt.slice(0, 10))}${lastSync.ok ? "" : ", unvollständig"}` : "noch keiner",
-        ...abgleichCount(db.activeJobs().length, admin && !viewing ? db.runRequests({ open: true }).length : 0),
+        ...abgleichCount(
+          db.activeJobs().length,
+          admin && !viewing ? db.runRequests({ open: true }).length + db.stockRequests({ open: true }).length : 0,
+        ),
       }}
     >
       <StrategySwitch strategies={strategies} remembered={remembered} />

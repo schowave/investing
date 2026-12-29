@@ -387,12 +387,16 @@ export async function saveHoldings(id: number, form: FormData): Promise<void> {
     return { id: stockId, shares, cost: costText === "" || shares === 0 ? null : read(`cost:${stockId}`, `Einstand ${stockId}`) };
   });
 
-  db.setCash(id, cash);
-  db.setOtherAssets(id, other);
-  for (const entry of entries) {
-    db.setHolding(id, entry.id, entry.shares);
-    db.setHoldingCost(id, entry.id, entry.cost);
-  }
+  db.atomic(() => {
+    db.setCash(id, cash);
+    db.setOtherAssets(id, other);
+    for (const entry of entries) {
+      db.setHolding(id, entry.id, entry.shares);
+      db.setHoldingCost(id, entry.id, entry.cost);
+    }
+    db.confirmHoldings(id);
+  });
+  revalidatePath("/", "layout");
   redirect(`${page}?gespeichert=1`);
 }
 
