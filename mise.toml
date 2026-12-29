@@ -143,11 +143,6 @@ run = "pnpm run sync"
 description = "Rangliste der Watchlist ausgeben: mise run evaluate [Aktie]"
 run = "pnpm run evaluate"
 
-[tasks.schedule]
-description = "Täglichen Abgleich als launchd-Dienst einrichten: mise run schedule an|aus|status"
-usage = 'arg "<befehl>" help="an, aus oder status"'
-run = "pnpm run schedule ${usage_befehl}"
-
 # --- Worktrees -----------------------------------------------------------------
 
 [tasks."worktree:init"]

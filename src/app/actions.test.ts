@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
+import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { stock } from "../test/fixtures.ts";
 import { ADMIN, signInAs } from "../test/session.ts";
@@ -505,7 +506,7 @@ describe("Rückmeldungen zu Szenarien", () => {
         strategy: "dividendenrendite",
         feature: "sonderdividenden",
         scenario: "Genau 15 % gilt noch",
-        version: "1.1",
+        version: DIVIDENDENRENDITE.version,
         author: "kollege",
         verdict: "passt-nicht",
         status: "offen",
@@ -690,6 +691,10 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     one.append("ids", "B.US");
     await startJudging(one);
     expect(db.jobs(10)[0]).toMatchObject({ kind: "judge", args: { ids: ["B.US"], user: stefan.id } });
+    // Ein zweiter Klick, solange der Titel noch wartet, stellt nichts ein und kostet nichts.
+    await expect(startJudging(one)).rejects.toThrow("redirect:/");
+    expect(db.jobs(10)).toHaveLength(2);
+    expect(db.runsSince(stefan.id, "2000-01-01")).toBe(2);
     judgeStock.mockClear();
     await expect(requestJudgement("IMB.LSE", form({ research: "on" }))).rejects.toThrow(/fehler=Kontingent\+ersch%C3%B6pft/);
     expect(judgeStock).not.toHaveBeenCalled();

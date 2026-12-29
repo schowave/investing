@@ -428,8 +428,7 @@ Watchlists aller Nutzer und aller Portfolios. Er holt Kurse ab dem letzten
 gespeicherten Tag (höchstens ein Jahr zurück), sodass nach einer Pause keine Lücke bleibt, und richtet sich nach dem
 Tagesbudget des Tarifs (4.2). Auf der Seite „Abgleich“ lässt sich der nächtliche Lauf ausschalten, etwa um das Tagesbudget für
 Arbeit an einer lokalen Kopie freizuhalten; von Hand startet er dort weiterhin. Scheitert der Abruf für einen Titel, läuft der
-Abgleich weiter und rechnet mit dem letzten bekannten Kurs; die Watchlist zeigt, ob der letzte Lauf vollständig war. Lokal
-richtet `mise run schedule an` einen macOS-Dienst ein, der täglich um 23:15 Uhr läuft.
+Abgleich weiter und rechnet mit dem letzten bekannten Kurs; die Watchlist zeigt, ob der letzte Lauf vollständig war.
 
 Der tägliche Stand (Annahmen, Risikowert, innere Rendite, Zielportfolio, `CALC_VERSION`) wird dauerhaft gespeichert. Er ist
 zugleich der Prüfstand für „Bewertung prüfen“ und Grundlage, um die Risikoeinstufung später an der tatsächlichen Entwicklung

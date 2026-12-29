@@ -561,8 +561,11 @@ export async function startRefresh(form: FormData): Promise<void> {
   enqueue("refresh-all", { scope: scope.data }, "/abgleich");
 }
 
-/** Stellt den Lauf „Einstufen“ ein (Szenarien V6, R6); fehlt ein Schlüssel, steht das als Fehler auf der Seite. */
-/** Stellt den Lauf „Einstufen“ ein; wer nicht Verwalter ist, zahlt je Titel einen Lauf aus seinem Kontingent (Spezifikation 6.2). */
+/**
+ * Stellt den Lauf „Einstufen“ ein (Szenarien V6, R6); fehlt ein Schlüssel, steht das als Fehler auf der Seite. Wer nicht
+ * Verwalter ist, zahlt je Titel einen Lauf aus seinem Kontingent (Spezifikation 6.2). Titel, die schon eingestuft werden, fallen
+ * weg: Ein zweiter Klick kostet nichts.
+ */
 function enqueueJudging(ids: string[], form: FormData, who: { userId: number; admin: boolean }): void {
   const returnTo = LocalPath.safeParse(form.get("zurueck")).success ? String(form.get("zurueck")) : "/";
   const fail = (message: string): never =>
@@ -572,7 +575,9 @@ function enqueueJudging(ids: string[], form: FormData, who: { userId: number; ad
   if (blocker) fail(blocker);
   const db = database();
   // Nur bekannte Titel; erst dann zählen sie gegen das Kontingent.
-  const unique = [...new Set(ids)].filter((id) => db.stock(id) !== null);
+  const known = [...new Set(ids)].filter((id) => db.stock(id) !== null);
+  const unique = known.filter((id) => !stockJobs(db, id).active.some((job) => job.kind === "judge"));
+  if (known.length > 0 && unique.length === 0) redirect(returnTo);
   if (unique.length > 0 && unique.length <= JUDGE_MAX) {
     const charged = chargeRuns(db, who, unique);
     if (!charged.ok) fail(charged.message);

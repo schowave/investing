@@ -18,7 +18,6 @@
     "backtest": "node scripts/backtest.ts",
     "rueckmeldungen": "node scripts/feedback.ts",
     "set": "node scripts/set-input.ts",
-    "schedule": "node scripts/schedule.ts",
     "compact": "node scripts/compact.ts",
     "import:isin": "node --env-file-if-exists=.env.local scripts/import-isin.ts",
     "import:history": "node --env-file-if-exists=.env.local scripts/import-history.ts",

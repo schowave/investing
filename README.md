@@ -126,7 +126,6 @@ Cloudflare Access diesen festen.
 | Befehl                                  | Zweck                                                                              |
 | --------------------------------------- | ---------------------------------------------------------------------------------- |
 | `mise run sync`                         | Abgleich: Sicherung, Kurse, Wechselkurse, Bewertungen, Zielportfolios              |
-| `mise run schedule an`                  | Abgleich als macOS-Dienst täglich um 23:15 Uhr (`aus`, `status`)                   |
 | `mise run evaluate`                     | Rangliste im Terminal, mit Symbol alle Eingaben einer Aktie                        |
 | `pnpm run import:isin <ISIN …>`         | Einzelne Titel über ihre ISIN auf die Watchlist laden                              |
 | `pnpm run set <Aktie> <Eingabe> <Wert>` | Eine Annahme von Hand setzen, `-` löscht sie                                       |
@@ -148,7 +147,8 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
 - **Nächtlicher Abgleich** lässt sich auf der Seite „Abgleich“ aus- und einschalten (der Timer läuft weiter,
   stellt dann aber nichts ein). Gegen die lokale Kopie gleicht `mise run sync` von Hand ab.
 - **Ausrollen passiert von selbst.** Jeder grüne Push auf `main`, auch ein Renovate-Update, landet
-  spätestens fünf Minuten später im LXC. Startet eine neue Version nicht gesund, läuft die vorherige weiter.
+  spätestens fünf Minuten später im LXC. Startet eine neue Version nicht gesund, läuft die vorherige weiter; dasselbe Image wird nicht noch
+  einmal versucht (gemerkt in `/opt/investing/failed-image`, zum Wiederholen löschen).
 - **Daten** liegen im LXC unter `/opt/investing/data` (Datenbank, `backups/` mit den letzten drei Tagen).
   Die nächtliche Proxmox-Sicherung enthält den LXC.
 - **Zugangsdaten** (`EODHD_API_TOKEN`, `TYPESAFE_API_KEY`, `ANTHROPIC_API_KEY`, `CREDENTIALS_KEY`) stehen in
