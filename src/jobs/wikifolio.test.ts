@@ -19,9 +19,9 @@ function fakeWikifolio(answer: object, universe: string[][] = [[IMB, BAT]]) {
   const fetchFn = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(`${init?.method ?? "GET"} ${url.pathname}`);
-    if (url.pathname === "/sessions") return init?.method === "POST" ? Response.json({ sessionToken: "s" }) : new Response("");
-    if (url.pathname === "/wikifolios/WF0SHYSEL") return Response.json(answer);
-    if (url.pathname === "/wikifolios/WF0SHYSEL/underlyings") {
+    if (url.pathname === "/v1/sessions") return init?.method === "POST" ? Response.json({ sessionToken: "s" }) : new Response("");
+    if (url.pathname === "/v1/wikifolios/WF0SHYSEL") return Response.json(answer);
+    if (url.pathname === "/v1/wikifolios/WF0SHYSEL/underlyings") {
       const page = Number(url.searchParams.get("pageNumber"));
       return Response.json({ results: universe[page - 1]!.map((isin) => ({ isin })), pageNumber: page, totalPages: universe.length });
     }
@@ -107,7 +107,7 @@ describe("Wikifolio abgleichen", () => {
       isins: 2,
     });
     expect(log.join("\n")).toContain("nicht zugeordnet: IE00B4L5Y983");
-    expect(api.calls.at(-1)).toBe("DELETE /sessions");
+    expect(api.calls.at(-1)).toBe("DELETE /v1/sessions");
   });
 
   it("lädt das Anlageuniversum erst nach einer Woche neu", async () => {
@@ -142,7 +142,7 @@ describe("Wikifolio abgleichen", () => {
     expect(db.portfolio(id)!.syncedAt).not.toBeNull();
     expect(db.portfolio(his)).toMatchObject({ cashEur: 3, syncedAt: null });
     expect(log.join("\n")).toContain(`Schlüssel für wikifolio fehlen bei Nutzer ${stefan}`);
-    expect(api.calls.filter((c) => c === "POST /sessions")).toHaveLength(1);
+    expect(api.calls.filter((c) => c === "POST /v1/sessions")).toHaveLength(1);
   });
 
   it("meldet eine gescheiterte Anmeldung je Nutzer, ohne die anderen aufzuhalten", async () => {
@@ -184,7 +184,7 @@ describe("Wikifolio abgleichen", () => {
     expect(await syncWikifolios(ctx, { credentials, now: new Date() })).toMatchObject({ ok: false });
     expect(db.portfolio(id)!.cashEur).toBe(42);
     expect(log.join("\n")).toContain("Basiswährung USD");
-    expect(api.calls.at(-1)).toBe("DELETE /sessions");
+    expect(api.calls.at(-1)).toBe("DELETE /v1/sessions");
   });
 
   it("läuft als eigener Lauf und ohne Schlüssel in der Umgebung als übersprungen", async () => {

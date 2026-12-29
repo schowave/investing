@@ -38,9 +38,9 @@ describe("wikifolio-API", () => {
     const seen: Seen[] = [];
     const fetchFn = fakeApi(
       {
-        "POST /sessions": logon,
-        "DELETE /sessions": () => new Response("", { status: 200 }),
-        "GET /wikifolios/WF0SHYSEL": () =>
+        "POST /v1/sessions": logon,
+        "DELETE /v1/sessions": () => new Response("", { status: 200 }),
+        "GET /v1/wikifolios/WF0SHYSEL": () =>
           Response.json({
             wikifolioSymbol: "WF0SHYSEL",
             wikifolioStatus: "Test",
@@ -64,10 +64,10 @@ describe("wikifolio-API", () => {
       totalValue: 100_000,
       positions: [{ isin: "GB0004544929", quantity: 300, averagePurchasePrice: 29.5 }],
     });
-    expect(seen[0]).toMatchObject({ method: "POST", path: "/sessions" });
+    expect(seen[0]).toMatchObject({ method: "POST", path: "/v1/sessions" });
     expect(seen[0]!.headers).toMatchObject({ clientapikey: "client-geheim", userapikey: "user-geheim" });
     expect(seen[1]!.headers.sessiontoken).toBe("6ac6fac7-2070-4226-833f-3a3049d11c6e");
-    expect(seen.at(-1)).toMatchObject({ method: "DELETE", path: "/sessions" });
+    expect(seen.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/sessions" });
   });
 
   it("liest das Anlageuniversum über alle Seiten", async () => {
@@ -75,8 +75,8 @@ describe("wikifolio-API", () => {
     const pages = [[{ isin: "GB0004544929" }, { isin: null }], [{ isin: "us88160r1014" }]];
     const fetchFn = fakeApi(
       {
-        "POST /sessions": logon,
-        "GET /wikifolios/WF0SHYSEL/underlyings": (url) => {
+        "POST /v1/sessions": logon,
+        "GET /v1/wikifolios/WF0SHYSEL/underlyings": (url) => {
           const page = Number(url.searchParams.get("pageNumber"));
           return Response.json({ results: pages[page - 1], pageNumber: page, totalPages: pages.length });
         },
@@ -90,8 +90,8 @@ describe("wikifolio-API", () => {
 
   it("bricht ab, wenn das Universum mehr Seiten hat als erlaubt", async () => {
     const fetchFn = fakeApi({
-      "POST /sessions": logon,
-      "GET /wikifolios/WF0X/underlyings": (url) =>
+      "POST /v1/sessions": logon,
+      "GET /v1/wikifolios/WF0X/underlyings": (url) =>
         Response.json({ results: [], pageNumber: Number(url.searchParams.get("pageNumber")), totalPages: 99 }),
     });
     const session = await WikifolioSession.open(credentials, fetchFn);
@@ -101,24 +101,24 @@ describe("wikifolio-API", () => {
   it("meldet Fehler mit Status und Meldung, aber ohne Schlüssel", async () => {
     const refused = WikifolioSession.open(
       credentials,
-      fakeApi({ "POST /sessions": () => Response.json({ errorCode: 401, errorMessage: "Invalid api key" }, { status: 401 }) }),
+      fakeApi({ "POST /v1/sessions": () => Response.json({ errorCode: 401, errorMessage: "Invalid api key" }, { status: 401 }) }),
     );
     await expect(refused).rejects.toBeInstanceOf(WikifolioError);
     await expect(refused).rejects.toThrow(/HTTP 401 \(Invalid api key\)/);
     await expect(refused).rejects.not.toThrow(/geheim/);
 
-    const session = await WikifolioSession.open(credentials, fakeApi({ "POST /sessions": logon }));
+    const session = await WikifolioSession.open(credentials, fakeApi({ "POST /v1/sessions": logon }));
     await expect(session.wikifolio("WF0UNBEKANNT")).rejects.toThrow(/HTTP 404/);
   });
 
   it("weist unerwartete Antworten zurück", async () => {
     const fetchFn = fakeApi({
-      "POST /sessions": logon,
-      "GET /wikifolios/WF0X": () => Response.json({ wikifolioStatus: "Test", positions: [] }),
+      "POST /v1/sessions": logon,
+      "GET /v1/wikifolios/WF0X": () => Response.json({ wikifolioStatus: "Test", positions: [] }),
     });
     const session = await WikifolioSession.open(credentials, fetchFn);
     await expect(session.wikifolio("WF0X")).rejects.toThrow(/unerwartete Antwort/);
-    await expect(WikifolioSession.open(credentials, fakeApi({ "POST /sessions": () => Response.json({}) }))).rejects.toThrow(
+    await expect(WikifolioSession.open(credentials, fakeApi({ "POST /v1/sessions": () => Response.json({}) }))).rejects.toThrow(
       /unerwartete Antwort/,
     );
   });

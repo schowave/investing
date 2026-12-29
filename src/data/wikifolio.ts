@@ -6,7 +6,8 @@ import { z } from "zod";
 
 type Fetch = typeof fetch;
 
-const WIKIFOLIO_API = "https://trading-api.wikifolio.com";
+/** Mit Version (`servers` in /swagger/v1/swagger.json): Ohne sie antwortet jeder Pfad mit 401 „Authentication required“. */
+const WIKIFOLIO_API = "https://trading-api.wikifolio.com/v1";
 
 export interface WikifolioCredentials {
   clientApiKey: string;
