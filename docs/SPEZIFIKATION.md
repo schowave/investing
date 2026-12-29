@@ -336,7 +336,9 @@ Regeln:
   Seite „Konto“, der Abgleich meldet sich je Nutzer mit dessen Schlüsseln an. Das Symbol
   steht am Portfolio; solange es mit Schlüsseln abgleicht, lässt sich der Bestand nicht von Hand ändern, aus der comdirect nie. Der Abgleich
   (`src/jobs/wikifolio.ts`) übernimmt Bargeld und Stückzahlen und ordnet Positionen über die ISIN zu, bei mehreren Notizen nach
-  derselben Reihenfolge wie die comdirect (6.1). Positionen ohne passende Aktie stehen mit ihrem Einstandswert unter sonstige
+  derselben Reihenfolge wie die comdirect (6.1). Fehlt die ISIN in der Datenbank, schlägt er sie wie dort bei EODHD und
+  dann bei Yahoo nach (`src/jobs/isinLookup.ts`, je ISIN ein Abruf bei EODHD) und ordnet sie einer Notiz zu, die schon in der Datenbank steht;
+  neue Titel nimmt er nicht auf. Positionen ohne passende Aktie stehen mit ihrem Einstandswert unter sonstige
   Anlagen und werden auf der Portfolioseite genannt; aufgenommen werden sie von Hand über den Datenvorrat. Das Anlageuniversum
   (Strategie 7.1) kommt seitenweise mit höchstens 1000 ISINs je Abruf und wird höchstens einmal je Woche geladen; gespeichert
   wird nur die Schnittmenge mit den Aktien der Datenbank. Eine Aktie, die nach dem Laden dazukommt, gilt bis zum nächsten Laden
@@ -623,7 +625,10 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   mit derselben ISIN in der Datenbank, gewinnt die auf der Watchlist, dann die schon gehaltene, dann eine Stammaktie (kein
   CEDEAR, keine Vorzugsaktie), dann eine mit Kurs. Gehaltenen und beobachteten Aktien ohne gespeicherte ISIN trägt der Abruf sie
   aus der gespeicherten Antwort des Anbieters nach; Aktien-ISINs aus dem Depot, die dann noch fehlen, schlägt er in der
-  Symbolsuche des Anbieters nach (ein Abruf je ISIN) und ordnet sie einer Notiz zu, die schon in der Datenbank steht. Das Depot
+  Symbolsuche des Anbieters nach (ein Abruf je ISIN) und ordnet sie einer Notiz zu, die schon in der Datenbank steht. Nennt die
+  Antwort keine ISIN (so bei US-Titeln), zählt nur die US-Notiz oder eine, die als einzige in der Datenbank steht, damit kein
+  CEDEAR oder CDR mit eigenem Bezugsverhältnis die ISIN bekommt. Nennt EODHD keine vorhandene Notiz, zählt die, die Yahoo zur
+  ISIN an der Heimatbörse nennt, sofern sie in der Datenbank steht. Das Depot
   ist führend: Gehaltene Aktien, die es nicht führt, fallen weg, auch ohne bekannte ISIN. Aktien, die noch nicht in der Datenbank stehen, werden über die ISIN aufgenommen (Lauf „Titel
   aufnehmen“, nicht auf die Watchlist; führt EODHD sie nicht, über Yahoo, Abschnitt 4) und zählen bis dahin mit ihrem Kurswert
   laut Bank zu den sonstigen Anlagen; der nächste Abruf ordnet sie richtig zu. Eine ISIN, deren Aufnahme angestoßen war und

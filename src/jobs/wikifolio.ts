@@ -1,11 +1,13 @@
 // Abgleich der eigenen Wikifolios (Bestandsquelle wikifolio): Bargeld und Stückzahlen übernehmen, Positionen über die ISIN
-// zuordnen, das Anlageuniversum höchstens einmal je Woche laden (Strategie 7.1, Spezifikation 4).
+// zuordnen (fehlende ISINs schlägt er beim Anbieter nach), das Anlageuniversum höchstens einmal je Woche laden
+// (Strategie 7.1, Spezifikation 4).
 
 import type { Portfolio, UnmatchedPosition } from "../data/db.ts";
 import { backfillIsins, type Listing, listingsFor, pickListing } from "../data/listings.ts";
 import { type WikifolioCredentials, type WikifolioPosition, WikifolioSession } from "../data/wikifolio.ts";
 import { germanNumber } from "../numbers.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
+import { resolveIsins } from "./isinLookup.ts";
 
 /** So alt darf das gespeicherte Anlageuniversum werden, bevor der Abgleich es neu lädt (kostet Hunderte Abrufe). */
 export const UNIVERSE_MAX_AGE_DAYS = 7;
@@ -69,7 +71,12 @@ async function syncOne(
 ): Promise<void> {
   const snapshot = await session.wikifolio(portfolio.wikifolio);
   if (snapshot.baseCurrency !== "EUR") throw new Error(`Basiswährung ${snapshot.baseCurrency}, erwartet EUR`);
-  const listings = listingsFor(ctx.db, [...new Set(snapshot.positions.map((p) => p.isin))]);
+  // Leere Positionen zählen nicht zum Bestand und kosten deshalb keinen Abruf.
+  const isins = [...new Set(snapshot.positions.filter((p) => p.quantity > 0).map((p) => p.isin))];
+  const lookup = await resolveIsins(ctx.db, isins, { token: ctx.token, fetchFn: ctx.fetchFn, source: "Wikifolio", run: "Abgleich" });
+  if (lookup.found.length) ctx.log(`ISIN beim Anbieter gefunden: ${lookup.found.join(", ")}`);
+  for (const warning of lookup.warnings) ctx.log(warning);
+  const listings = listingsFor(ctx.db, isins);
   const { holdings, unmatched } = matchPositions(snapshot.positions, listings, ctx.db.holdings(portfolio.id));
   ctx.db.replaceWithWikifolio(portfolio.id, {
     cashEur: snapshot.cash,
@@ -85,11 +92,11 @@ async function syncOne(
 
   const tradable = ctx.db.tradable(portfolio.id);
   if (options.reloadUniverse || !tradable || ageInDays(tradable.loadedAt, options.now) >= UNIVERSE_MAX_AGE_DAYS) {
-    const isins = await session.underlyings(portfolio.wikifolio);
+    const universe = await session.underlyings(portfolio.wikifolio);
     const byIsin = ctx.db.stocksByIsin();
-    const stockIds = [...isins].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
-    ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), isins.size);
-    ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${isins.size} ISINs, davon ${stockIds.length} Notizen bekannt`);
+    const stockIds = [...universe].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
+    ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), universe.size);
+    ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${universe.size} ISINs, davon ${stockIds.length} Notizen bekannt`);
   }
 }
 

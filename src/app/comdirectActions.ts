@@ -12,7 +12,6 @@ import {
   cancelAbruf,
   chooseDepot,
   confirmTan,
-  queuedIsins,
   resetOpenChallenges,
   retryLoad,
   startAbruf,
@@ -20,6 +19,7 @@ import {
 import { ComdirectError } from "../comdirect/api.ts";
 import { findVorgang, type Vorgang } from "../comdirect/vorgang.ts";
 import type { Portfolio } from "../data/db.ts";
+import { queuedIsins } from "../jobs/isinLookup.ts";
 import { JOB_KINDS } from "../jobs/registry.ts";
 import { credentials, database } from "./server.ts";
 import { ownPortfolio, writer } from "./session.ts";

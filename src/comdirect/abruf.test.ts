@@ -197,7 +197,9 @@ describe("Absicherungen des Abrufs", () => {
   it("schlägt unbekannte ISINs bei EODHD nach und ordnet so gehaltene Titel ohne ISIN in den Stammdaten zu", async () => {
     holdOnlyWithoutIsin();
     const searched: string[] = [];
-    const eodhdFetch = (async (url: URL) => {
+    const eodhdFetch = (async (input: URL | string) => {
+      const url = new URL(input);
+      if (url.hostname !== "eodhd.com") return Response.json({ quotes: [] });
       const isin = decodeURIComponent(url.pathname.split("/").at(-1)!);
       searched.push(isin);
       if (isin === "US0000000666") return new Response("", { status: 500 });

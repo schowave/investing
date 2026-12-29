@@ -56,7 +56,7 @@ export function parseYahooSearch(json: unknown): YahooQuote[] {
   );
 }
 
-async function searchYahoo(isin: string, fetchFn: typeof fetch = fetch): Promise<YahooQuote[]> {
+export async function searchYahoo(isin: string, fetchFn: typeof fetch = fetch): Promise<YahooQuote[]> {
   const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(isin)}&quotesCount=10&newsCount=0`;
   return parseYahooSearch(await getJson(url, fetchFn));
 }
@@ -113,6 +113,15 @@ export function pickYahooQuote(isin: string, quotes: readonly YahooQuote[]): Yah
     if (hit) return hit;
   }
   return quotes[0] ?? null;
+}
+
+/** Börsen, die bei EODHD anders heißen als bei Yahoo; die übrigen Endungen (`.AT`, `.IL`, `.PA` …) sind gleich. */
+const EODHD_EXCHANGE: Record<string, string> = { "": ".US", ".L": ".LSE", ".DE": ".XETRA", ".SG": ".STU", ".WA": ".WAR", ".JO": ".JSE" };
+
+/** Kennung derselben Notiz bei EODHD, z. B. `KBH` → `KBH.US`, `IMB.L` → `IMB.LSE`, `NLB.IL` → `NLB.IL`. */
+export function eodhdIdOf(yahooSymbol: string): string {
+  const suffix = suffixOf(yahooSymbol);
+  return `${yahooSymbol.slice(0, yahooSymbol.length - suffix.length)}${EODHD_EXCHANGE[suffix] ?? suffix}`;
 }
 
 const nullableNumbers = z.array(z.number().nullable());

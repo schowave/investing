@@ -1,12 +1,9 @@
 // Ablauf eines Abrufs bei der comdirect (Spezifikation 6.1): verbindet Bank, Vorgang im Speicher und Datenbank.
 // Die Server Actions rufen nur diese Funktionen; Abruf und Uhr sind austauschbar, damit sich der Ablauf testen lässt.
 
-import { z } from "zod";
 import type { Database } from "../data/db.ts";
-import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { backfillIsins, listingsFor } from "../data/listings.ts";
-import { isDailyLimit } from "../jobs/context.ts";
-import { failedIsinsSince } from "../jobs/stockpile.ts";
+import { recentlyFailedIsins, resolveIsins } from "../jobs/isinLookup.ts";
 import { germanNumber } from "../numbers.ts";
 import {
   activate,
@@ -33,9 +30,6 @@ export interface AbrufDeps {
   eodhdFetch?: typeof fetch;
 }
 
-/** Höchstens so viele ISINs schlägt ein Abruf bei EODHD nach (je ISIN ein Abruf). */
-const MAX_ISIN_LOOKUPS = 60;
-
 /**
  * Fünf TAN-Anforderungen ohne Freigabe dazwischen sperren den Zugang zum Online-Banking (Doku 2.3). Die Anwendung hört
  * vorher auf; der Zähler gilt für den Serverprozess und fällt auf 0, sobald eine TAN freigegeben ist.
@@ -46,8 +40,6 @@ const PUSH_WAIT_MS = 45_000;
 const PUSH_POLL_MS = 2_000;
 /** Das Token der Anmeldung gilt 599 Sekunden; danach scheitert die Freigabe der TAN sicher. */
 const TAN_VALID_MS = 9 * 60_000;
-/** Eine ISIN, deren Aufnahme scheiterte, wird so lange nicht erneut angestoßen. */
-const RETRY_IMPORT_DAYS = 30;
 
 const holder = globalThis as { comdirectOpenChallenges?: number };
 export const openChallenges = () => holder.comdirectOpenChallenges ?? 0;
@@ -89,68 +81,6 @@ export async function startAbruf(portfolioId: number, pin: string, deps: AbrufDe
   return openVorgang(portfolioId, session, { step: "tan", challenge }, dispose, now);
 }
 
-/** Je Suche bei EODHD höchstens so lange warten, und für alle Suchen zusammen höchstens so lange. */
-const LOOKUP_TIMEOUT_MS = 10_000;
-const LOOKUP_BUDGET_MS = 60_000;
-
-/**
- * Schlägt Aktien-ISINs aus dem Depot, die in der Datenbank fehlen, in der Symbolsuche von EODHD nach. Liegt eine
- * gefundene Notiz schon in der Datenbank und hat noch keine ISIN, bekommt sie diese: Die Stammdaten des Anbieters nennen
- * sie oft nicht (z. B. bei US-Aktien und Hinterlegungsscheinen), und ohne sie würde ein gehaltener Titel nicht erkannt.
- * @param skip ISINs, die nicht nachgeschlagen werden (Aufnahme kürzlich gescheitert oder schon eingestellt).
- * @returns Hinweise für die Vorschau.
- */
-async function resolveIsins(db: Database, isins: readonly string[], skip: ReadonlySet<string>, deps: AbrufDeps): Promise<string[]> {
-  const known = db.stockIdsByIsin(isins);
-  const unknown = [...new Set(isins)].filter((isin) => !known.has(isin) && !skip.has(isin));
-  if (unknown.length === 0) return [];
-  const token = deps.eodhdToken;
-  if (!token) return [`Kein EODHD-Token: ${unknown.length} ISINs aus dem Depot wurden nicht nachgeschlagen.`];
-  const warnings: string[] = [];
-  if (unknown.length > MAX_ISIN_LOOKUPS) {
-    warnings.push(
-      `${unknown.length - MAX_ISIN_LOOKUPS} ISINs aus dem Depot wurden nicht nachgeschlagen (höchstens ${MAX_ISIN_LOOKUPS} je Abruf).`,
-    );
-  }
-  const base = deps.eodhdFetch ?? fetch;
-  const timed = ((url: string | URL | Request, init?: RequestInit) =>
-    base(url, { ...init, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })) as typeof fetch;
-  const started = clock(deps);
-  let failed = 0;
-  let skipped = 0;
-  for (const [index, isin] of unknown.slice(0, MAX_ISIN_LOOKUPS).entries()) {
-    if (clock(deps) - started > LOOKUP_BUDGET_MS) {
-      skipped = Math.min(unknown.length, MAX_ISIN_LOOKUPS) - index;
-      break;
-    }
-    try {
-      const hits = (await searchEodhd(isin, token, timed)).filter((hit) => hit.isin === isin);
-      // Eine Notiz, die schon eine ISIN hat, behält sie: Sonst fände ein späterer Abruf sie unter der alten nicht mehr.
-      for (const id of db.stockIdsWithoutIsin(hits.map((hit) => hit.symbol))) db.setIsin(id, isin);
-    } catch (error) {
-      if (isDailyLimit(error)) {
-        skipped = Math.min(unknown.length, MAX_ISIN_LOOKUPS) - index;
-        warnings.push("Das Tageslimit bei EODHD ist erreicht.");
-        break;
-      }
-      failed++;
-    }
-  }
-  if (failed + skipped > 0) {
-    warnings.push(
-      `${failed + skipped} ISINs ließen sich bei EODHD nicht nachschlagen; sie zählen bis zum nächsten Abruf als sonstige Anlagen.`,
-    );
-  }
-  return warnings;
-}
-
-const QueuedArgs = z.looseObject({ isins: z.array(z.string()) });
-
-/** ISINs, die schon in einem offenen Lauf „Titel aufnehmen“ stehen. */
-export function queuedIsins(db: Database): Set<string> {
-  return new Set(db.activeJobs().flatMap((job) => (job.kind === "add-stocks" ? (QueuedArgs.safeParse(job.args).data?.isins ?? []) : [])));
-}
-
 /** Holt den Bestand eines Depots und rechnet die Vorschau gegen den heutigen Bestand des Portfolios. */
 async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: Depot[], deps: AbrufDeps): Promise<Step> {
   const portfolio = db.portfolio(vorgang.portfolioId);
@@ -159,8 +89,14 @@ async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: D
   const shares = db.holdings(portfolio.id);
   backfillIsins(db, [...shares.keys(), ...db.stocks().map((s) => s.id)]);
   const isins = stand.positions.flatMap((p) => (p.kind === "aktie" && p.isin ? [p.isin] : []));
-  const failed = failedIsinsSince(db, new Date(clock(deps) - RETRY_IMPORT_DAYS * 86_400_000).toISOString().slice(0, 10));
-  const lookupWarnings = await resolveIsins(db, isins, new Set([...failed, ...queuedIsins(db)]), deps);
+  const failed = recentlyFailedIsins(db, clock(deps));
+  const lookup = await resolveIsins(db, isins, {
+    token: deps.eodhdToken ?? null,
+    fetchFn: deps.eodhdFetch,
+    now: deps.now,
+    source: "Depot",
+    run: "Abruf",
+  });
   const preview = previewBestand(
     stand.positions,
     stand.cashEur,
@@ -173,7 +109,7 @@ async function loadVorschau(db: Database, vorgang: Vorgang, depot: Depot, all: D
     },
     failed,
   );
-  preview.warnings.unshift(...stand.warnings, ...lookupWarnings);
+  preview.warnings.unshift(...stand.warnings, ...lookup.warnings);
   // Wert mit dem Kurs der Anwendung, wie ihn die Portfolioseite rechnet, gegen den Kurswert laut Bank.
   const ownValues = new Map(
     [...preview.shares].flatMap(([id, count]) => {

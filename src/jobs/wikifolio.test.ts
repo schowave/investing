@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Database, type NewStock } from "../data/db.ts";
 import type { Listing } from "../data/listings.ts";
-import { testContext } from "../test/eodhd.ts";
+import { fakeEodhd, testContext } from "../test/eodhd.ts";
 import { stock } from "../test/fixtures.ts";
 import { runJob } from "./registry.ts";
 import { matchPositions, syncWikifolios, UNIVERSE_MAX_AGE_DAYS } from "./wikifolio.ts";
@@ -108,6 +108,59 @@ describe("Wikifolio abgleichen", () => {
     });
     expect(log.join("\n")).toContain("nicht zugeordnet: IE00B4L5Y983");
     expect(api.calls.at(-1)).toBe("DELETE /v1/sessions");
+  });
+
+  it("schlägt fehlende ISINs beim Anbieter nach und ordnet sie Notizen im Datenvorrat zu", async () => {
+    const { db, id } = setup();
+    const KBH = "US48666K1097";
+    db.addStockIfMissing({ ...listing("KBH.US", KBH, { watched: false }), isin: null });
+    const api = fakeWikifolio(
+      answer([
+        { underlying: IMB, quantity: 300, averagePurchasePrice: 29 },
+        { underlying: KBH, quantity: 40, averagePurchasePrice: 50 },
+        { underlying: ETF, quantity: 10, averagePurchasePrice: 80 },
+      ]),
+    );
+    const eodhd = fakeEodhd({
+      [`search/${KBH}`]: [{ Code: "KBH", Exchange: "US", Name: "KB Home", Type: "Common Stock", ISIN: null }],
+      [`search/${ETF}`]: [],
+    });
+    const fetchFn = (async (url: URL | RequestInfo, init?: RequestInit) => {
+      const { hostname } = new URL(String(url));
+      if (hostname.endsWith("yahoo.com")) return Response.json({ quotes: [] });
+      return hostname === "eodhd.com" ? eodhd(url, init) : api.fetchFn(url, init);
+    }) as typeof fetch;
+    const { ctx, log } = testContext(db, fetchFn);
+    const sync = () => syncWikifolios(ctx, { credentials, now: new Date("2026-11-24T06:00:00Z") });
+
+    expect(await sync()).toMatchObject({ ok: true });
+    expect(db.holdings(id)).toEqual(
+      new Map([
+        ["IMB.LSE", 300],
+        ["KBH.US", 40],
+      ]),
+    );
+    expect(db.unmatchedPositions(id).map((u) => u.isin)).toEqual([ETF]);
+    expect(log.join("\n")).toContain("ISIN beim Anbieter gefunden: KBH.US");
+    // Bekanntes (IMB) kostet keinen Abruf, Gefundenes nur einmal.
+    expect(eodhd.calls).toEqual([`search/${KBH}`, `search/${ETF}`]);
+    await sync();
+    expect(eodhd.calls.filter((c) => c === `search/${KBH}`)).toHaveLength(1);
+  });
+
+  it("gleicht auch ab, wenn das Nachschlagen scheitert oder der Token fehlt", async () => {
+    for (const token of ["t", null]) {
+      const { db, id } = setup();
+      const api = fakeWikifolio(answer([{ underlying: ETF, quantity: 10, averagePurchasePrice: 80 }]));
+      const { ctx, log } = testContext(db, api.fetchFn, { token });
+      expect(await syncWikifolios(ctx, { credentials, now: new Date("2026-11-24T06:00:00Z") })).toMatchObject({ ok: true });
+      expect(db.portfolio(id)).toMatchObject({ otherEur: 800 });
+      expect(log.join("\n")).toContain(
+        token
+          ? "1 ISINs ließen sich bei EODHD nicht nachschlagen"
+          : "Kein EODHD-Token: 1 ISINs aus dem Wikifolio wurden nicht nachgeschlagen.",
+      );
+    }
   });
 
   it("lädt das Anlageuniversum erst nach einer Woche neu", async () => {
