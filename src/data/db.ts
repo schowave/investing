@@ -1233,6 +1233,16 @@ export class Database {
       .all();
   }
 
+  /** Titel, für die irgendein Nutzer diesen eigenen Wert gesetzt hat. */
+  stockIdsWithOverride(key: string): Set<string> {
+    const rows = this.#db
+      .selectDistinct({ id: t.inputOverrides.stockId })
+      .from(t.inputOverrides)
+      .where(eq(t.inputOverrides.key, key))
+      .all();
+    return new Set(rows.map((r) => r.id));
+  }
+
   /** Setzt einen eigenen Wert; ein unveränderter Wert behält seinen Tag. */
   setInputOverride(userId: number, stockId: string, key: string, value: number, note = ""): void {
     const before = this.inputOverrides(userId, stockId).find((input) => input.key === key);
@@ -1472,6 +1482,16 @@ export class Database {
       .where(and(eq(t.historyLoaded.stockId, stockId), eq(t.historyLoaded.kind, kind)))
       .get();
     return row !== undefined;
+  }
+
+  /** Zeitpunkt des letzten Ladens dieser Historie je Aktie; nie geladene fehlen. */
+  historyLoadedAt(kind: string): Map<string, string> {
+    const rows = this.#db
+      .select({ id: t.historyLoaded.stockId, fetchedAt: t.historyLoaded.fetchedAt })
+      .from(t.historyLoaded)
+      .where(eq(t.historyLoaded.kind, kind))
+      .all();
+    return new Map(rows.map((r) => [r.id, r.fetchedAt]));
   }
 
   /** Kennungen aller Aktien, für die diese Historie geladen ist. */

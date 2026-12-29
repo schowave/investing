@@ -13,6 +13,8 @@ function describeSyncReport(report: SyncReport): string[] {
     ...report.priceErrors.map(({ id, error }) => `fehlt  ${id.padEnd(12)} ${error}`),
   ];
   if (report.pricesDeferred.length > 0) lines.push(`Budget erschöpft, folgen beim nächsten Lauf: ${report.pricesDeferred.join(", ")}`);
+  if (report.dividendsLoaded) lines.push(`Dividenden und Splits: ${report.dividendsLoaded} Titel aufgefrischt.`);
+  for (const { id, error } of report.dividendErrors ?? []) lines.push(`Dividenden nicht geladen ${id.padEnd(12)} ${error}`);
   for (const error of report.referenceErrors) lines.push(`Bezugsgröße nicht geladen: ${error}`);
   for (const { id, error } of report.valuationErrors ?? []) lines.push(`nicht bewertet ${id.padEnd(12)} ${error}`);
   lines.push(

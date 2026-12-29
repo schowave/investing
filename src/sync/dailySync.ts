@@ -14,6 +14,7 @@ import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
 import { fetchYahooChart, rangeForGap } from "../data/yahoo.ts";
+import { refreshDividends } from "./dividendRefresh.ts";
 import { loadHistoryData } from "./historyData.ts";
 import { recomputeAll } from "./recompute.ts";
 
@@ -51,6 +52,9 @@ export interface SyncReport {
   referenceErrors: string[];
   /** Wechselkurse der Vergangenheit und Vergleichsindex für den Verlauf der Portfolios (fehlt in älteren Läufen). */
   historyErrors?: string[];
+  /** Watchlist- und Portfolio-Titel, deren Dividenden und Splits dieser Lauf aufgefrischt hat (fehlt in älteren Läufen). */
+  dividendsLoaded?: number;
+  dividendErrors?: { id: string; error: string }[];
   valuations: number;
   screened: number;
   portfolios: number;
@@ -353,20 +357,35 @@ export async function runDailySync(
   }
 
   // --- Splits für beobachtete Titel mit manuellem Rückfluss: Der Betrag je Aktie wird danach bereinigt
-  // (`computeValuation`). Ein Abruf je Titel, nur aus dem Rest des Budgets.
-  if (token !== null && !limitReached) {
-    let spare = report.budget - planned.length;
-    const manualPayout = all.filter((s) => !fromYahoo(s) && group(s) < 2 && db.manualInputs(s.id).some((i) => i.key === "payoutLevel"));
+  // (`computeValuation`), der gemeinsame wie der eigene eines Nutzers. Ein Abruf je Titel, nur aus dem Rest des Budgets.
+  let spare = limitReached ? 0 : report.budget - planned.length;
+  const splitsDone = new Set<string>();
+  if (token !== null) {
+    const ownPayout = db.stockIdsWithOverride("payoutLevel");
+    const manualPayout = all.filter(
+      (s) => !fromYahoo(s) && group(s) < 2 && (ownPayout.has(s.id) || db.manualInputs(s.id).some((i) => i.key === "payoutLevel")),
+    );
     for (const stock of manualPayout) {
-      if (spare-- <= 0) break;
+      if (spare <= 0) break;
+      spare--;
       try {
         db.saveSplits(stock.id, await fetchSplits(stock.id, token, fetchFn));
+        splitsDone.add(stock.id);
       } catch (error) {
         // Nicht im Tarif oder Limit erreicht: Dann bleibt es bei den gespeicherten Splits.
-        if (error instanceof EodhdError && (error.status === 403 || error.status === 402)) break;
+        if (error instanceof EodhdError && (error.status === 403 || error.status === 402)) spare = 0;
       }
     }
   }
+
+  // --- Dividenden und Splits der gehaltenen und beobachteten Titel, reihum etwa einmal je Woche ---
+  const dividends = await refreshDividends(
+    db,
+    all.filter((s) => group(s) < 2),
+    { token, spare, splitsDone, now, fetchFn },
+  );
+  report.dividendsLoaded = dividends.loaded;
+  report.dividendErrors = dividends.errors;
 
   // --- Bewertungen, Screening und Portfolios aus den frischen Kursen ---
   Object.assign(report, recomputeAll(db, date, { follow: true }));

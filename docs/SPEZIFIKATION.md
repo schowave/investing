@@ -299,7 +299,7 @@ Regeln:
   `.YAHOO` am Ende (beide Anbieter kennen etwa `0700.HK`) und sein Kürzel bei Yahoo, das sich auf der Aktienseite ändern lässt,
   falls die Suche eine falsche Notiz fand; ein neues Kürzel muss Kurse liefern. Beim Aufnehmen und bei „Daten aktualisieren“
   kommen die ganze Historie (Monatskurse, Dividenden, Splits) und die Tageskurse eines Jahres, im täglichen Abgleich die
-  Tageskurse seit dem letzten gespeicherten, ohne Budget und neben EODHD her. Yahoo liefert Kurse und Dividenden
+  Tageskurse seit dem letzten gespeicherten und etwa wöchentlich die Historie (4.2), ohne Budget und neben EODHD her. Yahoo liefert Kurse und Dividenden
   splitbereinigt; Abschlüsse gibt es von dort nicht, solche Titel rechnet die Rückflussrendite erst nach dem CSV-Import. Beide
   Schnittstellen sind inoffiziell und ohne Zusage; scheitert ein Abruf an drei Abgleichen in Folge, warnt die Seite „Abgleich“,
   und der Kurs gilt wie jeder andere nach 30 Tagen als veraltet. Die Positionen eines Wikifolios nennen keinen Kurs; die eines
@@ -401,8 +401,13 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
   Titel, kommen zuerst gehaltene Aktien, dann die Watchlist, jeweils die mit dem ältesten Kurs zuerst. Der Rest folgt am
   nächsten Tag; die Watchlist meldet das. Bei 18 Abrufen am Tag sind bis zu 18 Titel täglich aktuell, 36 Titel jeden zweiten
   Tag.
-- **Splits:** Für beobachtete Titel mit Rückflussniveau von Hand holt der Abgleich aus dem verbleibenden Budget die Splits (ein
-  Abruf je Titel); siehe Abschnitt 2.
+- **Splits:** Für gehaltene und beobachtete Titel mit Rückflussniveau von Hand, gemeinsam oder als eigener Wert eines Nutzers, holt
+  der Abgleich aus dem verbleibenden Budget täglich die Splits (ein Abruf je Titel); siehe Abschnitt 2.
+- **Dividenden:** Aus dem Rest des Budgets frischt der Abgleich Dividenden und Splits der gehaltenen und beobachteten Titel auf,
+  wenn sie fehlen oder älter als sieben Tage sind (`src/sync/dividendRefresh.ts`, zwei Abrufe je Titel): je Lauf ein Siebtel der
+  Titel, mindestens zehn, nie geladene zuerst, dann gehaltene, dann die ältesten. Titel von Yahoo laufen mit, ohne Budget. Eine
+  leere Antwort löscht keine bekannten Zahlungen; Fehler stehen im Protokoll des Laufs und machen ihn nicht unvollständig. Der
+  übrige Datenvorrat bekommt neue Dividenden nur über den Lauf „Dividenden und Splits laden“.
 - **Datenvorrat:** Er bekommt nur Kurse, wenn das Budget über 500 Abrufen liegt, also in einem bezahlten Tarif. Danach altern
   seine Kurse; das Screening zeigt das Kursdatum. Für einen einzelnen Titel lässt sich der Kurs von Hand eintragen oder der Titel
   auf die Watchlist nehmen.

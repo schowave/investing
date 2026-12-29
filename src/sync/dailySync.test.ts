@@ -62,7 +62,12 @@ interface Fake {
   inflation?: Record<string, number>;
   /** Splits je Symbol im Format von EODHD ("8.000000/1.000000"); ohne Angabe ist der Abruf gesperrt. */
   splits?: Record<string, { date: string; split: string }[]>;
+  /** Dividenden je Symbol, `404` als Fehler; ohne Angabe ist der Abruf gesperrt. */
+  dividends?: Record<string, { date: string; value: number; currency: string }[] | number>;
 }
+
+/** Abrufe von Kursen, ohne die Dividenden und Splits danach. */
+const priceCalls = (calls: string[]) => calls.filter((c) => !/^(dividenden|splits) /.test(c));
 
 /** Stellt EZB, Zusatzkurse und EODHD nach und merkt sich die abgefragten Adressen (ohne Token). */
 function fakeFetch(fake: Fake) {
@@ -103,6 +108,11 @@ function fakeFetch(fake: Fake) {
     if (kind === "splits") {
       calls.push(`splits ${symbol}`);
       return fake.splits ? Response.json(fake.splits[symbol] ?? []) : new Response("", { status: 403 });
+    }
+    if (kind === "div") {
+      calls.push(`dividenden ${symbol}`);
+      const rows = fake.dividends ? (fake.dividends[symbol] ?? []) : 403;
+      return typeof rows === "number" ? new Response("", { status: rows }) : Response.json(rows);
     }
     if (kind === "search") {
       calls.push(`suche ${symbol}`);
@@ -152,7 +162,7 @@ describe("runDailySync", () => {
     expect(syncSucceeded(report)).toBe(true);
     expect(report).toMatchObject({ date: "2026-11-19", fxDate: "2026-11-19", pricesLoaded: 3, valuations: 2, portfolios: 1 });
     // Gehaltene Titel zuerst, dann die Watchlist, dann der Vorrat. Ohne gespeicherten Kurs die längste erlaubte Historie.
-    expect(calls).toEqual(["A.XETRA 2025-11-24 2026-11-19", "B.US 2025-11-24 2026-11-19", "VORRAT.US 2025-11-24 2026-11-19"]);
+    expect(priceCalls(calls)).toEqual(["A.XETRA 2025-11-24 2026-11-19", "B.US 2025-11-24 2026-11-19", "VORRAT.US 2025-11-24 2026-11-19"]);
     expect(db.latestPrice("A.XETRA")).toEqual({ date: "2026-11-19", close: 40 });
     expect(db.latestFxRate("USD")).toBe(1.25);
     expect(db.latestValuation("A.XETRA")).toMatchObject({ date: "2026-11-19", price: 40 });
@@ -171,7 +181,7 @@ describe("runDailySync", () => {
     db.saveRawCloses("VORRAT.US", [{ date: "2026-11-17", close: 7 }]);
     const { fetchFn, calls } = fakeFetch({ closes: { "A.XETRA": [], "VORRAT.US": [] } });
     const report = await runDailySync(db, "geheim", NOW, fetchFn);
-    expect(calls).toEqual(["A.XETRA 2026-10-20 2026-11-19", "VORRAT.US 2026-11-09 2026-11-19"]);
+    expect(priceCalls(calls)).toEqual(["A.XETRA 2026-10-20 2026-11-19", "VORRAT.US 2026-11-09 2026-11-19"]);
     expect(report.pricesCurrent).toBe(1);
     db.close();
   });
@@ -262,7 +272,6 @@ describe("runDailySync", () => {
     await runDailySync(db, "geheim", NOW, fetchFn);
 
     expect(calls).toContain("splits A.XETRA");
-    expect(calls).not.toContain("splits B.US");
     expect(db.splits("A.XETRA")).toEqual([{ date: "2099-01-02", ratio: 8 }]);
     const { valuation, proposals } = computeValuation(db, db.stock("A.XETRA")!, "2099-01-03");
     expect(valuation.inputs.payoutLevel).toBe(1);
@@ -292,7 +301,7 @@ describe("runDailySync", () => {
     const report = await runDailySync(db, "geheim", NOW, fetchFn);
 
     // Die Sperre wird einmal festgestellt, danach geht es direkt über die Suche.
-    expect(calls.filter((c) => !c.startsWith("suche"))).toHaveLength(1);
+    expect(priceCalls(calls).filter((c) => !c.startsWith("suche"))).toHaveLength(1);
     expect(db.latestPrice("A.XETRA")).toEqual({ date: "2026-11-18", close: 41 });
     expect(db.latestPrice("IMB.LSE")).toEqual({ date: "2026-11-18", close: 28.49 });
     expect(report.pricesLoaded).toBe(3);
@@ -330,6 +339,66 @@ describe("runDailySync", () => {
   });
 });
 
+describe("Dividenden und Splits der beobachteten Titel", () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
+  const kinds = (calls: string[]) => calls.filter((c) => /^(dividenden|splits) /.test(c));
+  const closes = { "A.XETRA": [], "B.US": [], "VORRAT.US": [] };
+
+  it("lädt sie nach, wenn sie fehlen oder älter als eine Woche sind, nicht für den Datenvorrat", async () => {
+    const db = setup();
+    const payment = { date: "2026-11-10", value: 2, currency: "EUR" };
+    const first = fakeFetch({ closes, splits: {}, dividends: { "A.XETRA": [payment] } });
+    const report = await runDailySync(db, "geheim", NOW, first.fetchFn);
+    expect(kinds(first.calls)).toEqual(["dividenden A.XETRA", "splits A.XETRA", "dividenden B.US", "splits B.US"]);
+    expect(report).toMatchObject({ dividendsLoaded: 2, dividendErrors: [] });
+    expect(db.dividends("A.XETRA")).toMatchObject([payment]);
+    expect(db.dividends("B.US")).toEqual([]);
+    expect(db.dividends("VORRAT.US")).toBeNull();
+
+    const nextDay = fakeFetch({ closes, splits: {}, dividends: {} });
+    await runDailySync(db, "geheim", day(1), nextDay.fetchFn);
+    expect(kinds(nextDay.calls)).toEqual([]);
+
+    // Nach einer Woche wieder, gehaltene zuerst; eine leere Antwort löscht bekannte Zahlungen nicht.
+    db.setHolding(db.createPortfolio("Depot", "fokussiert"), "B.US", 1);
+    const nextWeek = fakeFetch({ closes, splits: {}, dividends: {} });
+    await runDailySync(db, "geheim", day(8), nextWeek.fetchFn);
+    expect(kinds(nextWeek.calls)[0]).toBe("dividenden B.US");
+    expect(kinds(nextWeek.calls)).toContain("dividenden A.XETRA");
+    expect(db.dividends("A.XETRA")).toMatchObject([payment]);
+    db.close();
+  });
+
+  it("nimmt nur den Rest des Budgets und hört auf, wenn der Tarif sie nicht enthält", async () => {
+    const db = setup();
+    // 20 Abrufe am Tag, 14 verbraucht, 2 in Reserve: zwei Kurse, dann reicht es für einen Titel (Dividenden und Splits).
+    const tight = fakeFetch({ closes, splits: {}, dividends: {}, account: { limit: 20, used: 14 } });
+    await runDailySync(db, "geheim", NOW, tight.fetchFn);
+    expect(kinds(tight.calls)).toEqual(["dividenden A.XETRA", "splits A.XETRA"]);
+    const blocked = fakeFetch({ closes });
+    const fresh = setup();
+    const report = await runDailySync(fresh, "geheim", NOW, blocked.fetchFn);
+    expect(kinds(blocked.calls)).toEqual(["dividenden A.XETRA"]);
+    expect(report.dividendErrors).toEqual([{ id: "A.XETRA", error: "HTTP 403" }]);
+    // Fehlende Dividenden machen den Abgleich nicht unvollständig.
+    expect(syncSucceeded(report)).toBe(true);
+    db.close();
+    fresh.close();
+  });
+
+  it("lässt sich von einem Titel ohne Antwort nicht aufhalten und holt Splits auch für eigene Werte eines Nutzers", async () => {
+    const db = setup();
+    const user = db.signIn("leser@example.org", false);
+    db.setInputOverride(user.id, "B.US", "payoutLevel", 8);
+    const { fetchFn, calls } = fakeFetch({ closes, splits: {}, dividends: { "A.XETRA": 404 } });
+    const report = await runDailySync(db, "geheim", NOW, fetchFn);
+    expect(report).toMatchObject({ dividendsLoaded: 1, dividendErrors: [{ id: "A.XETRA", error: "HTTP 404" }] });
+    // Die Splits von B.US kamen schon für den eigenen Rückfluss und werden nicht noch einmal geholt.
+    expect(kinds(calls)).toEqual(["splits B.US", "dividenden A.XETRA", "dividenden B.US"]);
+    db.close();
+  });
+});
+
 describe("Sammelabruf", () => {
   it("holt die Kurse einer Börse mit vielen Titeln in einem Abruf und den Rest einzeln", async () => {
     const db = setup();
@@ -348,7 +417,7 @@ describe("Sammelabruf", () => {
     expect(calls.filter((c) => c.startsWith("sammel"))).toEqual(["sammel US"]);
     // B.US und VORRAT.US stehen nicht im Sammelabruf und werden einzeln geholt, A.XETRA ebenso (zu wenige Titel an der Börse).
     expect(
-      calls
+      priceCalls(calls)
         .filter((c) => !c.startsWith("sammel"))
         .map((c) => c.split(" ")[0])
         .sort(),
@@ -428,7 +497,10 @@ describe("Titel von Yahoo", () => {
     expect(planPrices(db, NOW)).toMatchObject({ stale: 3, yahoo: 2 });
     const report = await runDailySync(db, "geheim", NOW, fetchFn);
     // Ohne gespeicherten Kurs ein Jahr, nach vier Tagen Lücke fünf Tage; EODHD sieht die Titel von Yahoo nicht.
-    expect(calls).toEqual(["7203.T 1y", "9999.T 5d"]);
+    expect(calls.slice(0, 2)).toEqual(["7203.T 1y", "9999.T 5d"]);
+    // Danach die ganze Historie samt Dividenden; sie kostet kein Budget bei EODHD.
+    expect(calls).toContain("7203.T max");
+    expect(report.dividendsLoaded).toBe(1);
     expect(eodhd.calls.some((call) => call.includes("YAHOO"))).toBe(false);
     expect(db.latestPrice("7203.T.YAHOO")).toEqual({ date: "2026-11-19", close: 3100 });
     expect(report.priceErrors).toEqual([{ id: "9999.T.YAHOO", error: "Yahoo: HTTP 404" }]);
