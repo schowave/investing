@@ -23,6 +23,7 @@ import { safeOrigin, stockPath } from "./origin.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
 import { chosenStrategy, credentials, database, today, watchlistRanking } from "./server.ts";
 import { administrator, ownPortfolio, writer } from "./session.ts";
+import { knownStrategy } from "./strategyChoice.ts";
 
 /**
  * Speichert alle Eingabefelder einer Aktie. Beim Verwalter sind das die gemeinsamen Werte: Ein leeres Feld löscht den manuellen
@@ -32,10 +33,9 @@ import { administrator, ownPortfolio, writer } from "./session.ts";
 export async function saveInputs(stockId: string, form: FormData): Promise<void> {
   const { admin, user } = await writer();
   const db = database();
-  const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
-  if (!admin) saveOwnInputs(stock.id, user.id, form, von);
+  if (!admin) return saveOwnInputs(stock.id, user.id, form);
 
   const updates: InputUpdate[] = [];
   const { gap } = inflationGapOf(db, stock);
@@ -49,24 +49,32 @@ export async function saveInputs(stockId: string, form: FormData): Promise<void>
       continue;
     }
     const parsed = parseManualInput(key, text, gap);
-    if ("error" in parsed) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: parsed.error }));
+    if ("error" in parsed) redirect(stockPage(stockId, form, { ansicht: "bewertung", fehler: parsed.error }));
     // Eine Begründung zum Wert (Szenario C5) ersetzt die Notiz; ohne sie bleibt die bisherige oder die des Einstufers.
     const note = field(form.get(`notiz.${key}`));
     updates.push(note ? { key, value: parsed.value, note } : { key, value: parsed.value });
   }
   assess(db, stock, updates, today());
+  afterSaving(stockId, form);
+}
+
+/**
+ * Nach dem Speichern: „Speichern und weiter“ öffnet gleich den nächsten Titel, und die Seite nennt dort, was gespeichert wurde.
+ * Sonst bleibt es beim Titel. `weiterVon` ist die Rückkehradresse des nächsten (im Datenvorrat kann er auf der nächsten Seite stehen).
+ */
+function afterSaving(stockId: string, form: FormData): never {
   revalidatePath("/");
   revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
-  // „Speichern und weiter“ öffnet gleich die nächste offene Bewertung; die Seite nennt dort, was gespeichert wurde.
-  const following = db.stock(field(form.get("weiter")));
+  const following = database().stock(field(form.get("weiter")));
   if (following && following.id !== stockId) {
-    redirect(stockPath(following.id, von, { ansicht: "bewertung", gespeichert: stockId }, "#urteil"));
+    const von = form.get("weiterVon") ?? form.get("von");
+    redirect(stockPage(following.id, form, { ansicht: "bewertung", gespeichert: stockId }, "#urteil", von));
   }
-  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
+  redirect(stockPage(stockId, form, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
 /** Eigene Werte eines Nutzers speichern oder (Feld `zuruecksetzen`: eine Eingabe oder `*` für alle) zurücknehmen. */
-function saveOwnInputs(stockId: string, userId: number, form: FormData, von: string): never {
+function saveOwnInputs(stockId: string, userId: number, form: FormData): never {
   const db = database();
   const stock = db.stock(stockId)!;
   const own = db.inputOverrides(userId, stockId);
@@ -86,7 +94,7 @@ function saveOwnInputs(stockId: string, userId: number, form: FormData, von: str
         continue;
       }
       const parsed = parseManualInput(key, text, gap);
-      if ("error" in parsed) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: parsed.error }));
+      if ("error" in parsed) redirect(stockPage(stockId, form, { ansicht: "bewertung", fehler: parsed.error }));
       const sharedValue = shared.get(key);
       const same = sharedValue !== undefined && Math.abs(sharedValue - parsed.value) < 1e-9;
       updates.push({ key, value: same ? null : parsed.value, note: field(form.get(`notiz.${key}`)) });
@@ -96,9 +104,7 @@ function saveOwnInputs(stockId: string, userId: number, form: FormData, von: str
       else db.setInputOverride(userId, stockId, key, value, note || (own.find((input) => input.key === key)?.note ?? ""));
     }
   }
-  revalidatePath("/");
-  revalidatePath(`/aktie/${encodeURIComponent(stockId)}`);
-  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
+  afterSaving(stockId, form);
 }
 
 /**
@@ -110,10 +116,9 @@ function saveOwnInputs(stockId: string, userId: number, form: FormData, von: str
 export async function requestJudgement(stockId: string, form: FormData): Promise<void> {
   const { admin, user } = await writer();
   const db = database();
-  const von = safeOrigin(form.get("von"));
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
-  const fail = (message: string): never => redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: message }));
+  const fail = (message: string): never => redirect(stockPage(stockId, form, { ansicht: "bewertung", fehler: message }));
   const research = form.get("research") !== "off";
   const blocker = judgeBlocker(research);
   if (blocker) fail(blocker);
@@ -134,6 +139,18 @@ export async function requestJudgement(stockId: string, form: FormData): Promise
 
 /** Formularfelder: Text, deutsches Dezimalkomma erlaubt. Ein leeres Feld ist `null`. */
 const field = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
+
+/** Aktienseite, von der ein Formular kommt: mit ihrem Ursprung (`von`) und der Strategie, deren Ansicht sie zeigte. */
+function stockPage(
+  stockId: string,
+  form: FormData,
+  extra: Record<string, string> = {},
+  hash = "",
+  von: FormDataEntryValue | null = form.get("von"),
+): string {
+  const strategie = knownStrategy(field(form.get("strategie")));
+  return stockPath(stockId, safeOrigin(von), { ...(strategie ? { strategie } : {}), ...extra }, hash);
+}
 const Decimal = z
   .string()
   .regex(/^-?\d+(?:[.,]\d+)?$/)
@@ -234,12 +251,11 @@ export async function rewatchStocks(form: FormData): Promise<void> {
 /** Trägt einen Kurs von Hand ein (Hauptwährung, Datum heute). */
 export async function saveManualPrice(stockId: string, form: FormData): Promise<void> {
   await administrator();
-  const von = safeOrigin(form.get("von"));
   const price = Price.safeParse(field(form.get("price")));
-  if (!price.success) redirect(stockPath(stockId, von, { ansicht: "bewertung", fehler: "Der Kurs muss eine Zahl über 0 sein." }));
+  if (!price.success) redirect(stockPage(stockId, form, { ansicht: "bewertung", fehler: "Der Kurs muss eine Zahl über 0 sein." }));
   database().saveManualPrice(stockId, today(), price.data);
   revalidatePath("/");
-  redirect(stockPath(stockId, von, { ansicht: "bewertung", gespeichert: "1" }));
+  redirect(stockPage(stockId, form, { ansicht: "bewertung", gespeichert: "1" }));
 }
 
 export async function createPortfolio(form: FormData): Promise<void> {
@@ -475,7 +491,7 @@ export async function setAutoSync(form: FormData): Promise<void> {
 export async function refreshStockData(stockId: string, form: FormData): Promise<void> {
   await administrator();
   if (!database().stock(stockId)) redirect("/");
-  enqueueHere("stock-refresh", { id: stockId }, stockPath(stockId, safeOrigin(form.get("von"))));
+  enqueueHere("stock-refresh", { id: stockId }, stockPage(stockId, form));
 }
 
 /**
@@ -487,7 +503,7 @@ export async function changeYahooSymbol(stockId: string, form: FormData): Promis
   const db = database();
   const stock = db.stock(stockId);
   if (stock?.source !== "yahoo") redirect("/");
-  const back = stockPath(stockId, safeOrigin(form.get("von")));
+  const back = stockPage(stockId, form);
   const symbol = YahooSymbol.safeParse(form.get("kuerzel"));
   const fail = (message: string): never => redirect(`${back}${back.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(message)}`);
   if (!symbol.success) fail(symbol.error.issues[0]!.message);

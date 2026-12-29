@@ -1,7 +1,16 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import nextConfig from "../../next.config.ts";
 import { proxy, config as proxyConfig } from "../proxy.ts";
-import { knownStrategy, rememberedStrategy, STRATEGY_COOKIE, strategyParam, switchHref, switchNote } from "./strategyChoice.ts";
+import {
+  knownStrategy,
+  rememberedStrategy,
+  STRATEGY_COOKIE,
+  strategyParam,
+  switchedOrigin,
+  switchHref,
+  switchNote,
+} from "./strategyChoice.ts";
 
 describe("strategyParam", () => {
   it("nimmt nur Kennungen aus Kleinbuchstaben, Ziffern und Bindestrich", () => {
@@ -19,6 +28,16 @@ describe("rememberedStrategy", () => {
     expect(rememberedStrategy("a=1; strategie=dividendenrendite; b=2")).toBe("dividendenrendite");
     expect(rememberedStrategy("a=1")).toBeNull();
     expect(rememberedStrategy("strategie=%3C")).toBeNull();
+  });
+});
+
+describe("switchedOrigin", () => {
+  it("führt in den Datenvorrat der neuen Strategie, ohne die Seitenzahl der alten", () => {
+    expect(switchedOrigin("/vorrat?q=a&strategie=dividendenrendite&seite=3", "rueckflussrendite")).toBe(
+      "/vorrat?q=a&strategie=rueckflussrendite",
+    );
+    expect(switchedOrigin("/", "rueckflussrendite")).toBe("/");
+    expect(switchedOrigin("/portfolio/2", "rueckflussrendite")).toBe("/portfolio/2");
   });
 });
 
@@ -98,6 +117,8 @@ describe("proxy", () => {
   });
 
   it("übergeht vorab geladene Seiten, die der Nutzer nicht gewählt hat", async () => {
+    // Ohne diese Einstellung entfernt Next.js die Header vor dem Proxy, und die Prüfung hier liefe ins Leere.
+    expect(nextConfig.skipProxyUrlNormalize).toBe(true);
     expect(await cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { "next-router-prefetch": "1" })).toBeUndefined();
     expect(await cookieOf("http://localhost/?strategie=dividendenrendite", undefined, { purpose: "prefetch" })).toBeUndefined();
   });

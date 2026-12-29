@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Sonst entfernt Next.js die Prefetch-Header, bevor src/proxy.ts sie sieht, und schon ein vorab geladener Link „Ansicht
+  // wechseln“ merkte sich die andere Strategie.
+  skipProxyUrlNormalize: true,
   // Die Typprüfung läuft über `npm run typecheck`.
   typescript: { ignoreBuildErrors: true },
   experimental: {

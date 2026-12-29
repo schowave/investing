@@ -19,10 +19,13 @@ export interface StockpileRow {
 interface StockpileSource {
   count(db: Database, filter: ScreeningFilter): number;
   rows(db: Database, filter: ScreeningFilter, limit: number, offset?: number): StockpileRow[];
+  /** Kennungen der ganzen Liste in der Reihenfolge von `rows`. */
+  ids(db: Database, filter: ScreeningFilter): string[];
 }
 
 const byMetric = (strategyId: string): StockpileSource => ({
   count: (db, filter) => db.countStrategyScreening(strategyId, filter),
+  ids: (db, filter) => db.strategyScreeningIds(strategyId, filter),
   rows: (db, filter, limit, offset = 0) =>
     db.strategyScreening(strategyId, filter, limit, offset).map(({ stock, row }) => {
       const price = db.latestPrice(stock.id);
@@ -40,6 +43,7 @@ const byMetric = (strategyId: string): StockpileSource => ({
 /** Die vorläufige Rechnung der Rückflussrendite (`screening`), gerechnet allein aus den Vorschlägen. */
 const preliminaryReturn: StockpileSource = {
   count: (db, filter) => db.countScreening(filter),
+  ids: (db, filter) => db.screeningIds(filter),
   rows: (db, filter, limit, offset = 0) =>
     db.screening(filter, limit, offset).map(({ stock, row }) => ({
       stock,

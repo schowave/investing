@@ -58,13 +58,13 @@ import { ReturnRange, scaleFor } from "../../parts.tsx";
 import { PendingButton } from "../../pendingButton.tsx";
 import { chosenStrategy, database, today, watchlistRanking } from "../../server.ts";
 import { ownPortfolioName, session } from "../../session.ts";
-import { stockpileNeighbours } from "../../vorrat/filter.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
 import { factorViews, riskDrivers } from "./assessment.ts";
 import { guideFor } from "./guide.ts";
 import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { neighboursFrom, StockCrumbs } from "./stockCrumbs.tsx";
 import { busyWith, StockLive } from "./stockLive.tsx";
 import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView, YahooSource } from "./strategyView.tsx";
 
@@ -212,29 +212,31 @@ export default async function StockPage(props: {
   const excluded = v.riskFloor >= EXCLUSION_SCORE;
   const { payoutLevel, growth } = v.inputs;
   const von = safeOrigin(query.von);
-  const self = stockPath(stock.id, von);
+  // Die Strategie steht in jeder Adresse dieser Seite: Ein anderer Tab oder die gemerkte Wahl ändert die Ansicht sonst mittendrin.
+  const self = stockPath(stock.id, von, { strategie: strategy.id });
   const backLabel = originLabel(von, (portfolioId) => ownPortfolioName(db, portfolioId, user.id));
-  // Wer aus einer sortierten Liste kommt (Watchlist, Datenvorrat), kann sie Titel für Titel durchgehen, ohne zurückzuspringen.
-  const ranked = von === "/" ? (await watchlistRanking()).rows.map((row) => row.stock) : [];
-  const position = ranked.findIndex((entry) => entry.id === stock.id);
-  const { previous, following } =
-    von === "/"
-      ? { previous: position > 0 ? ranked[position - 1] : undefined, following: position >= 0 ? ranked[position + 1] : undefined }
-      : stockpileNeighbours(db, von, stock.id, user.id);
-  const listName = von === "/" ? "in der Watchlist" : "im Datenvorrat";
-  // Wer offene Bewertungen abarbeitet, springt nach dem Speichern gleich zur nächsten (Szenario B2 der Aktienseite).
   const work = await watchlistRanking();
+  // Wer aus einer sortierten Liste kommt (Watchlist, Datenvorrat), kann sie Titel für Titel durchgehen, ohne zurückzuspringen.
+  const neighbours = neighboursFrom(db, von, stock.id, () => work.rows.map((row) => row.stock), { shown: strategy.id, user: user.id });
+  // Wer offene Bewertungen abarbeitet, springt nach dem Speichern gleich zur nächsten (Szenario B2 der Aktienseite); aus dem
+  // Datenvorrat ist das der nächste Titel seiner Liste, nicht der Watchlist.
   const isOpen = [...work.incomplete, ...work.toReview].some((row) => row.stock.id === stock.id);
-  const nextOpen = isOpen ? nextToAssess(work, stock.id) : undefined;
+  const queued = isOpen ? nextToAssess(work, stock.id)?.stock : undefined;
+  const nextOpen = von.startsWith("/vorrat") ? neighbours.following : queued && { id: queued.id, name: queued.name, from: von };
   const savedBefore = query.gespeichert && query.gespeichert !== "1" ? db.stock(query.gespeichert) : undefined;
-  const origin = <input type="hidden" name="von" value={von} />;
+  const origin = (
+    <>
+      <input type="hidden" name="von" value={von} />
+      <input type="hidden" name="strategie" value={strategy.id} />
+    </>
+  );
   const tab = tabOf(query.ansicht);
   const period = periodOf(query.zeitraum);
   const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
   /** Diese Seite mit Reiter, Zeitraum und Kurve; Standardwerte bleiben aus der Adresse. */
   const link = (extra: Record<string, string>) => {
     const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
-    const params: Record<string, string> = {};
+    const params: Record<string, string> = { strategie: strategy.id };
     if (state.ansicht !== "ueberblick") params.ansicht = state.ansicht!;
     if (state.zeitraum !== periodOf(undefined).key) params.zeitraum = state.zeitraum!;
     if (state.kurve !== "kurs") params.kurve = state.kurve!;
@@ -591,8 +593,8 @@ export default async function StockPage(props: {
     <div className={`savebar savebar-${place}`}>
       {nextOpen ? (
         <>
-          <button type="submit" name="weiter" value={nextOpen.stock.id}>
-            Speichern, weiter zu {nextOpen.stock.name}
+          <button type="submit" name="weiter" value={nextOpen.id}>
+            Speichern, weiter zu {nextOpen.name}
           </button>
           <button type="submit" className="quiet">
             Nur speichern
@@ -614,33 +616,12 @@ export default async function StockPage(props: {
 
   return (
     <>
-      <div className="crumbs">
-        <Link className="crumb" href={von}>
-          ← {backLabel}
-        </Link>
-        {(previous || following) && (
-          <span className="steps">
-            {previous && (
-              <Link
-                className="crumb"
-                href={stockPath(previous.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
-                title={previous.name}
-              >
-                ← Vorheriger<span className="wide-only"> {listName}</span>
-              </Link>
-            )}
-            {following && (
-              <Link
-                className="crumb"
-                href={stockPath(following.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
-                title={following.name}
-              >
-                Nächster<span className="wide-only"> {listName}</span> →
-              </Link>
-            )}
-          </span>
-        )}
-      </div>
+      <StockCrumbs
+        von={von}
+        backLabel={backLabel}
+        neighbours={neighbours}
+        keep={{ strategie: strategy.id, ...(tab === "ueberblick" ? {} : { ansicht: tab }) }}
+      />
       <div className="title-row">
         <div>
           <h1>{stock.name}</h1>
@@ -653,8 +634,8 @@ export default async function StockPage(props: {
           <OtherStrategies stockId={stock.id} shown={strategy.id} von={von} />
         </div>
         <div className="title-actions">
-          {canEdit && isOpen && tab !== "bewertung" && (
-            <Link className="button" href={`${link({ ansicht: "bewertung" })}#urteil`}>
+          {canEdit && (isOpen || !v.complete) && tab !== "bewertung" && (
+            <Link className={watched ? "button" : "button quiet"} href={`${link({ ansicht: "bewertung" })}#urteil`}>
               {review.assessedOn && v.complete ? "Bewertung prüfen" : "Jetzt bewerten"}
             </Link>
           )}
@@ -681,13 +662,15 @@ export default async function StockPage(props: {
       </div>
 
       {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
-      <YahooSource stock={stock} von={von} editable={canEdit && admin} />
+      <YahooSource stock={stock} von={von} strategie={strategy.id} editable={canEdit && admin} />
       {query.gespeichert && (
         <div className="notice ok" role="status">
           {savedBefore ? (
             <>
-              <Link href={stockPath(savedBefore.id, von, { ansicht: "bewertung" }, "#urteil")}>{savedBefore.name}</Link> gespeichert. Weiter
-              mit {stock.name}.
+              <Link href={stockPath(savedBefore.id, von, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
+                {savedBefore.name}
+              </Link>{" "}
+              gespeichert. Weiter mit {stock.name}.
             </>
           ) : (
             "Gespeichert."
@@ -900,6 +883,7 @@ export default async function StockPage(props: {
           <div className="columns">
             <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
               {origin}
+              {nextOpen && <input type="hidden" name="weiterVon" value={nextOpen.from} />}
               <fieldset className="plain" disabled={!canEdit}>
                 <div className="card-head">
                   <div className="title-line">

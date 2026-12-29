@@ -1,7 +1,8 @@
 // Vor jeder Anfrage: Ohne gültige Anmeldung über Cloudflare Access gibt es nur „Kein Zugang“ (ADR 0003; die Seiten prüfen
 // selbst noch einmal, src/app/session.ts). Dazu merkt der Proxy die Strategie aus der Adresse (`?strategie=`) im Cookie, damit
 // sie auf allen Seiten gilt (src/app/strategyChoice.ts). Vorab geladene Seiten (Prefetch eines Links) zählen dabei nicht:
-// Sonst setzte schon das Laden des Umschalters die andere Strategie.
+// Sonst setzte schon das Laden des Umschalters die andere Strategie. Die Header dafür kommen nur mit `skipProxyUrlNormalize`
+// an (next.config.ts).
 
 import { type NextRequest, NextResponse } from "next/server";
 import { knownStrategy, STRATEGY_COOKIE, STRATEGY_COOKIE_MAX_AGE } from "./app/strategyChoice.ts";

@@ -1,7 +1,7 @@
 // Filter des Datenvorrats aus den Suchparametern. Die Seite selbst und die Aktienseite (Vorheriger/Nächster in derselben Liste)
 // lesen ihn hier, damit beide dieselbe Reihenfolge sehen.
 
-import type { Database, ScreeningFilter, Stock } from "../../data/db.ts";
+import type { Database, ScreeningFilter } from "../../data/db.ts";
 import { strategyById } from "../../strategies/index.ts";
 import { stockpileSource } from "./source.ts";
 
@@ -54,24 +54,54 @@ export function stockpileFilter(params: Params, strategyId: string, user?: numbe
   return { query, region, filter, assessed };
 }
 
+/** Ein Nachbar in der Liste; `from` ist die Rückkehradresse mit der Seite, auf der er steht. */
+export interface Neighbour {
+  id: string;
+  name: string;
+  from: string;
+}
+
 /**
- * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert (auch über Seitengrenzen), in der Liste
- * der Strategie aus `strategie` (ohne: die Standardstrategie, ältere Adressen). Ohne Nachbarn, wenn der Titel nicht in der Liste steht
- * oder die Adresse eine Lücke zeigt (dort gibt es keine feste Reihenfolge).
+ * Nachbarn eines Titels in der Liste des Datenvorrats, wie die Adresse `from` sie filtert, auch über Seitengrenzen. Die Liste ist
+ * die der Strategie aus `strategie`; fehlt sie (Suche in der Kopfleiste), gilt `shown`, die gezeigte. Fällt der Titel gerade
+ * selbst aus dem Filter (aufgenommen bei „nur außerhalb der Watchlist“, bewertet bei „nur unbewertete“), gelten die Titel
+ * links und rechts der Stelle, an der er stünde. Ohne Nachbarn, wenn er auch ungefiltert keinen Platz hat oder die Adresse eine
+ * Lücke zeigt (dort gibt es keine feste Reihenfolge).
  */
-export function stockpileNeighbours(db: Database, from: string, stockId: string, user?: number): { previous?: Stock; following?: Stock } {
+export function stockpileNeighbours(
+  db: Database,
+  from: string,
+  stockId: string,
+  { shown, user }: { shown?: string; user?: number } = {},
+): { previous?: Neighbour; following?: Neighbour } {
   const [path, search = ""] = from.split("?");
   if (path !== "/vorrat") return {};
   const params = Object.fromEntries(new URLSearchParams(search));
   if (params.luecke) return {};
-  const strategyId = strategyById(params.strategie).id;
+  const strategyId = strategyById(params.strategie ?? shown).id;
   const { filter } = stockpileFilter(params, strategyId, user);
-  const page = Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1);
-  const start = Math.max(0, (page - 1) * LIMIT - 1);
-  const window = stockpileSource(strategyId)
-    .rows(db, filter, LIMIT + 2, start)
-    .map((r) => r.stock);
-  const index = window.findIndex((s) => s.id === stockId);
-  if (index < 0) return {};
-  return { previous: window[index - 1], following: window[index + 1] };
+  const source = stockpileSource(strategyId);
+  const ids = source.ids(db, filter);
+  const index = ids.indexOf(stockId);
+  let before = index - 1;
+  let after = index + 1;
+  if (index < 0) {
+    const position = new Map(ids.map((id, index) => [id, index]));
+    const all = source.ids(db, { query: filter.query, region: filter.region, includeImplausible: true });
+    const place = all.indexOf(stockId);
+    if (place < 0) return {};
+    const next = all.slice(place + 1).find((id) => position.has(id));
+    after = next === undefined ? ids.length : position.get(next)!;
+    before = after - 1;
+  }
+  const neighbour = (at: number): Neighbour | undefined => {
+    const stock = ids[at] === undefined ? null : db.stock(ids[at]);
+    if (!stock) return undefined;
+    const target = new URLSearchParams(search);
+    const page = Math.floor(at / LIMIT) + 1;
+    if (page > 1) target.set("seite", String(page));
+    else target.delete("seite");
+    return { id: stock.id, name: stock.name, from: target.size > 0 ? `${path}?${target}` : path };
+  };
+  return { previous: neighbour(before), following: neighbour(after) };
 }

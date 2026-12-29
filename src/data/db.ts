@@ -1814,6 +1814,15 @@ export class Database {
     });
   }
 
+  /** Reihenfolge der Listen im Datenvorrat; Liste und Vorheriger/Nächster müssen dieselbe sehen. */
+  static readonly #strategyOrder = [
+    sql`${t.strategyScreening.doubtful} IS NOT NULL`,
+    sql`${t.strategyScreening.metric} IS NULL`,
+    desc(t.strategyScreening.metric),
+    asc(t.stocks.id),
+  ];
+  static readonly #screeningOrder = [desc(t.screening.innerReturn), asc(t.stocks.id)];
+
   #strategyRated(strategy: string, filter: ScreeningFilter): SQL | undefined {
     return this.#screeningWhere(
       { region: filter.region, query: filter.query, outsideWatchlist: filter.outsideWatchlist, user: filter.user },
@@ -1841,12 +1850,7 @@ export class Database {
       .from(t.strategyScreening)
       .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
       .where(this.#strategyRated(strategy, filter))
-      .orderBy(
-        sql`${t.strategyScreening.doubtful} IS NOT NULL`,
-        sql`${t.strategyScreening.metric} IS NULL`,
-        desc(t.strategyScreening.metric),
-        asc(t.stocks.id),
-      )
+      .orderBy(...Database.#strategyOrder)
       .limit(limit)
       .offset(offset)
       .all()
@@ -1854,6 +1858,18 @@ export class Database {
         stock: toStock(stock),
         row: { stockId: row.stockId, date: row.date, metric: row.metric, doubtful: row.doubtful },
       }));
+  }
+
+  /** Kennungen aller Titel in der Reihenfolge von `strategyScreening`, ohne Begrenzung (Vorheriger/Nächster). */
+  strategyScreeningIds(strategy: string, filter: ScreeningFilter): string[] {
+    return this.#db
+      .select({ id: t.stocks.id })
+      .from(t.strategyScreening)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.strategyScreening.stockId))
+      .where(this.#strategyRated(strategy, filter))
+      .orderBy(...Database.#strategyOrder)
+      .all()
+      .map((r) => r.id);
   }
 
   /** Anzahl der Titel, die `strategyScreening` ohne Begrenzung liefern würde. */
@@ -1914,11 +1930,23 @@ export class Database {
       .from(t.screening)
       .innerJoin(t.stocks, eq(t.stocks.id, t.screening.stockId))
       .where(this.#rated(filter))
-      .orderBy(desc(t.screening.innerReturn), asc(t.stocks.id))
+      .orderBy(...Database.#screeningOrder)
       .limit(limit)
       .offset(offset)
       .all()
       .map((r) => ({ stock: toStock(r.stock), row: r.row }));
+  }
+
+  /** Kennungen aller Titel in der Reihenfolge von `screening`, ohne Begrenzung (Vorheriger/Nächster). */
+  screeningIds(filter: ScreeningFilter): string[] {
+    return this.#db
+      .select({ id: t.stocks.id })
+      .from(t.screening)
+      .innerJoin(t.stocks, eq(t.stocks.id, t.screening.stockId))
+      .where(this.#rated(filter))
+      .orderBy(...Database.#screeningOrder)
+      .all()
+      .map((r) => r.id);
   }
 
   /** Anzahl der Titel, die `screening` ohne Begrenzung liefern würde. */

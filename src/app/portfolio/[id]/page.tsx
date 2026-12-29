@@ -259,7 +259,7 @@ export default async function PortfolioPage(props: {
         )}
         {row.action === "halten" && <span className="meta">halten</span>}
         {row.action === "bewerten" && (
-          <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
+          <Link className="tag warn" href={stockPath(row.id, here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
             erst bewerten
           </Link>
         )}
@@ -388,7 +388,7 @@ export default async function PortfolioPage(props: {
               return (
                 <li key={row.id}>
                   {row.action === "bewerten" ? (
-                    <Link className="tag warn" href={stockPath(row.id, here, { ansicht: "bewertung" }, "#urteil")}>
+                    <Link className="tag warn" href={stockPath(row.id, here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
                       erst bewerten
                     </Link>
                   ) : (

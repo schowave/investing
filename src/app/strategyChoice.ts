@@ -29,14 +29,17 @@ export function switchHref(pathname: string, search: string, strategyId: string)
   params.delete("vorschau");
   params.set("strategie", strategyId);
   const from = params.get("von");
-  if (from !== null) {
-    const [fromPath = "", fromSearch = ""] = from.split("?");
-    const fromParams = new URLSearchParams(fromSearch);
-    if (fromPath === "/vorrat" || fromParams.has("strategie")) {
-      fromParams.set("strategie", strategyId);
-      params.set("von", `${fromPath}?${fromParams.toString()}`);
-    }
-  }
+  if (from !== null) params.set("von", switchedOrigin(from, strategyId));
+  return `${path}?${params.toString()}`;
+}
+
+/** Rückkehradresse nach dem Wechsel der Strategie; die Seitenzahl gehörte zur Liste der alten und fällt weg. */
+export function switchedOrigin(from: string, strategyId: string): string {
+  const [path = "", search = ""] = from.split("?");
+  const params = new URLSearchParams(search);
+  if (path !== "/vorrat" && !params.has("strategie")) return from;
+  params.set("strategie", strategyId);
+  params.delete("seite");
   return `${path}?${params.toString()}`;
 }
 

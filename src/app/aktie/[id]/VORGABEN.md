@@ -2,6 +2,10 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **29.12.2026 · Aus dem Datenvorrat bewerten, ohne dass die Ansicht springt.** Der Reiter Bewertung fehlte, erschien nach einem
+  Klick auf „Zahlen“ und verschwand nach einem Klick auf ihn wieder: Die Strategie wechselte von selbst. Die Ansicht wechselt nur,
+  wenn man es wählt; bewerten lässt sich jeder Titel des Datenvorrats, und Vorheriger/Nächster führt verlässlich durch die Liste.
+
 - **21.12.2026 · Nach „Daten aktualisieren“ und dem Einstufen nicht nach oben springen, neue Daten selbst zeigen.** Die Seite
   bleibt, wo man war; solange der Lauf geht, steht oben ein Hinweis, der Knopf ist gesperrt und sagt, was läuft, und die Seite
   tauscht die Werte selbst aus, sobald sie da sind. Ist der Lauf fertig, meldet sie es unten (auch weiter unten auf der Seite

@@ -19,11 +19,12 @@ import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { PendingButton } from "../../pendingButton.tsx";
 import { database, today, watchlistRanking } from "../../server.ts";
 import { ownPortfolioName, session, userId } from "../../session.ts";
-import { stockpileNeighbours } from "../../vorrat/filter.ts";
+import { switchedOrigin } from "../../strategyChoice.ts";
 import { periodOf } from "../analysis.ts";
 import { rankPosition } from "./rankPosition.ts";
 import { scoreExplanation } from "./scoreExplanation.ts";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
+import { neighboursFrom, StockCrumbs } from "./stockCrumbs.tsx";
 import { busyWith, StockLive } from "./stockLive.tsx";
 
 /** Satz zum Rang: im Zielportfolio oder wie weit der letzte Platz entfernt ist. */
@@ -116,13 +117,15 @@ async function rueckflussRank(strategy: Strategy, stockId: string): Promise<stri
  * Hinweis bei einem Titel von Yahoo (Spezifikation 4.1): woher Kurse und Dividenden kommen und das Kürzel zum Ändern, falls die
  * Suche nach der ISIN eine falsche Notiz fand. Bei Titeln von EODHD zeigt er nichts.
  */
-export function YahooSource({ stock, von, editable }: { stock: Stock; von: string; editable: boolean }) {
+export function YahooSource(props: { stock: Stock; von: string; strategie: string; editable: boolean }) {
+  const { stock, von, strategie, editable } = props;
   if (stock.source !== "yahoo") return null;
   if (!editable)
     return <p className="notice">Kurse, Dividenden und Splits von Yahoo Finance ({stock.yahooSymbol}); Abschlüsse nur per CSV-Import.</p>;
   return (
     <form className="notice row" action={changeYahooSymbol.bind(null, stock.id)}>
       <input type="hidden" name="von" value={von} />
+      <input type="hidden" name="strategie" value={strategie} />
       <span>Kurse, Dividenden und Splits von Yahoo Finance; Abschlüsse nur per CSV-Import.</span>
       <label>
         Kürzel bei Yahoo <input name="kuerzel" defaultValue={stock.yahooSymbol ?? ""} size={10} required aria-label="Kürzel bei Yahoo" />
@@ -132,7 +135,16 @@ export function YahooSource({ stock, von, editable }: { stock: Stock; von: strin
   );
 }
 
-/** Stand nach den anderen Strategien (Szenario D6), jede nach ihrer eigenen Rangliste, mit Wechsel der Ansicht. */
+/** Adresse der Bewertung eines Titels, in der Ansicht der Strategie, die Urteile kennt; `von` bleibt die Liste, aus der man kommt. */
+function assessmentPath(stockId: string, von: string): string | null {
+  const strategy = STRATEGIES.find((s) => OWN_STOCK_PAGES[s.id]?.assessed);
+  return strategy ? stockPath(stockId, von, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil") : null;
+}
+
+/**
+ * Stand nach den anderen Strategien (Szenario D6), jede nach ihrer eigenen Rangliste, mit Wechsel der Ansicht. Kennt die andere
+ * Urteile, führt „Zur Bewertung“ direkt dorthin (Szenario B4). Ohne Prefetch: Geladen wird die andere Ansicht erst auf Wunsch.
+ */
 export async function OtherStrategies({ stockId, shown, von }: { stockId: string; shown: string; von: string }) {
   const db = database();
   const day = today();
@@ -141,17 +153,29 @@ export async function OtherStrategies({ stockId, shown, von }: { stockId: string
   const ranks = await Promise.all(others.map((other) => rankText(db, other, stockId, day, user)));
   return others.map((other, i) => (
     <p className="meta" key={other.id}>
-      Nach {other.name}: {ranks[i]} · <Link href={stockPath(stockId, von, { strategie: other.id })}>Ansicht wechseln</Link>
+      Nach {other.name}: {ranks[i]}
+      {OWN_STOCK_PAGES[other.id]?.assessed && (
+        <>
+          {" · "}
+          <Link href={assessmentPath(stockId, von)!} prefetch={false}>
+            Zur Bewertung
+          </Link>
+        </>
+      )}
+      {" · "}
+      <Link href={stockPath(stockId, switchedOrigin(von, other.id), { strategie: other.id })} prefetch={false}>
+        Ansicht wechseln
+      </Link>
     </p>
   ));
 }
 
 /**
  * Strategien mit eigener Aktienseite nach Kennung (Erweiterung wie auf Watchlist und Datenvorrat): Die Seite in `page.tsx`
- * zeigt dann ihre Ansicht, die anderen Strategien nennen den Rang mit `rank`. Alle übrigen bekommen `StrategyStockView`.
+ * zeigt dann ihre Ansicht, die anderen Strategien nennen den Rang mit `rank`; `assessed` heißt, sie hat den Reiter Bewertung. Alle übrigen bekommen `StrategyStockView`.
  */
-export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId: string): Promise<string> }> = {
-  rueckflussrendite: { rank: rueckflussRank },
+export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId: string): Promise<string>; assessed: boolean }> = {
+  rueckflussrendite: { rank: rueckflussRank, assessed: true },
 };
 
 export async function StrategyStockView(props: {
@@ -174,12 +198,13 @@ export async function StrategyStockView(props: {
   const period = periodOf(query.zeitraum);
   const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
   const von = safeOrigin(query.von);
-  const self = stockPath(stock.id, von);
+  // Wie auf der Seite der Rückflussrendite steht die Strategie in jeder Adresse dieser Seite.
+  const self = stockPath(stock.id, von, { strategie: strategy.id });
   const jobs = stockJobs(db, stock.id);
   const busy = busyWith(jobs);
   const link = (extra: Record<string, string>) => {
     const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
-    const params: Record<string, string> = {};
+    const params: Record<string, string> = { strategie: strategy.id };
     if (state.ansicht !== "ueberblick") params.ansicht = state.ansicht!;
     if (state.zeitraum !== periodOf(undefined).key) params.zeitraum = state.zeitraum!;
     if (state.kurve !== "kurs") params.kurve = state.kurve!;
@@ -200,13 +225,7 @@ export async function StrategyStockView(props: {
   const lastPrice = position.last && position.inTarget === 0 ? view.priceFor(position.last.metric) : null;
 
   // Vorheriger und nächster Titel: in der Rangliste dieser Strategie, im Datenvorrat wie dort sortiert.
-  const order = ranking.map((row) => row.stock);
-  const index = order.findIndex((entry) => entry.id === stock.id);
-  const { previous, following } =
-    von === "/"
-      ? { previous: index > 0 ? order[index - 1] : undefined, following: index >= 0 ? order[index + 1] : undefined }
-      : stockpileNeighbours(db, von, stock.id);
-  const listName = von === "/" ? "in der Watchlist" : "im Datenvorrat";
+  const neighbours = neighboursFrom(db, von, stock.id, () => ranking.map((row) => row.stock), { shown: strategy.id, user: user.id });
   const backLabel = originLabel(von, (portfolioId) => ownPortfolioName(db, portfolioId, user.id));
 
   const cache = valuationCache((await watchlistRanking()).rows);
@@ -253,33 +272,12 @@ export async function StrategyStockView(props: {
 
   return (
     <>
-      <div className="crumbs">
-        <Link className="crumb" href={von}>
-          ← {backLabel}
-        </Link>
-        {(previous || following) && (
-          <span className="steps">
-            {previous && (
-              <Link
-                className="crumb"
-                href={stockPath(previous.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
-                title={previous.name}
-              >
-                ← Vorheriger<span className="wide-only"> {listName}</span>
-              </Link>
-            )}
-            {following && (
-              <Link
-                className="crumb"
-                href={stockPath(following.id, von, tab === "ueberblick" ? {} : { ansicht: tab })}
-                title={following.name}
-              >
-                Nächster<span className="wide-only"> {listName}</span> →
-              </Link>
-            )}
-          </span>
-        )}
-      </div>
+      <StockCrumbs
+        von={von}
+        backLabel={backLabel}
+        neighbours={neighbours}
+        keep={{ strategie: strategy.id, ...(tab === "ueberblick" ? {} : { ansicht: tab }) }}
+      />
       <div className="title-row">
         <div>
           <h1>{stock.name}</h1>
@@ -296,6 +294,7 @@ export async function StrategyStockView(props: {
           {admin && !viewing && (
             <form action={refreshStockData.bind(null, stock.id)}>
               <input type="hidden" name="von" value={von} />
+              <input type="hidden" name="strategie" value={strategy.id} />
               {busy.refreshing ? (
                 <button type="button" className="quiet" disabled aria-busy="true">
                   Wird aktualisiert …
@@ -316,8 +315,8 @@ export async function StrategyStockView(props: {
       </div>
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
-      <YahooSource stock={stock} von={von} editable={admin && !viewing} />
-      <StockLive jobs={jobs} bewertung={self} />
+      <YahooSource stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
+      <StockLive jobs={jobs} bewertung={assessmentPath(stock.id, von) ?? self} />
 
       {held.length > 0 && (
         <p className="held">

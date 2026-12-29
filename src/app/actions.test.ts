@@ -323,6 +323,19 @@ describe("Server Actions", () => {
     );
   });
 
+  it("bleibt nach dem Speichern in der Ansicht der Strategie und nimmt die Rückkehradresse des nächsten Titels", async () => {
+    db.addStockIfMissing({ ...stock, id: "B.US" });
+    const strategie = "rueckflussrendite";
+    await expect(saveInputs("IMB.LSE", form({ growth: "2", strategie }))).rejects.toThrow(
+      "redirect:/aktie/IMB.LSE?strategie=rueckflussrendite&ansicht=bewertung&gespeichert=1",
+    );
+    await expect(
+      saveInputs("IMB.LSE", form({ growth: "2", strategie, von: "/vorrat", weiter: "B.US", weiterVon: "/vorrat?seite=2" })),
+    ).rejects.toThrow(
+      "redirect:/aktie/B.US?von=%2Fvorrat%3Fseite%3D2&strategie=rueckflussrendite&ansicht=bewertung&gespeichert=IMB.LSE#urteil",
+    );
+  });
+
   it("ignoriert einen fremden Ursprung", async () => {
     await expect(saveInputs("IMB.LSE", form({ growth: "2", von: "https://example.com" }))).rejects.toThrow(
       "redirect:/aktie/IMB.LSE?ansicht=bewertung&gespeichert=1",
@@ -643,6 +656,11 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
       ["growth", ""],
       ["risk.moat", "eigene Sicht"],
     ]);
+    // „Speichern, weiter zu …“ führt auch sie zum nächsten Titel.
+    db.addStockIfMissing({ ...stock, id: "B.US" });
+    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.moat": "4", weiter: "B.US" }))).rejects.toThrow(
+      "redirect:/aktie/B.US?ansicht=bewertung&gespeichert=IMB.LSE#urteil",
+    );
     await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "growth", growth: "9" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => i.key)).toEqual(["risk.moat"]);
     await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "*" }))).rejects.toThrow(/gespeichert=1/);

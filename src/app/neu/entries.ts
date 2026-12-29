@@ -12,6 +12,11 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    date: "2026-12-29",
+    title: "Aus dem Datenvorrat bewerten",
+    text: "Die Aktienseite springt beim Wechsel der Reiter nicht mehr in die andere Strategie. Titel aus dem Datenvorrat bewertest du mit einem Klick, auch aus der Ansicht der Dividendenrendite, und „Speichern, weiter“ führt zum nächsten der Liste. Vorheriger und Nächster laufen über das Seitenende hinaus und bleiben stehen, wo du warst, wenn du einen Titel aufnimmst.",
+  },
+  {
     date: "2026-12-21",
     title: "Portfolios rechnen genauer",
     text: "Mit Fonds, ETF oder Anleihen im Depot schlägt das Zielportfolio nur noch so viele Käufe vor, wie Geld da ist. Ein Split verfälscht den Verlauf nicht mehr, ein offensichtlich falscher Kurs zählt nicht als Gewinn, und der Verlauf beginnt auch dann mit der Rückrechnung, wenn das Portfolio zuerst leer gespeichert wurde. Die Übernahme aus der comdirect meldet Aktien, deren Wert stark vom Kurswert der Bank abweicht.",
