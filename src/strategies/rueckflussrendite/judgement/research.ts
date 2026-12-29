@@ -121,9 +121,8 @@ export async function researchCompany(subject: ResearchSubject): Promise<Researc
     usage.outputTokens += u.output_tokens ?? 0;
     usage.searches += u.server_tool_use?.web_search_requests ?? 0;
     if (response.stop_reason === "refusal") {
-      throw new Error(
-        `Die Recherche wurde abgelehnt${response.stop_details?.explanation ? `: ${response.stop_details.explanation}` : "."}`,
-      );
+      const explanation = response.stop_details?.type === "refusal" ? response.stop_details.explanation : null;
+      throw new Error(`Die Recherche wurde abgelehnt${explanation ? `: ${explanation}` : "."}`);
     }
     for (const block of response.content) {
       if (block.type === "text") texts.push(block.text);
