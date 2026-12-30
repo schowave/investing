@@ -184,7 +184,7 @@ export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId:
 export async function StrategyStockView(props: {
   stock: Stock;
   strategy: Strategy;
-  query: { von?: string; zeitraum?: string; kurve?: string; lauf?: string; fehler?: string };
+  query: { von?: string; zeitraum?: string; kurve?: string; lauf?: string; fehler?: string; bestaetigt?: string };
   numbersTable: ReactNode;
 }) {
   const { stock, strategy, query, numbersTable } = props;
@@ -309,7 +309,14 @@ export async function StrategyStockView(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       <YahooSource stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
-      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} checking={busy.checking} />
+      <DataNotice
+        stock={stock}
+        von={von}
+        strategie={strategy.id}
+        editable={admin && !viewing}
+        checking={busy.checking}
+        before={query.bestaetigt}
+      />
       {dividend && (
         <div className="notice">
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.

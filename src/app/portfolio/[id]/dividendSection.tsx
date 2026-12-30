@@ -4,13 +4,16 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { DividendOutlook } from "../../../portfolio/dividends.ts";
 import { amount, isoDate } from "../../format.ts";
-import { stockPath } from "../../origin.ts";
 
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
-export function DividendSection(props: { outlook: DividendOutlook; name: (stockId: string) => string; here: string }) {
-  const { outlook, name, here } = props;
+export function DividendSection(props: {
+  outlook: DividendOutlook;
+  name: (stockId: string) => string;
+  stockHref: (stockId: string) => string;
+}) {
+  const { outlook, name, stockHref } = props;
   if (outlook.payments.length === 0) return null;
   const months = Map.groupBy(outlook.payments, (payment) => payment.date.slice(0, 7));
   return (
@@ -52,7 +55,7 @@ export function DividendSection(props: { outlook: DividendOutlook; name: (stockI
                 {payments.map((payment) => (
                   <tr key={`${payment.stockId}-${payment.date}`}>
                     <td>
-                      <Link className="name" href={stockPath(payment.stockId, here)}>
+                      <Link className="name" href={stockHref(payment.stockId)}>
                         {name(payment.stockId)}
                       </Link>
                     </td>

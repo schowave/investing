@@ -75,6 +75,7 @@ function deps(db: Database, values: Record<string, number> = {}) {
       refreshed.push(stockId);
       return { summary: "aktualisiert", ok: true };
     },
+    isin: async () => null,
   };
   return result;
 }
@@ -213,6 +214,64 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
     });
     expect(lines).toContain("aus    GUT1.DE        nach dem Auffrischen kein Kandidat mehr: innere Rendite 1,8 %");
     expect(lines).toContain("fehlt  GUT2.DE        Daten nicht aufgefrischt: Tageslimit erreicht");
+  });
+
+  it("schlägt fehlende ISINs nach, bevor es wählt, und fragt je Titel nur einmal", async () => {
+    const { db, id } = setup();
+    db.setListing("OHNE.DE", { marketCap: null, providerQuarter: null, lastReport: "2025-12-31" }, TODAY);
+    add(db, "NIE.DE", 34, { isin: undefined });
+    add(db, "WEG.DE", 33, { isin: undefined });
+    recomputeAll(db, TODAY);
+    const tools = deps(db);
+    const asked: string[] = [];
+    tools.isin = async (stockId) => {
+      asked.push(stockId);
+      if (stockId === "WEG.DE") throw new Error("LEI-Register antwortet mit 503");
+      return stockId === "OHNE.DE" ? "DE0000000HNE" : null;
+    };
+    const { ctx, lines } = context(db, { token: "t" });
+    const result = await prepareCandidates(ctx, { portfolioId: id, count: 1, research: true }, tools);
+    expect(asked).toEqual(["WEG.DE", "NIE.DE", "OHNE.DE"]);
+    expect(db.stock("OHNE.DE")?.isin).toBe("DE0000000HNE");
+    expect(tools.judged).toEqual(["OHNE.DE"]);
+    expect(result.summary).toContain("(OHNE.DE), 1 mit offenem Datenstand, Prüfung eingestellt");
+    expect(lines).toContain("fehlt  WEG.DE         ISIN: LEI-Register antwortet mit 503");
+    expect(db.activeJobs().map((job) => [job.kind, job.args])).toEqual([["data-check", { ids: ["OHNE.DE"] }]]);
+  });
+
+  it("stuft nichts ein, dessen Daten sich widersprechen", async () => {
+    const { db, id, portfolio } = setup();
+    const contradict = (stockId: string) => {
+      const last = db.fundamentals(stockId).at(-1)!;
+      db.saveDataCheck(stockId, "gemini", {
+        state: "widersprüchlich",
+        checkedAt: `${TODAY}T01:00:00Z`,
+        period: String(last.fiscalYear),
+        shares: last.shares,
+        dividend: last.dividendPerShare,
+        note: { problems: ["Aktienzahl 100 statt 600 Mio."] },
+      });
+    };
+    contradict("GUT1.DE");
+    contradict("ZWEI.F");
+    expect(pickCandidates(db, portfolio(), TODAY, 1)).toMatchObject({
+      picked: [{ id: "GUT2.DE" }],
+      skipped: expect.arrayContaining([
+        { id: "GUT1.DE", why: expect.stringContaining("Daten widersprüchlich: Laut Geschäftsbericht anders") },
+      ]),
+    });
+    // Der Widerspruch kann auch erst beim Auffrischen auffallen.
+    const tools = deps(db);
+    tools.refresh = async (_ctx, stockId) => {
+      contradict(stockId);
+      return { summary: "aktualisiert", ok: true };
+    };
+    const { ctx, lines } = context(db, { token: "t" });
+    await prepareCandidates(ctx, { portfolioId: id, count: 1, research: true }, tools);
+    expect(tools.judged).toEqual([]);
+    expect(lines.find((line) => line.includes("GUT2.DE"))).toContain(
+      "nach dem Auffrischen kein Kandidat mehr: Laut Geschäftsbericht anders",
+    );
   });
 
   it("stuft vorher ein, was im Portfolio nur auf das Urteil wartet, und nutzt eine junge Einstufung wieder", async () => {

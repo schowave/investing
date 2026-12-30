@@ -125,6 +125,8 @@ export default async function StockPage(props: {
   searchParams: Promise<{
     fehler?: string;
     gespeichert?: string;
+    /** Eben bestätigter Titel, von dem es hierher weiterging. */
+    bestaetigt?: string;
     lauf?: string;
     von?: string;
     ansicht?: string;
@@ -757,7 +759,14 @@ export default async function StockPage(props: {
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.
         </div>
       )}
-      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={canEdit && admin} checking={busy.checking} />
+      <DataNotice
+        stock={stock}
+        von={von}
+        strategie={strategy.id}
+        editable={canEdit && admin}
+        checking={busy.checking}
+        before={query.bestaetigt}
+      />
       {v.complete && needsReview(review) && (
         <div className="notice">
           <strong>Prüfung fällig</strong> (Bewertung vom {isoDate(review.assessedOn)}); Speichern bestätigt sie.

@@ -7,6 +7,7 @@ import type { SyncReport } from "../sync/dailySync.ts";
 import { enqueueRecomputeIfOutdated } from "../sync/recompute.ts";
 import { type JobContext, reason } from "./context.ts";
 import { isJobKind, JOB_KINDS, type JobKind, runJob } from "./registry.ts";
+import { resumeOrphans } from "./resume.ts";
 
 const SYNC_JOB: JobKind = "sync";
 
@@ -80,8 +81,7 @@ async function afterSync(db: Database, report: unknown, deps: WorkerDeps): Promi
 
 /** Wartet auf Läufe, bis `signal` abbricht. */
 export async function runWorker(db: Database, deps: WorkerDeps, signal: AbortSignal, pollMs = 2000): Promise<void> {
-  const orphans = db.failOrphanedJobs();
-  if (orphans > 0) console.log(`${orphans} unterbrochene Läufe als gescheitert markiert`);
+  for (const line of resumeOrphans(db, deps.now())) console.log(line);
   // Neue Version der Rechnung (Deployment): gespeicherte Stände neu rechnen, bevor jemand den Datenvorrat ansieht.
   if (enqueueRecomputeIfOutdated(db)) console.log("Neue Version der Rechnung: Neurechnen eingestellt");
   while (!signal.aborted) {

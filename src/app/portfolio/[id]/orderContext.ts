@@ -3,6 +3,7 @@
 import type { Database, OrderEntry, Portfolio } from "../../../data/db.ts";
 import { waitingOrders } from "../../../portfolio/brokerOrders.ts";
 import type { LoadedPortfolio } from "../../../portfolio/portfolioRun.ts";
+import { stockPath } from "../../origin.ts";
 import type { OrderContext } from "./orderList.tsx";
 
 export function orderContext(
@@ -17,6 +18,7 @@ export function orderContext(
     ...rest,
     portfolio,
     strategy,
+    stockHref: (stockId) => stockPath(stockId, options.here, { strategie: strategy.id }),
     name: (stockId) => (known.get(stockId) ?? db.stock(stockId))?.name ?? stockId,
     isin: (stockId) => known.get(stockId)?.isin ?? null,
     priceDate: (stockId) => db.latestPrice(stockId)?.date ?? null,

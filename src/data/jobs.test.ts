@@ -24,7 +24,7 @@ describe("Warteschlange der Läufe", () => {
     expect(db.jobs(2).map((j) => j.id)).toEqual([4, 3]);
   });
 
-  it("bricht wartende sofort ab, laufende auf Anfrage, unterbrochene beim Neustart", () => {
+  it("bricht wartende sofort ab, laufende auf Anfrage", () => {
     const db = new Database(":memory:");
     const queued = db.enqueueJob("history", { refresh: false }).id;
     db.requestJobCancel(queued);
@@ -37,8 +37,7 @@ describe("Warteschlange der Läufe", () => {
     expect(db.isJobCancelRequested(running)).toBe(true);
     expect(db.job(running)!.status).toBe("running");
 
-    expect(db.failOrphanedJobs()).toBe(1);
-    expect(db.job(running)).toMatchObject({ status: "failed", summary: expect.stringContaining("neu gestartet") });
+    db.finishJob(running, "cancelled", "abgebrochen", "");
     expect(db.claimNextJob()).toBeNull();
     expect(db.job(999)).toBeNull();
     db.requestJobCancel(999);

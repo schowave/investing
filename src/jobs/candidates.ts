@@ -3,7 +3,9 @@
 // und beobachtete Titel, denen nur das Urteil fehlt, stuft er vorher ein. Orders gibt er nicht auf: Die schlägt das Zielportfolio
 // vor, und aufgegeben werden sie auf der Portfolioseite mit einem Knopf.
 
+import { dataStatus } from "../data/dataStatus.ts";
 import type { Database, Portfolio, Stock } from "../data/db.ts";
+import { findIsin } from "../data/isinByLei.ts";
 import { germanPercent } from "../numbers.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
 import { EXCLUSION_SCORE } from "../portfolio/target.ts";
@@ -47,7 +49,13 @@ export interface CandidateOptions {
 export interface CandidateDeps {
   judge: typeof judgeStock;
   refresh: (ctx: JobContext, stockId: string) => Promise<JobResult>;
+  /** ISIN einer Notiz, `null`, wenn sie sich nicht belegen lässt. */
+  isin: typeof findIsin;
 }
+
+const NO_ISIN = "ohne ISIN";
+/** Höchstens so viele fehlende ISINs schlägt ein Lauf nach, je ein bis zehn Abrufe. */
+const ISIN_LOOKUPS = 40;
 
 const percent = (value: number | null) => (value === null ? "–" : germanPercent(value));
 /** Name einer Eingabe, wie die Aktienseite ihn zeigt. */
@@ -55,6 +63,12 @@ const inputName = (key: InputKey): string =>
   key === "payoutLevel" ? "Rückflussniveau" : key === "growth" ? "Wachstum" : RISK_FACTORS[key.slice("risk.".length) as RiskFactorId].label;
 const named = (keys: readonly InputKey[]) => keys.map(inputName).join(", ");
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from.slice(0, 10))) / 86_400_000;
+
+/** Widersprüche im Datenstand als Text: Gekauft würde der Titel nicht, seine Einstufung wäre Geld für nichts (Spezifikation 4.3). */
+function contradictions(db: Database, stock: Stock, date: string): string | null {
+  const { state, findings } = dataStatus(db, stock, date);
+  return state === "widersprüchlich" ? findings.map((finding) => finding.text).join(" ") : null;
+}
 
 /** Eingaben, die außer dem Urteil noch offen sind; mit ihnen wird ein Titel auch nach dem Einstufen nicht vollständig. */
 function openByHand(db: Database, stock: Stock, date: string, user: number): InputKey[] {
@@ -124,7 +138,7 @@ export function pickCandidates(db: Database, portfolio: Portfolio, date: string,
     const skip = (why: string) => skipped.push({ id: stock.id, why });
     if (ruledOut({ riskFloor: row.riskScore, complete: false })) continue;
     if (stocks.some((known) => known.id === stock.id)) continue;
-    if (!stock.isin) skip("ohne ISIN");
+    if (!stock.isin) skip(NO_ISIN);
     else if (taken.has(stock.isin)) skip("andere Notierung desselben Unternehmens ist schon dabei");
     else if (tradable !== null && !tradable.has(stock.id)) skip("nicht im Anlageuniversum des Wikifolios");
     else {
@@ -134,6 +148,7 @@ export function pickCandidates(db: Database, portfolio: Portfolio, date: string,
       if (judgedOn !== null) skip(`am ${judgedOn} eingestuft und nicht aufgenommen`);
       else if (open.length > 0) skip(`braucht Werte von Hand: ${named(open)}`);
       else if (doubtful !== null) skip(`Zahlen zweifelhaft: ${doubtful}`);
+      else if (contradictions(db, stock, date) !== null) skip(`Daten widersprüchlich: ${contradictions(db, stock, date)}`);
       else {
         picked.push(stock);
         taken.add(stock.isin);
@@ -153,11 +168,42 @@ export function awaitingJudgement(db: Database, portfolio: Portfolio, date: stri
   });
 }
 
-export async function prepareCandidates(
-  ctx: JobContext,
-  options: CandidateOptions,
-  deps: CandidateDeps = { judge: judgeStock, refresh: refreshStock },
-): Promise<JobResult> {
+const DEPS: CandidateDeps = {
+  judge: judgeStock,
+  refresh: refreshStock,
+  isin: findIsin,
+};
+
+/**
+ * Wählt die neuen Titel und schlägt vorher nach, was an ISINs fehlt: Ohne sie weiß die Anwendung weder, ob ein Wikifolio den Titel
+ * handeln darf, noch ob dasselbe Unternehmen schon dabei ist. Nur für Titel, die sonst an der Reihe wären; bringt eine ISIN einen
+ * neuen Titel nach vorn, wählt sie neu.
+ */
+async function pickWithIsins(ctx: JobContext, portfolio: Portfolio, count: number, deps: CandidateDeps): Promise<CandidatePick> {
+  const asked = new Set<string>();
+  for (;;) {
+    const pick = pickCandidates(ctx.db, portfolio, ctx.today, count);
+    if (ctx.token === null) return pick;
+    const missing = pick.skipped.filter(({ id, why }) => why === NO_ISIN && !asked.has(id)).slice(0, ISIN_LOOKUPS - asked.size);
+    let found = 0;
+    for (const { id } of missing) {
+      if (ctx.shouldStop()) return pick;
+      asked.add(id);
+      try {
+        const isin = await deps.isin(id, ctx.token, ctx.fetchFn);
+        if (isin === null) continue;
+        ctx.db.setIsin(id, isin);
+        found++;
+        ctx.log(`ISIN   ${id.padEnd(14)} ${isin}`);
+      } catch (error) {
+        ctx.log(`fehlt  ${id.padEnd(14)} ISIN: ${reason(error)}`);
+      }
+    }
+    if (found === 0) return pick;
+  }
+}
+
+export async function prepareCandidates(ctx: JobContext, options: CandidateOptions, deps: CandidateDeps = DEPS): Promise<JobResult> {
   const { db, today } = ctx;
   const portfolio = db.portfolio(options.portfolioId);
   if (!portfolio) throw new Error(`Portfolio ${options.portfolioId} gibt es nicht.`);
@@ -199,7 +245,7 @@ export async function prepareCandidates(
   }
 
   // 2. Neue Titel aus dem Datenvorrat.
-  const { picked, skipped, threshold } = pickCandidates(db, portfolio, today, options.count);
+  const { picked, skipped, threshold } = await pickWithIsins(ctx, portfolio, options.count, deps);
   ctx.log(
     `${picked.length} neue Titel aus dem Datenvorrat über ${germanPercent(threshold)} ${strategy.metricLabel}${
       waiting.length ? `, ${waiting.length} im Portfolio warten auf das Urteil` : ""
@@ -221,11 +267,13 @@ export async function prepareCandidates(
       const stock = db.stock(candidate.id) ?? candidate;
       const before = strategy.score(db, stock, today, new Map(), user);
       const open = openByHand(db, stock, today, user);
-      if (before.doubtful !== null || open.length > 0 || before.metric === null || before.metric <= threshold) {
+      const contradicted = contradictions(db, stock, today);
+      if (before.doubtful !== null || contradicted !== null || open.length > 0 || before.metric === null || before.metric <= threshold) {
         declined.push(stock.id);
         ctx.log(
           `aus    ${stock.id.padEnd(14)} nach dem Auffrischen kein Kandidat mehr: ${
             before.doubtful ??
+            contradicted ??
             (open.length > 0 ? `braucht Werte von Hand: ${named(open)}` : `${strategy.metricLabel} ${percent(before.metric)}`)
           }`,
         );
@@ -263,13 +311,14 @@ export async function prepareCandidates(
   }
 
   // Gekauft wird nur, was bestätigt ist: Neue Titel gleich mit dem Geschäftsbericht vergleichen lassen.
-  enqueueDataChecks(db, added, today);
+  const checking = enqueueDataChecks(db, added, today);
 
   const parts = [
     `${judged} Titel eingestuft und gespeichert`,
     `${added.length} auf die Watchlist genommen${added.length ? ` (${added.join(", ")})` : ""}`,
   ];
   if (declined.length > 0) parts.push(`${declined.length} nach Auffrischen oder Urteil kein Kandidat`);
+  if (checking > 0) parts.push(`${checking} mit offenem Datenstand, Prüfung eingestellt`);
   if (failed > 0) parts.push(`${failed} fehlgeschlagen`);
   if (ctx.shouldStop()) parts.push("abgebrochen");
   return { summary: parts.join(", "), ok: failed === 0 };

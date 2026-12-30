@@ -15,6 +15,7 @@ import { PORTFOLIOS } from "../origin.ts";
 import { orderContext } from "./[id]/orderContext.ts";
 import { OrderHelp, OrderNotices, OrderRows, proposalText } from "./[id]/orderList.tsx";
 import { WikifolioLive } from "./[id]/wikifolioLive.tsx";
+import { UnconfirmedNotice } from "./unconfirmedNotice.tsx";
 
 /** Neue Titel je Lauf, solange das Portfolio keine eigene Zahl für die Nacht hat. */
 const CANDIDATES_DEFAULT = 5;
@@ -78,6 +79,14 @@ export function Desk(props: {
       {query?.fehler && <div className="notice error">{query.fehler}</div>}
       {query && <OrderNotices query={query} entries={entries} context={context} />}
       {run && <WikifolioLive run={run} positions={loaded.holdings.size} />}
+      <UnconfirmedNotice
+        db={db}
+        view={loaded.view}
+        name={context.name}
+        stockHref={context.stockHref}
+        here={PORTFOLIOS}
+        operator={operator}
+      />
       <OrderRows sheet={sheet} context={context} />
       {candidates && (
         <>

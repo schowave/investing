@@ -7,7 +7,6 @@ import { LineChart } from "../../aktie/charts.tsx";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
 import { LinkPending } from "../../linkPending.tsx";
-import { stockPath } from "../../origin.ts";
 
 const HISTORY_PERIODS = [
   { key: "1m", label: "1 M.", months: 1 },
@@ -49,15 +48,15 @@ export function HistorySection(props: {
   period: ReturnType<typeof historyPeriod>;
   curve: ReturnType<typeof historyCurve>;
   link: (extra: Record<string, string>) => string;
-  /** Adresse der Portfolio-Seite, für den Rücksprung von einer Aktie. */
-  here: string;
+  /** Aktienseite eines Titels, mit Rücksprung hierher. */
+  stockHref: (id: string) => string;
   name: (id: string) => string;
   /** Einstand je Titel mit Wert heute, für Gewinn und Verlust seit dem Kauf. */
   sinceBuy: ReadonlyMap<string, { costEur: number; valueEur: number }>;
   /** Anteil von Bargeld und sonstigen Anlagen heute; der Vergleichsindex ist dagegen voll in Aktien. */
   notInStocks: number;
 }) {
-  const { points, benchmark, period, curve, link, here, name, sinceBuy, notInStocks } = props;
+  const { points, benchmark, period, curve, link, stockHref, name, sinceBuy, notInStocks } = props;
   const last = points.at(-1);
   const from = last ? periodStart(last.date, period.months) : null;
   const summary = summarize(points, from);
@@ -240,7 +239,7 @@ export function HistorySection(props: {
                   <tr key={id}>
                     <td>
                       <div className="stock-cell">
-                        <Link className="name" href={stockPath(id, here)}>
+                        <Link className="name" href={stockHref(id)}>
                           {name(id)}
                         </Link>
                         <small>{id}</small>

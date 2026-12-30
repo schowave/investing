@@ -22,7 +22,7 @@ export interface LoadedPortfolio {
 }
 
 /** Datenstand bestätigt (`dataStatus`); ein Titel mit unlesbaren Zahlen hält das Portfolio nicht an, er wird nur nicht gekauft. */
-function confirmedData(db: Database, stock: Stock, date: string): boolean {
+export function confirmedData(db: Database, stock: Stock, date: string): boolean {
   try {
     return dataStatus(db, stock, date).state === "bestätigt";
   } catch {

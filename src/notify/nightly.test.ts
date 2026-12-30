@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { runNextJob } from "../jobs/worker.ts";
 import { fakeEodhd, status } from "../test/eodhd.ts";
-import { confirmAll, stock } from "../test/fixtures.ts";
+import { confirmAll, steadyYears, stock } from "../test/fixtures.ts";
 import { APP_URL_SETTING, alarmAfterSync, alarmIfOverdue, sendDigests, setDigestTopic, syncFailure } from "./nightly.ts";
 
 const NOW = new Date("2026-12-29T00:40:00Z");
@@ -128,6 +128,28 @@ describe("Nachricht an einen Nutzer", () => {
     await sendDigests(db, later(7), ntfy);
     db.setWatched("dividendenrendite", "A.DE", true, user);
     expect(await sendDigests(db, later(25), ntfy)).toBe(1);
+  });
+
+  it("meldet gesperrte Titel erst, wenn der Lauf „Daten nachprüfen“ sie nicht mehr selbst ansieht", async () => {
+    setDigestTopic(db, user, "annas-thema-123", TODAY);
+    db.setWatched("dividendenrendite", "B.DE", true, user);
+    db.deleteDataCheck("B.DE", "hand");
+    db.saveFundamentals("B.DE", steadyYears(), "eodhd");
+    db.setListing("B.DE", { marketCap: null, providerQuarter: null, lastReport: "2025-12-31" }, TODAY);
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    expect(await sendDigests(db, later(1), ntfy)).toBe(0);
+    const last = db.fundamentals("B.DE").at(-1)!;
+    db.saveDataCheck("B.DE", "gemini", {
+      state: "offen",
+      checkedAt: later(1).toISOString(),
+      period: String(last.fiscalYear),
+      shares: last.shares,
+      dividend: last.dividendPerShare,
+      note: { open: ["Dividende fehlt."] },
+    });
+    expect(await sendDigests(db, later(2), ntfy)).toBe(1);
+    expect(sent[0]?.message).toBe("Eine neue Prüfung.");
+    vi.unstubAllEnvs();
   });
 
   it("zählt gekürzte Dividenden gehaltener Titel als Prüfung", async () => {

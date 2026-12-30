@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BOND_KEY } from "../data/db.ts";
+import { confirmedData } from "../portfolio/portfolioRun.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { rewatchStocks, unwatchStocks } from "./actions.ts";
 import { isoDate, percent } from "./format.ts";
@@ -11,7 +12,7 @@ import { PendingButton } from "./pendingButton.tsx";
 import { PruneBar } from "./pruneBar.tsx";
 import { pruneCounts, pruneGroup, removedOf } from "./pruneGroups.ts";
 import { SelectAll } from "./selectAll.tsx";
-import { chosenStrategy, database } from "./server.ts";
+import { chosenStrategy, database, today } from "./server.ts";
 import { session } from "./session.ts";
 import { StockMarks } from "./stockMarks.tsx";
 import { StrategyLine } from "./strategyRanking.tsx";
@@ -48,6 +49,9 @@ export default async function Ranking(props: {
   const minimumText = minimum < 0.0005 ? "über 0 %" : percent(minimum);
   const metricTitle = metric[0]!.toUpperCase() + metric.slice(1);
   const chosen = rows.filter((row) => row.targetWeight > 0);
+  // Kandidaten, die kein Portfolio kauft, bis ihre Daten bestätigt sind (Szenario R9).
+  const unconfirmed = new Set(candidates.filter((row) => !confirmedData(db, row.stock, today())).map((row) => row.stock.id));
+  const blocked = chosen.filter((row) => unconfirmed.has(row.stock.id)).length;
   const priceDates = db.latestPriceDates();
   const lastPrice =
     rows
@@ -78,7 +82,7 @@ export default async function Ranking(props: {
     );
   else if (candidates.length > 0) {
     const into = chosen.length === candidates.length ? "alle" : `${chosen.length} davon`;
-    finding = `${plural(candidates.length, "Kandidat", "Kandidaten")}, ${into} im Zielportfolio.`;
+    finding = `${plural(candidates.length, "Kandidat", "Kandidaten")}, ${into} im Zielportfolio${blocked > 0 ? `; ${blocked === 1 ? "einer" : blocked} ohne bestätigte Daten, kein Kauf` : ""}.`;
   } else if (open.length > 0) {
     finding = `Noch kein Kandidat${promising.length > 0 ? `; ${promising.length === 1 ? "einer liegt" : `${promising.length} liegen`} vorläufig über der ${limitName}` : ""}.`;
   } else finding = `Kein Titel über der ${limitName}.`;
@@ -92,7 +96,8 @@ export default async function Ranking(props: {
             <Help label="Was zeigt die Watchlist?">
               <p>
                 Deine Titel nach {strategy.metricLabel}, die höchste zuerst. Kandidaten kommen nach der Strategie ins Zielportfolio; die
-                Spalte „Ziel“ zeigt ihr Gewicht. Ein Punkt vor dem Namen heißt: Hier ist noch etwas zu bewerten.
+                Spalte „Ziel“ zeigt ihr Gewicht. Ein Punkt vor dem Namen heißt: Hier ist noch etwas zu bewerten. „Daten offen“: Die Zahlen
+                sind noch nicht bestätigt, so lange kauft kein Portfolio.
               </p>
               {!ext.legend && <p>{strategy.metricNote}.</p>}
               {ext.footnote && <p>{ext.footnote}</p>}
@@ -257,7 +262,10 @@ export default async function Ranking(props: {
                           )}
                         </td>
                         {ext.columns?.cells(row)}
-                        <td className="num">{targetWeight > 0 ? percent(targetWeight, 0) : <span className="meta">–</span>}</td>
+                        <td className="num">
+                          {targetWeight > 0 ? percent(targetWeight, 0) : <span className="meta">–</span>}
+                          {unconfirmed.has(stock.id) && <small className="unsure">Daten offen</small>}
+                        </td>
                       </tr>,
                     ];
                   })}

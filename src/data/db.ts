@@ -2367,19 +2367,6 @@ export class Database {
     return this.#db.select({ c: t.jobs.cancelRequested }).from(t.jobs).where(eq(t.jobs.id, id)).get()?.c === true;
   }
 
-  /** Läufe, die bei einem Neustart des Workers mittendrin abbrachen, als gescheitert markieren. Liefert die Anzahl. */
-  failOrphanedJobs(): number {
-    const orphans = this.#db.select({ id: t.jobs.id }).from(t.jobs).where(eq(t.jobs.status, "running")).all();
-    for (const { id } of orphans) {
-      this.#db
-        .update(t.jobs)
-        .set({ status: "failed", summary: "abgebrochen: der Worker wurde neu gestartet", finishedAt: new Date().toISOString() })
-        .where(eq(t.jobs.id, id))
-        .run();
-    }
-    return orphans.length;
-  }
-
   /** Speichert die jüngsten Vorschläge des Einstufers für eine Aktie; ältere werden ersetzt. */
   saveJudgement(stockId: string, judgement: StoredJudgement): void {
     this.#db

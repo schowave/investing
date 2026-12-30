@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import type { Database } from "../data/db.ts";
+import { dueReportChecks, reportCheckBlocker } from "../data/reportCheck.ts";
 import { dividendHints } from "../portfolio/dividends.ts";
 import { openOrders } from "../portfolio/openOrders.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
@@ -84,8 +85,9 @@ interface Task {
   kind: "auftrag" | "prüfung";
 }
 
-/** Was für einen Nutzer zu tun ist: offene Aufträge, wartende Positionen, fällige Prüfungen, auffällige Dividenden. */
+/** Was für einen Nutzer zu tun ist: offene Aufträge, wartende Positionen, fällige Prüfungen, auffällige Dividenden, vom Kauf gesperrte Daten. */
 function tasksOf(db: Database, user: number, date: string): Task[] {
+  const now = new Date(`${date}T12:00:00Z`);
   const cache: ScoreCache = new Map();
   const review = new Set(STRATEGIES.flatMap((strategy) => strategy.dueReviews?.(db, date, cache, user) ?? []));
   const tasks: Task[] = openOrders(db, user, date, cache).map((o) => ({
@@ -95,6 +97,9 @@ function tasksOf(db: Database, user: number, date: string): Task[] {
   for (const portfolio of db.portfolios(user)) {
     if (portfolio.source === "muster") continue;
     const { view, holdings } = loadPortfolio(db, portfolio, date, cache);
+    // Was der Lauf „Daten nachprüfen“ gleich selbst ansieht, ist noch keine Aufgabe.
+    const pending = new Set(reportCheckBlocker() === null ? dueReportChecks(db, view.unconfirmed, date, now) : []);
+    for (const id of view.unconfirmed) if (!pending.has(id)) tasks.push({ key: `daten:${id}`, kind: "prüfung" });
     for (const row of view.rows) if (row.action === "bewerten" || row.action === "prüfen") review.add(row.id);
     for (const [id, hint] of dividendHints(db, holdings.keys(), date)) tasks.push({ key: `dividende:${id}:${hint.date}`, kind: "prüfung" });
   }

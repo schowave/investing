@@ -477,11 +477,13 @@ Woher die Werte kommen:
   hinterlässt keinen Vermerk, der nächste Abgleich versucht es wieder.
 - **Von Hand:** Die Aktienseite zeigt Aktienzahl, Gewinn und Dividende je Aktie des letzten Abschlusses; der Verwalter vergleicht sie mit
   dem Geschäftsbericht und bestätigt. Bekannte Widersprüche sperren danach nicht mehr, außer dem Split: Den zeigt der Bericht
-  nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen und geht dem Befund von Gemini vor.
+  nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen und geht dem Befund von Gemini vor. Aus einem Portfolio
+  oder der Watchlist führt der Knopf gleich zum nächsten gesperrten Titel derselben Liste (`src/app/unconfirmed.ts`).
 
 Eine Bestätigung gilt auch für neue Geschäftsjahre, solange die Aktienzahl um höchstens ein Viertel und die Dividende je Aktie um
 höchstens das Doppelte abweicht; sonst meldet die Aktienseite, dass sie erneut zu vergleichen ist. Die Vermerke stehen in
-`data_checks`. Die Portfolioseite nennt Titel, die nur deshalb nicht gekauft werden. Musterportfolios kaufen ohne Bestätigung, weil
+`data_checks`. Die Portfolioseite und die Übersicht nennen Titel, die nur deshalb nicht gekauft werden, die Watchlist kennzeichnet Kandidaten mit
+„Daten offen“. Musterportfolios kaufen ohne Bestätigung, weil
 sie ohne Geld die Strategie prüfen; Rückblick und Vorwärtsprotokoll kennen den Datenstand nicht.
 
 ## 5. Arbeitsablauf
@@ -551,6 +553,9 @@ zu prüfen.
 - **Zahlen für Menschen** (Oberfläche, Hinweise der Bewertung, Protokolle der Läufe, Rückblick) sind deutsch geschrieben, negative
   mit echtem Minuszeichen (−), auf null gerundete ohne Vorzeichen (`src/numbers.ts`); `src/repo/numbers.test.ts` lässt
   `toFixed` und `toLocaleString` nur dort zu, wo eine Maschine liest.
+- **Unterbrochene Läufe** (`src/jobs/resume.ts`): Startet der Worker neu, etwa bei einem Deployment, geht ein laufender Lauf als neuer
+  weiter; „Einstufen“ und „Kandidaten vorbereiten“ nur mit dem Rest. Nicht, wenn ihn jemand abgebrochen hat oder binnen einer Stunde
+  schon ein Lauf derselben Art unterbrochen wurde: Dann bringt er vielleicht selbst den Worker um.
 - **Läufe im Hintergrund auf der Seite** (`src/app/liveUpdate.tsx`): Wer auf der Portfolioseite mit wikifolio abgleicht
   (`wikifolioRun`; mit Balken, solange das Anlageuniversum lädt), auf der Aktienseite Daten aktualisiert oder
   Vorschläge holt, im Datenvorrat oder auf der Watchlist einstuft oder Abschlüsse aus dem Geschäftsbericht holt, bleibt, wo er
@@ -818,7 +823,8 @@ Medians der drei Jahre davor).
   eigenen Container (`scripts/sync-watch.ts`), damit auch ein stehender Worker auffällt; ist der nächtliche Abgleich ausgeschaltet,
   meldet er nichts.
 - **Nutzer**, die es auf der Seite „Konto“ mit einem eigenen Thema einschalten: höchstens eine je Abgleich und nur, wenn etwas
-  dazukam (offener Vorschlag, wartende Position, fällige Prüfung, auffällige Dividende). Was beim Einschalten offen ist, gilt als
+  dazukam (offener Vorschlag, wartende Position, fällige Prüfung, auffällige Dividende, mangels bestätigter Daten gesperrter Titel, sobald der Lauf „Daten nachprüfen“ ihn nicht mehr von selbst
+  ansieht). Was beim Einschalten offen ist, gilt als
   bekannt; was 14 Tage weg war, gilt wieder als neu. Kommt eine Nachricht nicht an, versucht es der nächste Abgleich wieder.
   Einschalten geht nur, wenn die Probe ankommt.
 - **Link:** Die Adresse der Anwendung merkt sich die Oberfläche nur aus Anfragen des Verwalters (Entscheidung auf „Abgleich“ oder
@@ -834,7 +840,10 @@ schlägt danach das Zielportfolio vor, und aufgegeben werden sie mit einem Klick
 1. **Offene Urteile:** Gehaltene und beobachtete Titel, denen nur die Urteilsfaktoren fehlen, werden eingestuft und gespeichert.
 2. **Auswahl:** Aus den 300 renditestärksten Titeln des Datenvorrats außerhalb der Watchlist kommen die in Frage, deren Kennzahl
    über der Hürde liegt: über dem schwächsten Titel im Ziel, wenn das Ziel voll belegt ist, sonst über der Mindestrendite des
-   Profils. Übergangen werden Titel mit zweifelhaften Zahlen, mit Eingaben, die der Einstufer nicht vorschlägt (etwa ein
+   Profils. Fehlt einem Titel, der an der Reihe wäre, die ISIN, schlägt der Lauf sie vorher nach (`src/data/isinByLei.ts`, höchstens
+   40): Der Anbieter nennt die LEI des Unternehmens, das öffentliche LEI-Register (GLEIF) dessen ISINs, und nur die gilt, bei der die
+   Suche des Anbieters genau diese Notiz findet. Übergangen werden Titel ohne ISIN, mit zweifelhaften Zahlen, mit widersprüchlichem
+   Datenstand (4.3), mit Eingaben, die der Einstufer nicht vorschlägt (etwa ein
    Rückflussniveau ohne Zahlen), solche außerhalb des Anlageuniversums des Wikifolios, die zweite Notiz derselben
    ISIN und Titel, die in den letzten 30 Tagen schon eingestuft und nicht aufgenommen wurden.
 3. **Je Kandidat**, höchstens zehn je Lauf: Fundamentaldaten, Dividenden und Splits neu laden (13 Abrufe; ohne Schlüssel des

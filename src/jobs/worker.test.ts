@@ -60,6 +60,6 @@ describe("Worker", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     stop.abort();
     await running;
-    expect(db.job(orphan)!.status).toBe("failed");
+    expect(db.job(orphan)).toMatchObject({ status: "failed", summary: expect.stringContaining(`Lauf ${orphan + 1} macht weiter`) });
   });
 });

@@ -29,6 +29,8 @@ export interface OrderContext {
   strategy: Strategy;
   /** Adresse der Seite, für Rücksprünge von der Aktie. */
   here: string;
+  /** Aktienseite mit der Strategie der Vorschläge und Rücksprung hierher. */
+  stockHref: (stockId: string) => string;
   name: (stockId: string) => string;
   isin: (stockId: string) => string | null;
   priceDate: (stockId: string) => string | null;
@@ -92,7 +94,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
           {count !== null && count > 0 && <small>{whole ? `alle ${pieces(count)} St.` : `ca. ${pieces(count)} St.`}</small>}
         </span>
         <span>
-          <Link className="name" href={stockPath(row.id, context.here)}>
+          <Link className="name" href={context.stockHref(row.id)}>
             {context.name(row.id)}
           </Link>
           <small>
@@ -246,7 +248,7 @@ function WaitingOrders({ context }: { context: OrderContext }) {
               {entry.action === "kaufen" ? "Kaufen" : "Verkaufen"} {entry.shares === null ? "" : `${pieces(entry.shares)} St.`}
             </span>
             <span>
-              <Link className="name" href={stockPath(entry.stockId, context.here)}>
+              <Link className="name" href={context.stockHref(entry.stockId)}>
                 {context.name(entry.stockId)}
               </Link>
               <small>
@@ -327,7 +329,7 @@ export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context:
                 <div className="order-wait">
                   <WaitingLink row={row} context={context} />
                   <span>
-                    <Link className="name" href={stockPath(row.id, context.here)}>
+                    <Link className="name" href={context.stockHref(row.id)}>
                       {context.name(row.id)}
                     </Link>
                     <small>
@@ -381,7 +383,7 @@ export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context:
                   {row.action === "kaufen" ? "Kaufen" : "Verkaufen"} {euro(Math.abs(row.changeEur))}
                 </span>
                 <span>
-                  <Link className="name" href={stockPath(row.id, context.here)}>
+                  <Link className="name" href={context.stockHref(row.id)}>
                     {context.name(row.id)}
                   </Link>
                   <small>
@@ -442,7 +444,7 @@ export function OrderLog(props: {
             {entries.slice(0, LOG_ROWS).map((entry) => (
               <tr key={entry.id}>
                 <td>
-                  <Link className="name" href={stockPath(entry.stockId, context.here)}>
+                  <Link className="name" href={context.stockHref(entry.stockId)}>
                     {context.name(entry.stockId)}
                   </Link>
                 </td>

@@ -774,6 +774,12 @@ describe("Datenstand (Spezifikation 4.3)", () => {
     await expect(confirmStockData("IMB.LSE", form({ von: "/vorrat" }))).rejects.toThrow(`redirect:${back}`);
     expect(db.dataChecks("IMB.LSE").hand?.state).toBe("bestätigt");
     await expect(withdrawStockData("IMB.LSE", form({}))).rejects.toThrow("redirect:/aktie/IMB.LSE");
+    // Mit einem nächsten Titel geht es dort weiter.
+    db.addStockIfMissing({ ...db.stock("IMB.LSE")!, id: "NEXT.LSE" });
+    await expect(confirmStockData("IMB.LSE", form({ von: "/portfolio/1", weiter: "NEXT.LSE" }))).rejects.toThrow(
+      "redirect:/aktie/NEXT.LSE?von=%2Fportfolio%2F1&bestaetigt=IMB.LSE",
+    );
+    db.deleteDataCheck("IMB.LSE", "hand");
     expect(db.dataChecks("IMB.LSE").hand).toBeUndefined();
     await expect(acknowledgeProfit("IMB.LSE", "2026-09-30", form({}))).rejects.toThrow("redirect:/aktie/IMB.LSE");
     expect(db.dataChecks("IMB.LSE").quartal?.period).toBe("2026-09-30");

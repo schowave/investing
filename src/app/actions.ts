@@ -537,14 +537,20 @@ function afterDataCheck(stockId: string, form: FormData): never {
   redirect(stockPage(stockId, form));
 }
 
-/** Der Verwalter hat Aktienzahl und Dividende mit dem Geschäftsbericht verglichen; das gilt für alle Nutzer. */
+/**
+ * Der Verwalter hat Aktienzahl und Dividende mit dem Geschäftsbericht verglichen; das gilt für alle Nutzer. Danach geht es zum
+ * nächsten gesperrten Titel der Liste, aus der er kam (Feld `weiter`), sonst bleibt es bei diesem.
+ */
 export async function confirmStockData(stockId: string, form: FormData): Promise<void> {
   await administrator();
   const db = database();
   const stock = db.stock(stockId);
   if (!stock) redirect("/");
   confirmData(db, stock, today());
-  afterDataCheck(stockId, form);
+  const following = db.stock(field(form.get("weiter")));
+  if (!following || following.id === stockId) afterDataCheck(stockId, form);
+  revalidatePath("/", "layout");
+  redirect(stockPage(following.id, form, { bestaetigt: stockId }));
 }
 
 export async function withdrawStockData(stockId: string, form: FormData): Promise<void> {

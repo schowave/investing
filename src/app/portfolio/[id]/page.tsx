@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
-import { activeDataCheck } from "../../../jobs/dataCheck.ts";
 import { candidatesRun, wikifolioRun } from "../../../jobs/wikifolioRun.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
 import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
@@ -11,17 +9,17 @@ import { minOrderEur, orderSheet } from "../../../portfolio/orders.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../../strategies/index.ts";
-import { saveHoldings, setPortfolioStrategy, startDataCheck, startWikifolioSync } from "../../actions.ts";
+import { saveHoldings, setPortfolioStrategy, startWikifolioSync } from "../../actions.ts";
 import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
 import { LinkPending } from "../../linkPending.tsx";
 import { LiveUpdate } from "../../liveUpdate.tsx";
 import { stockPath } from "../../origin.ts";
-import { PendingButton } from "../../pendingButton.tsx";
 import { credentials, database, today } from "../../server.ts";
 import { ownPortfolio, session } from "../../session.ts";
 import { HoldingFinder } from "../holdingFinder.tsx";
+import { UnconfirmedNotice } from "../unconfirmedNotice.tsx";
 import { DividendSection } from "./dividendSection.tsx";
 import { HistorySection, historyCurve, historyPeriod } from "./historySection.tsx";
 import { orderContext } from "./orderContext.ts";
@@ -139,6 +137,8 @@ export default async function PortfolioPage(props: {
     });
     return `${here}${params.size > 0 ? `?${params}` : ""}`;
   };
+  /** Aktienseite mit der Strategie, nach der hier gerechnet ist, nicht der zuletzt gewählten. */
+  const stockHref = (stockId: string) => stockPath(stockId, here, { strategie: strategy.id });
   const isModel = portfolio.source === "muster";
   const names = new Map(stocks.map((s) => [s.id, s.name]));
   // Verlauf: gespeicherte Tagesstände bis gestern, heute der Stand, den die Seite oben zeigt.
@@ -181,8 +181,6 @@ export default async function PortfolioPage(props: {
     admin && !viewing && !isModel && preview === null && own.strategy.judgementBonus > 0 && portfolio.selection === "watchlist"
       ? candidatesRun(db, portfolio.id)
       : null;
-  // Alle Titel, nicht nur die noch gesperrten: Während des Laufs fallen bestätigte schon heraus.
-  const checking = activeDataCheck(db, view.rows.map((row) => row.id).concat(view.unconfirmed));
   const isComdirect = portfolio.source === "comdirect";
   const isWikifolio = portfolio.source === "wikifolio";
   const unmatched = db.unmatchedPositions(portfolio.id);
@@ -297,7 +295,7 @@ export default async function PortfolioPage(props: {
     <tr key={row.id}>
       <td>
         <div className="stock-cell">
-          <Link className="name" href={stockPath(row.id, here)}>
+          <Link className="name" href={stockHref(row.id)}>
             {names.get(row.id)}
           </Link>
           <small>{row.id}</small>
@@ -449,35 +447,7 @@ export default async function PortfolioPage(props: {
           Nicht im Anlageuniversum des Wikifolios, übergangen: {view.untradable.map((s) => names.get(s)).join(", ")}.
         </div>
       )}
-      {view.unconfirmed.length > 0 && (
-        <details className="notice">
-          <summary>
-            {view.unconfirmed.length === 1 ? "Ein Titel" : `${view.unconfirmed.length} Titel`} ohne bestätigte Daten, kein Kauf
-          </summary>
-          {view.unconfirmed.map((id, index) => (
-            <Fragment key={id}>
-              {index > 0 && ", "}
-              <Link href={stockPath(id, here)} prefetch={false}>
-                {names.get(id)}
-              </Link>
-            </Fragment>
-          ))}
-          {admin && !viewing && checking === null && (
-            <form action={startDataCheck.bind(null, view.unconfirmed, here)} className="data-actions">
-              <PendingButton className="quiet" label="Alle von Gemini prüfen lassen" pendingLabel="Wird eingestellt …" />
-            </form>
-          )}
-        </details>
-      )}
-      <LiveUpdate
-        active={checking !== null}
-        running={`Daten werden mit SEC und Geschäftsbericht verglichen${checking?.progressTotal ? `: ${checking.progressDone ?? 0} von ${checking.progressTotal}` : ""} …`}
-        done={
-          <>
-            Daten nachgeprüft. <Link href="/abgleich">Protokoll</Link>
-          </>
-        }
-      />
+      <UnconfirmedNotice db={db} view={view} name={nameOf} stockHref={stockHref} here={here} operator={admin && !viewing} />
       {view.unpriced.length > 0 && (
         <div className="notice">Ohne Kurs, nicht im Wert: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
       )}
@@ -503,7 +473,7 @@ export default async function PortfolioPage(props: {
               <ul className="todo">
                 {changes.slice(0, CHANGES_SHOWN).map((change) => (
                   <li key={`${change.id}-${change.text}`}>
-                    <Link className="name" href={stockPath(change.id, here)}>
+                    <Link className="name" href={stockHref(change.id)}>
                       {nameOf(change.id)}
                     </Link>{" "}
                     <span className="meta">{change.text}</span>
@@ -626,12 +596,12 @@ export default async function PortfolioPage(props: {
             curve={curve}
             link={historyLink}
             name={nameOf}
-            here={here}
+            stockHref={stockHref}
             sinceBuy={sinceBuy}
             notInStocks={view.cashWeight + view.otherWeight}
           />
 
-          <DividendSection outlook={dividendOutlook(db, holdings, today())} name={nameOf} here={here} />
+          <DividendSection outlook={dividendOutlook(db, holdings, today())} name={nameOf} stockHref={stockHref} />
 
           <div className="halves">
             <Distribution title="Nach Branche" column="Branche" shares={view.sectors} />
