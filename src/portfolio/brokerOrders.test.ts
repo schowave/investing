@@ -47,6 +47,9 @@ describe("Orders bei wikifolio: Prüfung vor dem Senden", () => {
     expect(orderProblem(wish(100, 49.5), sell, ok)).toBeNull();
     expect(orderProblem(wish(12.5, 49.5), { ...sell, shares: 12.5 }, ok)).toBeNull();
     expect(orderProblem(wish(50, 50.5), buy, { ...ok, tradable: new Set(["A.DE"]) })).toBeNull();
+    // Gehaltenes gilt als handelbar, auch außerhalb des Anlageuniversums: aufstocken und verkaufen.
+    expect(orderProblem(wish(50, 50.5), { ...buy, shares: 10 }, { ...ok, tradable: new Set() })).toBeNull();
+    expect(orderProblem(wish(100, 49.5), sell, { ...ok, tradable: new Set() })).toBeNull();
   });
 
   it("lehnt ab, was nicht mehr vorgeschlagen ist, schon wartet oder wikifolio nicht kennt", () => {

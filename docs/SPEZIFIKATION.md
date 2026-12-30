@@ -715,7 +715,7 @@ mit welchem Gewicht, entscheidet allein die Strategie.
   letzten Kurs, abgerundet auf ganze Stücke (bei einem Verkauf auf 0 alle), und ein Limit 1 % über dem letzten Kurs beim Kauf,
   1 % darunter beim Verkauf; die Order gilt fünf Tage. Vor dem Senden prüft die Anwendung jede Order gegen den Vorschlag von
   jetzt, nicht gegen den der geladenen Seite: Der Vorschlag muss noch bestehen, der Titel eine ISIN und einen höchstens sieben Tage alten Kurs haben und im
-  Anlageuniversum stehen, für ihn darf keine Order warten, die Stückzahl ist ganz und beim Verkauf höchstens der Bestand, das Limit liegt
+  Anlageuniversum stehen oder schon gehalten sein (Strategie 7.1), für ihn darf keine Order warten, die Stückzahl ist ganz und beim Verkauf höchstens der Bestand, das Limit liegt
   höchstens 10 % vom letzten Kurs, und ein Kauf ist höchstens 10 % größer als der Vorschlag. Fällt eine durch, wird keine
   gesendet. Lehnt wikifolio eine ab, bleiben die davor aufgegebenen bestehen, und die Seite nennt beides.
 - **Aufgegeben, ausgeführt, verfallen:** Eine gesendete Order steht mit dem Status „aufgegeben“, Limit, Gültigkeit und der

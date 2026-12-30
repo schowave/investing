@@ -68,7 +68,7 @@ export interface OrderWish {
 export interface OrderCheck {
   /** ISIN des Titels; ohne sie kennt wikifolio ihn nicht. */
   isin: string | null;
-  /** Titel im Anlageuniversum des Wikifolios; `null`, solange es nicht geladen ist. */
+  /** Titel im Anlageuniversum des Wikifolios; `null`, solange es nicht geladen ist. Gehaltene Titel brauchen es nicht. */
   tradable: ReadonlySet<string> | null;
   /** Für den Titel liegt schon eine Order bei wikifolio. */
   open: boolean;
@@ -85,7 +85,9 @@ export function orderProblem(wish: OrderWish, row: OrderRow | undefined, check: 
   if (!row || (row.action !== "kaufen" && row.action !== "verkaufen")) return "Diesen Vorschlag gibt es nicht mehr.";
   if (check.open) return "Für diesen Titel liegt schon eine Order bei wikifolio.";
   if (check.isin === null) return "Die ISIN fehlt; ohne sie kennt wikifolio den Titel nicht.";
-  if (check.tradable !== null && !check.tradable.has(row.id)) return "Der Titel steht nicht im Anlageuniversum des Wikifolios.";
+  // Was das Portfolio hält, gilt als handelbar (Strategie 7.1), wie im Vorschlag: sonst ließe es sich nicht einmal verkaufen.
+  if (check.tradable !== null && !check.tradable.has(row.id) && !(row.shares > 0))
+    return "Der Titel steht nicht im Anlageuniversum des Wikifolios.";
   if (row.priceEur === null || !(row.priceEur > 0)) return "Ohne Kurs in Euro lässt sich das Limit nicht prüfen.";
   if (priceOutdated(check.priceDate, check.today))
     return `Der letzte Kurs ist älter als ${PRICE_MAX_AGE_DAYS} Tage; erst abgleichen, dann stimmen Stückzahl und Limit.`;
