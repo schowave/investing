@@ -84,6 +84,8 @@ set -e
 tmp="$(mktemp -d)"
 src="${INVESTING_DB:-data/investing.sqlite}"
 sqlite3 "$src" ".backup $tmp/ui.sqlite"
+# Der Prüfer übernimmt in der Kopie das erste Konto; sonst sähe er ein neues ohne Watchlist und Portfolios.
+sqlite3 "$tmp/ui.sqlite" "UPDATE users SET email = 'pruefer@example.org' WHERE id = 1"
 export INVESTING_DB="$tmp/ui.sqlite" INVESTING_VERSION=audit INVESTING_DEV_USER=pruefer@example.org ADMIN_EMAILS=pruefer@example.org \
   CF_ACCESS_TEAM_DOMAIN= CF_ACCESS_AUD= NTFY_TOPIC= GEMINI_API_KEY= ANTHROPIC_API_KEY= COMDIRECT_CLIENT_ID= COMDIRECT_CLIENT_SECRET= COMDIRECT_USERNAME=
 pnpm exec next dev -p 3124 > "$tmp/dev.log" 2>&1 &
@@ -101,6 +103,8 @@ set -e
 tmp="$(mktemp -d)"
 src="${INVESTING_DB:-data/investing.sqlite}"
 sqlite3 "$src" ".backup $tmp/ui.sqlite"
+# Der Prüfer übernimmt in der Kopie das erste Konto; sonst sähe er ein neues ohne Watchlist und Portfolios.
+sqlite3 "$tmp/ui.sqlite" "UPDATE users SET email = 'pruefer@example.org' WHERE id = 1"
 export INVESTING_DB="$tmp/ui.sqlite" INVESTING_VERSION=alltag INVESTING_DEV_USER=pruefer@example.org ADMIN_EMAILS=pruefer@example.org \
   CREDENTIALS_KEY="$(openssl rand -base64 32)" GEMINI_API_KEY=alltag \
   CF_ACCESS_TEAM_DOMAIN= CF_ACCESS_AUD= NTFY_TOPIC= ANTHROPIC_API_KEY= COMDIRECT_CLIENT_ID= COMDIRECT_CLIENT_SECRET= COMDIRECT_USERNAME=

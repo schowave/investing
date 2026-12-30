@@ -8,6 +8,7 @@
 // `--messen` misst nur, ohne den Tag durchzuspielen. An wikifolio geht nie etwas: Dieser Knopf wird gesucht, nicht gedrückt.
 
 import { basename } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { DAILY, type Handle, MAX_DAILY_CLICKS, MAX_DAILY_PAGES, overBudget, PORTFOLIOS, type Way } from "../src/app/workday.ts";
 import { Credentials } from "../src/data/credentials.ts";
@@ -45,6 +46,10 @@ function stage(): void {
   // Drei Titel mit offenem Urteil, damit es etwas zu bewerten gibt.
   const open = complete.slice(3, 6).map((row) => row.stock.id);
   for (const id of open) for (const input of db.manualInputs(id)) if (input.key.startsWith("risk.")) db.clearManualInput(id, input.key);
+  // Ohne Vorschlag, sonst gibt es nichts einzustufen: Die Titel vom Server haben meist schon einen.
+  const raw = new DatabaseSync(file);
+  for (const id of open) raw.prepare("DELETE FROM judgements WHERE stock_id = ?").run(id);
+  raw.close();
   const profile = strategy.profiles[0]!.key;
   const depot = db.createPortfolio(PORTFOLIOS.depot, profile, "comdirect", {}, strategy.id, 60_000, null, user);
   const last = complete.at(-1)!.stock;
