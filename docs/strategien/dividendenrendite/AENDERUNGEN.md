@@ -4,6 +4,48 @@ Hier steht jede geprüfte Änderung an der Strategie (`STRATEGIE.md` in diesem O
 zuerst; Aufbau wie im Protokoll der Rückflussrendite (`docs/strategien/rueckflussrendite/AENDERUNGEN.md`). Kennzahlen stammen aus dem Rückblick
 (Spezifikation 8.1, `pnpm run backtest --strategie dividendenrendite`).
 
+## 30.12.2026 · Version 1.3 · angenommen · Zeitraum nach der letzten Zahlung, zehn Titel statt zehnmal 10 %
+
+- **Anlass:** Review der Strategien (30.12.2026), an den Funktionen der Anwendung nachgerechnet. (1) Ein Jahreszahler mit
+  Ex-Tagen am 08.05.2025 und 14.05.2026 hatte am 13.05.2026 die Rendite 0 und wurde verkauft; mit den Ex-Tagen 14.05.2025 und
+  08.05.2026 zählte er am 10.05.2026 doppelt. (2) Die Zahl zehn stand nirgends in der Rechnung, sie folgte aus zehnmal 10 %:
+  War eine von zehn gehaltenen Positionen auf 20 % gewachsen, stockte das Ziel acht auf 10 % auf und verkaufte die zehnte.
+  (3) Eine einzige frühere Zahlung in der Kurswährung machte aus „nicht berechenbar“ die Rendite 0, auch wenn heute nur in
+  anderer Währung gezahlt wird. (4) Drei Zahlungen zu 0,05 bei Kurs 1,00 ergaben in Gleitkomma eine Spur über 15 % und damit
+  „zweifelhaft“.
+- **Regel:** Abschnitte 2.1 (Zeitraum, Währung), 2.2 (Auswahl und Gewicht, Handelbarkeit, Rückblick), 2.3 (neuer Wert
+  `zeitraum.toleranz`, 21 Tage). Gemeinsames Verfahren: Rückflussrendite 7.2 und 7.4 (Teilverkauf, dort Version 1.2).
+- **Vorher:** Zahlungen mit Ex-Tag in den zwölf Monaten bis heute; jeder Titel 10 %, solange der Rest reicht; die Prüfung auf
+  fremde Währung sah alle Zahlungen an. **Nachher:** Das Jahr endet mit der letzten regelmäßigen Zahlung und ist um die
+  Toleranz verkürzt; die zehn mit der höchsten Rendite sind die Auswahl, gehaltene behalten ihr Gewicht, gekauft wird nur aus
+  freiem Geld; fremde Währung zählt nur im Zeitraum; Vergleiche an einer Grenze haben einen Spielraum für Gleitkomma.
+- **Kennzahlen:** schneller Rückblick vom 30.12.2026 auf dem lokalen Datenstand, 2016-10 bis 2026-11, nach Kosten, ohne
+  Zufallsgegenprobe und Index, mit den Wechselkursen von Yahoo für Währungen ohne EZB-Kurs (deshalb andere Zahlen als im
+  Eintrag zu Version 1.2). Version 1.2: +13,1 % im Jahr, Median der Fenster +42 %, Güte 0,48, im schwachen Viertel 0,03,
+  Umschlag 161 %, größter Rückgang −59 %. Version 1.3: +14,0 % im Jahr, Median der Fenster +65 %, besser in 66 % der Fenster
+  (Median der Differenz +15,7 Punkte), Güte 0,54, im schwachen Viertel 0,11, Umschlag 164 %, größter Rückgang −50 %. Nach
+  Zeitraum: Version 1.2 +24 %, +88 %, +47 %; Version 1.3 +30 %, +72 %, +67 %. Getrennt gerechnet trägt der Zeitraum den
+  Unterschied; die feste Zahl der Titel verschiebt im Rückblick fast nichts (+11,8 statt +11,9 % im Jahr in einem Lauf mit
+  der verworfenen Regel unten), weil er jede Position zum Stichtag auf ihr Ziel setzt.
+- **Grenzen:** wie Rückflussrendite 8.3 (fast nur heute geführte Titel, überlappende Fenster, heutige Fassung der Daten). Der
+  Vorsprung liegt in zwei von drei Zeiträumen und im Median, nicht nur im Mittel; im mittleren Zeitraum ist Version 1.2 vorn.
+- **Entscheidung:** angenommen als Korrektur; der Rückblick spricht nicht dagegen.
+
+## 30.12.2026 · verworfen · Regelmäßige Schlussdividende trotz Dreifachem des Medians
+
+- **Anlass:** Review der Strategien: Bei 0,10 Zwischen- und 0,70 Schlussdividende fällt die Schlussdividende als
+  Sonderdividende heraus (0,5 % statt 4 % Rendite), bei dreimal 0,10 und einmal 0,50 im Jahr dauerhaft.
+- **Regel:** Abschnitt 2.3. **Vorher:** über dem Dreifachen des Medians der drei Jahre davor. **Geprüft:** zusätzlich nur, wenn
+  in den drei Jahren davor keine Zahlung mindestens halb so hoch war.
+- **Kennzahlen:** schneller Rückblick wie oben, zusammen mit den angenommenen Änderungen der Version 1.3. Mit der Ausnahme:
+  +11,9 % im Jahr, Median der Fenster +42 %, Güte 0,48, im schwachen Viertel 0,12, Umschlag 167 %, größter Rückgang −46 %.
+  Ohne sie (Version 1.3): +14,0 % im Jahr, Median +65 %, Güte 0,54, im schwachen Viertel 0,11, Umschlag 164 %, größter
+  Rückgang −50 %. Ausnahme und feste Zahl der Titel ohne den neuen Zeitraum, gegen Version 1.2: +9,3 % im Jahr, Median +35 %, besser in 3 %
+  der Fenster, Güte 0,34, im schwachen Viertel −0,07, größter Rückgang −60 %.
+- **Entscheidung:** verworfen. Die Ausnahme lässt auch hohe Zahlungen zu, die sich nicht wiederholen, sobald einmal eine
+  ähnlich hohe floss; wie bei der Rückflussrendite (dort 11.22) trennt die Höhe allein regelmäßige nicht von einmaligen
+  Zahlungen. Die Schwäche steht in 2.3, die Frage bleibt offen (4).
+
 ## 29.12.2026 · Version 1.2 · angenommen · Fehlende Dividenden und fehlende Währung
 
 - **Anlass:** Review der ganzen Anwendung: Ein gehaltener Titel, dessen Dividenden nie geladen wurden, stand mit „verkaufen“ im

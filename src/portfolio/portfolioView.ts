@@ -42,7 +42,7 @@ interface PortfolioRow {
   /** Gewichtsänderung des Vorschlags, 0 ohne Vorschlag. */
   change: number;
   changeEur: number;
-  /** Warum der Titel nicht im Zielportfolio steht; `null`, wenn er darin steht. */
+  /** Warum der Titel nicht oder nur mit einem Teil seines Gewichts im Zielportfolio steht; sonst `null`. */
   reason: string | null;
 }
 
@@ -111,6 +111,9 @@ function waitingFor(item: PortfolioItem, wording: Wording): "bewerten" | "prüfe
   if (!item.complete) return "bewerten";
   return item.doubtful && item.innerReturn !== null ? "prüfen" : null;
 }
+
+/** Grund eines Teilverkaufs: Der Titel bleibt im Ziel, bekam aber nur noch den freien Rest (Strategie 7.2, Schritt 3). */
+const PARTIAL_SALE = "Titel mit höherer Rendite gehen vor; für das ganze Gewicht reicht der Rest nicht";
 
 const isWaiting = (row: PortfolioRow) => row.action === "bewerten" || row.action === "prüfen";
 
@@ -183,7 +186,7 @@ export function buildPortfolioView(
         action: waiting ?? suggested?.action ?? (inTarget ? "halten" : null),
         change: suggested?.change ?? 0,
         changeEur: (suggested?.change ?? 0) * totalEur,
-        reason: inTarget ? null : reasonFor(item, profile, wording),
+        reason: !inTarget ? reasonFor(item, profile, wording) : suggested?.action === "verkaufen" ? PARTIAL_SALE : null,
       };
     })
     .sort((a, b) => b.targetWeight - a.targetWeight || b.heldWeight - a.heldWeight || a.id.localeCompare(b.id));

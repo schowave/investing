@@ -91,6 +91,12 @@ export function portfolioSteps(Step: StepFn, outcome: () => PortfolioOutcome): v
   };
   Step("{titel} wird um {prozent} aufgestockt", bought);
   Step("wird {titel} um {prozent} aufgestockt", bought);
+  const reduced = (_ctx: unknown, id: string, change: number) => {
+    expect(orderOf(id)?.action).toBe("verkaufen");
+    expect(orderOf(id)?.change).toBeCloseTo(-change, 9);
+  };
+  Step("{titel} wird um {prozent} verringert", reduced);
+  Step("wird {titel} um {prozent} verringert", reduced);
   Step("für {titel} gibt es keinen Auftrag", (_ctx, id: string) => {
     expect(orderOf(id)).toBeUndefined();
   });

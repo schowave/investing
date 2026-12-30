@@ -18,6 +18,7 @@ import {
   RISK_FACTORS,
   returnParamsFor,
 } from "../../../strategies/rueckflussrendite/calc/index.ts";
+import { ruledOut } from "../../../strategies/rueckflussrendite/calc/risk.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import {
   currentProposals,
@@ -212,7 +213,7 @@ export default async function StockPage(props: {
   const d = proposals.details;
   const pe = priceToEarnings(v.price, d.earningsLevel);
   const hurdle = rankingHurdle(db);
-  const excluded = v.riskFloor >= EXCLUSION_SCORE;
+  const excluded = ruledOut(v);
   const { payoutLevel, growth } = v.inputs;
   const von = safeOrigin(query.von);
   // Die Strategie steht in jeder Adresse dieser Seite: Ein anderer Tab oder die gemerkte Wahl ändert die Ansicht sonst mittendrin.

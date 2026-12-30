@@ -33,11 +33,13 @@ export function proposedTrades(
   let cash = cashEur;
   const priced = view.rows.filter((r) => r.priceEur !== null && r.priceEur > 0 && r.changeEur !== 0);
   for (const row of priced.filter((r) => r.action === "verkaufen")) {
-    // Ein Verkauf löst die Position ganz auf; der Erlös ist ihr Wert, nicht der gerundete Vorschlag.
-    const amount = row.shares * row.priceEur!;
+    // Fällt der Titel aus dem Ziel, löst der Verkauf die Position ganz auf: Der Erlös ist ihr Wert, nicht der gerundete Vorschlag.
+    const amount = row.targetWeight > 0 ? Math.min(-row.changeEur, row.shares * row.priceEur!) : row.shares * row.priceEur!;
+    const after = row.targetWeight > 0 ? row.shares - amount / row.priceEur! : 0;
     cash += amount;
-    shares.delete(row.id);
-    trades.push({ id: row.id, action: "verkaufen", before: row.shares, after: 0, amountEur: -amount });
+    if (after > 0) shares.set(row.id, after);
+    else shares.delete(row.id);
+    trades.push({ id: row.id, action: "verkaufen", before: row.shares, after, amountEur: -amount });
   }
   const buys = priced.filter((r) => r.action === "kaufen" && r.changeEur > 0);
   const wanted = buys.reduce((sum, r) => sum + r.changeEur, 0);

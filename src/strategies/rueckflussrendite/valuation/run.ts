@@ -23,7 +23,7 @@ import { dividendMismatch, dividendsByYear, evaluate, INPUT_KEYS, proposeInputs,
  * seit der Bewertung auch aus der neuen Rechnung kommen können. Ältere Tagesstände im Verlauf bleiben, wie sie gerechnet
  * wurden; an der Versionsgrenze kann der Verlauf deshalb springen.
  */
-export const CALC_VERSION = 11;
+export const CALC_VERSION = 12;
 
 /** Gespeicherter Tagesstand; nur `calcVersion` und die Vorschläge werden wieder gelesen. */
 const StoredDetails = z.object({
@@ -94,7 +94,9 @@ export function computeValuation(
   if (appChecks) {
     proposals.details.shareJump = shareJump(fundamentals.slice(-10));
     // Der Titel ist nur ein Bruchteil der Aktie aus den Abschlüssen (Partizipationsschein): Dividende im Abschluss gegen gezahlte.
-    proposals.details.dividendMismatch = dividendMismatch(fundamentals, history.dividendsByYear);
+    // Mit Sonderdividenden: Der Abschluss weist aus, was gezahlt wurde, nicht nur das Regelmäßige.
+    const paid = payments === null ? null : dividendsByYear(payments, stock.reportingCurrency, date, true);
+    proposals.details.dividendMismatch = dividendMismatch(fundamentals, paid);
   }
   // Split ab dem Beginn des letzten Geschäftsjahrs, ohne Beleg, dass die Zahlen bereinigt sind. Ab Jahresbeginn statt
   // Jahresende, weil das Geschäftsjahr nicht im Dezember enden muss; einen Split im Jahr selbst erkennt splitBasis als bereinigt.

@@ -33,9 +33,16 @@ describe("Sonderdividenden und Obergrenze (Dokument 2.3)", () => {
     expect(trailingDividends([...quarterly, pay("2026-06-01", 3.01)], "EUR", TODAY)).toBe(0);
   });
 
-  it("schaut nur drei Jahre zurück", () => {
-    const old = [pay("2022-03-01", 1), pay("2022-06-01", 1), pay("2022-09-01", 1)];
-    expect(trailingDividends([...old, pay("2026-06-01", 10)], "EUR", TODAY)).toBe(10);
+  it("schaut genau drei Jahre zurück: Eine Zahlung am Jahrestag zählt für den Median, eine vom Tag davor nicht", () => {
+    const within = [pay("2023-06-01", 1), pay("2023-09-01", 1), pay("2023-12-01", 1)];
+    expect(trailingDividends([...within, pay("2026-06-01", 10)], "EUR", TODAY)).toBe(0);
+    const before = [pay("2023-05-31", 1), pay("2023-09-01", 1), pay("2023-12-01", 1)];
+    expect(trailingDividends([...before, pay("2026-06-01", 10)], "EUR", TODAY)).toBe(10);
+  });
+
+  it("zählt eine Zahlung von genau dem Dreifachen des Medians, auch wenn die Rechnung in Gleitkomma knapp darunter liegt", () => {
+    const steady = [pay("2025-03-01", 0.7), pay("2025-06-01", 0.7), pay("2025-09-01", 0.7), pay("2025-12-01", 0.7)];
+    expect(trailingDividends([...steady, pay("2026-06-01", 2.1)], "EUR", TODAY)).toBeCloseTo(2.1 + 0.7 + 0.7, 9);
   });
 
   it("nennt bei einer zweifelhaften Rendite den Wert in der Begründung", () => {
@@ -56,7 +63,8 @@ describe("Dokument und Code stimmen überein", () => {
       "sonderzahlung.zeitraum": RULES.specialLookbackYears,
       "sonderzahlung.mindestzahlungen": RULES.specialMinPayments,
       "rendite.obergrenze": RULES.maxYield,
-      "profil.positionen": Math.round(1 / PROFILE_TOP10.baseLimit),
+      "zeitraum.toleranz": RULES.windowToleranceDays,
+      "profil.positionen": PROFILE_TOP10.maxPositions,
       "profil.gewicht": PROFILE_TOP10.baseLimit,
     });
   });
@@ -157,6 +165,7 @@ describe("dividendDerivation", () => {
       ["2026-07-01", false],
       ["2026-06-15", true],
       ["2026-03-15", true],
+      ["2025-12-15", true],
     ]);
     expect(rows[0]!.reason).toMatch(/3-Fache des Medians/);
     expect(rows[1]).toMatchObject({ currency: "GBP", value: 0.4, reason: expect.stringMatching(/in GBP, der Kurs in USD/) });
@@ -168,11 +177,12 @@ describe("dividendDerivation", () => {
   it("erklärt Rendite, Befund und den Kurs zu einer Zielrendite", () => {
     const view = explainYield([...history, ...payments], "USD", 50, "2026-12-14", "2026-12-15");
     expect(view.finding).toBe(
-      "Dividendenrendite 3,0 %: 1,50 USD regelmäßige Dividende in zwölf Monaten zum Kurs von 50,00 USD; 3 Zahlungen zählen nicht.",
+      "Dividendenrendite 4,0 %: 2,00 USD regelmäßige Dividende in zwölf Monaten zum Kurs von 50,00 USD; 3 Zahlungen zählen nicht.",
     );
-    expect(view.figures.map((f) => f.value)).toEqual(["3,0 %", "1,50", "50,00"]);
-    expect(view.derivation?.rows).toHaveLength(6);
-    expect(view.priceFor(0.05)).toBeCloseTo(30);
+    expect(view.figures.map((f) => f.value)).toEqual(["4,0 %", "2,00", "50,00"]);
+    expect(view.derivation?.rows).toHaveLength(7);
+    expect(view.derivation?.note).toContain("nach dem 06.10.2025");
+    expect(view.priceFor(0.05)).toBeCloseTo(40);
   });
 
   it("sagt, warum es keine Rendite gibt", () => {

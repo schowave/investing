@@ -23,6 +23,18 @@ export const RISK_FACTORS = {
 export type RiskFactorId = keyof typeof RISK_FACTORS;
 export const RISK_FACTOR_IDS = Object.keys(RISK_FACTORS) as RiskFactorId[];
 
+/** Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert höchstens senken (Strategie 7.4). */
+export const JUDGEMENT_BONUS = RISK_FACTOR_IDS.filter((id) => RISK_FACTORS[id].manual).reduce((sum, id) => sum + RISK_FACTORS[id].bonus, 0);
+
+/**
+ * Ob der Risikowert einen Titel ausschließt (Strategie 6.5, 7.4). Bei unvollständiger Bewertung erst, wenn auch die größtmöglichen
+ * Boni der Urteile ihn nicht mehr unter den Ausschluss brächten: Sonst gälte ein Titel als erledigt, den ein Urteil noch retten
+ * kann, und niemand würde zum Urteil aufgefordert.
+ */
+export function ruledOut(v: { riskFloor: number; complete: boolean }): boolean {
+  return v.riskFloor - (v.complete ? 0 : JUDGEMENT_BONUS) >= EXCLUSION_SCORE;
+}
+
 /** Faktoren, die bei Banken und Versicherern keinen Vorschlag bekommen. */
 export const MANUAL_FOR_FINANCIALS: readonly RiskFactorId[] = ["financing", "returnOnCapital", "ebitMargin"];
 

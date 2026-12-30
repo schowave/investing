@@ -69,7 +69,11 @@ export function buildEvidence(args: {
     revenue: y.revenue,
     epsDiluted: round(y.epsDiluted),
     ebitMargin: round(ratio(y.ebit, y.revenue), 3),
-    netIncomeToEquity: round(ratio(y.epsDiluted !== null && y.shares !== null ? y.epsDiluted * y.shares : null, y.equity), 3),
+    // Bei negativem Eigenkapital kippt das Vorzeichen: Ein Gewinn sähe wie eine Verlustquote aus, ein Verlust wie eine Rendite.
+    netIncomeToEquity:
+      y.equity !== null && y.equity > 0
+        ? round(ratio(y.epsDiluted !== null && y.shares !== null ? y.epsDiluted * y.shares : null, y.equity), 3)
+        : null,
     freeCashFlow: y.freeCashFlow,
     netDebtToEbitda: y.ebitda !== null && y.ebitda > 0 ? round(ratio(y.netDebt, y.ebitda)) : null,
     dividendPerShare: round(y.dividendPerShare, 3),

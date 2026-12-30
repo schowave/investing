@@ -36,4 +36,10 @@ describe("watchlistRows", () => {
     expect(isCandidateRow(open!)).toBe(false);
     expect(none).toMatchObject({ above: false, clears: false });
   });
+
+  it("schließt eine unvollständige Bewertung erst aus, wenn auch die Boni der Urteile sie nicht mehr retten", () => {
+    const rows = [row({ complete: false, riskScore: 0.8 }), row({ complete: false, riskScore: 1.1 }), row({ riskScore: 0.8 })];
+    expect(watchlistRows(rows, 0.03, 0.3).map((r) => r.excluded)).toEqual([false, true, true]);
+    expect(watchlistRows(rows, 0.03).map((r) => r.excluded)).toEqual([true, true, true]);
+  });
 });

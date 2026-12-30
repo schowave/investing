@@ -3,8 +3,9 @@
 
 import type { Database } from "../../../data/db.ts";
 import { BOND_KEY } from "../../../data/db.ts";
-import { EXCLUSION_SCORE, withHurdle } from "../../../portfolio/target.ts";
+import { withHurdle } from "../../../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../calc/index.ts";
+import { ruledOut } from "../calc/risk.ts";
 import { needsReview } from "./review.ts";
 import type { StockValuation } from "./run.ts";
 import { computeValuation } from "./run.ts";
@@ -50,14 +51,14 @@ export function rank(valued: readonly StockValuation[], hurdle: number): Ranking
     return {
       ...r,
       doubtful: doubtfulNumbers(r.valuation, r.proposals) !== null,
-      clears: base >= hurdle && r.valuation.riskFloor < EXCLUSION_SCORE,
+      clears: base >= hurdle && !ruledOut(r.valuation),
     };
   });
   const order = (r: RankedStock) => (r.doubtful ? -0.5 : (r.valuation.returns?.base ?? -1));
   const rows = ranked.sort((x, y) => order(y) - order(x));
 
   const candidates = rows.filter((r) => r.valuation.complete && r.clears && !r.doubtful);
-  const incomplete = rows.filter((r) => !r.valuation.complete && r.valuation.riskFloor < EXCLUSION_SCORE);
+  const incomplete = rows.filter((r) => !r.valuation.complete && !ruledOut(r.valuation));
   const promising = incomplete.filter((r) => r.clears && !r.doubtful);
   const toReview = rows.filter((r) => r.valuation.complete && needsReview(r.review));
   return {

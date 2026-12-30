@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewStock } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 import { parseEodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
+import { steadyYears } from "../../../test/fixtures.ts";
 import { RISK_FACTORS } from "../calc/risk.ts";
 import { buildEvidence } from "./evidence.ts";
 import { currentProposals, FACTOR_QUESTIONS, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
@@ -58,9 +59,17 @@ describe("proposalFromScore", () => {
     expect(proposalFromScore("moat", { "0": 1 }, 0.9).value).toBeCloseTo(-0.2);
   });
 
-  it("normiert Wahrscheinlichkeiten, die sich nicht zu 1 summieren", () => {
+  it("normiert Wahrscheinlichkeiten, die sich wegen Rundung nicht genau zu 1 summieren", () => {
     expect(proposalFromScore("situation", { "0": 0.5, "3": 0.5 }, 0.5).value).toBeCloseTo(0.15);
-    expect(proposalFromScore("situation", { "0": 0.25, "3": 0.25 }, 0.5).value).toBeCloseTo(0.15);
+    expect(proposalFromScore("situation", { "0": 0.48, "3": 0.48 }, 0.5).value).toBeCloseTo(0.15);
+  });
+
+  it("lehnt ab, was keine Verteilung über die Stufen des Faktors ist", () => {
+    // Still normiert würde aus 1 % für die schlechteste Stufe der volle Abzug.
+    expect(() => proposalFromScore("management", { "4": 0.01 }, 0.9)).toThrow(/statt 100 %/);
+    expect(() => proposalFromScore("situation", { "0": 1, "1": 1, "2": 1, "3": 1 }, 0.9)).toThrow(/statt 100 %/);
+    // Schlüssel ab 1 statt ab 0 verschöben jede Stufe um eine.
+    expect(() => proposalFromScore("sector", { "1": 0.9, "99": 0.1 }, 0.9)).toThrow(/Stufen, die es nicht gibt/);
   });
 
   it("liefert 0 statt -0 und lehnt leere Antworten ab", () => {
@@ -70,6 +79,18 @@ describe("proposalFromScore", () => {
 });
 
 describe("buildEvidence", () => {
+  it("nennt bei negativem Eigenkapital keine Eigenkapitalrendite", () => {
+    const year = { ...steadyYears()[9]!, epsDiluted: 5, shares: 100, equity: -400 };
+    const evidence = buildEvidence({
+      stock,
+      years: [year, { ...year, fiscalYear: 2026, equity: 2000 }],
+      snapshot: null,
+      research: null,
+      asOf: "2026-11-19",
+    });
+    expect(evidence.fiscalYears.map((y) => y.netIncomeToEquity)).toEqual([null, 0.25]);
+  });
+
   const raw = JSON.stringify({
     General: { Description: "Sends money abroad.", Industry: "Payments", Officers: { "0": { Name: "A. Boss", Title: "CEO" } } },
     Earnings: {

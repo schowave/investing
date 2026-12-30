@@ -8,6 +8,7 @@ export const PROFILE_FOCUSED: Profile = {
   maxPerSectorAndRegion: null,
   maxSectorShare: null,
   maxRegionShare: null,
+  maxPositions: null,
   // 3 Punkte statt 1: Rückblick 2016 bis 2026, siehe Strategie 7.4.
   swapThreshold: 0.03,
   minReturn: 0.03,
@@ -19,6 +20,7 @@ export const PROFILE_GLOBAL: Profile = {
   maxPerSectorAndRegion: 2,
   maxSectorShare: 0.2,
   maxRegionShare: 0.4,
+  maxPositions: null,
   swapThreshold: 0.02,
   minReturn: 0.03,
 };

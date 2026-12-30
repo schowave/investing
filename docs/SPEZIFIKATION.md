@@ -264,7 +264,7 @@ Regeln:
   Umsatz (Biotechnik) zahlen real mehr Vergütung, als sie einnehmen.
 - **Dividendenhistorie, Splits, Monatskurse:** Mit einem Tarif, der Kursdaten enthält, kommen sie dazu
   (`pnpm run import:history`, drei Abrufe je Aktie; Monatsschlusskurse seit 1990). Die Bewertung nimmt die Dividenden dann aus
-  der Historie (ohne Sonderzahlungen, nach Kalenderjahr des Ex-Tags), sofern sie zur Rechnung aus gezahlter Summe und Aktienzahl
+  der Historie (ohne Sonderzahlungen, nach Kalenderjahr des Ex-Tags; für das laufende Kalenderjahr die Zahlungen der letzten zwölf Monate), sofern sie zur Rechnung aus gezahlter Summe und Aktienzahl
   passt (Abstand höchstens Faktor 2). Passt sie nicht und entspricht der Abstand einem Aktiensplit, gelten die Zahlen je Aktie
   als nicht bereinigt, und der Titel wird im Screening ausgeblendet. Die Monatskurse nutzt der Rückblick (Abschnitt 8).
 - **Kurse:** Tagesschlusskurse von EODHD. Sperrt der Tarif die Kurshistorie (Tarif „Fundamentals“), liefert die Symbolsuche den

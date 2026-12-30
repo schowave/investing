@@ -43,8 +43,8 @@ Funktionalität: Sonderdividenden und Obergrenze
       Und eine Aktie notiert zu 100 EUR
       Und sie hat diese Dividenden gezahlt:
         | Ex-Tag     | Betrag | Währung |
+        | 01.06.2024 | 1,00   | EUR     |
         | 01.06.2025 | 1,00   | EUR     |
-        | 01.12.2025 | 1,00   | EUR     |
         | 01.06.2026 | 5,00   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann zählen Dividenden von 5 EUR
@@ -68,6 +68,19 @@ Funktionalität: Sonderdividenden und Obergrenze
       Und sie hat diese Dividenden gezahlt:
         | Ex-Tag     | Betrag | Währung |
         | 01.06.2026 | 1,50   | EUR     |
+      Wenn die Dividendenrendite berechnet wird
+      Dann beträgt die Dividendenrendite 15 %
+
+    Szenario: Genau 15 % aus drei Zahlungen gilt ebenfalls noch
+      Drei Zahlungen zu 0,05 ergeben in der Rechnung des Computers eine Spur mehr als 0,15.
+
+      Angenommen der Stichtag ist der 15.12.2026
+      Und eine Aktie notiert zu 1 EUR
+      Und sie hat diese Dividenden gezahlt:
+        | Ex-Tag     | Betrag | Währung |
+        | 01.02.2026 | 0,05   | EUR     |
+        | 01.05.2026 | 0,05   | EUR     |
+        | 01.08.2026 | 0,05   | EUR     |
       Wenn die Dividendenrendite berechnet wird
       Dann beträgt die Dividendenrendite 15 %
 

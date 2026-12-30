@@ -20,6 +20,7 @@ Funktionalität: Kandidaten
         | Titel |
         | A     |
         | E     |
+      Und die Portfolio-Seite nennt als Hürde 2,5 % innere Rendite
 
     Szenario: Ohne Anleiherendite gilt der Ersatzwert von 3 %
       Angenommen es liegt keine Anleiherendite vor

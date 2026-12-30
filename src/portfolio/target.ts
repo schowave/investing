@@ -16,6 +16,11 @@ export interface Profile {
   maxPerSectorAndRegion: number | null;
   maxSectorShare: number | null;
   maxRegionShare: number | null;
+  /**
+   * Feste Zahl der Titel im Ziel; `null`: so viele, wie der freie Rest trägt. Mit fester Zahl steht die Auswahl vorab fest (die
+   * ersten der Rangfolge), und was die gehaltenen unter ihnen wiegen, steht für Käufe nicht zur Verfügung.
+   */
+  maxPositions: number | null;
   /** Aufschlag in Prozentpunkten (als Anteil), den gehaltene Titel in der Sortierung erhalten. */
   swapThreshold: number;
   /**
@@ -98,10 +103,15 @@ export function targetPortfolio(stocks: readonly Stock[], profile: Profile, rese
   const regionShare = new Map<string, number>();
   const sectorRegionCount = new Map<string, number>();
   let remaining = Math.max(0, 1 - reserved);
+  const selected = profile.maxPositions === null ? candidates : candidates.slice(0, profile.maxPositions);
+  // Gewicht der gehaltenen Titel, die in der festen Auswahl noch folgen: Ihnen nimmt ein Kauf weiter vorn nichts weg.
+  let heldBehind = profile.maxPositions === null ? 0 : selected.reduce((sum, s) => sum + (isHeld(s) ? s.heldWeight : 0), 0);
 
-  for (const stock of candidates) {
+  for (const stock of selected) {
     if (remaining < EPSILON) break;
     const held = isHeld(stock);
+    if (held && profile.maxPositions !== null) heldBehind -= stock.heldWeight;
+    const free = Math.max(0, remaining - heldBehind);
     const sectorRegion = `${stock.sector}|${stock.region}`;
 
     // Die Zählregel gilt nur für Neuaufnahmen; gehaltene Titel bleiben.
@@ -111,11 +121,11 @@ export function targetPortfolio(stocks: readonly Stock[], profile: Profile, rese
 
     const sectorRoom = profile.maxSectorShare === null ? Infinity : profile.maxSectorShare - (sectorShare.get(stock.sector) ?? 0);
     const regionRoom = profile.maxRegionShare === null ? Infinity : profile.maxRegionShare - (regionShare.get(stock.region) ?? 0);
-    let weight = Math.max(0, Math.min(positionLimit(profile.baseLimit, stock.riskScore), sectorRoom, regionRoom));
+    let weight = Math.max(0, Math.min(positionLimit(profile.baseLimit, stock.riskScore), sectorRoom, regionRoom, free));
     // Limits gelten zum Kaufzeitpunkt: eine gewachsene Position wird nicht gekürzt.
     if (held) weight = Math.max(weight, stock.heldWeight);
     weight = Math.min(weight, remaining);
-    if (!held && weight < profile.minPosition - EPSILON) continue;
+    if (!held && (weight < profile.minPosition - EPSILON || weight < EPSILON)) continue;
 
     positions.push({ id: stock.id, weight });
     remaining -= weight;
@@ -134,7 +144,10 @@ export interface Proposal {
   change: number;
 }
 
-/** Kauf- und Verkaufsvorschläge aus Ist-Bestand und Zielportfolio (Strategie 7.4). */
+/**
+ * Kauf- und Verkaufsvorschläge aus Ist-Bestand und Zielportfolio (Strategie 7.4). Ein gehaltener Titel, dem das Ziel weniger gibt,
+ * als er wiegt, bekam nur noch den freien Rest (7.2, Schritt 3): Der Teil darüber wird verkauft, sonst fehlte den Käufen das Geld.
+ */
 export function proposals(stocks: readonly Stock[], target: TargetPortfolio): Proposal[] {
   const targetWeight = new Map(target.positions.map((p) => [p.id, p.weight]));
   const result: Proposal[] = [];
@@ -144,6 +157,8 @@ export function proposals(stocks: readonly Stock[], target: TargetPortfolio): Pr
       if (stock.heldWeight > 0) result.push({ id: stock.id, action: "verkaufen", change: -stock.heldWeight });
     } else if (goal > stock.heldWeight + EPSILON) {
       result.push({ id: stock.id, action: "kaufen", change: goal - stock.heldWeight });
+    } else if (goal < stock.heldWeight - EPSILON) {
+      result.push({ id: stock.id, action: "verkaufen", change: goal - stock.heldWeight });
     }
   }
   return result;

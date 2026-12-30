@@ -4,8 +4,9 @@
 import Link from "next/link";
 import { runQuota } from "../data/runQuota.ts";
 import { JUDGE_MAX, judgeEstimates, judgeStates, withoutProposals } from "../jobs/judge.ts";
-import { EXCLUSION_SCORE, positionLimit } from "../portfolio/target.ts";
+import { positionLimit } from "../portfolio/target.ts";
 import { PROFILE_FOCUSED } from "../strategies/rueckflussrendite/calc/index.ts";
+import { ruledOut } from "../strategies/rueckflussrendite/calc/risk.ts";
 import { valuationCache } from "../strategies/rueckflussrendite/index.ts";
 import { LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { needsReview } from "../strategies/rueckflussrendite/valuation/review.ts";
@@ -46,7 +47,7 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
       const row = byId.get(stock.id);
       if (!row) return null;
       const v = row.valuation;
-      if (v.riskFloor >= EXCLUSION_SCORE) return null;
+      if (ruledOut(v)) return null;
       if (!v.complete) return "Bewertung offen";
       return needsReview(row.review) ? "Bewertung prüfen" : null;
     },
@@ -89,7 +90,7 @@ export async function rueckflussWatchlist(): Promise<WatchlistExtension> {
         const row = byId.get(stock.id);
         if (!row) return <td colSpan={7} />;
         const { valuation: v, review } = row;
-        const excluded = v.riskFloor >= EXCLUSION_SCORE;
+        const excluded = ruledOut(v);
         const form = stockPath(stock.id, "/", { ansicht: "bewertung" }, "#urteil");
         const kgv = priceToEarnings(v.price, row.proposals.details.earningsLevel);
         return (

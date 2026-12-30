@@ -67,7 +67,7 @@ describe("Aufträge (Spezifikation 6.4)", () => {
       feeEur: 9.9,
       metric: 0.04,
       rank: 1,
-      strategyVersion: "1.2",
+      strategyVersion: "1.3",
     });
     expect(open()).toEqual(["verkaufen C.DE", "kaufen B.DE"]);
     await expect(revertOrder(id, 1)).rejects.toThrow("zurueck=1");

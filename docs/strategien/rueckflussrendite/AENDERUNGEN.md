@@ -12,6 +12,37 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 30.12.2026 · Version 1.2 · angenommen · Korrekturen aus dem Review der Umsetzung
+
+- **Anlass:** Review der Strategien (30.12.2026), an den Funktionen der Anwendung nachgerechnet. (1) Ein Split 5:4 bei
+  unveränderter Aktienzahl galt als „nicht bereinigt“, der Titel war bis zu zehn Jahre kein Kandidat. (2) Die Gewinnreihe
+  10, 10, 10, 10, 10, 2, 2, 2, 2, 2,5 ergab ein Gewinnniveau von −2,06. (3) Bei einem Abschluss im März und einer Bewertung im
+  Juni zählte die halbe Jahresdividende als ganzes Jahr und damit als Kürzung. (4) Bilanzsumme gleich Zahlungsmittel ergab bei
+  Faktor 8 den vollen Bonus oder einen Abbruch der Rechnung. (5) Bekam ein gehaltener Titel nur noch den freien Rest, blieb er
+  ganz stehen: Mit fünf Titeln zu 15 %, einem zu 15 % und einem zu 10 % schlug das Ziel einen Kauf über 15 % und einen Verkauf
+  über 10 % vor, es fehlten 5 % des Depots.
+- **Regel:** Strategie 3.3 (Untergrenze 0), 3.4 (laufendes Kalenderjahr, Kennzeichen, Währung), 6.2 (Faktor 8), 7.2 (Schritt 3),
+  7.3 (Zeile „Feste Zahl der Titel“), 7.4 (Teilverkauf; Ausschluss bei unvollständiger Bewertung auch in Rangliste und
+  Watchlist), 10.3 (`plausibilitaet.dividende` mit Sonderdividenden), 11.28.
+- **Vorher:** siehe Anlass; dazu sah die Rangliste einen unvollständig bewerteten Titel ab 75 % aus den gesetzten Faktoren als
+  ausgeschlossen an, das Portfolio erst nach Abzug der möglichen Boni der Urteile. **Nachher:** Ein Split gilt nur als
+  unbereinigt, wenn der Sprung der Aktienzahl näher an seinem Verhältnis liegt als an „unverändert“; das Gewinnniveau ist
+  mindestens 0; für das laufende Kalenderjahr zählen die Zahlungen der letzten zwölf Monate; ohne eingesetztes Kapital gibt es
+  für Faktor 8 keinen Vorschlag; der Teil über dem Zielgewicht wird verkauft; Rangliste, Watchlist und Portfolio schließen
+  gleich aus.
+- **Kennzahlen:** schneller Rückblick vom 30.12.2026 auf dem lokalen Datenstand, 2016-10 bis 2026-11, nach Kosten, ohne
+  Zufallsgegenprobe und Index, mit den ergänzten Wechselkursen (Eintrag darunter). Fokussiert, Version 1.1: +23,1 % im Jahr,
+  Median der Fenster +67 %, Güte 0,89, im schwachen Viertel 0,56, Umschlag 67 %, größter Rückgang −34 %. Version 1.2: +22,2 %
+  im Jahr, Median der Fenster +67 %, besser in 48 % der Fenster (Median der Differenz 0,0 Punkte), Güte 0,87, im schwachen
+  Viertel 0,63, Umschlag 66 %, größter Rückgang −34 %. Global: +16,7 % im Jahr vorher und nachher, Median der Fenster +58 statt
+  +60 %, besser in 52 % der Fenster, Güte 0,74, im schwachen Viertel 0,46 statt 0,50, Umschlag 52 %, größter Rückgang −40 %.
+  Getrennt gerechnet verschiebt nur die Prüfung auf den Split etwas (5 536 statt 5 453 Titel sind mindestens einmal Kandidat);
+  ohne sie sind im fokussierten Profil alle Fenster gleich. Der Teilverkauf ändert den Rückblick nicht, er setzt jede Position seit jeher auf ihr Ziel.
+- **Grenzen:** wie Strategie 8.3. Die 83 zusätzlichen Titel waren zu Unrecht ausgeschlossen; ob sie das Ergebnis tragen oder
+  drücken, zeigt ein Lauf nicht (0,9 Punkte im Jahr weniger, im schwachen Viertel besser).
+- **Entscheidung:** angenommen als Korrektur, nicht wegen eines Vorsprungs. Die Anwendung handelt beim Teilverkauf damit so,
+  wie der Rückblick rechnet.
+
 ## 30.12.2026 · verworfen · Geliehener Rückfluss
 
 - **Anlass:** Vergleich mit dem wikifolio des Autors (Bericht vom 29.12.2026). Statt ihm ähnlicher zu werden, sollte eine Regel

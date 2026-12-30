@@ -43,6 +43,19 @@ describe("proposedTrades", () => {
     expect(result.cashEur).toBeCloseTo(50);
   });
 
+  it("verkauft nur den vorgeschlagenen Teil, wenn der Titel im Ziel bleibt", () => {
+    const rows = [
+      row({ id: "TEIL", shares: 10, valueEur: 100, action: "verkaufen", change: -0.04, changeEur: -40, targetWeight: 0.06 }),
+      row({ id: "REIN", action: "kaufen", change: 0.04, changeEur: 40, targetWeight: 0.04 }),
+    ];
+    const result = proposedTrades({ rows }, 0);
+    expect(result.trades).toEqual([
+      { id: "TEIL", action: "verkaufen", before: 10, after: 6, amountEur: -40 },
+      { id: "REIN", action: "kaufen", before: 0, after: 4, amountEur: 40 },
+    ]);
+    expect(result.cashEur).toBe(0);
+  });
+
   it("kürzt alle Käufe im selben Verhältnis, wenn das Bargeld nicht reicht", () => {
     const rows = [
       row({ id: "A", action: "kaufen", change: 0.5, changeEur: 600 }),

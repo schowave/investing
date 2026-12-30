@@ -232,9 +232,9 @@ describe("candidateAt mit der Dividendenrendite", () => {
   const dividend = { ...ctx, strategy: DIVIDENDENRENDITE };
   const pay = (date: string, value: number, period = "Quarterly") => ({ date, value, currency: "EUR", period });
 
-  it("teilt die Dividenden der zwölf Monate bis zum Stichtag durch den Kurs; spätere Zahlungen kannte damals niemand", () => {
+  it("teilt die Dividenden des Jahres bis zur letzten Zahlung vor dem Stichtag durch den Kurs; spätere Zahlungen kannte damals niemand", () => {
     const data = stockData("D.XETRA", [MONTH], {
-      dividends: [pay("2025-09-15", 5), pay("2026-01-15", 0.5), pay("2026-04-15", 0.5), pay("2026-07-15", 0.5), pay("2026-11-05", 0.5)],
+      dividends: [pay("2025-07-15", 5), pay("2026-01-15", 0.5), pay("2026-04-15", 0.5), pay("2026-07-15", 0.5), pay("2026-11-05", 0.5)],
     });
     const result = candidateAt(data, MONTH, dividend);
     if (!("candidate" in result)) throw new Error(`übersprungen: ${result.skipped}`);

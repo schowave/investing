@@ -70,8 +70,9 @@ export function earningsLevel(earningsPerShare: readonly number[]): number | nul
   const fromTen = levelFromAverage(earningsPerShare, 10);
   const fromFive = levelFromAverage(earningsPerShare, 5);
   if (fromTen === null || fromFive === null) return null;
-  // Nach einem schwachen ersten Jahrfünft läge die Hochrechnung über jedem erzielten Gewinn.
-  return Math.min(fromTen, fromFive, Math.max(...earningsPerShare.slice(-3)));
+  // Nach einem schwachen ersten Jahrfünft läge die Hochrechnung über jedem erzielten Gewinn; bei stark fallender Reihe wird sie
+  // negativ, obwohl das Unternehmen verdient. Wie beim Dividendenniveau ist 0 die Untergrenze.
+  return Math.max(0, Math.min(fromTen, fromFive, Math.max(...earningsPerShare.slice(-3))));
 }
 
 /** Dividendenniveau je Aktie (ohne Sonderdividenden). */

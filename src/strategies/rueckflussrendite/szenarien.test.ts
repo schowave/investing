@@ -439,6 +439,12 @@ runScenarios(
     Step("sind genau diese Titel Kandidaten:", (_ctx, rows: Rows) => {
       expect(world.candidates).toEqual(rows.map((r) => r.Titel));
     });
+    // Was die Portfolio-Seite über der Liste als Regel nennt: dieselbe Hürde, mit der gerechnet wurde.
+    Step("die Portfolio-Seite nennt als Hürde {prozent} innere Rendite", (_ctx, hurdle: number) => {
+      const text = RUECKFLUSSRENDITE.candidateRule(profile());
+      expect(text).toContain(`mindestens ${(hurdle * 100).toLocaleString("de-DE", { minimumFractionDigits: 1 })} % innere Rendite`);
+      expect(text).toContain("vollständig bewertet");
+    });
     Step("{prozent} des Portfolios liegen in Anlagen außerhalb der Strategie", (_ctx, share: number) => {
       world.reserved = share;
     });

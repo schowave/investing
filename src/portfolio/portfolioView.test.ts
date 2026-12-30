@@ -49,6 +49,20 @@ describe("buildPortfolioView", () => {
     expect(view.sectors).toEqual([{ name: "Chemie", held: 0.5, target: expect.closeTo(0.42) }]);
   });
 
+  it("verkauft einen Teil, wenn ein besserer Titel vorgeht und der Rest nicht für das ganze Gewicht reicht (Strategie 7.2)", () => {
+    const view = buildPortfolioView(
+      { ...PROFILE_FOCUSED, baseLimit: 0.6 },
+      0,
+      [item("NEU", { innerReturn: 0.2, riskScore: 0 }), item("ALT", { shares: 1000, innerReturn: 0.1, riskScore: 0 })],
+      RUECKFLUSSRENDITE,
+    );
+    const row = (id: string) => view.rows.find((r) => r.id === id)!;
+    expect(row("NEU").changeEur).toBeCloseTo(6000);
+    expect(row("ALT")).toMatchObject({ action: "verkaufen", reason: expect.stringMatching(/höherer Rendite gehen vor/) });
+    expect(row("ALT").targetWeight).toBeCloseTo(0.4);
+    expect(row("ALT").changeEur).toBeCloseTo(-6000);
+  });
+
   it("schlägt für einen gehaltenen, unvollständig bewerteten Titel keinen Verkauf vor", () => {
     const view = buildPortfolioView(PROFILE_FOCUSED, 1000, [item("OFFEN", { shares: 100, complete: false })], RUECKFLUSSRENDITE);
     expect(view.rows[0]).toMatchObject({ action: "bewerten", change: 0, changeEur: 0, reason: "Bewertung unvollständig" });

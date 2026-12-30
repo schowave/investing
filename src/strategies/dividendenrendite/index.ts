@@ -3,7 +3,7 @@
 
 import { amount, isoDate, percent } from "../../app/format.ts";
 import { inMajorUnit } from "../../data/currency.ts";
-import { isSpecial, median, minusYears, ownPayments, type Payment, SPECIAL_PERIOD } from "../../data/payments.ts";
+import { isSpecial, median, minusYears, ownPayments, type Payment, plusDays, SPECIAL_PERIOD, TOLERANCE } from "../../data/payments.ts";
 import { germanNumber } from "../../numbers.ts";
 import type { Profile } from "../../portfolio/target.ts";
 import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
@@ -12,7 +12,7 @@ import type { StockExplanation, StockScore, Strategy } from "../strategy.ts";
  * Version des Dokuments; der Hook `commit-msg` liest sie aus dieser Zeile (deshalb exportiert, auch ohne Import).
  * @public
  */
-export const VERSION = "1.2";
+export const VERSION = "1.3";
 
 /** Werte der Regeln (Dokument 2.3); `index.test.ts` vergleicht sie mit der Tabelle im Dokument. */
 export const RULES = {
@@ -22,15 +22,29 @@ export const RULES = {
   specialLookbackYears: 3,
   /** So viele Zahlungen braucht der Median mindestens; mit weniger zählt jede Zahlung. */
   specialMinPayments: 3,
+  /** Um so viele Tage darf sich ein Ex-Tag von Jahr zu Jahr verschieben, ohne dass eine Zahlung fehlt oder doppelt zählt. */
+  windowToleranceDays: 21,
   /** Eine höhere Dividendenrendite gilt als Sonderfall oder Datenfehler; der Titel wird kein Kandidat. */
   maxYield: 0.15,
 } as const;
 
-/** Summe der regelmäßigen Dividenden der letzten zwölf Monate bis `today` in einer Währung (Hauptwährung). */
+/**
+ * Zeitraum, dessen Zahlungen zählen (Dokument 2.1): die zwölf Monate bis zur letzten regelmäßigen Zahlung, um die Toleranz
+ * verkürzt. So zählt ein Jahreszahler genau einmal, auch wenn sein Ex-Tag um Tage wandert. Liegt die letzte Zahlung länger zurück
+ * als zwölf Monate und die Toleranz, zahlt der Titel nicht mehr: Dann gelten die zwölf Monate bis `today`, in denen keine liegt.
+ */
+function window(own: readonly Payment[], today: string): { after: string; until: string } {
+  const last = own.findLast((p) => p.date <= today && !isSpecial(p, own, RULES));
+  if (!last || last.date <= plusDays(minusYears(today, 1), -RULES.windowToleranceDays))
+    return { after: minusYears(today, 1), until: today };
+  return { after: plusDays(minusYears(last.date, 1), RULES.windowToleranceDays), until: today };
+}
+
+/** Summe der regelmäßigen Dividenden des Zeitraums bis `today` in einer Währung (Hauptwährung). */
 export function trailingDividends(payments: readonly Payment[], currency: string, today: string): number {
-  const start = minusYears(today, 1);
   const own = ownPayments(payments, currency);
-  return own.filter((p) => p.date > start && p.date <= today && !isSpecial(p, own, RULES)).reduce((s, p) => s + p.value, 0);
+  const { after, until } = window(own, today);
+  return own.filter((p) => p.date > after && p.date <= until && !isSpecial(p, own, RULES)).reduce((s, p) => s + p.value, 0);
 }
 
 /** Eine Zahlung der letzten zwölf Monate in der Herleitung: Betrag in der Hauptwährung, `reason` sagt, warum sie nicht zählt. */
@@ -49,11 +63,11 @@ export interface DerivedPayment {
  */
 export function dividendDerivation(payments: readonly Payment[], priceCurrency: string, today: string): DerivedPayment[] {
   const currency = priceCurrency.toUpperCase();
-  const start = minusYears(today, 1);
   const own = ownPayments(payments, currency);
+  const { after, until } = window(own, today);
   return payments
     .map((p) => inMajorUnit(p, currency))
-    .filter((p) => p.date > start && p.date <= today && p.value > 0)
+    .filter((p) => p.date > after && p.date <= until && p.value > 0)
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((p) => {
       const period = p.period ?? "";
@@ -74,15 +88,19 @@ export type YieldResult = { yield: number; doubtful: null } | { yield: null; dou
 /**
  * Dividenden der letzten zwölf Monate geteilt durch den Kurs (Dokument 2.1). Gezählt werden nur regelmäßige Zahlungen in der
  * Kurswährung, denn andere lassen sich nicht ohne Wechselkurs zum Ex-Tag vergleichen. Ohne Kurs oder mit Zahlungen nur in anderen
- * Währungen gibt es keine Rendite, ohne jede Zahlung ist sie 0; über `RULES.maxYield` gilt sie als zweifelhaft (Dokument 2.3).
+ * Währungen gibt es keine Rendite, ohne Zahlung im Zeitraum ist sie 0; über `RULES.maxYield` gilt sie als zweifelhaft (Dokument 2.3).
  */
 export function dividendYield(payments: readonly Payment[], priceCurrency: string, price: number | null, today: string): YieldResult {
   const currency = priceCurrency.toUpperCase();
   if (price === null || !(price > 0)) return { yield: null, doubtful: null };
-  // Ohne jede Zahlung zahlt der Titel keine Dividende (0); mit Zahlungen nur in anderer Währung ist die Rendite nicht berechenbar.
-  if (payments.length > 0 && !payments.some((p) => inMajorUnit(p, currency).currency === currency)) return { yield: null, doubtful: null };
-  const value = trailingDividends(payments, currency, today) / price;
-  if (value > RULES.maxYield)
+  // Ohne Zahlung im Zeitraum zahlt der Titel keine Dividende (0); liegen dort nur Zahlungen in anderer Währung, ist die Rendite
+  // nicht berechenbar. Frühere Zahlungen in der Kurswährung ändern daran nichts.
+  const total = trailingDividends(payments, currency, today);
+  const since = plusDays(minusYears(today, 1), -RULES.windowToleranceDays);
+  const foreign = payments.some((p) => p.date > since && p.date <= today && p.value > 0 && inMajorUnit(p, currency).currency !== currency);
+  if (total === 0 && foreign) return { yield: null, doubtful: null };
+  const value = total / price;
+  if (value > RULES.maxYield + TOLERANCE)
     return {
       yield: null,
       doubtful: `Dividendenrendite ${percent(value)} über der Obergrenze von ${percent(RULES.maxYield, 0)}: Sonderfall oder Datenfehler`,
@@ -134,7 +152,7 @@ export function explainYield(
     ],
     derivation: {
       title: "Welche Dividenden zählen",
-      note: `Zahlungen mit Ex-Tag in den zwölf Monaten bis ${isoDate(today)}. Es zählen regelmäßige Zahlungen in ${currency}; eine Sonderdividende wiederholt sich nicht.`,
+      note: `Zahlungen mit Ex-Tag nach dem ${isoDate(window(ownPayments(payments ?? [], currency), today).after)}: ein Jahr, gerechnet bis zur letzten regelmäßigen Zahlung. Es zählen regelmäßige Zahlungen in ${currency}; eine Sonderdividende wiederholt sich nicht.`,
       columns: ["Ex-Tag", "Betrag", "Zählt"],
       rows: derived.map((p) => ({
         key: `${p.date}-${p.value}-${p.currency}`,
@@ -147,13 +165,14 @@ export function explainYield(
   };
 }
 
-/** Zehn Positionen zu je 10 %, ohne Grenzen je Branche oder Region; nur Titel mit Dividende kommen in Frage. */
+/** Zehn Positionen zu je bis zu 10 %, ohne Grenzen je Branche oder Region; nur Titel mit Dividende kommen in Frage. */
 export const PROFILE_TOP10: Profile = {
   baseLimit: 0.1,
   minPosition: 0,
   maxPerSectorAndRegion: null,
   maxSectorShare: null,
   maxRegionShare: null,
+  maxPositions: 10,
   swapThreshold: 0,
   minReturn: Number.MIN_VALUE,
 };
@@ -164,7 +183,7 @@ export const DIVIDENDENRENDITE: Strategy = {
   summary: "die zehn Titel mit der höchsten Dividendenrendite der letzten zwölf Monate, gleich gewichtet",
   version: VERSION,
   // Ohne eigenes Rechenmodell neben den Regeln: steigt mit jeder Änderung der Rechnung, auch ohne neue Version.
-  calcVersion: 2,
+  calcVersion: 3,
   document: "strategien/dividendenrendite/STRATEGIE.md",
   changelog: "strategien/dividendenrendite/AENDERUNGEN.md",
   metricLabel: "Dividendenrendite",

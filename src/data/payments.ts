@@ -21,8 +21,15 @@ export interface SpecialRule {
   specialMinPayments: number;
 }
 
+/** Spielraum für Vergleiche an einer Schwelle: `3 * 0.7` ist in Gleitkomma kleiner als 2,1. */
+export const TOLERANCE = 1e-9;
+
 /** Art der Zahlung laut Datenquelle, die eine einmalige Zahlung kennzeichnet. */
 export const SPECIAL_PERIOD = /special|extra|supplement/i;
+
+const DAY = 86_400_000;
+
+export const plusDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 
 export const minusYears = (date: string, years: number) => `${Number(date.slice(0, 4)) - years}${date.slice(4)}`;
 
@@ -47,5 +54,5 @@ export function ownPayments(payments: readonly Payment[], currency: string): Pay
 export function isSpecial(payment: Payment, own: readonly Payment[], rule: SpecialRule): boolean {
   const from = minusYears(payment.date, rule.specialLookbackYears);
   const before = own.filter((p) => p.date < payment.date && p.date >= from).map((p) => p.value);
-  return before.length >= rule.specialMinPayments && payment.value > rule.specialFactor * median(before);
+  return before.length >= rule.specialMinPayments && payment.value > rule.specialFactor * median(before) * (1 + TOLERANCE);
 }

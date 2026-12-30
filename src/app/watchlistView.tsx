@@ -59,7 +59,7 @@ export const watchlistView = cache(async (strategyId: string): Promise<Watchlist
   const extension = (await EXTENSIONS[strategy.id]?.()) ?? {};
   // Untergrenze im ersten Profil, bei `hurdle` aus der Anleiherendite des Tages.
   const minimum = dailyProfile(db, { strategy, profile: strategy.profiles[0]! }).minReturn;
-  const rows = watchlistRows(strategyRanking(db, strategy, today(), extension.cache, user), minimum);
+  const rows = watchlistRows(strategyRanking(db, strategy, today(), extension.cache, user), minimum, strategy.judgementBonus);
   return {
     strategy,
     rows,

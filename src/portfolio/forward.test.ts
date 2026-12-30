@@ -19,6 +19,7 @@ const profile = (key: string, baseLimit: number) => ({
     maxPerSectorAndRegion: null,
     maxSectorShare: null,
     maxRegionShare: null,
+    maxPositions: null,
     swapThreshold: 0,
     minReturn: 0.03,
   },

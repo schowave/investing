@@ -139,6 +139,8 @@ describe("Eingaben", () => {
     const five = [1, 1.2, 1.1, 1.4, 1.5];
     expect(levelFromAverage(five, 10)!).toBeCloseTo(levelFromAverage(five, 5)!);
     expect(earningsLevel([1, 2, 1.5, 2.5, 2])).toBeLessThanOrEqual(2.5);
+    // Stark gefallener Gewinn: Die Hochrechnung würde negativ, obwohl das Unternehmen verdient.
+    expect(earningsLevel([10, 10, 10, 10, 10, 2, 2, 2, 2, 2.5])).toBe(0);
     expect(() => historicalGrowth([1, 2, 3, 4])).toThrow("Erwartet 5 bis 10 Geschäftsjahre");
   });
 

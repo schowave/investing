@@ -539,6 +539,40 @@ describe("Dividendenhistorie und Splits", () => {
     ]);
   });
 
+  it("zählt für das laufende Kalenderjahr die Zahlungen der letzten zwölf Monate, nicht nur die bisherigen", () => {
+    // Abschluss im März, Bewertung im Juni: Bis dahin ist erst eine von zwei Zahlungen des Jahres geflossen. Das ist keine Kürzung.
+    const byYear = dividendsByYear([pay("2026-03-01", 0.5), pay("2026-09-01", 0.5), pay("2027-03-01", 0.5)], "GBP", "2027-06-15")!;
+    expect([...byYear]).toEqual([
+      [2026, 1],
+      [2027, 1],
+    ]);
+  });
+
+  it("nimmt ohne Währungsangabe die Berichtswährung und lässt „Supplemental“ wie jede Sonderzahlung weg", () => {
+    const payments = [pay("2025-03-01", 0.5, ""), pay("2025-06-01", 2, "GBP", "Supplemental Dividend")];
+    expect([...dividendsByYear(payments, "GBP", "2026-11-19")!]).toEqual([[2025, 0.5]]);
+    // Für den Vergleich mit dem Abschluss zählt, was wirklich gezahlt wurde.
+    expect(dividendsByYear(payments, "GBP", "2026-11-19", true)!.get(2025)).toBe(2.5);
+  });
+
+  it("hält einen kleinen Split bei unveränderter Aktienzahl nicht für unbereinigt", () => {
+    const steady = [2023, 2024, 2025].map((fiscalYear) => ({ fiscalYear, shares: 100 }));
+    const jumped = [2023, 2024, 2025].map((fiscalYear) => ({ fiscalYear, shares: fiscalYear >= 2025 ? 125 : 100 }));
+    const split = [{ date: "2025-02-11", ratio: 1.25 }];
+    expect(unadjustedSplit(steady, split)).toBeNull();
+    expect(unadjustedSplit(jumped, split)).toEqual(split[0]);
+  });
+
+  it("schlägt ohne eingesetztes Kapital keine Kapitalrendite vor, statt durch null zu teilen", () => {
+    const years = steadyYears((y) => {
+      y.totalAssets = 1000;
+      y.cash = 1000;
+    });
+    const { values } = proposeInputs(stock, years, 1, 2026);
+    expect(values["risk.returnOnCapital"]).toBeUndefined();
+    expect(values["risk.ebitMargin"]).toBeDefined();
+  });
+
   it("rechnet Pence in Pfund und gibt bei fremder Währung auf", () => {
     expect(dividendsByYear([pay("2025-03-01", 40, "GBX")], "GBP", "2026-11-19")!.get(2025)).toBeCloseTo(0.4);
     expect(dividendsByYear([pay("2025-03-01", 0.4, "USD")], "KZT", "2026-11-19")).toBeNull();

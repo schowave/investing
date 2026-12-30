@@ -1,8 +1,9 @@
 // Bewertung einer Aktie: Vorschläge aus den Fundamentaldaten, manuelle Übersteuerung, innere Rendite.
 // Reine Rechnung ohne Datenbank- und Netzzugriff (Strategie 3 bis 6).
 
-import { MINOR_UNIT } from "../../../data/currency.ts";
+import { inMajorUnit } from "../../../data/currency.ts";
 import type { FundamentalsYear, Stock } from "../../../data/db.ts";
+import { minusYears, SPECIAL_PERIOD } from "../../../data/payments.ts";
 import { germanNumber, germanPercent } from "../../../numbers.ts";
 import type { Region, ReturnInputs, RiskClass, RiskFactorId, RiskRatings, ScenarioReturns } from "../calc/index.ts";
 import {
@@ -122,24 +123,33 @@ export interface History {
 }
 
 /**
- * Summiert regelmäßige Dividenden je Kalenderjahr des Ex-Tags. Sonderdividenden und angekündigte, noch nicht
- * fällige Zahlungen zählen nicht. Liefert `null`, wenn eine Zahlung in einer anderen Währung als der
- * Berichtswährung vorliegt (Hinterlegungsscheine); dann bleibt es bei der Rechnung aus der gezahlten Summe.
+ * Summiert regelmäßige Dividenden je Kalenderjahr des Ex-Tags. Sonderdividenden (dieselbe Kennzeichnung wie in jeder Strategie,
+ * `SPECIAL_PERIOD`) und angekündigte, noch nicht fällige Zahlungen zählen nicht; ohne Währungsangabe gilt die Berichtswährung.
+ * Das laufende Kalenderjahr ist erst am Jahresende vollständig: Für es zählen die Zahlungen der letzten zwölf Monate, sonst
+ * sähe ein Abschluss aus dem laufenden Jahr wie eine Kürzung aus. Liefert `null`, wenn eine Zahlung in einer anderen Währung als
+ * der Berichtswährung vorliegt (Hinterlegungsscheine); dann bleibt es bei der Rechnung aus der gezahlten Summe.
+ *
+ * @param includeSpecial Auch Sonderdividenden zählen: was der Titel wirklich gezahlt hat, für den Vergleich mit dem Abschluss.
  */
 export function dividendsByYear(
   payments: readonly { date: string; value: number; currency: string; period: string }[],
   reportingCurrency: string,
   today: string,
+  includeSpecial = false,
 ): Map<number, number> | null {
   const result = new Map<number, number>();
-  for (const payment of payments) {
-    if (payment.date > today || /special|extra/i.test(payment.period)) continue;
-    const minor = MINOR_UNIT[payment.currency.toUpperCase()];
-    const currency = minor?.currency ?? payment.currency.toUpperCase();
-    if (currency !== reportingCurrency.toUpperCase()) return null;
+  const thisYear = Number(today.slice(0, 4));
+  const yearAgo = minusYears(today, 1);
+  let trailing = 0;
+  for (const raw of payments) {
+    if (raw.date > today || (!includeSpecial && SPECIAL_PERIOD.test(raw.period))) continue;
+    const payment = inMajorUnit(raw, reportingCurrency);
+    if (payment.currency !== reportingCurrency.toUpperCase()) return null;
     const year = Number(payment.date.slice(0, 4));
-    result.set(year, (result.get(year) ?? 0) + payment.value / (minor?.divisor ?? 1));
+    if (payment.date > yearAgo) trailing += payment.value;
+    if (year !== thisYear) result.set(year, (result.get(year) ?? 0) + payment.value);
   }
+  if (trailing > 0) result.set(thisYear, trailing);
   return result;
 }
 
@@ -157,7 +167,10 @@ export function unadjustedSplit(
     for (const candidate of [year, year + 1]) {
       const now = years.find((y) => y.fiscalYear === candidate)?.shares;
       const before = years.find((y) => y.fiscalYear === candidate - 1)?.shares;
-      if (now && before && Math.abs(now / before / split.ratio - 1) < 0.25) return split;
+      if (!now || !before) continue;
+      const jump = now / before;
+      // Näher am Verhältnis des Splits als an „unverändert“: Sonst träfe die Spanne bei einem kleinen Split (5:4) jede Reihe.
+      if (Math.abs(jump / split.ratio - 1) < 0.25 && Math.abs(jump - split.ratio) < Math.abs(jump - 1)) return split;
     }
   }
   return null;
@@ -549,7 +562,11 @@ export function proposeInputs(
       });
     }
     // Kapitalrendite und Marge als Durchschnitt der letzten fünf Jahre, damit ein Ausreißerjahr nicht entscheidet.
-    const returns = five.map((y) => (y.ebit === null || y.totalAssets === null ? null : y.ebit / (y.totalAssets - (y.cash ?? 0))));
+    // Ohne eingesetztes Kapital (Bilanzsumme nicht über den Zahlungsmitteln) gibt es keine Kapitalrendite und keinen Vorschlag.
+    const returns = five.map((y) => {
+      const capital = y.totalAssets === null ? null : y.totalAssets - (y.cash ?? 0);
+      return y.ebit === null || capital === null || !(capital > 0) ? null : y.ebit / capital;
+    });
     const margins = five.map((y) => (y.ebit === null || !y.revenue ? null : y.ebit / y.revenue));
     if (allNumbers(returns)) values["risk.returnOnCapital"] = proposeProfitability(mean(returns));
     if (allNumbers(margins)) values["risk.ebitMargin"] = proposeProfitability(mean(margins));

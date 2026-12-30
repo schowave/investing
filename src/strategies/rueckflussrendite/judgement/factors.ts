@@ -172,6 +172,9 @@ export interface FactorProposal {
   evidence?: { fact: string; date: string | null; source: string | null }[];
 }
 
+/** So weit darf die Summe der Wahrscheinlichkeiten von 1 abweichen (Rundung der Einstufer). */
+const DISTRIBUTION_TOLERANCE = 0.1;
+
 /**
  * Abzug aus den Wahrscheinlichkeiten der Stufen: der erwartete Abzug, gerundet auf 0,5 Prozentpunkte und auf den
  * erlaubten Bereich des Faktors begrenzt.
@@ -185,7 +188,12 @@ export function proposalFromScore(factor: JudgedFactor, probabilities: Record<st
     total += p;
     expected += p * level.value;
   });
-  if (!(total > 0)) throw new Error(`Jev lieferte keine Wahrscheinlichkeiten für ${factor}.`);
+  const unknown = Object.keys(probabilities).filter((key) => !(Number(key) >= 0 && Number(key) < levels.length));
+  if (unknown.length > 0) throw new Error(`Wahrscheinlichkeiten für ${factor} nennen Stufen, die es nicht gibt (${unknown.join(", ")}).`);
+  // Eine Verteilung summiert sich auf 1. Was weit davon liegt, ist keine: still normiert würde aus 1 % für die schlechteste Stufe
+  // der volle Abzug.
+  if (Math.abs(total - 1) > DISTRIBUTION_TOLERANCE)
+    throw new Error(`Wahrscheinlichkeiten für ${factor} ergeben zusammen ${Math.round(total * 100)} % statt 100 %.`);
   const { maxDeduction, bonus } = RISK_FACTORS[factor];
   const rounded = Math.round((expected / total) * 200) / 200;
   const value = Math.min(maxDeduction, Math.max(-bonus, rounded)) + 0; // + 0 macht aus -0 eine 0

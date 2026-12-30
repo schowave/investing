@@ -40,12 +40,12 @@ const TOOLS_IN_STRATEGY =
 
 /**
  * Code, den alle Strategien teilen und der auf ihr Zielportfolio wirkt: Verzeichnis, Schnittstelle, Rangliste, Verfahren zum
- * Zielportfolio, Bestand gegen Ziel, Kurs und Splits auf eine Basis bringen, Unterwährungen.
+ * Zielportfolio, Bestand gegen Ziel, Kurs und Splits auf eine Basis bringen, Unterwährungen, was eine regelmäßige Dividende ist.
  */
 const SHARED_STRATEGY_CODE = [
   /^src\/strategies\/(index|strategy|ranking)\.ts$/,
   /^src\/portfolio\/(target|portfolioRun|portfolioView)\.ts$/,
-  /^src\/data\/(basis|currency)\.ts$/,
+  /^src\/data\/(basis|currency|payments)\.ts$/,
 ];
 const ANY_STRATEGY_DOCUMENT = /^docs\/strategien\/[a-z0-9-]+\/STRATEGIE\.md$/;
 const ANY_SCENARIO = /^docs\/strategien\/[a-z0-9-]+\/szenarien\/.+\.feature$/;

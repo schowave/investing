@@ -592,6 +592,7 @@ const PROFILE_ROWS: Record<string, { field: keyof Profile; unit: Unit | "" }> = 
   "Höchstanteil je Branche": { field: "maxSectorShare", unit: "%" },
   "Höchstanteil je Region": { field: "maxRegionShare", unit: "%" },
   Tauschschwelle: { field: "swapThreshold", unit: "Prozentpunkte" },
+  "Feste Zahl der Titel": { field: "maxPositions", unit: "" },
 };
 
 /** Deutsche Schreibweise einer Zahl wie im Dokument: 0.085 → „8,5“ (als Prozent), 15 → „15“. */

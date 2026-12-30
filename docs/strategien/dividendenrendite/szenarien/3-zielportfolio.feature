@@ -94,6 +94,59 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | B     | 10 %    |
       Und für A gibt es keinen Auftrag
 
+    Szenario: Zehn gehaltene Titel, einer ist gewachsen
+      A ist auf 19 % gewachsen, alles Geld ist angelegt. Die anderen neun auf 10 % aufzustocken hieße, J zu verkaufen, obwohl J
+      zu den zehn gehört.
+
+      Angenommen die Watchlist enthält:
+        | Titel | Kurs | Dividende | gehalten |
+        | A     | 100  | 12        | 19 %     |
+        | B     | 100  | 11        | 9 %      |
+        | C     | 100  | 10        | 9 %      |
+        | D     | 100  | 9         | 9 %      |
+        | E     | 100  | 8         | 9 %      |
+        | F     | 100  | 7         | 9 %      |
+        | G     | 100  | 6         | 9 %      |
+        | H     | 100  | 5         | 9 %      |
+        | I     | 100  | 4         | 9 %      |
+        | J     | 100  | 3         | 9 %      |
+      Wenn das Zielportfolio berechnet wird
+      Dann enthält das Zielportfolio:
+        | Titel | Gewicht |
+        | A     | 19 %    |
+        | B     | 9 %     |
+        | C     | 9 %     |
+        | D     | 9 %     |
+        | E     | 9 %     |
+        | F     | 9 %     |
+        | G     | 9 %     |
+        | H     | 9 %     |
+        | I     | 9 %     |
+        | J     | 9 %     |
+      Und für B gibt es keinen Auftrag
+      Und für J gibt es keinen Auftrag
+
+    Szenario: Ein neuer Titel bekommt, was der verkaufte frei macht
+      K fällt aus den zehn und macht 8 % frei. Der neue Titel A bekommt sie; die gehaltenen behalten ihr Gewicht.
+
+      Angenommen die Watchlist enthält:
+        | Titel | Kurs | Dividende | gehalten |
+        | A     | 100  | 12        |          |
+        | B     | 100  | 11        | 12 %     |
+        | C     | 100  | 10        | 10 %     |
+        | D     | 100  | 9         | 10 %     |
+        | E     | 100  | 8         | 10 %     |
+        | F     | 100  | 7         | 10 %     |
+        | G     | 100  | 6         | 10 %     |
+        | H     | 100  | 5         | 10 %     |
+        | I     | 100  | 4         | 10 %     |
+        | J     | 100  | 3         | 10 %     |
+        | K     | 100  | 2         | 8 %      |
+      Wenn das Zielportfolio berechnet wird
+      Dann wird K verkauft
+      Und A wird um 8 % aufgestockt
+      Und für J gibt es keinen Auftrag
+
   Regel: Nie geladene Dividenden (2.2)
 
     Szenario: Ein gehaltener Titel ohne geladene Dividenden bleibt stehen

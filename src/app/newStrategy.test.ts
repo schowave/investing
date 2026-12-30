@@ -42,6 +42,7 @@ const BEISPIEL: Strategy = {
         maxPerSectorAndRegion: null,
         maxSectorShare: null,
         maxRegionShare: null,
+        maxPositions: null,
         swapThreshold: 0,
         minReturn: 0.03,
       },

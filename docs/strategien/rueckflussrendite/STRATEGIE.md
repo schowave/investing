@@ -1,6 +1,6 @@
 # Strategie „Rückflussrendite“
 
-**Version 1.1** vom 29.12.2026
+**Version 1.2** vom 30.12.2026
 
 Dieses Dokument beschreibt die Strategie „Rückflussrendite“ vollständig: welche Regeln gelten, mit welchen Werten, warum und
 woher sie stammen. Es ist für Regeln und Werte maßgeblich; die Anwendung, die die Strategie rechnet, folgt ihm. Jede Regel
@@ -144,25 +144,31 @@ eigene Setzung.
 Gewinn je Aktie. Sonst gilt mit dem Wachstum `g` des Gewinns je Aktie (3.2) der niedrigste dieser drei Werte:
 
 ```
-G0 = min(  Ø der ganzen Reihe · (1 + g · h),
-           Ø der letzten 5 Jahre · (1 + g · 2),
-           höchster Gewinn je Aktie der letzten 3 Jahre )
+G0 = max( 0, min(  Ø der ganzen Reihe · (1 + g · h),
+                   Ø der letzten 5 Jahre · (1 + g · 2),
+                   höchster Gewinn je Aktie der letzten 3 Jahre ) )
 ```
 
 Ist `g` nicht bestimmbar, gibt es kein Gewinnniveau.
 
 **Begründung.** Der Durchschnitt glättet Konjunktur und Einmaleffekte; die Hochrechnung bringt ihn auf den heutigen Stand.
 Die Kontrolle über fünf Jahre und die Obergrenze aus den letzten drei Jahren verhindern, dass nach einem schwachen ersten
-Jahrfünft ein Niveau über jedem erzielten Gewinn herauskommt.
+Jahrfünft ein Niveau über jedem erzielten Gewinn herauskommt. Bei stark gefallenem Gewinn wird die Hochrechnung negativ,
+obwohl das Unternehmen verdient; wie beim Dividendenniveau ist 0 die Untergrenze.
 
 **Herkunft.** Buch Kap. 5.2 (Durchschnitt der Reihe mit Hochrechnung, Kontrolle über fünf Jahre; Beispiele BASF und Wal-Mart).
 Die Obergrenze aus den letzten drei Jahren ist eigene Setzung.
 
-**Schwächen.** Das Gewinnniveau rechnet mit unbereinigten Gewinnen; das Buch verwendet bereinigte.
+**Schwächen.** Das Gewinnniveau rechnet mit unbereinigten Gewinnen; das Buch verwendet bereinigte. Nach einem starken
+Rückgang ist das Niveau 0, auch wenn zuletzt wieder verdient wurde; die Hochrechnung trägt den Rückgang linear fort.
 
 ### 3.4 Dividendenniveau
 
-**Regel.** Grundlage ist die regelmäßige Dividende je Aktie jedes Geschäftsjahrs, ohne Sonderdividenden. Als Kürzung gilt ein
+**Regel.** Grundlage ist die regelmäßige Dividende je Aktie jedes Geschäftsjahrs, ohne Sonderdividenden. Liegt die
+Dividendenhistorie des Titels vor und passt sie zu den Abschlüssen, zählen ihre Zahlungen nach dem Kalenderjahr des Ex-Tags;
+für das laufende Kalenderjahr, das erst am Jahresende vollständig ist, zählen die Zahlungen der letzten zwölf Monate.
+Sonderdividende ist, was die Datenquelle so führt (Art „Special“, „Extra“ oder „Supplemental“); ohne Währungsangabe gilt die
+Berichtswährung. Als Kürzung gilt ein
 Rückgang gegenüber dem Vorjahr um mehr als `dividende.kuerzungstoleranz` (10.1). Wurde die Dividende in der Reihe nie
 gekürzt, ist das Dividendenniveau die letzte Dividende. Sonst gilt, mit dem Wachstum `g_D` der Dividende (3.2):
 
@@ -179,7 +185,8 @@ sind keine Kürzung.
 **Herkunft.** Buch Kap. 5.2 (Dividendenniveau analog zum Gewinnniveau). Toleranz: eigene Setzung.
 
 **Schwächen.** Anders als beim Gewinnniveau gibt es keine Kontrolle über fünf Jahre und keine Obergrenze aus den letzten drei
-Jahren; nach einer Kürzung begrenzt allein die letzte Dividende.
+Jahren; nach einer Kürzung begrenzt allein die letzte Dividende. Das Kalenderjahr des Ex-Tags ist nicht das Geschäftsjahr, für
+das die Dividende beschlossen wurde (11.21).
 
 ### 3.5 Netto-Rückkäufe
 
@@ -645,7 +652,8 @@ anpasst.
 **Faktor 8, Rendite auf eingesetztes Kapital, und Faktor 9, EBIT-Marge.** Durchschnitt der letzten `faktor8_9.jahre` Jahre von
 EBIT zu (Bilanzsumme minus Zahlungsmittel) bzw. von EBIT zu Umsatz. Zwischen „voller Abzug“ und „ohne Abzug“ linear; von „ohne
 Abzug“ bis unter „Bonus ab“ kein Abzug; ab „Bonus ab“ springt der Wert auf den vollen Bonus. Fehlt ein Jahr, gibt es keinen
-Vorschlag.
+Vorschlag; ebenso für Faktor 8, wenn in einem Jahr die Bilanzsumme die Zahlungsmittel nicht übersteigt (kein eingesetztes
+Kapital).
 
 | Merkmal               | Wert    | Schlüssel                |
 | --------------------- | ------- | ------------------------ |
@@ -887,7 +895,7 @@ bar.
 3. Ein neuer Kandidat wird übersprungen, wenn sein Gewicht unter der Mindestposition läge oder er die Höchstzahl je Branche
    und Region überschreiten würde. Gehaltene Titel, die Kandidat bleiben, behalten mindestens ihr aktuelles Gewicht, soweit
    der freie Rest reicht, auch über Positionslimit und Höchstanteile hinaus; sie zählen bei der Höchstzahl je Branche und Region
-   mit.
+   mit. Reicht der Rest nicht für das ganze Gewicht, bekommt der Titel den Rest, und der Teil darüber wird verkauft (7.4).
 4. Was übrig bleibt, ist Bargeld. Der freie Rest beginnt bei dem Anteil des Portfolios, den Anlagen außerhalb der Strategie
    (Fonds, ETF, Anleihen im Bestand) und gehaltene Titel, die stehen bleiben (7.4), nicht belegen; sonst verlangte das Ziel mehr
    Käufe, als Geld da ist. Bei Höchstanteil und Höchstzahl je Branche und Region zählen diese Titel nicht mit.
@@ -915,6 +923,7 @@ zur Mindestposition, Funktionalität Zielportfolio).
 | Höchstanteil je Branche          | keine Grenze    | 20 %            | eigene Setzung                                                                     |
 | Höchstanteil je Region           | keine Grenze    | 40 %            | eigene Setzung; das Buch nennt nur „ausgewogen“                                    |
 | Tauschschwelle                   | 3 Prozentpunkte | 2 Prozentpunkte | Buch („kein Tausch wegen 5 bis 10 %“); fokussiert nach Rückblick angehoben (7.4)   |
+| Feste Zahl der Titel             | keine Grenze    | keine Grenze    | gemeinsames Verfahren; nur die Dividendenrendite legt die Zahl fest                |
 
 Das fokussierte Profil führt erfahrungsgemäß etwa 6 bis 12 Titel, das globale etwa 20 bis 25. Beide verwenden dieselbe Hürde.
 
@@ -938,11 +947,15 @@ im Rückblick geprüft (11.18).
 - **Kauf:** Titel im Zielportfolio, deren heutiges Gewicht darunter liegt.
 - **Verkauf:** Ein gehaltener Titel ist kein Kandidat mehr (Risikowert ab dem Ausschluss, Rendite unter der Hürde), oder er
   fällt trotz Aufschlag aus dem Zielportfolio.
+- **Teilverkauf:** Bleibt ein gehaltener Titel im Zielportfolio, bekommt aber nur noch den freien Rest (7.2, Schritt 3), wird
+  der Teil über seinem Zielgewicht verkauft. Das ist kein Kürzen einer gewachsenen Position: Titel mit höherer Rendite gehen
+  vor, und ohne den Teilverkauf verlangten ihre Käufe mehr Geld, als da ist.
 - **Stehen bleiben:** Eine unvollständige Bewertung und zweifelhafte Zahlen sind für sich kein Verkaufsgrund: Erst wird
   bewertet oder geprüft, dann entschieden. Bis dahin behält der gehaltene Titel sein Gewicht, ohne Kauf und ohne Verkauf.
   Zweifelhafte Zahlen retten einen Titel nicht, dessen Risikowert den Ausschluss erreicht. Ausnahme bei unvollständiger Bewertung: Erreicht der Risikowert aus den schon gesetzten Faktoren auch nach Abzug der
   größtmöglichen Boni der Urteilsfaktoren (Faktoren 7 und 10) noch den Ausschluss, kann kein Urteil den Titel retten, und er
-  wird zum Verkauf vorgeschlagen.
+  wird zum Verkauf vorgeschlagen. Rangliste und Watchlist rechnen ebenso: Solange ein Urteil den Titel noch retten kann, gilt
+  er als offen und nicht als ausgeschlossen.
 - Alle Änderungen sind Vorschläge; ausgeführt wird nichts automatisch.
 
 **Begründung.** Umschichtungen kosten Gebühren, Spreads und gegebenenfalls Steuern; kleine Renditeunterschiede liegen
@@ -1266,21 +1279,21 @@ Ergebnis eines Laufs, kein Parameter).
 Diese Werte gehören nicht zu den Regeln der Strategie, beeinflussen aber, welche Titel die Anwendung und der Rückblick
 überhaupt betrachten. Sie werden wie 10.1 geprüft.
 
-| Schlüssel                    | Wert       | Wofür                                                                                                                                                                                                                               |
-| ---------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plausibilitaet.rueckfluss`  | 30 %       | Rückflussniveau über diesem Anteil des Kurses gilt als Datenfehler: Ausschluss im Rückblick, Arm „zahlen“ und Datenbestand; kein Kandidat (7.1), entfällt bei Rückflussniveau von Hand                                              |
-| `plausibilitaet.kurs_gewinn` | 2-fach     | Kurs unter diesem Vielfachen des Gewinnniveaus gilt als Datenfehler, ebenso                                                                                                                                                         |
-| `plausibilitaet.aktienzahl`  | 3-fach     | Springt die Aktienzahl um mindestens dieses Vielfache und später ungefähr zurück, gilt das als Datenfehler; nur in der Anwendung, nicht im Rückblick (11.20)                                                                        |
-| `plausibilitaet.dividende`   | 3-fach     | Weist der letzte Abschluss mindestens dieses Vielfache der Dividende aus, die der Titel gezahlt hat, verbrieft er nur einen Bruchteil der Aktie (Partizipationsschein); nur in der Anwendung, entfällt bei Rückflussniveau von Hand |
-| `plausibilitaet.kursalter`   | 30 Tage    | Kurs, der so weit hinter dem jüngsten Kurs seiner Börse liegt, gilt im Datenbestand als veraltet (meist ein umbenanntes Kürzel)                                                                                                     |
-| `handwert.wachstum_min`      | −20 %      | Kleinstes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                |
-| `handwert.wachstum_max`      | 30 %       | Größtes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                  |
-| `rueckblick.marktwert`       | 300 Mio. € | Mindestmarktwert eines Titels im Rückblick und im Arm „zahlen“                                                                                                                                                                      |
-| `rueckblick.kosten`          | 0,25 %     | Kosten je Handelsumsatz im Rückblick                                                                                                                                                                                                |
-| `rueckblick.bargeldzins`     | 3,4 %      | Verzinsung des Bargelds im Rückblick, wenn kein Zinsverlauf der EZB gilt (`--feste-zinsen` oder fehlender Wert)                                                                                                                     |
-| `rueckblick.einstellung`     | 50 %       | Verlust, der für eine eingestellte Kursreihe angesetzt wird                                                                                                                                                                         |
-| `rueckblick.zufallslaeufe`   | 200 Läufe  | Läufe der Zufallsauswahl                                                                                                                                                                                                            |
-| `rueckblick.fenster`         | 36 Monate  | Länge der rollenden Fenster                                                                                                                                                                                                         |
+| Schlüssel                    | Wert       | Wofür                                                                                                                                                                                                                                                    |
+| ---------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plausibilitaet.rueckfluss`  | 30 %       | Rückflussniveau über diesem Anteil des Kurses gilt als Datenfehler: Ausschluss im Rückblick, Arm „zahlen“ und Datenbestand; kein Kandidat (7.1), entfällt bei Rückflussniveau von Hand                                                                   |
+| `plausibilitaet.kurs_gewinn` | 2-fach     | Kurs unter diesem Vielfachen des Gewinnniveaus gilt als Datenfehler, ebenso                                                                                                                                                                              |
+| `plausibilitaet.aktienzahl`  | 3-fach     | Springt die Aktienzahl um mindestens dieses Vielfache und später ungefähr zurück, gilt das als Datenfehler; nur in der Anwendung, nicht im Rückblick (11.20)                                                                                             |
+| `plausibilitaet.dividende`   | 3-fach     | Weist der letzte Abschluss mindestens dieses Vielfache der Dividende aus, die der Titel mit Sonderdividenden gezahlt hat, verbrieft er nur einen Bruchteil der Aktie (Partizipationsschein); nur in der Anwendung, entfällt bei Rückflussniveau von Hand |
+| `plausibilitaet.kursalter`   | 30 Tage    | Kurs, der so weit hinter dem jüngsten Kurs seiner Börse liegt, gilt im Datenbestand als veraltet (meist ein umbenanntes Kürzel)                                                                                                                          |
+| `handwert.wachstum_min`      | −20 %      | Kleinstes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                                     |
+| `handwert.wachstum_max`      | 30 %       | Größtes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                                       |
+| `rueckblick.marktwert`       | 300 Mio. € | Mindestmarktwert eines Titels im Rückblick und im Arm „zahlen“                                                                                                                                                                                           |
+| `rueckblick.kosten`          | 0,25 %     | Kosten je Handelsumsatz im Rückblick                                                                                                                                                                                                                     |
+| `rueckblick.bargeldzins`     | 3,4 %      | Verzinsung des Bargelds im Rückblick, wenn kein Zinsverlauf der EZB gilt (`--feste-zinsen` oder fehlender Wert)                                                                                                                                          |
+| `rueckblick.einstellung`     | 50 %       | Verlust, der für eine eingestellte Kursreihe angesetzt wird                                                                                                                                                                                              |
+| `rueckblick.zufallslaeufe`   | 200 Läufe  | Läufe der Zufallsauswahl                                                                                                                                                                                                                                 |
+| `rueckblick.fenster`         | 36 Monate  | Länge der rollenden Fenster                                                                                                                                                                                                                              |
 
 ## 11. Offene Fragen
 
@@ -1510,3 +1523,17 @@ diese Titel fernhalten, ohne die Rendite zu kosten. **Stand.** Geprüft und verw
 mit halbiertem Deckel und mit Deckel 0 je 2,4 Punkte im Jahr schlechter im fokussierten Profil, besser nur in 3 und 7 % der
 Fenster; im globalen Profil 1,2 Punkte schlechter. Das Merkmal trifft die gemeinten Titel nicht (Bed Bath & Beyond bleibt in
 der Auswahl) und nimmt stattdessen Titel wie Betsson und Jupiter heraus, für die GameStop nachrückt.
+
+### 11.28 Korrekturen aus dem Review der Umsetzung
+
+**Vermutung.** Fünf Stellen der Umsetzung rechnen anders, als die Regeln meinen, und ihre Korrektur verschlechtert den
+Rückblick nicht: (1) Die Prüfung auf einen unbereinigten Split hielt jeden kleinen Split (Verhältnis bis etwa 1,33) für
+unbereinigt, auch bei unveränderter Aktienzahl. (2) Das Gewinnniveau wurde nach einem starken Gewinnrückgang negativ (3.3).
+(3) Die Dividende des laufenden Kalenderjahrs zählte als ganzes Jahr und sah nach einem Abschluss im laufenden Jahr wie eine
+Kürzung aus; „Supplemental“ galt hier nicht als Sonderdividende, und eine Zahlung ohne Währungsangabe verwarf die ganze
+Dividendenhistorie (3.4). (4) Faktor 8 teilte ungeprüft durch Bilanzsumme minus Zahlungsmittel (6.2). (5) Bekam ein gehaltener
+Titel nur noch den freien Rest, blieb er ganz stehen, und die Käufe davor überstiegen das freie Geld (7.2, 7.4). **Stand.**
+Angenommen mit Version 1.2 (Änderungsprotokoll vom 30.12.2026). Im Rückblick verschiebt nur (1) etwas: 83 Titel mehr sind
+Kandidat, Median der Fenster und Güte bleiben gleich. Offen bleibt, was das Review sonst fand und hier nicht entschieden ist:
+fehlende Zahlenfaktoren zählen im Rückblick als 0 (8.1); die Höchstzahl je Branche und Region zählt gehaltene Titel erst, wenn
+sie an der Reihe sind (wie 11.23); ohne Nettoschulden oder EBITDA entfällt die Tilgung im Rückflussdeckel still (3.6).
