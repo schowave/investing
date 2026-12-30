@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Database, expectedFiscalYear, type FundamentalsYear } from "./db.ts";
 import { parseEcbRates } from "./ecb.ts";
 import { parseFundamentalsCsv } from "./fundamentalsCsv.ts";
@@ -101,6 +101,15 @@ describe("Rohantworten", () => {
     // Im Januar fehlt 2026 noch überall: nicht veraltet. Im Juni schon.
     expect(db.staleFundamentals("eodhd-fundamentals", "2027-01-15")).toEqual([]);
     expect(db.staleFundamentals("eodhd-fundamentals", "2027-06-15")).toEqual(["IMB.LSE"]);
+    // Ein vergeblicher Abruf zählt mit: Was der Anbieter nicht liefert, bringt auch der nächste Klick nicht.
+    vi.useFakeTimers({ now: new Date("2027-06-01T00:00:00Z") });
+    try {
+      db.markFundamentalsTried("IMB.LSE");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(db.staleFundamentals("eodhd-fundamentals", "2027-06-15")).toEqual([]);
+    expect(db.staleFundamentals("eodhd-fundamentals", "2027-09-15")).toEqual(["IMB.LSE"]);
   });
 
   it("blättert im Datenvorrat und zählt, warum Renditen fehlen", () => {

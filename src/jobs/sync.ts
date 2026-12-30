@@ -7,6 +7,20 @@ import { runDailySync, type SyncReport, syncSucceeded } from "../sync/dailySync.
 import { type JobContext, type JobResult, reason } from "./context.ts";
 import { syncWikifolios, type WikifolioKeys } from "./wikifolio.ts";
 
+function describeFundamentals(result: NonNullable<SyncReport["fundamentals"]>): string[] {
+  const { tracked, stockpile, newYears, errors, stockpileFailed, stopped } = result;
+  const lines: string[] = [];
+  if (tracked + stockpile > 0) {
+    const failed = stockpileFailed > 0 ? `; im Datenvorrat ${stockpileFailed} ohne Antwort` : "";
+    lines.push(
+      `Abschlüsse: ${tracked} Titel aus Bestand und Watchlist, ${stockpile} aus dem Datenvorrat aufgefrischt, ${newYears} mit neuem Geschäftsjahr${failed}.`,
+    );
+  }
+  for (const { id, error } of errors) lines.push(`Abschlüsse nicht geladen ${id.padEnd(12)} ${error}`);
+  if (stopped) lines.push(`Abschlüsse: vorzeitig beendet, ${stopped}. Der nächste Abgleich macht weiter.`);
+  return lines;
+}
+
 function describeSyncReport(report: SyncReport): string[] {
   const lines = [
     report.fxError ? `Wechselkurse nicht geladen: ${report.fxError}` : `Wechselkurse vom ${report.fxDate}`,
@@ -16,6 +30,7 @@ function describeSyncReport(report: SyncReport): string[] {
   if (report.pricesDeferred.length > 0) lines.push(`Budget erschöpft, folgen beim nächsten Lauf: ${report.pricesDeferred.join(", ")}`);
   if (report.dividendsLoaded) lines.push(`Dividenden und Splits: ${report.dividendsLoaded} Titel aufgefrischt.`);
   for (const { id, error } of report.dividendErrors ?? []) lines.push(`Dividenden nicht geladen ${id.padEnd(12)} ${error}`);
+  if (report.fundamentals) lines.push(...describeFundamentals(report.fundamentals));
   for (const error of report.referenceErrors) lines.push(`Bezugsgröße nicht geladen: ${error}`);
   for (const { id, error } of report.valuationErrors ?? []) lines.push(`nicht bewertet ${id.padEnd(12)} ${error}`);
   lines.push(

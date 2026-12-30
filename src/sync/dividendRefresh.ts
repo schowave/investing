@@ -13,6 +13,10 @@ const MIN_PER_RUN = 10;
 
 export interface DividendRefresh {
   loaded: number;
+  /** Verbrauchte Abrufe bei EODHD. */
+  calls: number;
+  /** Das Tageslimit ist erreicht; heute kommt bei EODHD nichts mehr. */
+  limitReached: boolean;
   errors: { id: string; error: string }[];
 }
 
@@ -39,7 +43,7 @@ export async function refreshDividends(
   options: { token: string | null; spare: number; splitsDone: ReadonlySet<string>; now: Date; fetchFn: typeof fetch },
 ): Promise<DividendRefresh> {
   const { token, splitsDone, now, fetchFn } = options;
-  const result: DividendRefresh = { loaded: 0, errors: [] };
+  const result: DividendRefresh = { loaded: 0, calls: 0, limitReached: false, errors: [] };
   const quota = Math.max(MIN_PER_RUN, Math.ceil(tracked.length / MAX_AGE_DAYS));
   let spare = token === null ? 0 : options.spare;
 
@@ -50,6 +54,7 @@ export async function refreshDividends(
     const cost = yahoo ? 0 : splitsDone.has(stock.id) ? 1 : 2;
     if (!yahoo && (token === null || cost > spare)) continue;
     spare -= cost;
+    result.calls += cost;
     const before = { dividends: db.dividends(stock.id) ?? [], splits: db.splits(stock.id) };
     try {
       if (yahoo) await loadYahooHistory(db, stock, now.toISOString().slice(0, 10), fetchFn);
@@ -68,6 +73,7 @@ export async function refreshDividends(
       result.errors.push({ id: stock.id, error: error instanceof EodhdError ? `HTTP ${error.status}` : (error as Error).message });
       // Nicht im Tarif oder Tageslimit erreicht: Bei EODHD kommt heute nichts mehr, Yahoo läuft weiter.
       if (error instanceof EodhdError && (error.status === 403 || error.status === 402)) spare = 0;
+      if (error instanceof EodhdError && error.status === 402) result.limitReached = true;
     }
   }
   return result;

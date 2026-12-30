@@ -15,6 +15,7 @@ import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
 import { fetchYahooChart, rangeForGap } from "../data/yahoo.ts";
 import { refreshDividends } from "./dividendRefresh.ts";
+import { type FundamentalsRefresh, fundamentalsQueue, refreshStaleFundamentals } from "./fundamentalsRefresh.ts";
 import { loadHistoryData } from "./historyData.ts";
 import { recomputeAll } from "./recompute.ts";
 
@@ -57,6 +58,8 @@ export interface SyncReport {
   /** Watchlist- und Portfolio-Titel, deren Dividenden und Splits dieser Lauf aufgefrischt hat (fehlt in älteren Läufen). */
   dividendsLoaded?: number;
   dividendErrors?: { id: string; error: string }[];
+  /** Aufgefrischte Jahresabschlüsse (fehlt in älteren Läufen und ohne Token). */
+  fundamentals?: FundamentalsRefresh;
   valuations: number;
   screened: number;
   portfolios: number;
@@ -149,6 +152,19 @@ export function planPrices(db: Database, now: Date, budget: number | null = null
     stragglers,
     stockpileSkipped: queue.length - loaded.length,
   };
+}
+
+/** So viele Titel frischt der nächste Abgleich bei diesem Tagesbudget höchstens mit neuen Jahresabschlüssen auf. */
+export function planFundamentals(db: Database, now: Date, budget: number): { tracked: number; stockpile: number } {
+  const prices = planPrices(db, now, budget);
+  const tracked = new Set([...db.watchlistIds(), ...db.heldStockIds()]);
+  const due = fundamentalsQueue(db, db.stocks({ includeStockpile: true }), {
+    spare: budget - RESERVE - prices.bulkCalls - prices.singleCalls - prices.stragglers,
+    isTracked: (stock) => tracked.has(stock.id),
+    withStockpile: budget >= STOCKPILE_MIN_BUDGET,
+    now,
+  });
+  return { tracked: due.tracked.length, stockpile: due.stockpile.length };
 }
 
 /** Ab so vielen gescheiterten Abrufen in Folge warnt die Seite „Abgleich“, dass Yahoo ausfällt (Spezifikation 4.1). */
@@ -364,6 +380,8 @@ export async function runDailySync(
   // --- Splits für beobachtete Titel mit manuellem Rückfluss: Der Betrag je Aktie wird danach bereinigt
   // (`computeValuation`), der gemeinsame wie der eigene eines Nutzers. Ein Abruf je Titel, nur aus dem Rest des Budgets.
   let spare = limitReached ? 0 : report.budget - planned.length;
+  // Rest für die Abschlüsse, getrennt gezählt: Ein Tarif kann sie enthalten, Dividenden und Splits aber nicht.
+  let left = spare;
   const splitsDone = new Set<string>();
   if (token !== null) {
     const ownPayout = db.stockIdsWithOverride("payoutLevel");
@@ -373,12 +391,14 @@ export async function runDailySync(
     for (const stock of manualPayout) {
       if (spare <= 0) break;
       spare--;
+      left--;
       try {
         db.saveSplits(stock.id, await fetchSplits(stock.id, token, fetchFn));
         splitsDone.add(stock.id);
       } catch (error) {
         // Nicht im Tarif oder Limit erreicht: Dann bleibt es bei den gespeicherten Splits.
         if (error instanceof EodhdError && (error.status === 403 || error.status === 402)) spare = 0;
+        if (error instanceof EodhdError && error.status === 402) left = 0;
       }
     }
   }
@@ -391,6 +411,19 @@ export async function runDailySync(
   );
   report.dividendsLoaded = dividends.loaded;
   report.dividendErrors = dividends.errors;
+  left = dividends.limitReached ? 0 : left - dividends.calls;
+
+  // --- Jahresabschlüsse: Bestand und Watchlist etwa einmal je Woche, der Datenvorrat reihum etwa einmal im Monat ---
+  if (token !== null) {
+    report.fundamentals = await refreshStaleFundamentals(db, all, {
+      token,
+      spare: left,
+      isTracked: (s) => group(s) < 2,
+      withStockpile: report.budget >= STOCKPILE_MIN_BUDGET,
+      now,
+      fetchFn,
+    });
+  }
 
   // --- Bewertungen, Screening und Portfolios aus den frischen Kursen ---
   Object.assign(report, recomputeAll(db, date, { follow: true }));

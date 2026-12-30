@@ -332,7 +332,7 @@ Regeln:
   Jahren (neue Jahre und Abweichungen über 1 % markiert, mit Verbrauch und ungefähren Kosten), lässt sich bearbeiten und
   wird erst mit „Geprüft, speichern“ übernommen: Quelle `bericht` an jeder Zeile, Bericht und Fundstellen bleiben mit dem
   Tag des Speicherns im Rohdatenspeicher (`raw_documents`, Art `bericht-vorschlag`), danach wird die Bewertung neu gerechnet.
-  Ein späterer Abruf bei EODHD überschreibt die Jahre, die er selbst liefert, wie beim CSV-Import.
+  „Auffrischen“ von Hand überschreibt die Jahre, die EODHD selbst liefert, wie beim CSV-Import; der nächtliche Abgleich nicht (4.2).
 - **Ist-Positionen:** je Portfolio nach seiner Art, die beim Anlegen gewählt und später umgestellt wird: Depot bei der comdirect
   (Übernahme auf Knopfdruck, Abschnitt 6.1; Depot aus den Depots, die ein Abruf schon gesehen hat, oder beim ersten Abruf
   gewählt), eigenes Wikifolio (Abgleich, sobald Symbol und die Schlüssel des Nutzers da sind; bis dahin von Hand) oder von Hand. Von Hand
@@ -423,22 +423,30 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
 - **Datenvorrat:** Er bekommt nur Kurse, wenn das Budget über 500 Abrufen liegt, also in einem bezahlten Tarif. Danach altern
   seine Kurse; das Screening zeigt das Kursdatum. Für einen einzelnen Titel lässt sich der Kurs von Hand eintragen oder der Titel
   auf die Watchlist nehmen.
-- **Neue Geschäftsjahre:** einmal im Jahr den Tarif für einen Monat buchen und auffrischen, oder die Zahlen einzelner Titel per
-  CSV eintragen.
+- **Jahresabschlüsse:** Enthält der Tarif sie, frischt der Abgleich sie nach Kursen und Dividenden auf, zehn Abrufe je Titel
+  (`src/sync/fundamentalsRefresh.ts`), und rechnet noch im selben Lauf damit. Gehaltene und beobachtete Titel sind nach sieben
+  Tagen fällig: je Lauf ein Siebtel, mindestens zehn, nie geladene zuerst, dann gehaltene, dann die ältesten. Der Datenvorrat ist
+  nach 30 Tagen fällig: je Lauf ein Dreißigstel, höchstens ein Viertel des Restbudgets, und nur bei einem Budget über 500
+  Abrufen. Ein vergeblicher Abruf zählt als Versuch, damit Titel ohne Antwort die übrigen nicht aufhalten. Eine leere Antwort löscht
+  nichts. Jahre aus einem Geschäftsbericht oder per CSV überschreibt der Abgleich nicht, das tut nur „Auffrischen“ von Hand.
+  Sperrt der Tarif die Daten, ist das Tageslimit erreicht oder fällt der Anbieter aus (zehn Störungen in Folge), endet das
+  Auffrischen; der Abgleich gilt trotzdem als vollständig, der Grund steht im Protokoll.
+- **Neue Geschäftsjahre ohne diesen Tarif:** einmal im Jahr den Tarif für einen Monat buchen (der Abgleich frischt dann selbst
+  auf), oder die Zahlen einzelner Titel per CSV eintragen.
 - **Neue Titel**, die nicht im Datenvorrat liegen, brauchen den bezahlten Tarif oder die CSV-Eingabe.
 - **Mehr als etwa 20 Titel mit täglichem Kurs:** Tarif „EOD Historical Data“ für rund 20 € im Monat (100.000 Abrufe am Tag).
 
 ## 5. Arbeitsablauf
 
-| Auslöser                             | Was passiert                                                                                                            |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Täglich nach Börsenschluss           | Bestand der Wikifolios abgleichen, Kurse, Wechselkurse und Bezugsgrößen laden, Zielportfolios rechnen, Stand speichern  |
-| Knopf „Bestand abgleichen“           | Bestand eines Wikifolios sofort abgleichen, z. B. nach einer ausgeführten Order                                         |
-| Erster Abgleich eines Monats         | Eintrag im Vorwärtsprotokoll je Arm und Profil (Abschnitt 8.2)                                                          |
-| Neue Fundamentaldaten                | Vorschläge neu rechnen; Hinweis „prüfen“, wenn sie sich seit der Bewertung verschoben haben (Strategie 7.5)             |
-| Bewertung älter als 12 Monate        | Hinweis „prüfen“ auf Watchlist und Aktienseite; der Titel bleibt zulässig                                               |
-| Fehlender Urteilsfaktor oder Eingabe | Aufgabe „Bewertung unvollständig“                                                                                       |
-| Neue `CALC_VERSION`                  | Der Worker rechnet alle gespeicherten Stände neu (`recomputeAll`); ältere Tagesstände im Verlauf bleiben, wie sie waren |
+| Auslöser                             | Was passiert                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Täglich nach Börsenschluss           | Bestand der Wikifolios abgleichen, Kurse, Wechselkurse, Bezugsgrößen, fällige Dividenden und Abschlüsse laden, Zielportfolios rechnen, Stand speichern |
+| Knopf „Bestand abgleichen“           | Bestand eines Wikifolios sofort abgleichen, z. B. nach einer ausgeführten Order                                                                        |
+| Erster Abgleich eines Monats         | Eintrag im Vorwärtsprotokoll je Arm und Profil (Abschnitt 8.2)                                                                                         |
+| Neue Fundamentaldaten                | Vorschläge neu rechnen; Hinweis „prüfen“, wenn sie sich seit der Bewertung verschoben haben (Strategie 7.5)                                            |
+| Bewertung älter als 12 Monate        | Hinweis „prüfen“ auf Watchlist und Aktienseite; der Titel bleibt zulässig                                                                              |
+| Fehlender Urteilsfaktor oder Eingabe | Aufgabe „Bewertung unvollständig“                                                                                                                      |
+| Neue `CALC_VERSION`                  | Der Worker rechnet alle gespeicherten Stände neu (`recomputeAll`); ältere Tagesstände im Verlauf bleiben, wie sie waren                                |
 
 Der tägliche Abgleich läuft mit `mise run sync`, im Betrieb nachts im LXC (`investing-sync.timer`), für die Titel aller
 Watchlists aller Nutzer und aller Portfolios. Er holt Kurse ab dem letzten

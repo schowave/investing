@@ -33,13 +33,15 @@ function isCedear(symbol: string, country: string): boolean {
  * Der eine Weg, auf dem Fundamentaldaten ins System kommen, ob über den Datenvorrat, eine ISIN, das Auffrischen
  * oder das Archiv: Stammdaten anlegen oder ergänzen, auf Wunsch die Rohantwort bewahren, Abschlüsse speichern.
  * Den Firmensitz überschreibt er nur im Datenvorrat; auf der Watchlist kann er von Hand gesetzt sein.
+ * Mit `keepOwnYears` bleiben Jahre aus einem Geschäftsbericht oder per CSV stehen: Was jemand eingetragen hat, darf nur jemand
+ * ersetzen, der „Auffrischen“ drückt, nicht der nächtliche Abgleich.
  * @throws NoAnnualReportsError, bevor etwas gespeichert ist.
  */
 export function ingestFundamentals(
   db: Database,
   symbol: string,
   raw: string,
-  options: { keepRaw: boolean; delistedOn?: string },
+  options: { keepRaw: boolean; delistedOn?: string; keepOwnYears?: boolean },
 ): EodhdFundamentals {
   const parsed = parseEodhdFundamentals(JSON.parse(raw));
   if (parsed.years.length === 0) throw new NoAnnualReportsError();
@@ -54,7 +56,12 @@ export function ingestFundamentals(
   if (parsed.gicSector !== null) db.setGicSector(symbol, parsed.gicSector);
   if (parsed.isin !== null) db.setIsin(symbol, parsed.isin);
   if (options.keepRaw) db.saveRawDocument(symbol, FUNDAMENTALS_KIND, raw);
-  db.saveFundamentals(symbol, parsed.years, "eodhd");
+  const own = options.keepOwnYears ? db.ownFiscalYears(symbol) : new Set<number>();
+  db.saveFundamentals(
+    symbol,
+    parsed.years.filter((year) => !own.has(year.fiscalYear)),
+    "eodhd",
+  );
   return parsed;
 }
 

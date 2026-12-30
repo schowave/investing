@@ -6,7 +6,7 @@ import { recentPriceJumps } from "../../data/priceJumps.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, isJobKind, JOB_KINDS, refreshIds } from "../../jobs/registry.ts";
 import { SYNC_RESERVE } from "../../jobs/reserve.ts";
 import { FUNDAMENTALS_CALLS } from "../../jobs/stockpile.ts";
-import { failingYahooStocks, planPrices, YAHOO_WARN_AFTER } from "../../sync/dailySync.ts";
+import { failingYahooStocks, planFundamentals, planPrices, YAHOO_WARN_AFTER } from "../../sync/dailySync.ts";
 import { cancelJob, setAutoSync, startHistory, startIndexImport, startRecompute, startRefresh, startSync } from "../actions.ts";
 import { AutoRefresh } from "../autoRefresh.tsx";
 import { eodhdBudget } from "../budget.ts";
@@ -138,10 +138,13 @@ export default async function Sync(props: {
 
   // --- Datenstand und was jeder Schritt kostet ---
   const yahooFailing = failingYahooStocks(db);
-  const prices = planPrices(db, auto ? nextScheduledRun(new Date()) : new Date(), budget?.dailyRateLimit ?? null);
+  const nextRun = auto ? nextScheduledRun(new Date()) : new Date();
+  const prices = planPrices(db, nextRun, budget?.dailyRateLimit ?? null);
   // Der Plan zählt vom nächsten Lauf aus; damit „neu holen“ nicht wie ein Rückstand aussieht, steht der heutige Stand davor.
   const newestPrice = [...db.latestPriceDates().values()].reduce<string | null>((a, b) => (a === null || b > a ? b : a), null);
   const priceCalls = prices.bulkCalls + prices.singleCalls;
+  const statements = budget ? planFundamentals(db, nextRun, budget.dailyRateLimit) : { tracked: 0, stockpile: 0 };
+  const statementCount = statements.tracked + statements.stockpile;
   const tracked = refreshIds(db, "watchlist", date);
   const jumps = tracked.flatMap((id) => {
     const jump = recentPriceJumps(db, id, date)[0];
@@ -256,13 +259,14 @@ export default async function Sync(props: {
         </div>
         <div className="figure">
           <dt>Nächster Abgleich</dt>
-          <dd>{calls(priceCalls)}</dd>
+          <dd>{calls(priceCalls + statementCount * FUNDAMENTALS_CALLS)}</dd>
           <span className="sub">
             Kurse für {n(prices.stale)} Titel
             {prices.bulkCalls > 0 ? " mit Sammelabruf je Börse" : ""}
-            {prices.stragglers > 0 ? `, dazu bis zu ${n(prices.stragglers)} Nachzügler einzeln` : ""}
+            {prices.stragglers > 0 ? `, bis zu ${n(prices.stragglers)} Nachzügler einzeln` : ""}
             {prices.stockpileSkipped > 0 ? `; ${n(prices.stockpileSkipped)} im Datenvorrat bleiben ohne Kurs (Budget zu klein)` : ""}
-            {prices.yahoo > 0 ? `; ${n(prices.yahoo)} weitere von Yahoo (ohne Budget)` : ""}
+            {prices.yahoo > 0 ? `; ${n(prices.yahoo)} von Yahoo (ohne Budget)` : ""}
+            {statementCount > 0 ? `; Abschlüsse für ${n(statementCount)} Titel` : ""}
           </span>
         </div>
         <div className="figure">
@@ -354,7 +358,7 @@ export default async function Sync(props: {
         <Step
           id="trackedFundamentals"
           title="Abschlüsse von Watchlist und Bestand"
-          purpose="Einmal nach der Berichtssaison (März bis Mai)."
+          purpose="Der nächtliche Abgleich frischt jeden Titel etwa einmal je Woche auf; der Knopf holt alle sofort."
           recommended={operator && first === "trackedFundamentals"}
           state={
             trackedStale > 0
@@ -400,7 +404,7 @@ export default async function Sync(props: {
         <Step
           id="staleFundamentals"
           title="Veraltete Abschlüsse im Datenvorrat"
-          purpose="Nur Titel, deren letzter Abruf älter als 90 Tage ist."
+          purpose="Der nächtliche Abgleich frischt jeden Titel etwa einmal im Monat auf. Hier steht nur, was trotzdem älter als 90 Tage ist."
           recommended={operator && first === "staleFundamentals"}
           state={
             stale.size > 0

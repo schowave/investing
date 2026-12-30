@@ -492,6 +492,29 @@ describe("Abgleich als Lauf", () => {
     expect(log.join("\n")).toMatch(/Wechselkurse nicht geladen/);
     expect(result).toMatchObject({ ok: false, summary: expect.stringContaining("Wechselkurse fehlen") });
   });
+
+  it("nennt aufgefrischte Abschlüsse im Protokoll, auch was fehlte und warum es endete", async () => {
+    dir = mkdtempSync(join(tmpdir(), "investing-sync-"));
+    vi.stubEnv("INVESTING_BACKUPS", dir);
+    const db = fresh();
+    db.addStockIfMissing({ ...stock, id: "NEU.US" });
+    db.addStockIfMissing({ ...stock, id: "WEG.US" });
+    const routes = {
+      user: { dailyRateLimit: 100_000, apiRequests: 0, subscriptionType: "test" },
+      "eod/*": [],
+      "div/*": [],
+      "splits/*": [],
+    };
+    const { ctx, log } = testContext(db, fakeEodhd({ ...routes, "fundamentals/NEU.US": fundamentalsAnswer("Neu") }));
+    await runJob(ctx, "sync", {});
+    expect(log.join("\n")).toMatch(/Abschlüsse: 1 Titel aus Bestand und Watchlist, 0 aus dem Datenvorrat aufgefrischt, 1 mit neuem/);
+    expect(log.join("\n")).toMatch(/Abschlüsse nicht geladen WEG.US\s+HTTP 404/);
+
+    db.addStockIfMissing({ ...stock, id: "ZU.US" });
+    const blocked = testContext(db, fakeEodhd({ ...routes, "fundamentals/*": status(403) }));
+    await runJob(blocked.ctx, "sync", {});
+    expect(blocked.log.join("\n")).toMatch(/Abschlüsse: vorzeitig beendet, HTTP 403/);
+  });
 });
 
 describe("Titel von Yahoo", () => {

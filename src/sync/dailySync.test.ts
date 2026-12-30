@@ -3,7 +3,8 @@ import type { FundamentalsYear, NewStock } from "../data/db.ts";
 import { Database } from "../data/db.ts";
 import { computeValuation } from "../strategies/rueckflussrendite/valuation/run.ts";
 import { looksImplausible } from "../strategies/rueckflussrendite/valuation/valuation.ts";
-import { failingYahooStocks, planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
+import { fundamentalsAnswer } from "../test/eodhd.ts";
+import { failingYahooStocks, planFundamentals, planPrices, runDailySync, syncSucceeded } from "./dailySync.ts";
 
 const ECB = `<Cube><Cube time="2026-11-19"><Cube currency="USD" rate="1.25"/><Cube currency="GBP" rate="0.8"/></Cube></Cube>`;
 const NOW = new Date("2026-11-19T22:15:00Z");
@@ -64,10 +65,12 @@ interface Fake {
   splits?: Record<string, { date: string; split: string }[]>;
   /** Dividenden je Symbol, `404` als Fehler; ohne Angabe ist der Abruf gesperrt. */
   dividends?: Record<string, { date: string; value: number; currency: string }[] | number>;
+  /** Fundamentaldaten je Symbol, eine Zahl als Fehler, fehlende sind unbekannt (404); ohne Angabe ist der Abruf gesperrt. */
+  fundamentals?: Record<string, object | number>;
 }
 
-/** Abrufe von Kursen, ohne die Dividenden und Splits danach. */
-const priceCalls = (calls: string[]) => calls.filter((c) => !/^(dividenden|splits) /.test(c));
+/** Abrufe von Kursen, ohne Dividenden, Splits und Abschlüsse danach. */
+const priceCalls = (calls: string[]) => calls.filter((c) => !/^(dividenden|splits|abschluss) /.test(c));
 
 /** Stellt EZB, Zusatzkurse und EODHD nach und merkt sich die abgefragten Adressen (ohne Token). */
 function fakeFetch(fake: Fake) {
@@ -113,6 +116,11 @@ function fakeFetch(fake: Fake) {
       calls.push(`dividenden ${symbol}`);
       const rows = fake.dividends ? (fake.dividends[symbol] ?? []) : 403;
       return typeof rows === "number" ? new Response("", { status: rows }) : Response.json(rows);
+    }
+    if (kind === "fundamentals") {
+      calls.push(`abschluss ${symbol}`);
+      const answer = fake.fundamentals ? (fake.fundamentals[symbol] ?? 404) : 403;
+      return typeof answer === "number" ? new Response("", { status: answer }) : Response.json(answer);
     }
     if (kind === "search") {
       calls.push(`suche ${symbol}`);
@@ -405,6 +413,108 @@ describe("Dividenden und Splits der beobachteten Titel", () => {
     expect(report).toMatchObject({ dividendsLoaded: 1, dividendErrors: [{ id: "A.XETRA", error: "HTTP 404" }] });
     // Die Splits von B.US kamen schon für den eigenen Rückfluss und werden nicht noch einmal geholt.
     expect(kinds(calls)).toEqual(["splits B.US", "dividenden A.XETRA", "dividenden B.US"]);
+    db.close();
+  });
+});
+
+describe("Jahresabschlüsse", () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
+  const statements = (calls: string[]) => calls.filter((c) => c.startsWith("abschluss ")).map((c) => c.slice("abschluss ".length));
+  const closes = { "A.XETRA": [], "B.US": [], "VORRAT.US": [] };
+  const all = { "A.XETRA": fundamentalsAnswer("A"), "B.US": fundamentalsAnswer("B"), "VORRAT.US": fundamentalsAnswer("V") };
+  const base = { closes, splits: {}, dividends: {} };
+
+  it("frischt Bestand und Watchlist nach einer Woche auf, den Datenvorrat nach einem Monat", async () => {
+    const db = setup();
+    db.saveRawDocument("VORRAT.US", "eodhd-fundamentals", "{}");
+    const first = fakeFetch({ ...base, fundamentals: all });
+    const report = await runDailySync(db, "geheim", day(0), first.fetchFn);
+    expect(statements(first.calls)).toEqual(["A.XETRA", "B.US"]);
+    // A.XETRA hatte 2025 schon, B.US noch keine Abschlüsse.
+    expect(report.fundamentals).toMatchObject({ tracked: 2, stockpile: 0, newYears: 1, errors: [], stopped: null });
+    // Die neuen Zahlen gehen noch in die Bewertung dieses Laufs ein.
+    expect(db.latestFiscalYear("B.US")).toBe(2025);
+
+    const nextDay = fakeFetch({ ...base, fundamentals: all });
+    await runDailySync(db, "geheim", day(1), nextDay.fetchFn);
+    expect(statements(nextDay.calls)).toEqual([]);
+
+    db.setHolding(db.createPortfolio("Depot", "fokussiert"), "B.US", 1);
+    const nextWeek = fakeFetch({ ...base, fundamentals: all });
+    await runDailySync(db, "geheim", day(8), nextWeek.fetchFn);
+    expect(statements(nextWeek.calls)).toEqual(["B.US", "A.XETRA"]);
+
+    const nextMonth = fakeFetch({ ...base, fundamentals: all });
+    const later = await runDailySync(db, "geheim", day(31), nextMonth.fetchFn);
+    expect(statements(nextMonth.calls)).toContain("VORRAT.US");
+    expect(later.fundamentals).toMatchObject({ tracked: 2, stockpile: 1 });
+    db.close();
+  });
+
+  it("verteilt den Datenvorrat über den Monat, die ältesten zuerst, und lässt drei Viertel des Restbudgets frei", async () => {
+    const db = setup();
+    for (let i = 0; i < 90; i++) {
+      const id = `V${String(i).padStart(2, "0")}.XETRA`;
+      db.addStockIfMissing(stock(id, { watched: false }));
+      db.saveRawCloses(id, [{ date: day(31).toISOString().slice(0, 10), close: 1 }]);
+      db.saveRawDocument(id, "eodhd-fundamentals", "{}");
+    }
+    expect(planFundamentals(db, day(31), 100_000)).toEqual({ tracked: 2, stockpile: 3 });
+    // Unter 500 Abrufen am Tag kein Datenvorrat, danach zählt, was nach den Kursen übrig ist.
+    expect(planFundamentals(db, day(31), 499)).toEqual({ tracked: 2, stockpile: 0 });
+    expect(planFundamentals(db, day(31), 15)).toEqual({ tracked: 1, stockpile: 0 });
+    expect(planFundamentals(db, day(31), 5)).toEqual({ tracked: 0, stockpile: 0 });
+    const { fetchFn, calls } = fakeFetch({ ...base, fundamentals: {} });
+    const report = await runDailySync(db, "geheim", day(31), fetchFn);
+    expect(statements(calls)).toEqual(["A.XETRA", "B.US", "V00.XETRA", "V01.XETRA", "V02.XETRA"]);
+    expect(report.fundamentals).toMatchObject({ stockpileFailed: 3, stopped: null });
+    db.close();
+  });
+
+  it("stellt Titel ohne Antwort hinten an und lässt gespeicherte Abschlüsse stehen", async () => {
+    const db = setup();
+    const empty = { ...fundamentalsAnswer("A"), Financials: {} };
+    const first = fakeFetch({ ...base, fundamentals: { "A.XETRA": empty } });
+    const report = await runDailySync(db, "geheim", day(0), first.fetchFn);
+    expect(report.fundamentals?.errors).toEqual([
+      { id: "A.XETRA", error: "keine Jahresabschlüsse" },
+      { id: "B.US", error: "HTTP 404" },
+    ]);
+    // Fehlende Abschlüsse machen den Abgleich nicht unvollständig.
+    expect(syncSucceeded(report)).toBe(true);
+    expect(db.fundamentals("A.XETRA")).toHaveLength(10);
+    const nextDay = fakeFetch({ ...base, fundamentals: all });
+    await runDailySync(db, "geheim", day(1), nextDay.fetchFn);
+    expect(statements(nextDay.calls)).toEqual([]);
+    db.close();
+  });
+
+  it("überschreibt keine Jahre aus einem Geschäftsbericht oder per CSV", async () => {
+    const db = setup();
+    const own = { ...years.at(-1)!, revenue: 4711 };
+    db.saveFundamentals("A.XETRA", [own], "bericht");
+    await runDailySync(db, "geheim", day(0), fakeFetch({ ...base, fundamentals: all }).fetchFn);
+    const stored = db.fundamentals("A.XETRA");
+    expect(stored.find((y) => y.fiscalYear === 2025)?.revenue).toBe(4711);
+    expect(stored.find((y) => y.fiscalYear === 2024)?.revenue).toBe(1000);
+    db.close();
+  });
+
+  it("hört auf, wenn der Tarif sie nicht enthält oder der Anbieter ausfällt, und versucht es am nächsten Tag wieder", async () => {
+    const db = setup();
+    const blocked = fakeFetch({ closes });
+    const report = await runDailySync(db, "geheim", day(0), blocked.fetchFn);
+    expect(report.fundamentals).toMatchObject({ tracked: 0, errors: [], stopped: "HTTP 403 (Tarif enthält diese Daten nicht)" });
+    // Ein Tarif ohne Dividenden kann trotzdem Abschlüsse enthalten.
+    const onlyStatements = fakeFetch({ closes, fundamentals: all });
+    await runDailySync(db, "geheim", day(1), onlyStatements.fetchFn);
+    expect(statements(onlyStatements.calls)).toEqual(["A.XETRA", "B.US"]);
+
+    for (let i = 0; i < 100; i++) db.addStockIfMissing(stock(`W${i}.US`));
+    const down = fakeFetch({ ...base, fundamentals: Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`W${i}.US`, 500])) });
+    const outage = await runDailySync(db, "geheim", day(1), down.fetchFn);
+    expect(outage.fundamentals?.stopped).toBe("10 Störungen in Folge");
+    expect(statements(down.calls).length).toBeLessThan(15);
     db.close();
   });
 });

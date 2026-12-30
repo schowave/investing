@@ -2,7 +2,26 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, max, notInArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lte,
+  max,
+  ne,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { migrateDatabase } from "./migrate.ts";
@@ -33,6 +52,9 @@ export const FUNDAMENTAL_FIELDS = [
 ] as const;
 
 export type FundamentalField = (typeof FUNDAMENTAL_FIELDS)[number];
+/** Vermerk in `history_loaded`: Der letzte nächtliche Abruf der Abschlüsse brachte nichts (`markFundamentalsTried`). */
+export const FUNDAMENTALS_TRIED_KIND = "fundamentals-tried";
+
 export type FundamentalsSource = "eodhd" | "sec" | "csv" | "manuell" | "bericht";
 
 export type FundamentalsYear = { fiscalYear: number } & Record<FundamentalField, number | null>;
@@ -1618,6 +1640,11 @@ export class Database {
     return new Map(rows.map((r) => [r.id, r.fetchedAt]));
   }
 
+  /** Merkt einen vergeblichen Abruf der Abschlüsse; der Titel kommt erst wieder an die Reihe, wenn er danach fällig wird. */
+  markFundamentalsTried(stockId: string): void {
+    this.#markLoaded(this.#db, stockId, FUNDAMENTALS_TRIED_KIND);
+  }
+
   /** Kennungen aller Aktien, für die diese Historie geladen ist. */
   stockIdsWithHistory(kind: string): Set<string> {
     const rows = this.#db.select({ id: t.historyLoaded.stockId }).from(t.historyLoaded).where(eq(t.historyLoaded.kind, kind)).all();
@@ -2397,9 +2424,19 @@ export class Database {
     return new Set(rows.map((r) => r.id));
   }
 
+  /** Zeitpunkt des letzten Abrufs je Aktie für diese Art; Aktien ohne Rohantwort fehlen. */
+  rawDocumentDates(kind: string): Map<string, string> {
+    const rows = this.#db
+      .select({ id: t.rawDocuments.stockId, fetchedAt: t.rawDocuments.fetchedAt })
+      .from(t.rawDocuments)
+      .where(eq(t.rawDocuments.kind, kind))
+      .all();
+    return new Map(rows.map((r) => [r.id, r.fetchedAt]));
+  }
+
   /**
    * Titel, deren Abschlüsse wahrscheinlich ein neues Geschäftsjahr verpasst haben: Das jüngste Jahr liegt vor dem
-   * Vorjahr von `today`, und der letzte Abruf ist älter als `minAgeDays` (sonst gibt es schlicht noch keinen neuen Bericht).
+   * Vorjahr von `today`, und der letzte Abruf, auch ein vergeblicher, ist älter als `minAgeDays` (sonst gibt es schlicht noch keinen neuen Bericht).
    */
   staleFundamentals(kind: string, today: string, minAgeDays = 90): string[] {
     // Abschlüsse kommen von März bis Mai; vorher fehlt das Vorjahr bei fast allen und ein Auffrischen brächte nichts.
@@ -2407,9 +2444,11 @@ export class Database {
     const rows = this.#client
       .prepare(
         `SELECT r.stock_id AS id FROM raw_documents r LEFT JOIN fundamentals f ON f.stock_id = r.stock_id
-         WHERE r.kind = ? AND r.fetched_at < ? GROUP BY r.stock_id HAVING COALESCE(MAX(f.fiscal_year), 0) < ?`,
+         WHERE r.kind = ? AND r.fetched_at < ?
+           AND NOT EXISTS (SELECT 1 FROM history_loaded h WHERE h.stock_id = r.stock_id AND h.kind = ? AND h.fetched_at >= ?)
+         GROUP BY r.stock_id HAVING COALESCE(MAX(f.fiscal_year), 0) < ?`,
       )
-      .all(kind, cutoff, expectedFiscalYear(today)) as { id: string }[];
+      .all(kind, cutoff, FUNDAMENTALS_TRIED_KIND, cutoff, expectedFiscalYear(today)) as { id: string }[];
     return rows.map((r) => r.id).sort();
   }
 
@@ -2618,6 +2657,27 @@ export class Database {
       .set({ foundedYear: year })
       .where(and(eq(t.stocks.id, id), isNull(t.stocks.foundedYear)))
       .run();
+  }
+
+  /** Geschäftsjahre, die nicht vom Anbieter stammen, sondern aus einem Geschäftsbericht oder per CSV. */
+  ownFiscalYears(stockId: string): Set<number> {
+    const rows = this.#db
+      .select({ year: t.fundamentals.fiscalYear })
+      .from(t.fundamentals)
+      .where(and(eq(t.fundamentals.stockId, stockId), ne(t.fundamentals.source, "eodhd")))
+      .all();
+    return new Set(rows.map((r) => r.year));
+  }
+
+  /** Jüngstes gespeichertes Geschäftsjahr einer Aktie. */
+  latestFiscalYear(stockId: string): number | null {
+    return (
+      this.#db
+        .select({ year: max(t.fundamentals.fiscalYear) })
+        .from(t.fundamentals)
+        .where(eq(t.fundamentals.stockId, stockId))
+        .get()?.year ?? null
+    );
   }
 
   /** Geschäftsjahre einer Aktie, ältestes zuerst. */
