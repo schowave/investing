@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import type { JudgedFactor } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
 import { isoDate, percent } from "../../format.ts";
+import { ResearchText } from "../../researchText.tsx";
 import { allSet, type FactorView, historyLines, openBases, SAFE_CONFIDENCE } from "./assessment.ts";
 
 interface FactorMeta {
@@ -145,7 +146,7 @@ function Evidence({ view, judge }: { view: FactorView; judge: string }) {
       {view.research && (
         <details className="research-details">
           <summary>Abschnitt der Recherche</summary>
-          <p className="research">{view.research}</p>
+          <ResearchText text={view.research} />
         </details>
       )}
     </div>

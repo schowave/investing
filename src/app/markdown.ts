@@ -61,6 +61,28 @@ export function renderMarkdown(markdown: string): RenderedDocument {
   return { title, html: md.renderer.render(body, md.options, {}), headings };
 }
 
+// Text eines Modells aus Netzquellen: Zeilenumbrüche gelten, eingerückter Text ist kein Code, Bilder lädt die Seite nicht nach.
+const research = new MarkdownIt({ html: false, linkify: false, typographer: false, breaks: true }).disable(["image", "code"]);
+research.renderer.rules.table_open = md.renderer.rules.table_open;
+research.renderer.rules.table_close = md.renderer.rules.table_close;
+
+/** Abschnittszeile der Recherche in jeder Schreibweise der Modelle: „### 1. Industry“, „**1. Industry**“ oder „1. Industry“. */
+const RESEARCH_HEADING = /^(?:#{1,6} +)?(?:\*\*)?(\d{1,2}\. +[^\n*.:]{2,60}?)(?:\*\*)?:?[ \t]*$/gm;
+
+/** HTML der Recherche eines Einstufers; Überschriften dritter Ordnung ohne Anker, die Seite hat ihre eigenen. */
+export function renderResearch(text: string): string {
+  const tokens = research.parse(text.replace(RESEARCH_HEADING, "\n### $1\n"), {});
+  for (const token of tokens) {
+    if (token.type === "heading_open" || token.type === "heading_close") token.tag = "h3";
+    for (const child of token.children ?? []) {
+      if (child.type !== "link_open") continue;
+      child.attrSet("target", "_blank");
+      child.attrSet("rel", "noreferrer");
+    }
+  }
+  return research.renderer.render(tokens, research.options, {});
+}
+
 /** Ein Stück des HTML von `renderMarkdown`: eine Überschrift (zweiter oder dritter Ordnung) mit dem Text bis zur nächsten. */
 export interface HtmlPart {
   /** Anker der Überschrift am Anfang; `null` für den Text vor der ersten. */

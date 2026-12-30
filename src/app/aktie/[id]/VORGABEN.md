@@ -2,6 +2,10 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **30.12.2026 · Recherche lesbar gesetzt.** Die Recherche des Einstufers zeigte rohe Markdown-Zeichen (`###`, `**`). Sie steht
+  jetzt mit Überschriften und Aufzählungen da, ganz und als Abschnitt je Faktor (`src/app/researchText.tsx`), die Quellen darunter
+  mit eigener Überschrift.
+
 - **30.12.2026 · Zahlen bei der Bewertung sehen.** Überblick, Bewertung und Zahlen zu trennen, passte nicht: Beim Bewerten braucht
   man die Zahlen. Der Reiter „Zahlen“ entfällt; die Zahlen stehen im Überblick ganz und neben der Bewertung knapp und fest (am
   Telefon hinter „Zahlen“ in der Speicherleiste). „Wer bewertet hat“ ist nach Datum sortiert, das jüngste oben.

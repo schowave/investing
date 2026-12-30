@@ -59,6 +59,7 @@ import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { ReturnRange, scaleFor } from "../../parts.tsx";
 import { PendingButton } from "../../pendingButton.tsx";
+import { ResearchText } from "../../researchText.tsx";
 import { chosenStrategy, database, today, watchlistRanking } from "../../server.ts";
 import { ownPortfolioName, session } from "../../session.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
@@ -607,18 +608,21 @@ export default async function StockPage(props: {
         {judgement?.research && (
           <details className="research-details">
             <summary>Recherche lesen</summary>
-            <p className="research">{judgement.research}</p>
+            <ResearchText text={judgement.research} />
             {webSources.length > 0 && (
-              <ul className="notes">
-                {webSources.map((source) => (
-                  <li key={source.url}>
-                    <a href={source.url} target="_blank" rel="noreferrer">
-                      {source.title || source.url}
-                    </a>
-                    {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="section-label">Quellen</p>
+                <ul className="notes">
+                  {webSources.map((source) => (
+                    <li key={source.url}>
+                      <a href={source.url} target="_blank" rel="noreferrer">
+                        {source.title || source.url}
+                      </a>
+                      {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </details>
         )}

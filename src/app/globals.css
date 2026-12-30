@@ -1396,10 +1396,35 @@ td small.unsure {
 }
 .research {
   margin: 10px 0 14px;
-  white-space: pre-wrap;
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+pre.research {
+  white-space: pre-wrap;
+}
+div.research {
+  max-width: 76ch;
+}
+.research h3 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.research > h3:first-child {
+  margin-top: 0;
+}
+.research p,
+.research ul,
+.research ol {
+  margin: 0 0 10px;
+}
+.research ul,
+.research ol {
+  padding-left: 18px;
+}
+.research li {
+  margin-bottom: 6px;
 }
 .research-details .notes {
   font-size: 13px;

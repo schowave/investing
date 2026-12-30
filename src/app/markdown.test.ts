@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { strategyHead } from "../strategies/document.ts";
 import { readDocument, readScenarios } from "./documents.ts";
-import { headingId, renderMarkdown } from "./markdown.ts";
+import { headingId, renderMarkdown, renderResearch } from "./markdown.ts";
 
 describe("Markdown der Dokumente", () => {
   it("nimmt die erste Überschrift als Titel und verankert die Abschnitte", () => {
@@ -62,5 +62,30 @@ describe("Markdown der Dokumente", () => {
     expect(files.map((f) => f.slug)).toEqual(["dividendenrendite", "sonderdividenden", "zielportfolio", "rangliste", "rueckblick"]);
     expect(files[1]!.feature.sections).toEqual(["2.3"]);
     expect(readScenarios({ ...DIVIDENDENRENDITE, id: "gibt-es-nicht" }, root)).toEqual([]);
+  });
+});
+
+describe("Recherche eines Einstufers", () => {
+  it("erkennt die Abschnitte in jeder Schreibweise und zeigt keine Markdown-Zeichen", () => {
+    for (const heading of ["### 1. Industry", "**1. Industry**  ", "1. Industry"]) {
+      const html = renderResearch(
+        `${heading}\n* **Pace:** Fast.\n* **State:** None.\n\n${heading.replace("1. Industry", "2. Competitive Position")}\nStrong.`,
+      );
+      expect(html).toContain("<h3>1. Industry</h3>");
+      expect(html).toContain("<h3>2. Competitive Position</h3>");
+      expect(html).toContain("<li><strong>Pace:</strong> Fast.</li>");
+      expect(html).not.toMatch(/\*\*|###/);
+    }
+  });
+
+  it("lässt nummerierte Aufzählungen und einfachen Text stehen", () => {
+    expect(renderResearch("1. The first finding ends here.\n2. The second one too.")).toContain("<ol>");
+    expect(renderResearch("Industry: Iron ore.\nPosition: Strong.")).toBe("<p>Industry: Iron ore.<br>\nPosition: Strong.</p>\n");
+  });
+
+  it("gibt rohes HTML als Text aus, lädt keine Bilder und öffnet Links in einem neuen Tab", () => {
+    const html = renderResearch("<script>x</script> ![a](https://example.org/a.png) [b](https://example.org) [c](javascript:x)");
+    expect(html).not.toMatch(/<script|<img|href="javascript/);
+    expect(html).toContain('<a href="https://example.org" target="_blank" rel="noreferrer">b</a>');
   });
 });
