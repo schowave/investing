@@ -37,6 +37,11 @@ describe("researchSection", () => {
 
   it("gibt null ohne Recherche, ohne Abschnitt oder bei leerem Abschnitt", () => {
     expect(researchSection(null, "moat")).toBeNull();
+    // Ein deutsches Datum am Zeilenanfang ist kein neuer Abschnitt.
+    const german =
+      "### 6. Aktuelle Lage\nGewinnwarnung.\n**7. Dezember 2026:** Übernahmeangebot.\n\n### 7. Kapital und Effizienz\nCET1 15 %.";
+    expect(researchSection(german, "situation")).toBe("Gewinnwarnung.\n**7. Dezember 2026:** Übernahmeangebot.");
+    expect(researchSection(german, "financing")).toBe("CET1 15 %.");
     expect(researchSection(RESEARCH, "dependencies")).toBeNull();
     expect(researchSection("1. Industry\n\n2. Competitive position\nx", "sector")).toBeNull();
   });

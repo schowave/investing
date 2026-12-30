@@ -174,6 +174,8 @@ Unterlagen englisch sind.
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
    Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-3.8-flash`, anderes Modell per
    `GEMINI_MODEL`, verfügbare listet `pnpm run research --gemini-modelle`); die Aktienseite nennt das gewählte Modell.
+   Der Bericht ist deutsch, gesucht wird auch auf Englisch; Recherchen von vor dem 31.12.2026 sind englisch und bleiben es, bis
+   jemand neu recherchiert. Die Abschnitte erkennt die Anwendung an der Nummer (`researchHeading.ts`), nicht am Namen.
    Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
 4. **Einstufung:** Einstufer ist Gemini (Modell wie bei der Recherche, `GEMINI_MODEL`), wenn `GEMINI_API_KEY` gesetzt ist,
    sonst Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`); `JUDGE_LLM=gemini` oder `jev` legt ihn fest

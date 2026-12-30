@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { geminiModel, researchWithGemini } from "./researchGemini.ts";
+import { sectionStart } from "./researchHeading.ts";
 
 const RESEARCH_MODEL = "claude-opus-5-5";
 /** Höchstzahl der Suchen je Titel; jede Suche kostet extra. */
@@ -51,10 +52,12 @@ The request identifies the company by ISIN, exchange ticker, sector and a short 
 Rules:
 - Prefer primary sources (annual reports, 10-K/10-Q, company releases, regulators) and reputable financial press.
 - Give the date of each fact. Say plainly when you found nothing on a heading; do not fill gaps with general knowledge.
-- Write in English, plain text, at most 600 words (700 with heading 7), with the numbered headings.`;
+- Search in English and in the company's own language, but write the report in German, for a German reader: clear, plain sentences, no word-for-word translation. Keep names, product names and established technical terms (CET1, Combined Ratio) as they are.
+- German number format (114,7 Mrd. US$, 48,5 %) and dates as TT.MM.JJJJ (30.11.2026) or month and year (November 2026).
+- At most 600 words (700 with heading 7). Use exactly these numbered headings, each on its own line: 1. Branche, 2. Wettbewerbsposition, 3. Management, 4. Vorhersehbarkeit, 5. Abhängigkeiten, 6. Aktuelle Lage, and only for financial companies 7. Kapital und Effizienz.`;
 
 /** Ob eine Recherche den Abschnitt 7 (Kapital, Rendite, Kosten eines Finanzwerts) enthält. */
-export const hasFinancialSection = (research: string): boolean => /^\s*(?:#+\s*)?\**7\.\s/m.test(research);
+export const hasFinancialSection = (research: string): boolean => sectionStart(7).test(research);
 
 /** Was die Recherche über das Unternehmen erfährt, damit sie den richtigen Titel findet und gezielt sucht. */
 export interface ResearchSubject {

@@ -19,7 +19,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { researchAvailable, researchCompany, researchModelLabel, researchPrompt } = await import("./research.ts");
+const { hasFinancialSection, researchAvailable, researchCompany, researchModelLabel, researchPrompt } = await import("./research.ts");
 const company = { name: "Test", ticker: "TEST.US", country: "US", asOf: "2026-11-19" };
 const reply = (stop_reason: string, content: unknown[], extra: object = {}) => ({
   model: "claude-opus-5-5",
@@ -131,5 +131,13 @@ describe("researchPrompt", () => {
     expect(researchPrompt({ ...company, secFilings: null, warnings: [] })).toBe(
       "Company: Test\nTicker: TEST.US, country US\nToday is 2026-11-19.",
     );
+  });
+});
+
+describe("hasFinancialSection", () => {
+  it("erkennt den siebten Abschnitt auf Deutsch und Englisch, aber kein Datum", () => {
+    expect(hasFinancialSection("6. Aktuelle Lage\nx\n\n### 7. Kapital und Effizienz\ny")).toBe(true);
+    expect(hasFinancialSection("**7. Capital and efficiency**\ny")).toBe(true);
+    expect(hasFinancialSection("6. Aktuelle Lage\n7. Dezember 2026: Gewinnwarnung")).toBe(false);
   });
 });

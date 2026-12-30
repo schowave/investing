@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { strategyHead } from "../strategies/document.ts";
 import { readDocument, readScenarios } from "./documents.ts";
-import { headingId, renderMarkdown, renderResearch } from "./markdown.ts";
+import { headingId, renderMarkdown, renderResearch, researchLanguage } from "./markdown.ts";
 
 describe("Markdown der Dokumente", () => {
   it("nimmt die erste Überschrift als Titel und verankert die Abschnitte", () => {
@@ -87,5 +87,12 @@ describe("Recherche eines Einstufers", () => {
     const html = renderResearch("<script>x</script> ![a](https://example.org/a.png) [b](https://example.org) [c](javascript:x)");
     expect(html).not.toMatch(/<script|<img|href="javascript/);
     expect(html).toContain('<a href="https://example.org" target="_blank" rel="noreferrer">b</a>');
+  });
+
+  it("hält ein deutsches Datum am Zeilenanfang nicht für einen Abschnitt und erkennt die Sprache", () => {
+    const german = "### 1. Branche\nDer Markt wächst.\n\n7. Dezember 2026\nDie Aktie fiel.";
+    expect(renderResearch(german).match(/<h3>/g)).toHaveLength(1);
+    expect(researchLanguage(german)).toBe("de");
+    expect(researchLanguage("### 1. Industry\nThe pace of change is slow.")).toBe("en");
   });
 });

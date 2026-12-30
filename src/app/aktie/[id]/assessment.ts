@@ -3,6 +3,7 @@
 // der Faktor Aufmerksamkeit braucht. Dazu, was den Risikowert treibt. Reine Funktionen, damit die Entwürfe dieselben Daten zeigen.
 
 import type { FactorProposal, JudgedFactor } from "../../../strategies/rueckflussrendite/judgement/factors.ts";
+import { sectionStart } from "../../../strategies/rueckflussrendite/judgement/researchHeading.ts";
 
 /** Ab dieser Sicherheit und ohne Abzug gilt ein Vorschlag als sicher (Vorgabe 20.12.2026); er steht dann zugeklappt. */
 export const SAFE_CONFIDENCE = 0.7;
@@ -23,8 +24,8 @@ export function nearestLevel(levels: readonly LevelText[], value: number): Level
 }
 
 /**
- * Abschnitt der Recherche je Faktor: Die Recherche gliedert sich in „1. Industry“ bis „6. Current situation“, bei Finanzwerten
- * dazu „7. Capital and efficiency“ für die drei Faktoren aus Strategie 6.4 (research.ts).
+ * Abschnitt der Recherche je Faktor: Die Recherche gliedert sich in „1. Branche“ bis „6. Aktuelle Lage“, bei Finanzwerten
+ * dazu „7. Kapital und Effizienz“ für die drei Faktoren aus Strategie 6.4 (research.ts).
  */
 const SECTION_OF: Record<JudgedFactor, number> = {
   sector: 1,
@@ -43,10 +44,10 @@ export function researchSection(research: string | null, factor: JudgedFactor): 
   if (!research) return null;
   const number = SECTION_OF[factor];
   const lines = research.split("\n");
-  const start = lines.findIndex((line) => new RegExp(`^\\s*(?:#+\\s*)?\\**${number}\\.\\s`).test(line));
+  const start = lines.findIndex((line) => sectionStart(number).test(line));
   if (start < 0) return null;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^\s*(?:#+\s*)?\**[1-9]\.\s/.test(line));
+  const end = rest.findIndex((line) => sectionStart().test(line));
   const text = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
   return text === "" ? null : text;
 }

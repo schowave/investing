@@ -2,6 +2,7 @@
 // sondern als Text ausgegeben; Links prüft markdown-it (kein `javascript:` und Ähnliches). Formeln stehen in Codeblöcken.
 
 import MarkdownIt from "markdown-it";
+import { NOT_A_DATE } from "../strategies/rueckflussrendite/judgement/researchHeading.ts";
 
 interface Heading {
   level: 2 | 3;
@@ -66,8 +67,14 @@ const research = new MarkdownIt({ html: false, linkify: false, typographer: fals
 research.renderer.rules.table_open = md.renderer.rules.table_open;
 research.renderer.rules.table_close = md.renderer.rules.table_close;
 
-/** Abschnittszeile der Recherche in jeder Schreibweise der Modelle: „### 1. Industry“, „**1. Industry**“ oder „1. Industry“. */
-const RESEARCH_HEADING = /^(?:#{1,6} +)?(?:\*\*)?(\d{1,2}\. +[^\n*.:]{2,60}?)(?:\*\*)?:?[ \t]*$/gm;
+/** Abschnittszeile der Recherche in jeder Schreibweise der Modelle: „### 1. Branche“, „**1. Branche**“ oder „1. Branche“. */
+const RESEARCH_HEADING = new RegExp(String.raw`^(?:#{1,6} +)?(?:\*\*)?(\d{1,2}\. +${NOT_A_DATE}[^\n*.:]{2,60}?)(?:\*\*)?:?[ \t]*$`, "gm");
+
+/** Sprache der Recherche fürs Vorlesen und Trennen; ältere sind englisch. */
+export const researchLanguage = (text: string): "de" | "en" => {
+  const count = (words: RegExp) => text.match(words)?.length ?? 0;
+  return count(/\b(?:der|die|das|und|von)\b/gi) >= count(/\b(?:the|and|of)\b/gi) ? "de" : "en";
+};
 
 /** HTML der Recherche eines Einstufers; Überschriften dritter Ordnung ohne Anker, die Seite hat ihre eigenen. */
 export function renderResearch(text: string): string {
