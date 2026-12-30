@@ -31,7 +31,7 @@ import { z } from "zod";
 import type { PriceSeries } from "../src/backtest/benchmark.ts";
 import { closeAtOrBefore, DEFAULT_BENCHMARK, fetchChart, parseChart } from "../src/backtest/benchmark.ts";
 import { monthEnd } from "../src/backtest/calendar.ts";
-import { fetchEcbHistory, parseEcbHistory } from "../src/backtest/fx.ts";
+import { fetchEcbHistory, majorCurrency, parseEcbHistory, withExtraCurrencies, withoutSpikes, yahooFxSymbol } from "../src/backtest/fx.ts";
 import type { RateSeries } from "../src/backtest/rates.ts";
 import { fetchEcbRates, parseEcbRates } from "../src/backtest/rates.ts";
 import { compareResults, describeResult } from "../src/backtest/report.ts";
@@ -151,11 +151,35 @@ const db = new Database(dbPath);
 const latest = [...db.latestPriceDates().values()].sort().at(-1);
 if (!latest) fail("Die Datenbank hat keine Kurse.");
 
-const fx = await cached(join(outDir, "cache", "ecb-hist.xml"), fetchEcbHistory, parseEcbHistory).catch((error) =>
+const ecb = await cached(join(outDir, "cache", "ecb-hist.xml"), fetchEcbHistory, parseEcbHistory).catch((error) =>
   fail(
     `EZB-Wechselkurse nicht verfügbar: ${error instanceof Error ? error.message : String(error)} (Option --neu-laden versucht es erneut)`,
   ),
 );
+
+// Währungen im Datenvorrat, die die EZB nicht führt (Tenge, Lari, Taiwan-Dollar): Tagesreihe von Yahoo. Fehlt auch sie, bleiben
+// die Titel dieser Währung wie bisher ohne Kandidaten.
+const fxFrom = `${Number(cli.start.slice(0, 4)) - 1}${cli.start.slice(4)}`;
+const currencies = new Set(
+  db
+    .stocks({ includeStockpile: true, includeDelisted: true })
+    .flatMap((s) => [majorCurrency(s.reportingCurrency), majorCurrency(s.priceCurrency)]),
+);
+const extra: [string, { date: string; rate: number }[]][] = [];
+for (const currency of [...currencies].filter((c) => c !== "EUR" && !ecb.has(c)).sort()) {
+  const symbol = yahooFxSymbol(currency);
+  try {
+    const series = await cached(
+      join(outDir, "cache", `fx-${currency}-${fxFrom}.json`),
+      async () => JSON.stringify(await fetchChart(symbol, fxFrom)),
+      (text) => withoutSpikes(parseChart(symbol, JSON.parse(text)).points),
+    );
+    extra.push([currency, series]);
+  } catch (error) {
+    console.warn(`Ohne Wechselkurs für ${currency}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+const fx = withExtraCurrencies(ecb, extra);
 
 let benchmark: PriceSeries | null = null;
 if (!flag("ohne-index")) {

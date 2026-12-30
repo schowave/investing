@@ -44,12 +44,50 @@ export async function fetchEcbHistory(fetchFn: typeof fetch = fetch): Promise<st
 
 const MAJOR_OF: Record<string, string> = { GBX: "GBP", ILA: "ILS", ZAC: "ZAR" };
 
+/** Hauptwährung einer Unterwährung (Pence, Agorot, Cent), sonst die Währung selbst. */
+export const majorCurrency = (currency: string) => MAJOR_OF[currency] ?? currency;
+
+/** Kürzel der Tagesreihe „Einheiten je Euro“ bei Yahoo Finance, für Währungen, die die EZB nicht führt (Tenge, Lari, Taiwan-Dollar). */
+export const yahooFxSymbol = (currency: string) => `EUR${currency}=X`;
+
+const SPIKE = Math.log(1.5);
+
+/**
+ * Reihe aus einer zweiten Quelle ohne Ausreißer: Ein Tag, der um mehr als die Hälfte vom Vortag abweicht und am Folgetag
+ * ebenso weit zurückspringt, ist ein Fehler der Quelle. Eine Abwertung, die bleibt, bleibt auch in der Reihe.
+ */
+export function withoutSpikes(points: readonly { date: string; close: number }[]): { date: string; rate: number }[] {
+  const kept: { date: string; rate: number }[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const rate = points[i]!.close;
+    const before = kept.at(-1)?.rate;
+    const after = points[i + 1]?.close;
+    if (before !== undefined && after !== undefined) {
+      const up = Math.log(rate / before);
+      const back = Math.log(after / rate);
+      if (Math.abs(up) > SPIKE && Math.abs(back) > SPIKE && Math.sign(up) !== Math.sign(back)) continue;
+    }
+    kept.push({ date: points[i]!.date, rate });
+  }
+  return kept;
+}
+
+/** Ergänzt Währungen, die in `history` fehlen; Reihen der EZB gehen vor. */
+export function withExtraCurrencies(
+  history: FxHistory,
+  extra: Iterable<readonly [string, readonly { date: string; rate: number }[]]>,
+): FxHistory {
+  const merged = new Map(history);
+  for (const [currency, series] of extra) if (!merged.has(currency) && series.length > 0) merged.set(currency, series);
+  return merged;
+}
+
 /**
  * Einheiten der Währung je Euro am Tag oder zuletzt davor, höchstens `maxAgeDays` zurück (Wochenenden, Feiertage).
- * `null` für Währungen ohne EZB-Kurs und wenn der Kurs zu alt ist.
+ * `null` für Währungen ohne Reihe und wenn der Kurs zu alt ist.
  */
 export function fxPerEur(history: FxHistory, currency: string, date: string, maxAgeDays = 10): number | null {
-  const code = MAJOR_OF[currency] ?? currency;
+  const code = majorCurrency(currency);
   if (code === "EUR") return 1;
   const series = history.get(code);
   if (!series) return null;

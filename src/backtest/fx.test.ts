@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fxPerEur, parseEcbHistory } from "./fx.ts";
+import { fxPerEur, majorCurrency, parseEcbHistory, withExtraCurrencies, withoutSpikes, yahooFxSymbol } from "./fx.ts";
 
 const XML = `<?xml version="1.0"?><gesmes:Envelope><Cube>
 <Cube time='2026-11-20'><Cube currency='USD' rate='1.1000'/><Cube currency='GBP' rate='0.8400'/></Cube>
@@ -44,5 +44,34 @@ describe("EZB-Historie", () => {
   it("wirft bei leerem Inhalt und bei einem unbrauchbaren Datum", () => {
     expect(() => parseEcbHistory("<xml/>")).toThrow(/keine Kurse/);
     expect(() => parseEcbHistory("<Cube time='gestern'><Cube currency='USD' rate='1'/></Cube>")).toThrow();
+  });
+});
+
+describe("Währungen ohne EZB-Reihe", () => {
+  const history = parseEcbHistory(XML);
+
+  it("ergänzt fehlende Währungen und lässt die Reihen der EZB stehen", () => {
+    const merged = withExtraCurrencies(history, [
+      ["KZT", [{ date: "2026-11-19", rate: 540 }]],
+      ["USD", [{ date: "2026-11-19", rate: 9 }]],
+      ["GEL", []],
+    ]);
+    expect(fxPerEur(merged, "KZT", "2026-11-20")).toBe(540);
+    expect(fxPerEur(merged, "USD", "2026-11-19")).toBe(1.05);
+    expect(merged.has("GEL")).toBe(false);
+    expect(history.has("KZT")).toBe(false);
+  });
+
+  it("verwirft einen Tag, der ausreißt und zurückspringt, und behält eine Abwertung, die bleibt", () => {
+    const day = (n: number, close: number) => ({ date: `2026-11-${String(n).padStart(2, "0")}`, close });
+    expect(withoutSpikes([day(1, 500), day(2, 5), day(3, 510)]).map((p) => p.rate)).toEqual([500, 510]);
+    expect(withoutSpikes([day(1, 370), day(2, 800), day(3, 810)]).map((p) => p.rate)).toEqual([370, 800, 810]);
+    expect(withoutSpikes([day(1, 500), day(2, 900)]).map((p) => p.rate)).toEqual([500, 900]);
+  });
+
+  it("nennt Hauptwährung und Kürzel der Reihe", () => {
+    expect(majorCurrency("GBX")).toBe("GBP");
+    expect(majorCurrency("KZT")).toBe("KZT");
+    expect(yahooFxSymbol("KZT")).toBe("EURKZT=X");
   });
 });

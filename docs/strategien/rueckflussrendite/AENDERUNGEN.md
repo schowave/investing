@@ -12,6 +12,46 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 30.12.2026 · verworfen · Geliehener Rückfluss
+
+- **Anlass:** Vergleich mit dem wikifolio des Autors (Bericht vom 29.12.2026). Statt ihm ähnlicher zu werden, sollte eine Regel
+  die Schwäche treffen, die der Rückblick mit eingestellten Titeln selbst zeigt: schuldenfinanzierte Ausschüttungen bei
+  schrumpfendem Geschäft.
+- **Regel:** Strategie 3.6 (Rückflussdeckel), 11.27.
+- **Vorher:** `D = max(0, C − V − T)`. **Versuch:** Übersteigen Dividenden plus Rückkäufe abzüglich Ausgabe neuer Aktien der
+  letzten fünf Jahre den freien Cashflow derselben Jahre, sind die Nettoschulden höher und der Umsatz niedriger als vor fünf
+  Jahren, wird `D` halbiert (Variante A) oder auf 0 gesetzt (Variante B). Nicht bei Finanz- und Immobilienwerten.
+- **Kennzahlen:** schneller Rückblick vom 30.12.2026 auf einer Kopie der Datenbank im LXC (23 904 Titel, 4 015 eingestellt),
+  2016-10 bis 2026-12, nach Kosten, ohne Zufallsgegenprobe und Index, gegen den Stand mit den ergänzten Wechselkursen
+  (Eintrag darunter). Fokussiert, Stand: +15,8 % im Jahr, Median der Fenster +55 %, Güte 0,70, im schwachen Viertel 0,53,
+  Umschlag 66 %, größter Rückgang −30 %. Variante A: +13,4 % im Jahr, Median der Fenster +50 %, besser in 3 % der Fenster,
+  Güte 0,59, im schwachen Viertel 0,45, Umschlag 64 %, größter Rückgang −32 %. Variante B: +13,4 % im Jahr, Median +50 %,
+  besser in 7 %, Güte 0,59, im schwachen Viertel 0,45, Umschlag 64 %, größter Rückgang −32 %. Global, Variante B gegen den
+  Stand: +13,2 statt +14,4 % im Jahr, besser in 21 % der Fenster, Güte im schwachen Viertel 0,28 statt 0,35, größter Rückgang
+  −33 statt −31 %.
+- **Entscheidung:** verworfen. Das Merkmal trifft die gemeinten Titel nicht: Bed Bath & Beyond bleibt in der Auswahl (Ausreißer
+  2020-03 in beiden Läufen); heraus fallen CVR Partners, Betsson, Invesco, Colbun, Jupiter und Kitron, dafür rücken Buckle,
+  GameStop und Jinke Property nach. Der Rückflussdeckel begrenzt Ausschüttungen über dem freien Cashflow schon; ein zweiter
+  Abzug aus denselben Zahlen bringt keine neue Auskunft.
+
+## 30.12.2026 · ohne Regeländerung · Wechselkurse im Rückblick für Währungen außerhalb der EZB-Reihe
+
+- **Anlass:** Die Handelshistorie des wikifolios „FocusedYieldInvesting“: 12 % des Kaufgewichts seines Betreibers (Halyk, Kaspi,
+  Lion Finance, TBC Bank) konnte der Rückblick nicht rechnen, weil die Wechselkursreihe der EZB weder Tenge noch Lari führt.
+  Betroffen waren alle Titel mit Kurs oder Abschlüssen in einer solchen Währung, darunter 1 864 Notierungen in Taiwan-Dollar.
+- **Regel:** keine; Strategie 8.1 (Auswahl), Spezifikation 8.1 (Punkte 2 und 4), `src/backtest/fx.ts`, `scripts/backtest.ts`.
+- **Vorher:** Titel in Währungen ohne EZB-Kurs waren nie Kandidat. **Nachher:** Für diese Währungen lädt der Rückblick die
+  Tagesreihe von Yahoo Finance (ein Tag, der um mehr als die Hälfte ausreißt und zurückspringt, fällt heraus); Reihen der EZB
+  gehen vor. Die Anwendung und das Vorwärtsprotokoll rechnen wie bisher.
+- **Kennzahlen:** schneller Rückblick vom 30.12.2026 auf einer Kopie der Datenbank im LXC (23 904 Titel, 4 015 eingestellt),
+  fokussiert, 2016-10 bis 2026-12, nach Kosten, ohne Zufallsgegenprobe und Index. Vorher +12,7 % im Jahr, nachher +15,8 %;
+  Median der Fenster +37 → +55 %, besser in 86 % der Fenster, Güte 0,53 → 0,70, im schwachen Viertel 0,27 → 0,53, Umschlag
+  65 → 66 %, größter Rückgang unverändert −30 %; Kandidatentitel 8 082 → 8 719. Neu gekauft werden sieben Titel, darunter
+  Halyk von Juli 2021 bis Januar 2025 mit bis zu 15,9 %, Grupo Cibest, International Games System, Colbun und A.F.P.
+  Provida. Wie viel des Vorsprungs allein an Halyk hängt, ist nicht getrennt gerechnet.
+- **Entscheidung:** übernommen als Korrektur der Datenbasis. Die Kennzahlen in Strategie 8.2 stammen aus Läufen ohne diese
+  Währungen und sind nicht neu gerechnet.
+
 ## 29.12.2026 · Version 1.1 · angenommen · Zweifelhafte Zahlen und stehende Positionen im Zielportfolio
 
 - **Anlass:** Review der ganzen Anwendung. Ein Titel, dessen Zahlen nicht zum Kurs passen, wurde markiert, aber mit seiner

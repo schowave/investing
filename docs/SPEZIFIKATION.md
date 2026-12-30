@@ -805,7 +805,8 @@ Verfahren:
 1. Stichtage sind die Monatsschlüsse im Abstand von drei Monaten ab dem Start (Standard Oktober 2016).
 2. Je Stichtag werden alle Titel des Datenvorrats mit demselben Rechenmodell wie in der Anwendung bewertet (`proposeInputs`,
    `evaluate`), aber nur mit dem, was damals bekannt war: Abschlüsse bis zum letzten Geschäftsjahr, das ab Juni des Folgejahres
-   als veröffentlicht gilt, Schlusskurs und EZB-Kurs des Monatsschlusses, Dividenden bis zum Stichtag. Splits kennt der
+   als veröffentlicht gilt, Schlusskurs und EZB-Kurs des Monatsschlusses (für Währungen, die die EZB nicht führt, etwa Tenge,
+   Lari und Taiwan-Dollar, die Tagesreihe `EUR<Währung>=X` von Yahoo Finance ohne Ausreißer, `src/backtest/fx.ts`), Dividenden bis zum Stichtag. Splits kennt der
    Rückblick alle: Der Rohkurs des Stichtags wird durch die Splits danach geteilt, damit er zur Basis der (heutigen, bereinigten)
    Abschlüsse passt.
 3. Der Risikowert kommt nur aus den Zahlenfaktoren mit den Ersatzabzügen für Finanzwerte (Strategie 6.4); Urteile und Eingaben
@@ -813,7 +814,7 @@ Verfahren:
 4. Ausgeschlossen werden: Titel mit einem Marktwert unter 300 Mio. Euro; Titel, bei denen nach dem letzten bekannten Abschluss
    ein Split lag (vor oder nach dem Stichtag) und die Abschlüsse ihn nicht nachweislich abbilden (die Aktienzahl springt nicht);
    Anleihen, die der Anbieter als Stammaktie führt (Namen mit „Series“, „Notes“, „Preferred“); von mehreren Notierungen mit
-   gleichen Zahlen alle bis auf die mit dem größten Marktwert; Währungen ohne EZB-Kurs; Titel, deren Zahlen die
+   gleichen Zahlen alle bis auf die mit dem größten Marktwert; Währungen ohne Kursreihe bei EZB und Yahoo; Titel, deren Zahlen die
    Plausibilitätsprüfung (4.1) verwirft. Die Auswahl (Stammaktie, Anleihen, Marktwert, Doppelnotierung) steht in
    `src/portfolio/universe.ts` und gilt ebenso für das Vorwärtsprotokoll.
 5. Das Zielportfolio entsteht mit `targetPortfolio` des Profils; gehaltene Titel erhalten den Aufschlag der Tauschschwelle.

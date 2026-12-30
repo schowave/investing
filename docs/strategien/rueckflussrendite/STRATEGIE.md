@@ -1028,7 +1028,7 @@ Der Rückblick rechnet, was das Zielportfolio des fokussierten Profils seit Okto
   und der Ausschluss ohne Ersatzabzug prüft. Das Ergebnis ist eine unbeurteilte Auswahl, nicht ein Depot, wie es ein Mensch
   geführt hätte.
 - **Auswahl:** Ausgeschlossen sind Titel unter dem Mindestmarktwert, Titel mit unbereinigtem Aktiensplit, als Aktie geführte
-  Anleihen und Vorzugspapiere, Doppelnotierungen (es bleibt die mit dem größten Marktwert), Währungen ohne Referenzkurs der EZB
+  Anleihen und Vorzugspapiere, Doppelnotierungen (es bleibt die mit dem größten Marktwert), Währungen ohne Kursreihe (EZB, sonst Yahoo Finance)
   und Titel mit offensichtlich unplausiblen Zahlen: einem Rückflussniveau über dem Anteil `plausibilitaet.rueckfluss` des
   Kurses oder einem Kurs unter dem `plausibilitaet.kurs_gewinn`-fachen des Gewinnniveaus (10.3). Diese Grenzen fangen vor allem
   Hinterlegungsscheine mit Zahlen in anderer Stückelung, treffen aber auch echte Sonderfälle; sie bestimmen mit, welche Titel
@@ -1500,3 +1500,13 @@ Programm nach oben. Die Abweichung vom Autor bleibt; für einzelne Titel gilt da
 Version 1.0 zum Kauf vor und markierte sie nur. Sie nicht zu kaufen und gehaltene stehen zu lassen, bis die Zahlen geprüft
 sind, sollte Käufe auf Datenfehler verhindern. **Stand.** Angenommen mit Version 1.1 (Änderungsprotokoll vom 29.12.2026), ohne
 Beleg aus dem Rückblick: Er überspringt solche Titel seit jeher. Offen bleibt, wie viele echte Sonderfälle dadurch entgehen.
+
+### 11.27 Geliehener Rückfluss
+
+**Vermutung.** Die größten Verluste im Rückblick mit eingestellten Titeln sind schuldenfinanzierte Ausschüttungen bei
+schrumpfendem Geschäft (11.8). Übersteigen Dividenden und Netto-Rückkäufe der letzten fünf Jahre zusammen den freien Cashflow
+derselben Jahre, während die Nettoschulden steigen und der Umsatz sinkt, sollte ein Abschlag auf den Rückflussdeckel (3.6)
+diese Titel fernhalten, ohne die Rendite zu kosten. **Stand.** Geprüft und verworfen (Änderungsprotokoll vom 30.12.2026):
+mit halbiertem Deckel und mit Deckel 0 je 2,4 Punkte im Jahr schlechter im fokussierten Profil, besser nur in 3 und 7 % der
+Fenster; im globalen Profil 1,2 Punkte schlechter. Das Merkmal trifft die gemeinten Titel nicht (Bed Bath & Beyond bleibt in
+der Auswahl) und nimmt stattdessen Titel wie Betsson und Jupiter heraus, für die GameStop nachrückt.
