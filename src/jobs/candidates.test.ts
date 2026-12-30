@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Database, type StoredJudgement } from "../data/db.ts";
-import { JUDGED_FACTORS, LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
+import { FINANCIAL_FACTORS, JUDGED_FACTORS, judgedFactorsOf, LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { recomputeAll } from "../sync/recompute.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
 import { awaitingJudgement, type CandidateDeps, pickCandidates, prepareCandidates } from "./candidates.ts";
@@ -10,14 +10,14 @@ import { runJob } from "./registry.ts";
 const TODAY = "2026-12-20";
 
 /** Einstufung mit demselben Abzug für alle sechs Urteilsfaktoren. */
-const judgement = (value: number, createdAt = `${TODAY}T10:00:00Z`): StoredJudgement => ({
+const judgement = (value: number, createdAt = `${TODAY}T10:00:00Z`, isFinancial = false): StoredJudgement => ({
   createdAt,
   judgeModel: "gemini-3.8-flash",
   researchModel: "gemini-3.8-flash",
   research: "1. Industry\nslow",
   researchedAt: createdAt.slice(0, 10),
   sources: [],
-  proposals: Object.fromEntries(JUDGED_FACTORS.map((factor) => [factor, { value, confidence: 0.9, probabilities: {} }])),
+  proposals: Object.fromEntries(judgedFactorsOf(isFinancial).map((factor) => [factor, { value, confidence: 0.9, probabilities: {} }])),
   levelsVersion: LEVELS_VERSION,
 });
 
@@ -49,7 +49,6 @@ function setup() {
   add(db, "GUT1.DE", 40);
   add(db, "GUT2.DE", 50);
   add(db, "GUT3.DE", 60);
-  add(db, "BANK.DE", 30, { isFinancial: true });
   add(db, "OHNE.DE", 35, { isin: undefined });
   add(db, "ZWEI.F", 41, { isin: "DE000000GUT1" });
   add(db, "TEUER.DE", 400);
@@ -68,7 +67,7 @@ function deps(db: Database, values: Record<string, number> = {}) {
     refreshed,
     judge: async (_db, s) => {
       judged.push(s.id);
-      const stored = judgement(values[s.id] ?? 0.02);
+      const stored = judgement(values[s.id] ?? 0.02, undefined, s.isFinancial);
       db.saveJudgement(s.id, stored);
       return stored;
     },
@@ -96,7 +95,6 @@ describe("Kandidaten vorbereiten: Auswahl (Spezifikation 6.7)", () => {
     expect(ids(pick.picked)).toEqual(["GUT1.DE", "GUT2.DE", "GUT3.DE"]);
     expect(pick.threshold).toBeCloseTo(0.03, 9);
     expect(pick.skipped).toEqual([
-      { id: "BANK.DE", why: "braucht Werte von Hand: Finanzierung, Rendite auf eingesetztes Kapital, EBIT-Marge" },
       { id: "OHNE.DE", why: "ohne ISIN" },
       { id: "ZWEI.F", why: "andere Notierung desselben Unternehmens ist schon dabei" },
     ]);
@@ -125,6 +123,37 @@ describe("Kandidaten vorbereiten: Auswahl (Spezifikation 6.7)", () => {
     const pick = pickCandidates(db, portfolio(), TODAY, 5);
     expect(pick.threshold).toBeGreaterThan(0.07);
     expect(ids(pick.picked)).toEqual(["GUT1.DE"]);
+  });
+});
+
+describe("Kandidaten vorbereiten: Finanzwerte (Strategie 6.4)", () => {
+  it("stuft bei einem Finanzwert auch Finanzierung, Kapitalrendite und Marge ein und speichert sie", async () => {
+    const { db, id, portfolio } = setup();
+    add(db, "BANK.DE", 30, { isFinancial: true });
+    recomputeAll(db, TODAY);
+    // Vor dem Urteil sind die drei Faktoren offen; der Einstufer füllt sie, niemand muss sie von Hand setzen.
+    expect(ids(pickCandidates(db, portfolio(), TODAY, 1).picked)).toEqual(["BANK.DE"]);
+    const tools = deps(db);
+    const result = await prepareCandidates(context(db).ctx, { portfolioId: id, count: 1, research: true }, tools);
+    expect(tools.judged).toEqual(["BANK.DE"]);
+    expect(result.summary).toBe("1 Titel eingestuft und gespeichert, 1 auf die Watchlist genommen (BANK.DE)");
+    const keys = db.manualInputs("BANK.DE").map((input) => input.key);
+    expect(keys).toHaveLength(JUDGED_FACTORS.length + FINANCIAL_FACTORS.length);
+    expect(keys).toEqual(expect.arrayContaining(["risk.financing", "risk.returnOnCapital", "risk.ebitMargin"]));
+    expect(db.assessedOn("BANK.DE")).toBe(TODAY);
+  });
+
+  it("zählt eine Einstufung von vor den Stufen für Finanzwerte nicht als frisch", () => {
+    const { db, portfolio } = setup();
+    add(db, "BANK.DE", 30, { isFinancial: true });
+    recomputeAll(db, TODAY);
+    // Sechs Faktoren, wie vor dem 30.12.2026: Der Titel wird neu eingestuft statt 30 Tage zu ruhen.
+    db.saveJudgement("BANK.DE", judgement(0.02));
+    expect(ids(pickCandidates(db, portfolio(), TODAY, 1).picked)).toEqual(["BANK.DE"]);
+    db.saveJudgement("BANK.DE", judgement(0.02, undefined, true));
+    const pick = pickCandidates(db, portfolio(), TODAY, 1);
+    expect(ids(pick.picked)).toEqual(["GUT1.DE"]);
+    expect(pick.skipped).toContainEqual({ id: "BANK.DE", why: `am ${TODAY} eingestuft und nicht aufgenommen` });
   });
 });
 
@@ -189,7 +218,6 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
     const { db, id, user, portfolio } = setup();
     db.setWatched(portfolio().strategy, "GUT3.DE", true, user);
     db.setHolding(id, "TEUER.DE", 10);
-    db.setHolding(id, "BANK.DE", 10);
     db.saveJudgement("TEUER.DE", judgement(0.01, "2026-12-10T10:00:00Z"));
     expect(ids(awaitingJudgement(db, portfolio(), TODAY)).sort()).toEqual(["GUT3.DE", "TEUER.DE"]);
     const tools = deps(db);

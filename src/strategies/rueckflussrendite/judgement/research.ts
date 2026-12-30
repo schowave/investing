@@ -44,13 +44,17 @@ Search the web and report dated facts for each of these headings, in this order:
 4. Predictability: known upcoming events that put future earnings in doubt (patent expiries, expiring concessions or licences, pending regulation or litigation that threatens the core business, a business model in transition); guidance cuts over the last three years.
 5. Dependencies: concentration on a single customer, supplier, partner, licence, concession or commodity, with percentages where disclosed (10-K, annual report).
 6. Current situation: anything from the last twelve months that changes the picture, such as takeover offers and their status, profit warnings, liquidity, litigation.
+7. Capital and efficiency (only for banks, insurers, lenders, asset managers and other financial companies; leave it out otherwise): the latest reported capital ratio with its requirement (bank: CET1; insurer: Solvency II or risk-based capital ratio), debt to equity and the funding mix for other financial companies, credit ratings; return on equity for each of the last five years; cost-income ratio (bank), combined ratio (insurer) or pre-tax margin for each of the last five years.
 
 The request identifies the company by ISIN, exchange ticker, sector and a short description. Make sure every fact is about this company, not a namesake or a former parent. If the request lists warning signs, find out what lies behind them and report it under the fitting heading. If it lists filings with the SEC, they are already known: do not search for them again, but report their context and consequences where they matter.
 
 Rules:
 - Prefer primary sources (annual reports, 10-K/10-Q, company releases, regulators) and reputable financial press.
 - Give the date of each fact. Say plainly when you found nothing on a heading; do not fill gaps with general knowledge.
-- Write in English, plain text, at most 600 words, with the six headings.`;
+- Write in English, plain text, at most 600 words (700 with heading 7), with the numbered headings.`;
+
+/** Ob eine Recherche den Abschnitt 7 (Kapital, Rendite, Kosten eines Finanzwerts) enthält. */
+export const hasFinancialSection = (research: string): boolean => /^\s*(?:#+\s*)?\**7\.\s/m.test(research);
 
 /** Was die Recherche über das Unternehmen erfährt, damit sie den richtigen Titel findet und gezielt sucht. */
 export interface ResearchSubject {

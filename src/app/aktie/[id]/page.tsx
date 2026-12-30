@@ -22,7 +22,7 @@ import { ruledOut } from "../../../strategies/rueckflussrendite/calc/risk.ts";
 import { valuationCache } from "../../../strategies/rueckflussrendite/index.ts";
 import {
   currentProposals,
-  JUDGED_FACTORS,
+  FACTOR_QUESTIONS,
   type JudgedFactor,
   judgeName,
   LEVELS_VERSION,
@@ -519,9 +519,7 @@ export default async function StockPage(props: {
   };
   // „Dein Urteil“ als Karten je Faktor (Szenarien C1–C8, Vorgabe 20.12.2026).
   const inputHistory = db.manualInputHistory(stock.id);
-  const judgedWithProposal = judged.filter((factorId): factorId is JudgedFactor =>
-    (JUDGED_FACTORS as readonly string[]).includes(factorId),
-  );
+  const judgedWithProposal = judged.filter((factorId): factorId is JudgedFactor => factorId in FACTOR_QUESTIONS);
   const views = factorViews({
     factors: judgedWithProposal,
     values: Object.fromEntries(judgedWithProposal.map((factorId) => [factorId, v.inputs[`risk.${factorId}`]])),

@@ -45,7 +45,7 @@ import {
   usableCompensation,
 } from "../calc/index.ts";
 import { VERSION } from "../index.ts";
-import { FACTOR_QUESTIONS, JUDGED_FACTORS } from "../judgement/factors.ts";
+import { FACTOR_QUESTIONS, FINANCIAL_FACTORS, JUDGED_FACTORS } from "../judgement/factors.ts";
 import { ESTIMATE_MIN_ANALYSTS, ESTIMATE_SHIFT, estimateShiftOf, PRICE_DROP, REVIEW_MONTHS, reviewOf } from "./review.ts";
 import {
   growthInputBounds,
@@ -666,6 +666,17 @@ describe("Strategie-Dokument und Rechenmodul", () => {
     const levels = tablesIn("6.3", "Merkmal");
     expect(levels).toHaveLength(JUDGED_FACTORS.length);
     JUDGED_FACTORS.forEach((factor, i) => {
+      const column = levels[i]!.header.indexOf("Abzug");
+      const parsed = levels[i]!.rows.map((row) => parseValue(row[column]!));
+      expect(parsed.every((p) => p.unit === "%")).toBe(true);
+      expect(parsed.map((p) => p.value)).toEqual(FACTOR_QUESTIONS[factor].levels.map((level) => expect.closeTo(level.value, 10)));
+    });
+  });
+
+  it("die Stufen der drei Urteile eines Finanzwerts (6.4) stimmen mit den Stufen im Code überein", () => {
+    const levels = tablesIn("6.4", "Merkmal");
+    expect(levels).toHaveLength(FINANCIAL_FACTORS.length);
+    FINANCIAL_FACTORS.forEach((factor, i) => {
       const column = levels[i]!.header.indexOf("Abzug");
       const parsed = levels[i]!.rows.map((row) => parseValue(row[column]!));
       expect(parsed.every((p) => p.unit === "%")).toBe(true);

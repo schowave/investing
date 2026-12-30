@@ -141,7 +141,7 @@ einen Wert von Hand.
 
 ## 3. Urteilsfaktoren: Vorschläge des Einstufers
 
-Für die Faktoren 5, 7, 10, 11, 13 und 15 kann auf der Aktienseite, für mehrere Titel auf einmal im Datenvorrat und in der
+Für die Faktoren 5, 7, 10, 11, 13 und 15, bei Finanzwerten dazu 2, 8 und 9 (Strategie 6.4), kann auf der Aktienseite, für mehrere Titel auf einmal im Datenvorrat und in der
 Watchlist oder mit `pnpm run judge` ein Vorschlag geholt werden. Mehrere Titel stuft der Lauf „Einstufen“ in der Warteschlange
 ein (`src/jobs/judge.ts`, höchstens 50 je Lauf, zwei gleichzeitig, abbrechbar auf `/abgleich`): im Datenvorrat die gewählten,
 in der Watchlist die gewählten oder alle offenen ohne Vorschlag nach den heutigen Stufen, die vordersten zuerst; Recherche per
@@ -168,7 +168,8 @@ Unterlagen englisch sind.
    13D, Übernahmeangebote, Delisting). Von bis zu acht 8-Ks mit gewichtigen Punkten (z. B. 1.02, 4.02, 5.02, 8.01) geht der
    Anfang des Textes mit. Fällt EDGAR aus, wird ohne eingestuft.
 3. **Recherche (optional):** Claude (`claude-opus-5-5` mit Websuche) sammelt datierte Belege zu den sechs Faktoren, ohne sie
-   zu bewerten. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
+   zu bewerten; bei Finanzwerten dazu in einem siebten Abschnitt Kapitalquote mit Anforderung, Eigenkapitalrendite und
+   Aufwand-Ertrag- oder Schaden-Kosten-Quote der letzten fünf Jahre. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
    Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
    Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-3.8-flash`, anderes Modell per
@@ -203,7 +204,10 @@ Regeln:
 - Jede Änderung eines Werts von Hand (Wert oder Notiz, auch das Löschen) steht im Verlauf (`manual_input_history`, geschrieben
   von `setManualInput` und `clearManualInput`); ein Wert von vor dieser Tabelle kommt beim ersten Ändern mit seinem Tag hinein.
   Die Karte eines Faktors zeigt den Verlauf zusammen mit dem Vorschlag des Einstufers.
-- Für die Faktoren 2, 8 und 9 bei Finanzwerten gibt es keinen Vorschlag des Einstufers.
+- Für die Faktoren 2, 8 und 9 schlägt der Einstufer nur bei Finanzwerten etwas vor, nach den Stufen aus Strategie 6.4. Eine
+  Einstufung von vor dem 30.12.2026 kennt sie nicht (`coversFactors`); eine Recherche ohne den siebten Abschnitt wird für einen
+  Finanzwert nicht wiederverwendet. Die Fassung der Stufen (`LEVELS_VERSION`) bleibt, weil die sechs alten Stufen unverändert
+  gelten und sonst jede gespeicherte Einstufung verfiele.
 - Die Aktienseite rät, die Lage selbst zu prüfen, wenn der Kurs mindestens 40 % unter dem 52-Wochen-Hoch liegt, zwei der letzten
   vier Quartale mehr als 15 % unter der Gewinnschätzung lagen oder der Umsatz des letzten Quartals mindestens 15 % unter dem
   Vorjahresquartal liegt (nicht bei Finanzwerten). Das ist nur ein Hinweis, kein Abzug und nicht Teil der Strategie
@@ -767,8 +771,8 @@ schlägt danach das Zielportfolio vor, und aufgegeben werden sie mit einem Klick
 1. **Offene Urteile:** Gehaltene und beobachtete Titel, denen nur die Urteilsfaktoren fehlen, werden eingestuft und gespeichert.
 2. **Auswahl:** Aus den 300 renditestärksten Titeln des Datenvorrats außerhalb der Watchlist kommen die in Frage, deren Kennzahl
    über der Hürde liegt: über dem schwächsten Titel im Ziel, wenn das Ziel voll belegt ist, sonst über der Mindestrendite des
-   Profils. Übergangen werden Titel mit zweifelhaften Zahlen, mit Eingaben, die nur ein Mensch setzen kann (bei Finanzwerten
-   Finanzierung, Kapitalrendite und Marge), solche außerhalb des Anlageuniversums des Wikifolios, die zweite Notiz derselben
+   Profils. Übergangen werden Titel mit zweifelhaften Zahlen, mit Eingaben, die der Einstufer nicht vorschlägt (etwa ein
+   Rückflussniveau ohne Zahlen), solche außerhalb des Anlageuniversums des Wikifolios, die zweite Notiz derselben
    ISIN und Titel, die in den letzten 30 Tagen schon eingestuft und nicht aufgenommen wurden.
 3. **Je Kandidat**, höchstens zehn je Lauf: Fundamentaldaten, Dividenden und Splits neu laden (13 Abrufe; ohne Schlüssel des
    Anbieters entfällt der Schritt), neu rechnen, und nur wenn der Titel dann noch über der Hürde liegt, mit Recherche einstufen

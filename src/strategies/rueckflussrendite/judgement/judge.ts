@@ -8,23 +8,24 @@ import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
 import { buildEvidence, type Evidence } from "./evidence.ts";
-import { FACTOR_QUESTIONS, type FactorProposal, JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
+import { FACTOR_QUESTIONS, type FactorProposal, type JudgedFactor, judgedFactorsOf, LEVELS_VERSION, proposalFromScore } from "./factors.ts";
 import { askGeminiJudge } from "./geminiJudge.ts";
 import type { ScoreQuestion } from "./jev.ts";
 import { askJev } from "./jev.ts";
 import type { Research, ResearchSubject, ResearchUsage } from "./research.ts";
-import { researchAvailable, researchCompany } from "./research.ts";
+import { hasFinancialSection, researchAvailable, researchCompany } from "./research.ts";
 import { geminiModel } from "./researchGemini.ts";
 import type { MarketFacts } from "./situation.ts";
 import { marketFacts, marketWarnings } from "./situation.ts";
 
-/** Die Fragen an den Einstufer, je Urteilsfaktor Anweisung und Stufen. */
-export const QUESTIONS: Record<string, ScoreQuestion> = Object.fromEntries(
-  JUDGED_FACTORS.map((factor) => {
-    const { instructions, levels } = FACTOR_QUESTIONS[factor];
-    return [factor, { type: "score", instructions, criteria: levels.map((level) => level.criterion) }];
-  }),
-);
+/** Die Fragen an den Einstufer, je Urteilsfaktor Anweisung und Stufen; bei einem Finanzwert drei Faktoren mehr (Strategie 6.4). */
+export const questionsFor = (isFinancial: boolean): Record<string, ScoreQuestion> =>
+  Object.fromEntries(
+    judgedFactorsOf(isFinancial).map((factor) => {
+      const { instructions, levels } = FACTOR_QUESTIONS[factor];
+      return [factor, { type: "score", instructions, criteria: levels.map((level) => level.criterion) }];
+    }),
+  );
 
 /**
  * Mitteilungen an die SEC, falls der Titel eine CIK hat. Ein Ausfall von EDGAR verhindert die Einstufung nicht;
@@ -100,22 +101,26 @@ export const judgeModelName = () => (chosenJudge() === "gemini" ? geminiModel() 
 export const judgeKeyName = () => (chosenJudge() === "gemini" ? "GEMINI_API_KEY" : "TYPESAFE_API_KEY");
 
 /** Fragt den gewählten Einstufer und macht aus seinen Antworten die Vorschläge je Faktor. */
-async function askJudge(evidence: Evidence): Promise<{
+async function askJudge(
+  evidence: Evidence,
+  factors: readonly JudgedFactor[],
+  questions: Record<string, ScoreQuestion>,
+): Promise<{
   model: string;
   proposals: Record<string, FactorProposal>;
   usage: { inputTokens: number; outputTokens: number } | null;
 }> {
   const proposals: Record<string, FactorProposal> = {};
   if (chosenJudge() === "gemini") {
-    const result = await askGeminiJudge(evidence, QUESTIONS);
-    for (const factor of JUDGED_FACTORS) {
+    const result = await askGeminiJudge(evidence, questions);
+    for (const factor of factors) {
       const { probabilities, confidence, reason, evidence: citations } = result.answers[factor]!;
       proposals[factor] = { ...proposalFromScore(factor, probabilities, confidence), reason, evidence: citations };
     }
     return { model: result.model, proposals, usage: result.usage };
   }
-  const result = await askJev(evidence, QUESTIONS);
-  for (const factor of JUDGED_FACTORS) {
+  const result = await askJev(evidence, questions);
+  for (const factor of factors) {
     const answer = result.answers[factor]!;
     proposals[factor] = proposalFromScore(factor, answer.probabilities, answer.confidence);
   }
@@ -138,9 +143,15 @@ export function reusableResearchDate(
 }
 
 /** Die Recherche des letzten Urteils mit ihrem Tag, wenn sie wiederverwendet werden kann. */
-function recentResearch(previous: StoredJudgement | null, asOf: string): { research: Research; researchedAt: string } | null {
+function recentResearch(
+  previous: StoredJudgement | null,
+  asOf: string,
+  isFinancial: boolean,
+): { research: Research; researchedAt: string } | null {
   const researchedAt = reusableResearchDate(previous, asOf);
   if (!previous?.research || !previous.researchModel || researchedAt === null) return null;
+  // Eine Recherche von vor dem 30.12.2026 kennt bei einem Finanzwert Kapital, Rendite und Kosten nicht (Abschnitt 7).
+  if (isFinancial && !hasFinancialSection(previous.research)) return null;
   const sources = previous.sources.filter((source) => source.kind !== "sec").map(({ url, title, pageAge }) => ({ url, title, pageAge }));
   return { research: { model: previous.researchModel, text: previous.research, sources }, researchedAt };
 }
@@ -166,7 +177,7 @@ export async function judgeStock(
   let researchUsage: ResearchUsage | null = null;
   if (options.research !== false) {
     const previous = db.judgement(stock.id);
-    const recent = options.freshResearch ? null : recentResearch(previous, asOf);
+    const recent = options.freshResearch ? null : recentResearch(previous, asOf, stock.isFinancial);
     if (recent) {
       ({ research, researchedAt } = recent);
       researchUsage = previous?.usage?.research ?? null;
@@ -186,7 +197,7 @@ export async function judgeStock(
     secFilings: filings,
     asOf,
   });
-  const { model, proposals, usage } = await askJudge(evidence);
+  const { model, proposals, usage } = await askJudge(evidence, judgedFactorsOf(stock.isFinancial), questionsFor(stock.isFinancial));
   const judgement: StoredJudgement = {
     createdAt: new Date().toISOString(),
     judgeModel: model,

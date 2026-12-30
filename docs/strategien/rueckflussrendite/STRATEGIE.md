@@ -1,6 +1,6 @@
 # Strategie „Rückflussrendite“
 
-**Version 1.2** vom 30.12.2026
+**Version 1.3** vom 30.12.2026
 
 Dieses Dokument beschreibt die Strategie „Rückflussrendite“ vollständig: welche Regeln gelten, mit welchen Werten, warum und
 woher sie stammen. Es ist für Regeln und Werte maßgeblich; die Anwendung, die die Strategie rechnet, folgt ihm. Jede Regel
@@ -794,11 +794,54 @@ Die Einordnung einzelner Titel im Ganzen stammt aus dem Webinar.
 
 **Regel.** Als Finanzwert gilt jedes Unternehmen des Sektors Finanzdienstleistungen. Bei ihnen
 
-- sind die Faktoren 2 (Finanzierung), 8 (Kapitalrendite) und 9 (EBIT-Marge) ein Urteil,
+- sind die Faktoren 2 (Finanzierung), 8 (Kapitalrendite) und 9 (EBIT-Marge) ein Urteil nach den festen Stufen unten; für die
+  Stufen gilt, was 6.3 für die Urteilsfaktoren sagt,
 - rechnen vorläufige Rendite und Risikowert, solange diese Faktoren offen sind, mit einem Ersatzabzug je Faktor
   (`finanzwerte.ersatz_*`, 10.1). Die Faktoren bleiben offen und die Bewertung unvollständig; ein gesetzter Wert ersetzt den
   Ersatzabzug. Für die Watchlist prüft der Ausschluss (6.5) ohne Ersatzabzug, weil ein Urteil den Abzug wieder senken kann,
 - ist der Rückflussdeckel das Gewinnniveau (3.6), und Faktor 12 zählt die Gewinnjahre.
+
+Faktor 2, Finanzierung, bei einem Finanzwert: Kapital und Finanzierung, gemessen an dem, was Aufsicht oder Gläubiger verlangen.
+Bank: harte Kernkapitalquote; Versicherer: Solvenzquote; Wertpapierhaus: aufsichtliche Kapitalquote, nach dem Abstand zur
+Anforderung wie bei einer Bank (Verbindlichkeiten aus Kunden- und Repogeschäft sind hier keine Schulden); übrige (Kreditgeber,
+Vermögensverwalter, Börsen, Zahlungsdienste, Beteiligungsgesellschaften): Schulden zum Eigenkapital.
+
+| Stufe | Abzug | Merkmal                                                                                                                                                                                            |
+| ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | 0 %   | Stark: Kernkapital mindestens 3 Punkte über der Anforderung (ohne Angabe: ab 14 %); Solvenzquote ab 200 %; sonst Schulden unter dem Eigenkapital oder keine Nettoschulden                          |
+| 2     | 5 %   | Ausreichend: Kernkapital 1,5 bis 3 Punkte darüber (12 bis 14 %); Solvenzquote 150 bis 200 %; sonst Schulden vom Ein- bis Dreifachen des Eigenkapitals, langfristig finanziert                      |
+| 3     | 10 %  | Dünn: Kernkapital weniger als 1,5 Punkte darüber (10 bis 12 %); Solvenzquote 120 bis 150 %; Kreditgeber mit Schulden vom Drei- bis Sechsfachen oder mit kurzfristiger Finanzierung am Kapitalmarkt |
+| 4     | 20 %  | Schwach: Kapital am oder knapp über dem Minimum, Rating unter Investment Grade, Schulden über dem Sechsfachen außerhalb einer Einlagenbank, oder Finanzierung über wenige Kreditlinien             |
+| 5     | 35 %  | Lücke: Kapital unter der Anforderung, von der Aufsicht erzwungene Kapitalerhöhung oder Dividendenverbot, Abfluss von Einlagen oder Finanzierung                                                    |
+| 6     | 50 %  | Auf Hilfe von außen angewiesen: Staatshilfe, Notliquidität oder Rettung durch einen stärkeren Eigentümer                                                                                           |
+
+Faktor 8, Rendite auf eingesetztes Kapital, bei einem Finanzwert: Eigenkapitalrendite im Durchschnitt der letzten fünf
+Geschäftsjahre, nicht das beste oder das letzte Jahr.
+
+| Stufe | Abzug        | Merkmal                                                     |
+| ----- | ------------ | ----------------------------------------------------------- |
+| 1     | −5 % (Bonus) | Im Durchschnitt 15 % oder mehr, kein Verlustjahr            |
+| 2     | 0 %          | Im Durchschnitt 10 bis 15 %                                 |
+| 3     | 5 %          | Im Durchschnitt 7 bis 10 %                                  |
+| 4     | 10 %         | Im Durchschnitt 4 bis 7 %, oder höher mit einem Verlustjahr |
+| 5     | 15 %         | Im Durchschnitt unter 4 % oder negativ                      |
+
+Faktor 9, EBIT-Marge, bei einem Finanzwert: Kosten im Verhältnis zum Ertrag im Durchschnitt von drei bis fünf Jahren. Bank:
+Aufwand-Ertrag-Quote; Versicherer: Schaden-Kosten-Quote (Lebensversicherer wie die übrigen); übrige: Gewinn vor Steuern zum
+Umsatz nach Zinsaufwand.
+
+| Stufe | Abzug        | Merkmal                                                                      |
+| ----- | ------------ | ---------------------------------------------------------------------------- |
+| 1     | −5 % (Bonus) | Bank unter 45 %; Versicherer unter 90 %; übrige mit Vorsteuermarge über 35 % |
+| 2     | 0 %          | Bank 45 bis 60 %; Versicherer 90 bis 97 %; übrige 20 bis 35 %                |
+| 3     | 5 %          | Bank 60 bis 70 %; Versicherer 97 bis 101 %; übrige 10 bis 20 %               |
+| 4     | 10 %         | Bank 70 bis 80 %; Versicherer 101 bis 105 %; übrige 5 bis 10 %               |
+| 5     | 15 %         | Bank über 80 %; Versicherer über 105 %; übrige unter 5 % oder negativ        |
+
+Ohne berichtete Kennzahl gilt bei Faktor 2 „ausreichend“, bei Faktor 9 die Stufe ohne Abzug, solange kein Befund dagegen
+spricht. Eine Eigenkapitalrendite, die nur wegen eines sehr kleinen Eigenkapitals hoch ist (nach Rückkäufen, Abschreibungen
+oder Verlusten), bekommt bei Faktor 8 keinen Bonus. Bei Beteiligungsgesellschaften, deren Ertrag vor allem aus
+Bewertungsgewinnen besteht, sagt die Marge nichts; Faktor 9 bleibt ohne Abzug. Rentabilität zählt nur in Faktor 8, Kapital nur in Faktor 2, eine Krise nur in Faktor 15.
 
 Der Ersatzabzug wirkt bei beobachteten Titeln nur auf die vorläufige Reihung unvollständig bewerteter Titel; ins Zielportfolio
 kommen nur vollständige Bewertungen. Im Rückblick und im Vorwärtsprotokoll (Arm „zahlen“) gilt er dagegen auch für Ausschluss
@@ -809,10 +852,21 @@ vergleichbar. Fehlende Information soll nicht wie das beste Ergebnis zählen. Di
 Abzug der Nicht-Finanzwerte mit berechenbarer, plausibler Rendite (Stand 20.11.2026: 9,9 %, 4,7 %, 2,7 %; über alle
 Nicht-Finanzwerte 16,5 %, 9,1 %, 6,5 %), also der Titel, mit denen ein Finanzwert in der Rangliste konkurriert.
 
-**Herkunft.** Eigene Setzung.
+Die Stufen übersetzen die drei Anforderungen des Rasters in die Kennzahlen, an denen Aufsicht und Geschäftsberichte einen
+Finanzwert messen: Kapital über der Anforderung statt Schulden zum Cashflow, Eigenkapitalrendite statt Rendite auf das
+eingesetzte Kapital, Kosten zum Ertrag statt EBIT zum Umsatz. Mit Schwellen statt freiem Ermessen kommen zwei Beurteiler zum
+selben Wert: Am 30.12.2026 stufte Gemini 71 Finanzwerte nach diesen Stufen ein, die am 25.11.2026 ohne feste Stufen mit Opus
+beurteilt worden waren. Im Mittel lag es bei Faktor 2 um 1,1 Punkte, bei Faktor 8 um 0,3 und bei Faktor 9 um 0,2 Punkte
+günstiger; der mittlere Abstand je Titel (Median) war 1,0, 1,5 und 2,0 Punkte, die Summe der drei Faktoren wich bei 7 Titeln um
+mehr als 10 Punkte ab. Die großen Abstände hatten benennbare Ursachen (Kapital gemessen am Abstand zur Anforderung statt an
+der absoluten Quote, Verschuldung von Beteiligungs- und Kreditgesellschaften, einmalige Kosten), keine widersprüchlichen Zahlen.
+
+**Herkunft.** Eigene Setzung. Die Schwellen folgen üblichen Maßstäben der Aufsicht und der Bankanalyse, nicht dem Buch.
 
 **Schwächen.** Der Sektor umfasst auch Zahlungsdienste, Vermögensverwalter und Beteiligungsgesellschaften, bei denen das
-Gewinnniveau als Deckel eine erwartete Kürzung der Ausschüttung nicht erkennt (11.15).
+Gewinnniveau als Deckel eine erwartete Kürzung der Ausschüttung nicht erkennt (11.15). Die Stufen sind an einem zweiten Urteil
+geprüft, nicht an späteren Ergebnissen; der Rückblick rechnet ohne Urteile und kann sie nicht prüfen (11.17). Die Anforderung
+an das Kernkapital unterscheidet sich je Land: Eine Bank mit niedriger Quote und niedriger Anforderung gilt als ausreichend.
 
 ### 6.5 Risikoklassen und Ausfallwahrscheinlichkeit
 
@@ -1428,7 +1482,9 @@ der Risikoabzug wenig (höchstens rund 5 Punkte Rendite). Eine niedrigere Plausi
 Finanzwerten oder ein bankspezifischer Vorschlag für die Faktoren 2, 8 und 9 (Eigenkapitalquote, Eigenkapitalrendite) würde die
 Reihung im Datenbestand verbessern. **Stand.** Vor dem Ersatzabzug (6.4) standen unter den 200 höchsten Renditen 82 Finanzwerte,
 danach 64 (20.11.2026; Mittel der Finanzdienstleister 5,3 % → 4,4 %, Risikowert 27,5 % → 45 %). Die beobachteten Titel sind
-nicht betroffen, dort sind die Faktoren beurteilt.
+nicht betroffen, dort sind die Faktoren beurteilt. Seit Version 1.3 gibt es für die Faktoren 2, 8 und 9 feste Stufen je Art
+des Finanzwerts (6.4), nach denen der Einstufer sie vorschlägt; im Datenbestand gilt weiter der Ersatzabzug, bis ein Titel
+eingestuft ist. Offen bleibt die niedrigere Plausibilitätsgrenze für die Ausschüttungsrendite.
 
 ### 11.16 Faktor 12 bei Immobilienwerten
 

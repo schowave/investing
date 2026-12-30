@@ -10,7 +10,13 @@ import { EXCLUSION_SCORE } from "../portfolio/target.ts";
 import { dailyProfile, strategyOf } from "../strategies/index.ts";
 import { RISK_FACTORS, type RiskFactorId, ruledOut } from "../strategies/rueckflussrendite/calc/risk.ts";
 import { RUECKFLUSSRENDITE } from "../strategies/rueckflussrendite/index.ts";
-import { currentProposals, JUDGED_FACTORS, judgeName, LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
+import {
+  coversFactors,
+  currentProposals,
+  judgedFactorsOf,
+  judgeName,
+  LEVELS_VERSION,
+} from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, computeValuation, type InputUpdate } from "../strategies/rueckflussrendite/valuation/run.ts";
 import type { InputKey } from "../strategies/rueckflussrendite/valuation/valuation.ts";
@@ -25,7 +31,8 @@ const POOL = 300;
 /** So lange gilt eine Einstufung: Ein Titel, der danach nicht aufgenommen wurde, wird nicht gleich wieder eingestuft und bezahlt. */
 const REJUDGE_AFTER_DAYS = 30;
 
-const JUDGED_KEYS: ReadonlySet<string> = new Set(JUDGED_FACTORS.map((factor) => `risk.${factor}`));
+/** Eingaben, die der Einstufer für diesen Titel vorschlägt: sechs Urteilsfaktoren, bei einem Finanzwert drei dazu (Strategie 6.4). */
+const judgedKeys = (stock: Stock): ReadonlySet<string> => new Set(judgedFactorsOf(stock.isFinancial).map((factor) => `risk.${factor}`));
 
 export interface CandidateOptions {
   portfolioId: number;
@@ -50,7 +57,8 @@ const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(f
 
 /** Eingaben, die außer dem Urteil noch offen sind; mit ihnen wird ein Titel auch nach dem Einstufen nicht vollständig. */
 function openByHand(db: Database, stock: Stock, date: string, user: number): InputKey[] {
-  return computeValuation(db, stock, date, { user }).valuation.missing.filter((key) => !JUDGED_KEYS.has(key));
+  const judged = judgedKeys(stock);
+  return computeValuation(db, stock, date, { user }).valuation.missing.filter((key) => !judged.has(key));
 }
 
 /**
@@ -60,7 +68,7 @@ function openByHand(db: Database, stock: Stock, date: string, user: number): Inp
 function saveJudgement(db: Database, stock: Stock, date: string): void {
   const proposals = currentProposals(db.judgement(stock.id));
   const set = new Set(db.manualInputs(stock.id).map((input) => input.key));
-  const updates: InputUpdate[] = JUDGED_FACTORS.flatMap((factor) => {
+  const updates: InputUpdate[] = judgedFactorsOf(stock.isFinancial).flatMap((factor) => {
     const key: InputKey = `risk.${factor}`;
     const proposal = proposals[factor];
     return proposal !== undefined && !set.has(key) ? [{ key, value: proposal.value }] : [];
@@ -69,9 +77,11 @@ function saveJudgement(db: Database, stock: Stock, date: string): void {
 }
 
 /** Ob die jüngste Einstufung nach den heutigen Stufen noch gilt (`REJUDGE_AFTER_DAYS`). */
-function freshJudgement(db: Database, stockId: string, date: string): string | null {
-  const stamp = db.judgeStamps([stockId], LEVELS_VERSION).get(stockId);
-  return stamp?.judgedAt && stamp.current && daysBetween(stamp.judgedAt, date) <= REJUDGE_AFTER_DAYS ? stamp.judgedAt.slice(0, 10) : null;
+function freshJudgement(db: Database, stock: Stock, date: string): string | null {
+  const stamp = db.judgeStamps([stock.id], LEVELS_VERSION).get(stock.id);
+  if (!stamp?.judgedAt || !stamp.current || daysBetween(stamp.judgedAt, date) > REJUDGE_AFTER_DAYS) return null;
+  // Einer älteren Einstufung fehlen bei einem Finanzwert die drei Faktoren aus 6.4; sie zählt dann nicht.
+  return coversFactors(db.judgement(stock.id), stock.isFinancial) ? stamp.judgedAt.slice(0, 10) : null;
 }
 
 export interface CandidatePick {
@@ -117,7 +127,7 @@ export function pickCandidates(db: Database, portfolio: Portfolio, date: string,
     else if (taken.has(stock.isin)) skip("andere Notierung desselben Unternehmens ist schon dabei");
     else if (tradable !== null && !tradable.has(stock.id)) skip("nicht im Anlageuniversum des Wikifolios");
     else {
-      const judgedOn = freshJudgement(db, stock.id, date);
+      const judgedOn = freshJudgement(db, stock, date);
       const open = openByHand(db, stock, date, user);
       const doubtful = strategy.score(db, stock, date, cache, user).doubtful;
       if (judgedOn !== null) skip(`am ${judgedOn} eingestuft und nicht aufgenommen`);
@@ -137,7 +147,8 @@ export function awaitingJudgement(db: Database, portfolio: Portfolio, date: stri
   const { stocks } = loadPortfolio(db, portfolio, date);
   return stocks.filter((stock) => {
     const { missing, riskFloor } = computeValuation(db, stock, date, { user: portfolio.userId }).valuation;
-    return missing.length > 0 && missing.every((key) => JUDGED_KEYS.has(key)) && !ruledOut({ riskFloor, complete: false });
+    const judged = judgedKeys(stock);
+    return missing.length > 0 && missing.every((key) => judged.has(key)) && !ruledOut({ riskFloor, complete: false });
   });
 }
 
@@ -162,7 +173,7 @@ export async function prepareCandidates(
 
   /** Einstufen (eine noch gültige Einstufung wird wiederverwendet) und die Bewertung speichern. */
   const judgeAndSave = async (stock: Stock): Promise<void> => {
-    const known = freshJudgement(db, stock.id, today);
+    const known = freshJudgement(db, stock, today);
     if (known === null) await deps.judge(db, stock, today, { research: options.research });
     saveJudgement(db, stock, today);
     const judge = db.judgement(stock.id);

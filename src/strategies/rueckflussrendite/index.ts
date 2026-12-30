@@ -46,7 +46,7 @@ export function valuationCache(valuations: Iterable<StockValuation>, cache: Scor
  * Zielportfolio verändern kann, im selben Commit wie das Dokument und der Eintrag in `AENDERUNGEN.md`; reine Textänderungen
  * lassen sie stehen. `CALC_VERSION` (valuation/run.ts) bleibt der technische Auslöser fürs Neurechnen.
  */
-export const VERSION = "1.2";
+export const VERSION = "1.3";
 
 export const RUECKFLUSSRENDITE: Strategy = {
   id: "rueckflussrendite",

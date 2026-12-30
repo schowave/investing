@@ -12,6 +12,38 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 30.12.2026 · Version 1.3 · angenommen · Feste Stufen für die drei Urteile eines Finanzwerts
+
+- **Anlass:** Der Lauf „Kandidaten vorbereiten“ (Spezifikation 6.7) überging Finanzwerte, weil Finanzierung, Kapitalrendite und
+  Marge dort nur von Hand gesetzt werden konnten; unter den vordersten Titeln des Datenvorrats sind sie ein großer Teil. Die
+  gesetzten Werte stammten ohnehin meist aus einer Einschätzung mit Opus (228 von 287 Werten am 25.11.2026), ohne festen
+  Maßstab. Vermutung aus 11.15: ein bankspezifischer Vorschlag für die Faktoren 2, 8 und 9.
+- **Regel:** Strategie 6.4 (drei Tabellen), 11.15.
+- **Vorher:** Die drei Faktoren waren bei Finanzwerten ein Urteil ohne Stufen; der Einstufer schlug sie nicht vor. **Nachher:**
+  Feste Stufen je Art des Finanzwerts (Bank: Kernkapital über der Anforderung, Eigenkapitalrendite, Aufwand-Ertrag-Quote;
+  Versicherer: Solvenzquote, Schaden-Kosten-Quote; Wertpapierhaus wie Bank; übrige: Schulden zum Eigenkapital, Vorsteuermarge).
+  Der Einstufer schlägt sie bei Finanzwerten mit vor, die Recherche sammelt die Kennzahlen dazu, der Kandidatenlauf speichert
+  sie wie die anderen Urteile. Ersatzabzug, Rückflussdeckel und Rechnung bleiben, wie sie sind.
+- **Kennzahlen:** schneller Rückblick vom 30.12.2026, 2016-10 bis 2026-11, ohne Zufallsgegenprobe und Index, gegen Version 1.2:
+  unverändert, weil der Rückblick ohne Urteile rechnet. Fokussiert +22,2 % im Jahr, Median der Fenster +67 %, besser in 0 % der
+  Fenster (Median der Differenz 0,0), Güte 0,87, im schwachen Viertel 0,63, Umschlag 66 %, größter Rückgang −34 %. Global
+  +16,7 % im Jahr, Median der Fenster +58 %, besser in 0 % der Fenster, Güte 0,74, im schwachen Viertel 0,46, Umschlag 52 %,
+  größter Rückgang −40 %. Der Abdruck 1.3 gleicht dem von 1.2 bis auf die Version.
+- **Prüfung der Stufen:** Gemini (`gemini-3.8-flash`, mit Recherche) stufte auf einer Kopie der Datenbank 71 Finanzwerte ein,
+  die Opus-Werte trugen (ein Titel blieb im Lauf hängen). Mittel Faktor 2: Opus 4,6 %, Gemini 3,5 %; Faktor 8: 0,1 % und −0,3 %;
+  Faktor 9: −1,0 % und −1,2 %. Innerhalb von 2,5 Punkten lagen 61 %, 69 % und 56 % der Titel; die Summe der drei wich bei 7
+  Titeln um mehr als 10 Punkte ab. Aus den Abweichungen kamen vier Schärfungen, danach an den betroffenen Titeln nachgeprüft:
+  Wertpapierhäuser nach der aufsichtlichen Kapitalquote statt nach der Bilanzverschuldung (Korea Investment 13 % → 5,5 %),
+  Marge auf den Umsatz nach Zinsaufwand, kein Bonus für eine Eigenkapitalrendite aus sehr kleinem Eigenkapital (Western Union
+  −4,5 % → 0,5 %), Faktor 9 ohne Abzug bei Beteiligungsgesellschaften mit Bewertungsgewinnen (3i −5 % → 0,5 %). Stehen
+  gelassen: Gemini misst das Kernkapital am Abstand zur Anforderung des Landes (Hua Xia 5 % statt 15 %), sieht
+  Kreditgesellschaften mit dem 1,3- bis 1,5-Fachen an Schulden als ausreichend (PennantPark 5,5 % statt 15 %) und zählt
+  einmalige Integrationskosten voll (UBS 13,5 % statt 2,5 %).
+- **Grenzen (Strategie 8.3):** ein Kursverlauf, heutige Stammdaten, lokaler Datenstand ohne eingestellte Titel; die Stufen
+  selbst prüft der Rückblick nicht. Ein Verbrauch von etwa 0,18 $ je Titel mit Recherche.
+- **Entscheidung:** angenommen. Die Bestätigung von Hand entfällt auch für diese drei Faktoren, weil ein Mensch dieselben
+  Kennzahlen abläse; das Vorwärtsprotokoll zeigt, ob Finanzwerte im Ziel schlechter laufen als die übrigen.
+
 ## 30.12.2026 · Version 1.2 · angenommen · Korrekturen aus dem Review der Umsetzung
 
 - **Anlass:** Review der Strategien (30.12.2026), an den Funktionen der Anwendung nachgerechnet. (1) Ein Split 5:4 bei

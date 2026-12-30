@@ -9,9 +9,16 @@
 
 import { RISK_FACTORS } from "../calc/risk.ts";
 
-/** Urteilsfaktoren, für die Jev einen Vorschlag macht. */
+/** Urteilsfaktoren jedes Titels, für die der Einstufer einen Vorschlag macht. */
 export const JUDGED_FACTORS = ["sector", "moat", "management", "forecast", "dependencies", "situation"] as const;
-export type JudgedFactor = (typeof JUDGED_FACTORS)[number];
+/** Bei Finanzwerten sind auch diese drei ein Urteil (Strategie 6.4); der Einstufer schlägt sie nach eigenen Stufen vor. */
+export const FINANCIAL_FACTORS = ["financing", "returnOnCapital", "ebitMargin"] as const;
+type FinancialFactor = (typeof FINANCIAL_FACTORS)[number];
+export type JudgedFactor = (typeof JUDGED_FACTORS)[number] | FinancialFactor;
+
+/** Die Faktoren, die der Einstufer für einen Titel vorschlägt: sechs für jeden, bei einem Finanzwert drei dazu. */
+export const judgedFactorsOf = (isFinancial: boolean): readonly JudgedFactor[] =>
+  isFinancial ? [...JUDGED_FACTORS, ...FINANCIAL_FACTORS] : JUDGED_FACTORS;
 
 interface Level {
   /** Abzug als Anteil (0.1 = 10 %), negativ als Bonus. */
@@ -143,6 +150,80 @@ export const FACTOR_QUESTIONS: Record<JudgedFactor, FactorQuestion> = {
       { value: 0.3, criterion: "Severe crisis: survival or the core business is at stake" },
     ],
   },
+  financing: {
+    instructions:
+      "Financial companies only. Rate capital strength and funding against what the regulator or lenders require, using the latest reported figures in the evidence: for a bank the CET1 ratio and its requirement, for an insurer the Solvency II or risk-based capital ratio, for a securities firm or broker-dealer its regulatory capital ratio against the requirement (rate it like a bank by the size of the buffer; liabilities from client and repo business are not debt here), for any other financial company (lender, asset manager, exchange, payment or holding company) debt relative to equity and how the debt is funded. Do not rate profitability, the country or a current crisis: other factors cover them. Without a reported capital figure choose 'adequate' unless the evidence names a weakness.",
+    levels: [
+      {
+        value: 0,
+        criterion:
+          "Strong: bank CET1 at least 3 points above its requirement (or at least 14 % where no requirement is stated); insurer solvency ratio at least 200 %; other financial company with debt below equity or no net debt",
+      },
+      {
+        value: 0.05,
+        criterion:
+          "Adequate: bank CET1 1.5 to 3 points above its requirement (or 12 to 14 %); insurer solvency ratio 150 to 200 %; other financial company with debt of one to three times equity, funded long-term",
+      },
+      {
+        value: 0.1,
+        criterion:
+          "Thin: bank CET1 less than 1.5 points above its requirement (or 10 to 12 %); insurer solvency ratio 120 to 150 %; lender with debt of three to six times equity or reliant on wholesale, securitisation or short-term funding",
+      },
+      {
+        value: 0.2,
+        criterion:
+          "Weak: capital at or barely above the minimum, sub-investment-grade rating, debt above six times equity outside a deposit-taking bank, or funding that rests on a few credit lines",
+      },
+      {
+        value: 0.35,
+        criterion:
+          "Shortfall: capital below requirement, a capital raise or dividend ban forced by the regulator, deposit or funding outflows",
+      },
+      { value: 0.5, criterion: "Dependent on outside support: state aid, emergency liquidity or a rescue by a stronger owner" },
+    ],
+  },
+  returnOnCapital: {
+    instructions:
+      "Financial companies only. Rate the return on equity (net income to shareholders' equity; return on tangible equity where reported) as the average of the last five fiscal years in the evidence, not the best or the latest year. A return that is high only because equity is very small (after buybacks, write-offs or losses) earns no bonus: choose the 10 to 15 % level. Do not rate capital strength or cost efficiency: other factors cover them.",
+    levels: [
+      { value: -0.05, criterion: "Average return on equity of 15 % or more, with no loss year" },
+      { value: 0, criterion: "Average return on equity of 10 to 15 %" },
+      { value: 0.05, criterion: "Average return on equity of 7 to 10 %" },
+      { value: 0.1, criterion: "Average return on equity of 4 to 7 %, or a higher average with a loss year" },
+      { value: 0.15, criterion: "Average return on equity below 4 %, or negative" },
+    ],
+  },
+  ebitMargin: {
+    instructions:
+      "Financial companies only. Rate cost efficiency as the average of the last three to five years: for a bank the cost-income ratio, for an insurer the combined ratio (life insurers: pre-tax margin), for any other financial company the pre-tax profit margin on net revenue (after interest expense). Do not rate the return on equity or capital strength: other factors cover them. Without a reported figure, and for an investment company or trust whose revenue is mostly valuation gains, choose the level with 0.",
+    levels: [
+      {
+        value: -0.05,
+        criterion:
+          "Bank cost-income ratio below 45 %; insurer combined ratio below 90 %; other operating financial company pre-tax margin above 35 % (never an investment company, investment trust or fund: their margin only reflects valuation gains)",
+      },
+      {
+        value: 0,
+        criterion:
+          "Bank cost-income ratio 45 to 60 %; insurer combined ratio 90 to 97 %; other financial company pre-tax margin 20 to 35 %; every investment company, investment trust or fund whose revenue is mostly valuation gains",
+      },
+      {
+        value: 0.05,
+        criterion:
+          "Bank cost-income ratio 60 to 70 %; insurer combined ratio 97 to 101 %; other financial company pre-tax margin 10 to 20 %",
+      },
+      {
+        value: 0.1,
+        criterion:
+          "Bank cost-income ratio 70 to 80 %; insurer combined ratio 101 to 105 %; other financial company pre-tax margin 5 to 10 %",
+      },
+      {
+        value: 0.15,
+        criterion:
+          "Bank cost-income ratio above 80 %; insurer combined ratio above 105 %; other financial company pre-tax margin below 5 % or negative",
+      },
+    ],
+  },
 };
 
 /**
@@ -151,6 +232,18 @@ export const FACTOR_QUESTIONS: Record<JudgedFactor, FactorQuestion> = {
  * 1: erste Fassung. 2: am Buch geeicht, Prognosen als Planbarkeit statt als Treffsicherheit der Analysten.
  */
 export const LEVELS_VERSION = 2;
+
+/**
+ * Ob eine Einstufung alle Faktoren des Titels vorschlägt: Bei einem Finanzwert fehlen einer von vor dem 30.12.2026 die drei
+ * Faktoren aus 6.4, obwohl ihre Fassung der Stufen noch gilt.
+ */
+export function coversFactors(
+  judgement: { levelsVersion: number; proposals: Record<string, unknown> } | null,
+  isFinancial: boolean,
+): boolean {
+  const proposals = currentProposals(judgement);
+  return judgedFactorsOf(isFinancial).every((factor) => factor in proposals);
+}
 
 /** Vorschläge einer Einstufung, sofern sie nach den heutigen Stufen entstanden ist; sonst keine. */
 export function currentProposals<P>(judgement: { levelsVersion: number; proposals: Record<string, P> } | null): Record<string, P> {

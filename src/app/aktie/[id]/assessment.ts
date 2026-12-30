@@ -22,7 +22,10 @@ export function nearestLevel(levels: readonly LevelText[], value: number): Level
   return best;
 }
 
-/** Abschnitt der Recherche je Faktor: Die Recherche gliedert sich in „1. Industry“ bis „6. Current situation“ (research.ts). */
+/**
+ * Abschnitt der Recherche je Faktor: Die Recherche gliedert sich in „1. Industry“ bis „6. Current situation“, bei Finanzwerten
+ * dazu „7. Capital and efficiency“ für die drei Faktoren aus Strategie 6.4 (research.ts).
+ */
 const SECTION_OF: Record<JudgedFactor, number> = {
   sector: 1,
   moat: 2,
@@ -30,6 +33,9 @@ const SECTION_OF: Record<JudgedFactor, number> = {
   forecast: 4,
   dependencies: 5,
   situation: 6,
+  financing: 7,
+  returnOnCapital: 7,
+  ebitMargin: 7,
 };
 
 /** Text der Recherche zu einem Faktor, ohne die Überschrift; `null`, wenn die Recherche den Abschnitt nicht hat. */

@@ -45,6 +45,49 @@ Funktionalität: Finanzwerte
       Dann beträgt der vorläufige Risikowert 10 %
       Und ist die Bewertung der Aktie vollständig
 
+  Regel: Stufen der drei Urteile (6.4)
+
+    Szenario: Die Stufen von Finanzierung, Kapitalrendite und Marge
+      Dann hat der Urteilsfaktor "Finanzierung" diese Stufen:
+        | Stufe | Abzug      |
+        | 1     | ohne Abzug |
+        | 2     | 5 %        |
+        | 3     | 10 %       |
+        | 4     | 20 %       |
+        | 5     | 35 %       |
+        | 6     | 50 %       |
+      Und hat der Urteilsfaktor "Rendite auf eingesetztes Kapital" diese Stufen:
+        | Stufe | Abzug      |
+        | 1     | Bonus 5 %  |
+        | 2     | ohne Abzug |
+        | 3     | 5 %        |
+        | 4     | 10 %       |
+        | 5     | 15 %       |
+      Und hat der Urteilsfaktor "EBIT-Marge" diese Stufen:
+        | Stufe | Abzug      |
+        | 1     | Bonus 5 %  |
+        | 2     | ohne Abzug |
+        | 3     | 5 %        |
+        | 4     | 10 %       |
+        | 5     | 15 %       |
+
+    Szenario: Der Einstufer schlägt die drei Faktoren nur bei einem Finanzwert vor
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Dann fragt die Einstufung nach 6 Faktoren
+      Und fragt die Einstufung nicht nach dem Faktor "Finanzierung"
+      Angenommen das Unternehmen ist ein Finanzwert
+      Dann fragt die Einstufung nach 9 Faktoren
+      Und fragt die Einstufung nach dem Faktor "Finanzierung"
+      Und fragt die Einstufung nach dem Faktor "Rendite auf eingesetztes Kapital"
+      Und fragt die Einstufung nach dem Faktor "EBIT-Marge"
+
+    Szenario: Zwischen ausreichendem und dünnem Kapital
+      Angenommen Jev hält für den Faktor "Finanzierung" diese Stufen für wahrscheinlich:
+        | Stufe | Wahrscheinlichkeit |
+        | 2     | 50 %               |
+        | 3     | 50 %               |
+      Dann schlägt Jev einen Abzug von 7,5 % vor
+
   Regel: Rückflussdeckel eines Finanzwerts (6.4)
 
     Szenario: Deckel aus dem Gewinn

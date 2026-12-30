@@ -74,6 +74,8 @@ export function buildEvidence(args: {
       y.equity !== null && y.equity > 0
         ? round(ratio(y.epsDiluted !== null && y.shares !== null ? y.epsDiluted * y.shares : null, y.equity), 3)
         : null,
+    // Für Finanzwerte: Eigenkapital zur Bilanzsumme als grobes Maß der Kapitalausstattung (Strategie 6.4).
+    ...(args.stock.isFinancial ? { equityToAssets: round(ratio(y.equity, y.totalAssets), 3) } : {}),
     freeCashFlow: y.freeCashFlow,
     netDebtToEbitda: y.ebitda !== null && y.ebitda > 0 ? round(ratio(y.netDebt, y.ebitda)) : null,
     dividendPerShare: round(y.dividendPerShare, 3),

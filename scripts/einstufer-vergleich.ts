@@ -17,8 +17,11 @@ import { JUDGED_FACTORS, LEVELS_VERSION, proposalFromScore } from "../src/strate
 import type { ReasonedAnswer } from "../src/strategies/rueckflussrendite/judgement/geminiJudge.ts";
 import { askGeminiJudge } from "../src/strategies/rueckflussrendite/judgement/geminiJudge.ts";
 import { askJev } from "../src/strategies/rueckflussrendite/judgement/jev.ts";
-import { gatherContext, QUESTIONS, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
+import { gatherContext, questionsFor, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchCompany } from "../src/strategies/rueckflussrendite/judgement/research.ts";
+
+/** Der Vergleich misst die sechs Urteilsfaktoren jedes Titels; die drei der Finanzwerte (Strategie 6.4) nicht. */
+const QUESTIONS = questionsFor(false);
 
 const args = process.argv.slice(2);
 const option = (name: string) => {

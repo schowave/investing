@@ -45,6 +45,7 @@ import {
 } from "./calc/index.ts";
 import { RUECKFLUSSRENDITE } from "./index.ts";
 import { FACTOR_QUESTIONS, type JudgedFactor, proposalFromScore } from "./judgement/factors.ts";
+import { questionsFor } from "./judgement/judge.ts";
 import { type Ranking, rankWatchlist } from "./valuation/ranking.ts";
 import { type Basis, type EstimateRow, estimateShiftOf, needsReview, type Review, reviewOf } from "./valuation/review.ts";
 import { assess, computeValuation, type InputUpdate, type StockValuation } from "./valuation/run.ts";
@@ -187,6 +188,10 @@ const JUDGED_BY_LABEL: Record<string, JudgedFactor> = {
   "Zuverlässigkeit der Prognosen": "forecast",
   Abhängigkeiten: "dependencies",
   "Aktuelle Situation": "situation",
+  // Nur bei Finanzwerten ein Urteil (6.4).
+  Finanzierung: "financing",
+  "Rendite auf eingesetztes Kapital": "returnOnCapital",
+  "EBIT-Marge": "ebitMargin",
 };
 /** „ohne Abzug“ oder ein Prozentwert. */
 const parseDeduction = (value: string) => (value === "ohne Abzug" ? 0 : parsePercent(value));
@@ -820,6 +825,16 @@ runScenarios(
     Step("Jev hält für den Faktor {string} diese Stufen für wahrscheinlich:", (_ctx, label: string, rows: Rows) => {
       const probabilities = Object.fromEntries(rows.map((r) => [String(Number(r.Stufe) - 1), parsePercent(r.Wahrscheinlichkeit!)]));
       world.result = proposalFromScore(JUDGED_BY_LABEL[label]!, probabilities, 0.8).value;
+    });
+    // Stufen der drei Urteile eines Finanzwerts (6.4)
+    Step("fragt die Einstufung nach {int} Faktoren", (_ctx, count: number) => {
+      expect(Object.keys(questionsFor(world.company.isFinancial))).toHaveLength(count);
+    });
+    Step("fragt die Einstufung nach dem Faktor {string}", (_ctx, label: string) => {
+      expect(Object.keys(questionsFor(world.company.isFinancial))).toContain(JUDGED_BY_LABEL[label]!);
+    });
+    Step("fragt die Einstufung nicht nach dem Faktor {string}", (_ctx, label: string) => {
+      expect(Object.keys(questionsFor(world.company.isFinancial))).not.toContain(JUDGED_BY_LABEL[label]!);
     });
     Step("schlägt Jev einen Abzug von {prozent} vor", (_ctx, value: number) => {
       expect(world.result).toBeCloseTo(value, 9);
