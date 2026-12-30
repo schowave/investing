@@ -2,6 +2,10 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **30.12.2026 · Zahlen bei der Bewertung sehen.** Überblick, Bewertung und Zahlen zu trennen, passte nicht: Beim Bewerten braucht
+  man die Zahlen. Der Reiter „Zahlen“ entfällt; die Zahlen stehen im Überblick ganz und neben der Bewertung knapp und fest (am
+  Telefon hinter „Zahlen“ in der Speicherleiste). „Wer bewertet hat“ ist nach Datum sortiert, das jüngste oben.
+
 - **29.12.2026 · Aus dem Datenvorrat bewerten, ohne dass die Ansicht springt.** Der Reiter Bewertung fehlte, erschien nach einem
   Klick auf „Zahlen“ und verschwand nach einem Klick auf ihn wieder: Die Strategie wechselte von selbst. Die Ansicht wechselt nur,
   wenn man es wählt; bewerten lässt sich jeder Titel des Datenvorrats, und Vorheriger/Nächster führt verlässlich durch die Liste.

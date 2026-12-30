@@ -3,12 +3,12 @@
 // Wikifolio mit Schlüsseln gibt die angehakten Vorschläge mit einem Knopf als Limit-Orders auf; was dort wartet, steht darunter.
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { OrderEntry, Portfolio } from "../../../data/db.ts";
 import { LIMIT_BUFFER, priceOutdated, proposedLimit, proposedShares, validUntil } from "../../../portfolio/brokerOrders.ts";
 import { undoProblem } from "../../../portfolio/orderBooking.ts";
 import { buyReason, minOrderEur, type OrderSheet, orderFee } from "../../../portfolio/orders.ts";
 import type { PortfolioView } from "../../../portfolio/portfolioView.ts";
+import type { Strategy } from "../../../strategies/index.ts";
 import { CopyButton } from "../../copyButton.tsx";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
@@ -25,13 +25,14 @@ const input = (value: number, digits: number) => String(Math.round(value * 10 **
 
 export interface OrderContext {
   portfolio: Portfolio;
+  /** Strategie, nach der die Vorschläge gerechnet sind; in der Vorschau nicht die des Portfolios. */
+  strategy: Strategy;
   /** Adresse der Seite, für Rücksprünge von der Aktie. */
   here: string;
   name: (stockId: string) => string;
   isin: (stockId: string) => string | null;
   priceDate: (stockId: string) => string | null;
   costs: ReadonlyMap<string, number>;
-  waitingLink: (row: Row) => ReactNode;
   /** Nur lesen: beim Ansehen und in der Vorschau einer anderen Strategie. */
   readOnly: boolean;
   /** Der Bestand kommt aus wikifolio; gebucht wird dort. */
@@ -41,8 +42,21 @@ export interface OrderContext {
   today: string;
 }
 
-/** Formular, zu dem die Felder aller Zeilen gehören: ein Knopf gibt die angehakten Orders zusammen auf. */
-const BROKER_FORM = "wikifolio-orders";
+/** Zu tun ist bei einem gehaltenen Titel, der stehen bleibt: der Weg zur Bewertung. */
+export function WaitingLink({ row, context }: { row: Row; context: OrderContext }) {
+  const { strategy } = context;
+  return (
+    <Link className="tag warn" href={stockPath(row.id, context.here, { strategie: strategy.id, ansicht: "bewertung" }, "#urteil")}>
+      {row.action === "prüfen" ? "Zahlen prüfen" : (strategy.incomplete?.todo ?? "erst bewerten")}
+    </Link>
+  );
+}
+
+/** Formular, zu dem die Felder aller Zeilen gehören: ein Knopf gibt die angehakten Orders zusammen auf. Die Übersicht zeigt mehrere. */
+const brokerForm = (context: OrderContext) => `wikifolio-orders-${context.portfolio.id}`;
+
+/** Sagt der Server Action, von welcher Seite der Auftrag kam; dorthin geht es danach zurück. */
+const Origin = ({ context }: { context: OrderContext }) => <input type="hidden" name="zurueck" value={context.here} />;
 
 /** Stückzahl und Limit, mit denen eine Zeile bei wikifolio aufgegeben würde; `null`, wenn dafür etwas fehlt. */
 function brokerOrder(row: Row, context: OrderContext): { shares: number; limit: number } | null {
@@ -109,13 +123,13 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
               broker ? (
                 <div className="row">
                   <label className="meta">
-                    <input type="checkbox" name="titel" value={row.id} form={BROKER_FORM} defaultChecked /> aufgeben
+                    <input type="checkbox" name="titel" value={row.id} form={brokerForm(context)} defaultChecked /> aufgeben
                   </label>
                   <label className="field">
                     Stück
                     <input
                       name={`stueck.${row.id}`}
-                      form={BROKER_FORM}
+                      form={brokerForm(context)}
                       type="number"
                       min={0}
                       max={buying ? undefined : row.shares}
@@ -129,7 +143,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
                     Limit
                     <input
                       name={`limit.${row.id}`}
-                      form={BROKER_FORM}
+                      form={brokerForm(context)}
                       type="number"
                       min={0}
                       step="any"
@@ -147,11 +161,12 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
                     : row.priceEur !== null && priceOutdated(priceDate, context.today)
                       ? "Mit einem Kurs, der älter als eine Woche ist,"
                       : "Ohne Kurs oder für weniger als ein Stück"}{" "}
-                  lässt sich die Order nicht von hier aufgeben; nach der Order bei wikifolio oben „Jetzt abgleichen“.
+                  lässt sich die Order nicht von hier aufgeben; nach der Order bei wikifolio oben „Bestand abgleichen“.
                 </p>
               )
             ) : (
               <form className="row" action={executeOrder.bind(null, portfolio.id, row.id, row.action!)}>
+                <Origin context={context} />
                 <input type="hidden" name="bestand" value={row.shares} />
                 <label className="field">
                   Stück
@@ -198,6 +213,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
               </form>
             )}
             <form className="row" action={passOrder.bind(null, portfolio.id, row.id, row.action!)}>
+              <Origin context={context} />
               <input
                 className="wide"
                 type="text"
@@ -241,6 +257,7 @@ function WaitingOrders({ context }: { context: OrderContext }) {
             </span>
             {!context.readOnly && (
               <form action={cancelWikifolioOrder.bind(null, context.portfolio.id, entry.id)}>
+                <Origin context={context} />
                 <PendingButton className="quiet small" label="Order löschen" pendingLabel="Wird gelöscht …" />
               </form>
             )}
@@ -251,35 +268,56 @@ function WaitingOrders({ context }: { context: OrderContext }) {
   );
 }
 
+/** Ob die Karte überhaupt etwas zu zeigen hat. */
+const isEmpty = ({ now, small, skipped }: OrderSheet<Row>, context: OrderContext) =>
+  now.length + small.length + skipped.length + context.waiting.length === 0;
+
+/** „Zu tun“ als eigene Karte der Portfolio-Seite. */
 export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context: OrderContext }) {
-  const { now, small, skipped } = sheet;
-  if (now.length + small.length + skipped.length + context.waiting.length === 0) return null;
-  const minimum = minOrderEur(context.portfolio.source);
-  const sendable = [...now, ...small].filter((row) => brokerOrder(row, context) !== null).length;
-  const unsendable = now.length + small.length - sendable;
-  const unsendableNote = `${unsendable === 1 ? "Ein Vorschlag geht" : `${unsendable} Vorschläge gehen`} von hier nicht an wikifolio (ISIN oder ein Kurs der letzten Woche fehlt); der Grund steht in der Zeile.`;
+  if (isEmpty(sheet, context)) return null;
   return (
     <section className="card" aria-labelledby="zu-tun">
       <div className="card-head">
         <div className="title-line">
           <h2 id="zu-tun">Zu tun</h2>
-          <Help label="Was bewirken „Ausgeführt“ und „Übergehen“?">
-            <p>
-              „Ausgeführt“ bucht Stückzahl, Barbestand und Einstand, bis zur nächsten Übernahme aus der Bank. „Übergehen“ blendet den
-              Vorschlag aus, bis er die Richtung wechselt oder sich sein Betrag um mehr als ein Viertel ändert.
-            </p>
-            {context.synced && (
-              <p>
-                „Orders bei wikifolio aufgeben“ schickt die angehakten Vorschläge als Limit-Orders, Verkäufe zuerst. Das Limit liegt{" "}
-                {percent(LIMIT_BUFFER, 0)} über (Kauf) oder unter (Verkauf) dem letzten Kurs und lässt sich in der Zeile ändern. Ausgeführt
-                ist eine Order erst, wenn der Kurs das Limit erreicht; der Abgleich holt Bestand und Zustand nach.
-              </p>
-            )}
-            {minimum > 0 && <p>Unter {euro(minimum)} kostet eine Order oft mehr als 1 %; solche Vorschläge stehen eingeklappt.</p>}
-          </Help>
+          <OrderHelp synced={context.synced} minimum={minOrderEur(context.portfolio.source)} />
         </div>
         <span className="meta">Zeile antippen für den Orderzettel</span>
       </div>
+      <OrderRows sheet={sheet} context={context} />
+    </section>
+  );
+}
+
+export function OrderHelp({ synced, minimum }: { synced: boolean; minimum: number }) {
+  return (
+    <Help label="Was bewirken „Ausgeführt“ und „Übergehen“?">
+      <p>
+        „Ausgeführt“ bucht Stückzahl, Barbestand und Einstand, bis zur nächsten Übernahme aus der Bank. „Übergehen“ blendet den Vorschlag
+        aus, bis er die Richtung wechselt oder sich sein Betrag um mehr als ein Viertel ändert.
+      </p>
+      {synced && (
+        <p>
+          „Orders bei wikifolio aufgeben“ schickt die angehakten Vorschläge als Limit-Orders, Verkäufe zuerst. Das Limit liegt{" "}
+          {percent(LIMIT_BUFFER, 0)} über (Kauf) oder unter (Verkauf) dem letzten Kurs und lässt sich in der Zeile ändern. Ausgeführt ist
+          eine Order erst, wenn der Kurs das Limit erreicht; der Abgleich holt Bestand und Zustand nach.
+        </p>
+      )}
+      {minimum > 0 && <p>Unter {euro(minimum)} kostet eine Order oft mehr als 1 %; solche Vorschläge stehen eingeklappt.</p>}
+    </Help>
+  );
+}
+
+/** Die Aufträge eines Portfolios ohne Karte: Zeilen, gemeinsamer Knopf, Wartendes, Kleines, Übergangenes. */
+export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context: OrderContext }) {
+  const { now, small, skipped } = sheet;
+  if (isEmpty(sheet, context)) return null;
+  const minimum = minOrderEur(context.portfolio.source);
+  const sendable = [...now, ...small].filter((row) => brokerOrder(row, context) !== null).length;
+  const unsendable = now.length + small.length - sendable;
+  const unsendableNote = `${unsendable} nicht von hier: ISIN oder Kurs der letzten Woche fehlt, siehe Zeile.`;
+  return (
+    <>
       {now.length === 0 && <p className="empty">{small.length > 0 ? `Nichts ab ${euro(minimum)}.` : "Nichts offen."}</p>}
       {now.length > 0 && (
         <ol className="todo">
@@ -287,7 +325,7 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
             <li key={row.id}>
               {row.action === "bewerten" || row.action === "prüfen" ? (
                 <div className="order-wait">
-                  {context.waitingLink(row)}
+                  <WaitingLink row={row} context={context} />
                   <span>
                     <Link className="name" href={stockPath(row.id, context.here)}>
                       {context.name(row.id)}
@@ -305,13 +343,14 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
         </ol>
       )}
       {sendable > 0 && (
-        <form id={BROKER_FORM} className="row order-send" action={placeWikifolioOrders.bind(null, context.portfolio.id)}>
+        <form id={brokerForm(context)} className="row order-send" action={placeWikifolioOrders.bind(null, context.portfolio.id)}>
+          <Origin context={context} />
           <PendingButton
             label={sendable === 1 ? "Order bei wikifolio aufgeben" : `${sendable} Orders bei wikifolio aufgeben`}
             pendingLabel="Wird aufgegeben …"
           />
           <span className="meta">
-            Limit-Orders, gültig bis {isoDate(validUntil(context.today))}. Stückzahl, Limit und Haken stehen in jeder Zeile.
+            Limit-Orders bis {isoDate(validUntil(context.today))}, änderbar je Zeile.
             {unsendable > 0 && ` ${unsendableNote}`}
           </span>
         </form>
@@ -352,6 +391,7 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
                 </span>
                 {!context.readOnly && (
                   <form action={revertOrder.bind(null, context.portfolio.id, entry.id)}>
+                    <Origin context={context} />
                     <PendingButton className="quiet small" label="Wieder zeigen" pendingLabel="Wird gespeichert …" />
                   </form>
                 )}
@@ -360,7 +400,7 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
           </ul>
         </details>
       )}
-    </section>
+    </>
   );
 }
 
@@ -423,6 +463,7 @@ export function OrderLog(props: {
                 <td>
                   {!context.readOnly && undoProblem(entry, { holdings, entries, cashEur: context.portfolio.cashEur }) === null && (
                     <form action={revertOrder.bind(null, context.portfolio.id, entry.id)}>
+                      <Origin context={context} />
                       <PendingButton className="quiet small" label="Rückgängig" pendingLabel="…" />
                     </form>
                   )}
@@ -434,4 +475,49 @@ export function OrderLog(props: {
       </div>
     </details>
   );
+}
+
+/** Was nach einem Auftrag passiert ist: gebucht oder übergangen mit „Rückgängig“, zurückgenommen, aufgegeben. */
+export function OrderNotices(props: {
+  query: { auftrag?: string; zurueck?: string; orders?: string };
+  entries: readonly OrderEntry[];
+  context: OrderContext;
+}) {
+  const { query, entries, context } = props;
+  const handled = query.auftrag ? entries.find((e) => e.id === Number(query.auftrag)) : undefined;
+  const placed = Number(query.orders ?? 0);
+  return (
+    <>
+      {handled && (
+        <form className="notice ok row" action={revertOrder.bind(null, context.portfolio.id, handled.id)}>
+          <Origin context={context} />
+          <span role="status">
+            {context.name(handled.stockId)}: {handled.status === "ausgeführt" ? "gebucht" : "übergangen"}.
+          </span>
+          <button className="quiet" type="submit">
+            Rückgängig
+          </button>
+        </form>
+      )}
+      {query.zurueck && <div className="notice ok">Zurückgenommen.</div>}
+      {placed > 0 && (
+        <div className="notice ok" role="status">
+          {placed === 1 ? "Eine Order" : `${placed} Orders`} bei wikifolio aufgegeben. Ausgeführt wird, sobald der Kurs das Limit erreicht;
+          der Abgleich holt den Bestand nach.
+        </div>
+      )}
+    </>
+  );
+}
+
+/** „ein Verkauf über 2.000 € und 3 Käufe über 9.500 €“; leer, wenn nichts vorgeschlagen ist. */
+export function proposalText(rows: readonly Row[]): string {
+  const part = (action: Row["action"], one: string, many: string) => {
+    const chosen = rows.filter((row) => row.action === action);
+    if (chosen.length === 0) return [];
+    return [
+      `${chosen.length === 1 ? one : `${chosen.length} ${many}`} über ${euro(Math.abs(chosen.reduce((sum, row) => sum + row.changeEur, 0)))}`,
+    ];
+  };
+  return [...part("verkaufen", "ein Verkauf", "Verkäufe"), ...part("kaufen", "ein Kauf", "Käufe")].join(" und ");
 }

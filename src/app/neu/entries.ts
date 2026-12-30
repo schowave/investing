@@ -12,6 +12,11 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    date: "2026-12-30",
+    title: "Menü am Rechner, alles Wichtige auf einen Blick",
+    text: "Am Rechner gibt es oben ein richtiges Menü mit deinen Portfolios, ihren offenen Vorschlägen und der Wahl der Strategie. „Portfolios“ zeigt die Vorschläge aller Portfolios mit ihren Knöpfen. Ein Portfolio hat jetzt Reiter, und beim Bewerten einer Aktie stehen die Zahlen gleich daneben, am Telefon hinter „Zahlen“.",
+  },
+  {
     date: "2026-12-29",
     title: "Wikifolio abgleichen mit Fortschritt",
     text: "Nach „Jetzt abgleichen“ siehst du im Portfolio, wie weit der Abgleich ist; Bestand und Vorschläge aktualisieren sich danach von selbst. Positionen werden auch dann erkannt, wenn beim Titel noch keine ISIN gespeichert war, und „Titel aufnehmen“ legt solche Titel nicht mehr doppelt an.",

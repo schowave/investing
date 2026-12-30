@@ -1,6 +1,6 @@
 "use client";
 
-// Umschalter der Strategie für die ganze Oberfläche, im Menü hinter dem Personensymbol oben rechts. Die Wahl landet in der
+// Umschalter der Strategie für die ganze Oberfläche: am Rechner im Menü „Strategie“, am Telefon hinter dem Personensymbol. Die Wahl landet in der
 // Adresse; der Proxy merkt sie im Cookie (strategyChoice.ts), damit sie auf jeder Seite gilt.
 
 import Link from "next/link";
@@ -30,15 +30,6 @@ function useShownStrategy({ strategies, remembered }: Choice): string {
 export function StrategyName(choice: Choice) {
   const shown = useShownStrategy(choice);
   return <>{choice.strategies.find((s) => s.id === shown)!.name}</>;
-}
-
-/**
- * „Watchlist mit N Titeln“ der Strategie, die gerade gilt. Das Layout zählt jede Strategie vor; wie beim Namen rendert es
- * beim Seitenwechsel nicht neu, deshalb wählt hier der Browser.
- */
-export function WatchlistScope({ counts, ...choice }: Choice & { counts: Record<string, number> }) {
-  const count = counts[useShownStrategy(choice)] ?? 0;
-  return <>{`Watchlist mit ${count} ${count === 1 ? "Titel" : "Titeln"}`}</>;
 }
 
 /** Auswahlliste wie in den Einstellungen von iOS: je Strategie eine Zeile mit Name und Kurzbeschreibung, die gewählte mit Haken. */

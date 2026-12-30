@@ -28,6 +28,7 @@ Werkzeuge (Node, pnpm, lefthook, actionlint) und Tasks kommen aus `mise.toml`; `
 | `pnpm run backtest`             | Rückblick auf eine Strategie (`--strategie`), Vergleich zweier Stände (`--vergleich`); Spez. 8.1       |
 | `pnpm run forward`              | Vorwärtsprotokoll: was die Anwendung vorgeschlagen hätte und was daraus wurde; Spezifikation 8.2       |
 | `mise run ui:audit`             | Jede Seite im Browser gegen die Regeln der Oberfläche (Spezifikation 6), vor jedem Commit an `src/app` |
+| `mise run ui:alltag`            | Klickstrecken des Arbeitsalltags messen und einmal durchgehen (Grenzen: `src/app/workday.ts`)          |
 | `pnpm run <skript> <argumente>` | Einzelne Skripte aus `package.json`; Argumente **ohne** `--`, pnpm reicht es sonst ans Skript weiter   |
 
 ## Regeln für Änderungen

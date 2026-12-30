@@ -93,6 +93,24 @@ for i in $(seq 60); do curl -sf http://localhost:3124/healthz > /dev/null && bre
 node scripts/ui-audit.ts --url http://localhost:3124
 """
 
+[tasks."ui:alltag"]
+description = "Klickstrecken des Arbeitsalltags im Browser messen und einmal durchgehen, am Rechner und am Telefon (Kopie der Datenbank)"
+# Das Skript stellt Portfolios, Kurse und Bewertungen um: nur in der Kopie. Die Schlüssel sind erfunden, an wikifolio geht nichts.
+run = """
+set -e
+tmp="$(mktemp -d)"
+src="${INVESTING_DB:-data/investing.sqlite}"
+sqlite3 "$src" ".backup $tmp/ui.sqlite"
+export INVESTING_DB="$tmp/ui.sqlite" INVESTING_VERSION=alltag INVESTING_DEV_USER=pruefer@example.org ADMIN_EMAILS=pruefer@example.org \
+  CREDENTIALS_KEY="$(openssl rand -base64 32)" GEMINI_API_KEY=alltag \
+  CF_ACCESS_TEAM_DOMAIN= CF_ACCESS_AUD= NTFY_TOPIC= ANTHROPIC_API_KEY= COMDIRECT_CLIENT_ID= COMDIRECT_CLIENT_SECRET= COMDIRECT_USERNAME=
+pnpm exec next dev -p 3126 > "$tmp/dev.log" 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; rm -rf "$tmp"' EXIT
+for i in $(seq 60); do curl -sf http://localhost:3126/healthz > /dev/null && break; sleep 1; done
+node scripts/ui-workday.ts --url http://localhost:3126
+"""
+
 [tasks.start]
 description = "Gebaute Oberfläche starten (nach mise run build)"
 depends = ["db:migrate"]

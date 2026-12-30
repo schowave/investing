@@ -39,7 +39,7 @@ export default async function AnnualReport(props: {
   const startedAt = run
     ? new Date(run.startedAt).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })
     : "";
-  const back = stockPath(stock.id, "/", { ansicht: "zahlen" });
+  const back = stockPath(stock.id, "/");
   return (
     <>
       <div className="crumbs">

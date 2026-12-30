@@ -1,5 +1,5 @@
-// Bausteine der Aktienseite aus Kursen, Dividenden und Abschlüssen: Kennzahlen und Kursverlauf im Überblick, Dividenden und
-// Abschlüsse als Diagramme im Reiter „Zahlen“. Die Bewertung selbst steht in page.tsx.
+// Bausteine der Aktienseite aus Kursen, Dividenden und Abschlüssen: Kursverlauf, Dividende und die Diagramme der Abschlüsse im
+// Überblick; Kurs und Dividende stehen auch neben der Bewertung. Die Bewertung selbst steht in page.tsx.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -36,7 +36,7 @@ const CURVES = [
 ] as const;
 export type Curve = (typeof CURVES)[number]["key"];
 
-/** Kurse, Dividenden und Abschlüsse einer Aktie, einmal geladen für Überblick und Zahlen. */
+/** Kurse, Dividenden und Abschlüsse einer Aktie, einmal geladen für alle Karten. */
 export function marketData(db: Database, stock: Stock, day: string) {
   const points = withLatest(priceSeries(db.monthlyPrices(stock.id), db.splits(stock.id), stock.priceDivisor), db.latestPrice(stock.id));
   const payments = db.dividends(stock.id) ?? [];
@@ -210,109 +210,54 @@ export function DividendSection(props: { stock: Stock; market: Market }) {
   );
 }
 
-/** Dividenden, Bewertung zum Jahresende und Abschlüsse als Diagramme; `table` ist die Tabelle der Geschäftsjahre zum Aufklappen. */
-export function NumbersSection(props: { stock: Stock; market: Market; table: ReactNode }) {
-  const { stock, market, table } = props;
+/**
+ * Bewertung zum Jahresende und Abschlüsse als Diagramme; `table` ist die Tabelle der Geschäftsjahre zum Aufklappen, `more` ein Weg zu
+ * fehlenden Jahren. Die Dividende je Jahr steht darüber in `DividendSection`.
+ */
+export function NumbersSection(props: { stock: Stock; market: Market; table: ReactNode; more?: ReactNode }) {
+  const { stock, market, table, more } = props;
   const { divYears, fundamentals, points, sameCurrency } = market;
   // Dividendenrendite je Jahr nur, wenn Dividende und Kurs dieselbe Währung haben.
   const multiples = yearMultiples(fundamentals, points, market.divCurrency === stock.priceCurrency ? divYears : [], sameCurrency).slice(
     -FUNDAMENTAL_YEARS,
   );
-  const series = fundamentalSeries(fundamentals);
-  const shownDiv = divYears.slice(-25);
-  const rightCharts = [multiples.some((m) => m.pe !== null), multiples.some((m) => m.dividendYield !== null)].filter(Boolean).length;
-  // Neben zwei Diagrammen rechts so hoch wie diese, damit die Karten gemeinsam enden.
-  const divHeight = rightCharts === 2 ? 356 : 220;
+  // Reihen ohne Wert in den gezeigten Jahren fallen weg, statt „Keine Werte“ zu zeigen.
+  const series = fundamentalSeries(fundamentals)
+    .map((s) => ({ ...s, values: recentYears(s.values, FUNDAMENTAL_YEARS) }))
+    .filter((s) => s.values.some((v) => v.value !== null));
+  const valued = [
+    { label: "KGV", unit: "times" as const, values: multiples.map((m) => m.pe) },
+    { label: "Dividendenrendite", unit: "percent" as const, values: multiples.map((m) => m.dividendYield) },
+  ].filter((chart) => chart.values.some((value) => value !== null));
   return (
     <>
-      {rightCharts === 0 ? (
-        <section className="card">
-          <div className="card-head">
-            <h2>Dividende je Jahr</h2>
-            <span className="meta">in {market.divCurrency}, nach Ex-Tag</span>
-          </div>
-          <div className="card-body">
-            {shownDiv.length > 0 ? (
-              <BarChart
-                labels={shownDiv.map((d) => d.year)}
-                values={shownDiv.map((d) => d.sum)}
-                partial={shownDiv.map((d) => d.partial)}
-                unit="amount"
-                height={divHeight}
-                label={`Dividende je Jahr ${stock.name}`}
-              />
-            ) : (
-              <p className="meta">Keine Dividenden gespeichert.</p>
-            )}
-            <p className="meta chart-note">
-              Laufendes Jahr heller: noch unvollständig.
-              {rightCharts === 0 &&
-                ` Kein KGV, keine Rendite: ${multiples.length === 0 ? "Kurse oder Abschlüsse fehlen" : "verschiedene Währungen"}.`}
-            </p>
-          </div>
-        </section>
-      ) : (
-        <div className="halves">
-          <section className="card">
-            <div className="card-head">
-              <h2>Dividende je Jahr</h2>
-              <span className="meta">in {market.divCurrency}, nach Ex-Tag</span>
-            </div>
-            <div className="card-body">
-              {shownDiv.length > 0 ? (
-                <BarChart
-                  labels={shownDiv.map((d) => d.year)}
-                  values={shownDiv.map((d) => d.sum)}
-                  partial={shownDiv.map((d) => d.partial)}
-                  unit="amount"
-                  height={divHeight}
-                  label={`Dividende je Jahr ${stock.name}`}
-                />
-              ) : (
-                <p className="meta">Keine Dividenden gespeichert.</p>
-              )}
-              <p className="meta chart-note">
-                Laufendes Jahr heller: noch unvollständig.
-                {rightCharts === 0 &&
-                  ` Kein KGV, keine Rendite: ${multiples.length === 0 ? "Kurse oder Abschlüsse fehlen" : "verschiedene Währungen"}.`}
-              </p>
-            </div>
-          </section>
-          <section className="card">
-            <div className="card-head">
-              <h2>Bewertung zum Jahresende</h2>
-              <span className="meta">Kurs am Jahresende</span>
-            </div>
-            <div className="card-body stack">
-              {multiples.some((m) => m.pe !== null) && (
-                <div>
-                  <h3 className="chart-title">KGV</h3>
-                  <BarChart
-                    labels={multiples.map((m) => m.year)}
-                    values={multiples.map((m) => m.pe)}
-                    unit="times"
-                    height={150}
-                    label="KGV je Jahr"
-                  />
-                </div>
-              )}
-              {multiples.some((m) => m.dividendYield !== null) && (
-                <div>
-                  <h3 className="chart-title">Dividendenrendite</h3>
-                  <BarChart
-                    labels={multiples.map((m) => m.year)}
-                    values={multiples.map((m) => m.dividendYield)}
-                    unit="percent"
-                    height={150}
-                    label="Dividendenrendite je Jahr"
-                  />
-                </div>
-              )}
-              {!sameCurrency && <p className="meta">Kein KGV: Kurs und Abschlüsse stehen in verschiedenen Währungen.</p>}
-            </div>
-          </section>
+      <section className="card" style={{ marginTop: "var(--gap)" }}>
+        <div className="card-head">
+          <h2>Bewertung zum Jahresende</h2>
+          <span className="meta">Kurs am Jahresende</span>
         </div>
-      )}
+        {valued.length === 0 ? (
+          <p className="card-body meta">
+            Kein KGV, keine Rendite: {multiples.length === 0 ? "Kurse oder Abschlüsse fehlen" : "verschiedene Währungen"}.
+          </p>
+        ) : (
+          <div className="small-multiples pair">
+            {valued.map((chart) => (
+              <div key={chart.label} className="multiple">
+                <h3 className="chart-title">{chart.label}</h3>
+                <BarChart
+                  labels={multiples.map((m) => m.year)}
+                  values={chart.values}
+                  unit={chart.unit}
+                  height={150}
+                  label={`${chart.label} je Jahr`}
+                />
+              </div>
+            ))}
+            {!sameCurrency && <p className="meta">Kein KGV: Kurs und Abschlüsse stehen in verschiedenen Währungen.</p>}
+          </div>
+        )}
+      </section>
 
       <section className="card" style={{ marginTop: "var(--gap)" }}>
         <div className="card-head">
@@ -320,6 +265,7 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
           <span className="meta">
             in {stock.reportingCurrency}, letzte {FUNDAMENTAL_YEARS} Jahre · {fundamentals.length} gespeichert
             {fundamentals[0] ? ` seit ${fundamentals[0].fiscalYear}` : ""}
+            {more && <> · {more}</>}
           </span>
         </div>
         {series.length === 0 ? (
@@ -327,7 +273,7 @@ export function NumbersSection(props: { stock: Stock; market: Market; table: Rea
         ) : (
           <div className="small-multiples">
             {series.map((s) => {
-              const values = recentYears(s.values, FUNDAMENTAL_YEARS);
+              const { values } = s;
               const trend = trendText(values, s.unit);
               return (
                 <div key={s.key} className="multiple">

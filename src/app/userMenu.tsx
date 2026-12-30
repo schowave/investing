@@ -1,13 +1,21 @@
 "use client";
 
 // Menü hinter dem Personensymbol oben rechts: wer angemeldet ist, Läufe des Monats, Strategiewahl, Abgleich, Konto, Nutzer
-// (Verwalter) und „Was ist neu“.
-// Ein <details>, damit es ohne JavaScript aufgeht; das Skript schließt es bei Klick daneben, Escape und Seitenwechsel.
+// (Verwalter) und „Was ist neu“. Am Rechner stehen Strategiewahl und Abgleich in der Menüleiste und fehlen hier.
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Icon } from "./icons.tsx";
+import { MenuDetails } from "./menuDetails.tsx";
+
+interface AbgleichState {
+  sub: string;
+  count: number;
+  countLabel: string;
+  /** „Kurse abgleichen“; fehlt, wer keine Läufe starten darf. */
+  start?: ReactNode;
+}
 
 export interface UserMenuProps {
   name: string;
@@ -18,48 +26,27 @@ export interface UserMenuProps {
   /** Neue Einträge unter „Was ist neu“ seit dem letzten Besuch. */
   news: number;
   version: string;
-  /** Abgleich: Stand des letzten und Zahl laufender Läufe (beim Verwalter mit offenen Anfragen). */
-  abgleich: { sub: string; count: number; countLabel: string };
-  /** Die Strategiewahl. */
-  children: ReactNode;
+  /** Abgleich: Stand des letzten und Zahl laufender Läufe (beim Verwalter mit offenen Anfragen); nur am Telefon. */
+  abgleich?: AbgleichState;
+  /** Die Strategiewahl; nur am Telefon. */
+  children?: ReactNode;
 }
 
 export function UserMenu({ name, email, admin, runs, news: unread, version, abgleich, children }: UserMenuProps) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const pathname = usePathname();
-  // Die Strategiewahl bleibt auf derselben Seite und ändert nur `?strategie=`; auch dann schließt das Menü.
-  const query = useSearchParams().toString();
   // Auf der Seite selbst gilt alles als gesehen, auch wenn die Kopfleiste noch den alten Stand hatte.
-  const news = pathname === "/neu" ? 0 : unread;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Schließen bei jedem Seitenwechsel und jeder neuen Wahl.
-  useEffect(() => {
-    ref.current?.removeAttribute("open");
-  }, [pathname, query]);
-  useEffect(() => {
-    const close = (event: Event) => {
-      const menu = ref.current;
-      if (!menu?.open) return;
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !menu.contains(event.target as Node)) {
-        menu.removeAttribute("open");
-        if (event instanceof KeyboardEvent) menu.querySelector("summary")?.focus();
-      }
-    };
-    document.addEventListener("click", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
-  const close = () => ref.current?.removeAttribute("open");
+  const news = usePathname() === "/neu" ? 0 : unread;
+  const busy = abgleich?.count ?? 0;
   return (
-    <details className="user-menu" ref={ref}>
-      <summary
-        aria-label={`Menü von ${name}${news > 0 ? `, ${news} Neuigkeiten` : ""}${abgleich.count > 0 ? `, ${abgleich.count} ${abgleich.countLabel}` : ""}`}
-      >
-        <Icon name="konto" />
-        {(news > 0 || abgleich.count > 0) && <span className="user-menu-dot" aria-hidden="true" />}
-      </summary>
+    <MenuDetails
+      className="user-menu"
+      label={`Menü von ${name}${news > 0 ? `, ${news} Neuigkeiten` : ""}${busy > 0 ? `, ${busy} ${abgleich!.countLabel}` : ""}`}
+      summary={
+        <>
+          <Icon name="konto" />
+          {(news > 0 || busy > 0) && <span className="user-menu-dot" aria-hidden="true" />}
+        </>
+      }
+    >
       <div className="user-menu-panel">
         <div className="user-menu-who">
           <strong>{name}</strong>
@@ -69,19 +56,24 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
         <p className="user-menu-runs">{runs ?? "Läufe: kein Kontingent als Verwalter"}</p>
         {children}
         <nav aria-label="Konto und Betrieb">
-          <Link href="/abgleich" onClick={close}>
-            <Icon name="abgleich" />
-            <span>
-              Abgleich
-              <small>{abgleich.sub}</small>
-            </span>
-            {abgleich.count > 0 && (
-              <span className="count" title={abgleich.countLabel}>
-                {abgleich.count}
-              </span>
-            )}
-          </Link>
-          <Link href="/konto" onClick={close}>
+          {abgleich && (
+            <>
+              <Link href="/abgleich">
+                <Icon name="abgleich" />
+                <span>
+                  Abgleich
+                  <small>{abgleich.sub}</small>
+                </span>
+                {busy > 0 && (
+                  <span className="count" title={abgleich.countLabel}>
+                    {busy}
+                  </span>
+                )}
+              </Link>
+              {abgleich.start}
+            </>
+          )}
+          <Link href="/konto">
             <Icon name="konto" />
             <span>
               Konto
@@ -89,7 +81,7 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
             </span>
           </Link>
           {admin && (
-            <Link href="/nutzer" onClick={close}>
+            <Link href="/nutzer">
               <Icon name="nutzer" />
               <span>
                 Nutzer
@@ -97,7 +89,7 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
               </span>
             </Link>
           )}
-          <Link href="/neu" onClick={close}>
+          <Link href="/neu">
             <Icon name="neu" />
             <span>Was ist neu</span>
             {news > 0 && <span className="count">{news}</span>}
@@ -105,6 +97,6 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
         </nav>
         <p className="user-menu-version">Version {version}</p>
       </div>
-    </details>
+    </MenuDetails>
   );
 }

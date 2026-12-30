@@ -8,20 +8,48 @@ import { amount, isoDate, percent } from "../format.ts";
 import { Help } from "../help.tsx";
 import { chosenStrategy, credentials, database, today } from "../server.ts";
 import { session } from "../session.ts";
+import { Desk } from "./desk.tsx";
 import { SOURCE_LABELS, SourceFields } from "./sourceFields.tsx";
 import { StrategySelect } from "./strategySelect.tsx";
 
 export const dynamic = "force-dynamic";
 
-export default async function Portfolios(props: { searchParams: Promise<{ fehler?: string; geloescht?: string }> }) {
-  const { fehler, geloescht } = await props.searchParams;
+export default async function Portfolios(props: {
+  searchParams: Promise<{
+    fehler?: string;
+    geloescht?: string;
+    /** Klappt „Neues Portfolio“ auf. */
+    neu?: string;
+    /** Portfolio, zu dem Fehler und Meldungen eines Auftrags gehören. */
+    portfolio?: string;
+    auftrag?: string;
+    zurueck?: string;
+    orders?: string;
+  }>;
+}) {
+  const query = await props.searchParams;
+  const { geloescht } = query;
+  const fehler = query.portfolio ? undefined : query.fehler;
   const db = database();
-  const { user, viewing } = await session();
+  const { user, viewing, admin } = await session();
   const access = credentials().status(user.id);
   const strategy = await chosenStrategy();
   const preselected = allChoices().find((choice) => choice.strategy.id === strategy.id) ?? allChoices()[0]!;
   const valued = new Map();
-  const portfolios = db.portfolios(user.id).map((p) => ({ portfolio: p, ...loadPortfolio(db, p, today(), valued) }));
+  const portfolios = db.portfolios(user.id).map((portfolio) => {
+    const loaded = loadPortfolio(db, portfolio, today(), valued);
+    // Dieselbe Auswahl wie „Zu tun“: ab dem Mindestbetrag, ohne Übergangenes.
+    const sheet = orderSheet(loaded.view.rows, {
+      source: portfolio.source,
+      strategy: loaded.strategy.id,
+      entries: db.orders(portfolio.id),
+    });
+    const actions = sheet.now.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
+    return { portfolio, loaded, actions };
+  });
+  // Musterportfolios handeln selbst; sie stehen nur in der Tabelle.
+  const desks = portfolios.filter(({ portfolio }) => portfolio.source !== "muster");
+  const open = desks.reduce((sum, desk) => sum + desk.actions, 0);
   const models = portfolios.filter((p) => p.portfolio.source === "muster");
   // Dieselbe Prüfung wie `createModelPortfolios`: ein Musterportfolio zählt als das Paar, nach dem es rechnet.
   const modelKeys = new Set(models.map(({ portfolio }) => choiceKey(strategyOf(portfolio))));
@@ -43,8 +71,21 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
               </p>
             </Help>
           </div>
-          {portfolios.length === 0 && <p className="finding">Noch kein Portfolio angelegt.</p>}
+          <p className="finding">
+            {portfolios.length === 0
+              ? "Noch kein Portfolio angelegt."
+              : open === 0
+                ? "Keine offenen Vorschläge."
+                : `${open === 1 ? "Ein offener Vorschlag" : `${open} offene Vorschläge`}.`}
+          </p>
         </div>
+        {!viewing && portfolios.length > 0 && (
+          <div className="title-actions">
+            <Link className="button quiet" href="/portfolio?neu=1#neu">
+              Neues Portfolio
+            </Link>
+          </div>
+        )}
       </div>
       {fehler && <div className="notice error">{fehler}</div>}
       {geloescht && (
@@ -60,49 +101,54 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
               <thead>
                 <tr>
                   <th>Portfolio</th>
-                  <th>Art</th>
-                  <th>Strategie</th>
                   <th className="num">Wert</th>
                   <th className="num">Positionen</th>
                   <th className="num">Vorschläge</th>
-                  <th className="num">seit Start</th>
+                  <th className="num">Stand</th>
+                  {models.length > 0 && <th className="num">seit Start</th>}
                   {!viewing && <th aria-label="Löschen" />}
                 </tr>
               </thead>
               <tbody>
-                {portfolios.map(({ portfolio, holdings, view }) => {
-                  // Dieselbe Auswahl wie „Zu tun“: ab dem Mindestbetrag, ohne Übergangenes.
-                  const sheet = orderSheet(view.rows, {
-                    source: portfolio.source,
-                    strategy: strategyOf(portfolio).strategy.id,
-                    entries: db.orders(portfolio.id),
-                  });
-                  const actions = sheet.now.filter((r) => r.action === "kaufen" || r.action === "verkaufen").length;
+                {portfolios.map(({ portfolio, loaded: { holdings, view }, actions }) => {
+                  const updated = portfolio.syncedAt ?? portfolio.confirmedAt;
                   return (
                     <tr key={portfolio.id}>
                       <td>
                         <Link className="name" href={`/portfolio/${portfolio.id}`}>
                           {portfolio.name}
                         </Link>
+                        <small className="wide-only">
+                          {SOURCE_LABELS[portfolio.source]} · {choiceLabel(strategyOf(portfolio))}
+                        </small>
                       </td>
-                      <td>{SOURCE_LABELS[portfolio.source]}</td>
-                      <td>{choiceLabel(strategyOf(portfolio))}</td>
                       <td className="num">{amount(view.totalEur, 0)} €</td>
                       <td className="num">{holdings.size}</td>
-                      <td className="num">{actions === 0 ? <span className="meta">keine</span> : actions}</td>
                       <td className="num">
-                        {(() => {
-                          const start = portfolio.source === "muster" ? sinceStart(portfolio, view.totalEur) : null;
-                          return start ? (
-                            <>
-                              {Math.abs(start.change) < 0.0005 ? percent(0) : `${start.change > 0 ? "+" : ""}${percent(start.change)}`}
-                              <small>seit {isoDate(start.date)}</small>
-                            </>
-                          ) : (
-                            <span className="meta">–</span>
-                          );
-                        })()}
+                        {actions === 0 ? (
+                          <span className="meta">keine</span>
+                        ) : portfolio.source === "muster" ? (
+                          actions
+                        ) : (
+                          <a href={`#portfolio-${portfolio.id}`}>{actions}</a>
+                        )}
                       </td>
+                      <td className="num">{updated ? isoDate(updated.slice(0, 10)) : <span className="meta">–</span>}</td>
+                      {models.length > 0 && (
+                        <td className="num">
+                          {(() => {
+                            const start = portfolio.source === "muster" ? sinceStart(portfolio, view.totalEur) : null;
+                            return start ? (
+                              <>
+                                {Math.abs(start.change) < 0.0005 ? percent(0) : `${start.change > 0 ? "+" : ""}${percent(start.change)}`}
+                                <small>seit {isoDate(start.date)}</small>
+                              </>
+                            ) : (
+                              <span className="meta">–</span>
+                            );
+                          })()}
+                        </td>
+                      )}
                       {!viewing && (
                         <td className="num">
                           <button
@@ -154,8 +200,26 @@ export default async function Portfolios(props: { searchParams: Promise<{ fehler
         </section>
       )}
 
-      {!viewing && (
-        <section className="card">
+      {desks.length > 0 && (
+        <div className={desks.length > 1 ? "desks" : undefined}>
+          {desks.map(({ portfolio, loaded }) => (
+            <Desk
+              key={portfolio.id}
+              db={db}
+              portfolio={portfolio}
+              loaded={loaded}
+              keys={{ comdirect: access.comdirect !== null, wikifolio: access.wikifolio !== null }}
+              viewing={viewing}
+              operator={admin && !viewing}
+              today={today()}
+              query={Number(query.portfolio) === portfolio.id ? query : null}
+            />
+          ))}
+        </div>
+      )}
+
+      {!viewing && (portfolios.length === 0 || query.neu !== undefined) && (
+        <section className="card" id="neu">
           <div className="card-head">
             <div className="title-line">
               <h2>Neues Portfolio</h2>

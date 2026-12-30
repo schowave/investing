@@ -1,6 +1,7 @@
 // Gemeinsame Aktienseite jeder Strategie ohne eigene Seite (Szenarien D der Aktienseite; eigene Seiten in `OWN_STOCK_PAGES`).
 // Gemeinsam mit der Ansicht der Rückflussrendite sind Kopf, Bestandszeile, Kursverlauf und Zahlen; Kacheln und Herleitung
-// liefert die Strategie (`Strategy.explain`), sonst kommen Kennzahl und Gründe aus `score` (`scoreExplanation`). Die Herleitung steht im Überblick neben der Dividende, ohne eigenen Reiter (Vorgabe 20.12.2026).
+// liefert die Strategie (`Strategy.explain`), sonst kommen Kennzahl und Gründe aus `score` (`scoreExplanation`). Alles steht auf
+// einer Seite ohne Reiter, die Herleitung neben der Dividende (Vorgaben 20. und 30.12.2026).
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -16,7 +17,6 @@ import { changeYahooSymbol, refreshStockData, setWatched } from "../../actions.t
 import { dividendHintText } from "../../dividendText.ts";
 import { amount, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
-import { LinkPending } from "../../linkPending.tsx";
 import { originLabel, safeOrigin, stockPath } from "../../origin.ts";
 import { PendingButton } from "../../pendingButton.tsx";
 import { database, today, watchlistRanking } from "../../server.ts";
@@ -183,7 +183,7 @@ export const OWN_STOCK_PAGES: Record<string, { rank(strategy: Strategy, stockId:
 export async function StrategyStockView(props: {
   stock: Stock;
   strategy: Strategy;
-  query: { von?: string; ansicht?: string; zeitraum?: string; kurve?: string; lauf?: string; fehler?: string };
+  query: { von?: string; zeitraum?: string; kurve?: string; lauf?: string; fehler?: string };
   numbersTable: ReactNode;
 }) {
   const { stock, strategy, query, numbersTable } = props;
@@ -192,11 +192,6 @@ export async function StrategyStockView(props: {
   const { user, admin, viewing } = await session();
   // Watchlist der gezeigten Strategie: Jede hat ihre eigene.
   const watched = db.watchlistIds(strategy.id, user.id).has(stock.id);
-  const tabs = [
-    { key: "ueberblick", label: "Überblick" },
-    { key: "zahlen", label: "Zahlen" },
-  ] as const;
-  const tab = tabs.find((t) => t.key === query.ansicht)?.key ?? "ueberblick";
   const period = periodOf(query.zeitraum);
   const curve: Curve = query.kurve === "vergleich" ? "vergleich" : "kurs";
   const von = safeOrigin(query.von);
@@ -205,9 +200,8 @@ export async function StrategyStockView(props: {
   const jobs = stockJobs(db, stock.id);
   const busy = busyWith(jobs);
   const link = (extra: Record<string, string>) => {
-    const state: Record<string, string> = { ansicht: tab, zeitraum: period.key, kurve: curve, ...extra };
+    const state: Record<string, string> = { zeitraum: period.key, kurve: curve, ...extra };
     const params: Record<string, string> = { strategie: strategy.id };
-    if (state.ansicht !== "ueberblick") params.ansicht = state.ansicht!;
     if (state.zeitraum !== periodOf(undefined).key) params.zeitraum = state.zeitraum!;
     if (state.kurve !== "kurs") params.kurve = state.kurve!;
     return stockPath(stock.id, von, params);
@@ -275,12 +269,7 @@ export async function StrategyStockView(props: {
 
   return (
     <>
-      <StockCrumbs
-        von={von}
-        backLabel={backLabel}
-        neighbours={neighbours}
-        keep={{ strategie: strategy.id, ...(tab === "ueberblick" ? {} : { ansicht: tab }) }}
-      />
+      <StockCrumbs von={von} backLabel={backLabel} neighbours={neighbours} keep={{ strategie: strategy.id }} />
       <div className="title-row">
         <div>
           <h1>{stock.name}</h1>
@@ -349,26 +338,12 @@ export async function StrategyStockView(props: {
         ))}
       </dl>
 
-      <nav className="tabs" aria-label="Ansicht">
-        {tabs.map((t) => (
-          <Link key={t.key} href={link({ ansicht: t.key })} aria-current={t.key === tab ? "page" : undefined}>
-            {t.label}
-            <LinkPending />
-          </Link>
-        ))}
-      </nav>
-
-      {tab === "ueberblick" && (
-        <>
-          <div className="halves">
-            {view.derivation && <Derivation derivation={view.derivation} />}
-            <DividendSection stock={stock} market={market} />
-          </div>
-          <div style={{ marginTop: "var(--gap)" }}>{priceSection}</div>
-        </>
-      )}
-
-      {tab === "zahlen" && <NumbersSection stock={stock} market={market} table={numbersTable} />}
+      <div className="halves">
+        {view.derivation && <Derivation derivation={view.derivation} />}
+        <DividendSection stock={stock} market={market} />
+      </div>
+      <div style={{ marginTop: "var(--gap)" }}>{priceSection}</div>
+      <NumbersSection stock={stock} market={market} table={numbersTable} />
     </>
   );
 }

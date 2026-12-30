@@ -1,5 +1,8 @@
 // Woher man auf eine Aktie gekommen ist, damit „zurück“ dorthin führt und nicht immer in die Watchlist.
 
+/** Übersicht aller Portfolios mit ihren Vorschlägen. */
+export const PORTFOLIOS = "/portfolio";
+
 /** Seiten, von denen aus eine Aktie geöffnet wird. Mit Suchparametern nur der Datenvorrat (Filter bleiben erhalten). */
 const ORIGIN = /^\/(?:vorrat(?:\?[^#]*)?|portfolio(?:\/\d+)?|abgleich)?$/;
 
@@ -34,4 +37,16 @@ export function navSection(pathname: string, von: string | null): string {
     return origin === "/" ? "/" : `/${origin.split(/[/?]/)[1]}`;
   }
   return pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
+}
+
+/**
+ * Wohin es nach einem Auftrag geht: auf die Seite des Portfolios oder, wenn er in der Übersicht stand, zurück zu dessen Karte dort.
+ * `raw` kommt aus dem Formular; alles Unbekannte ist die Seite des Portfolios.
+ */
+export function orderReturn(id: number, raw: unknown, query: Record<string, string> = {}): string {
+  const overview = raw === PORTFOLIOS;
+  const params = Object.entries(overview ? { portfolio: String(id), ...query } : query)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+  return `${overview ? PORTFOLIOS : `/portfolio/${id}`}${params ? `?${params}` : ""}${overview ? `#portfolio-${id}` : ""}`;
 }

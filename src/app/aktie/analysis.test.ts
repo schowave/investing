@@ -19,6 +19,7 @@ import {
   priceSeries,
   recentYears,
   sinceYears,
+  sparkline,
   trendText,
   withLatest,
   yearEndPrice,
@@ -285,5 +286,18 @@ describe("Achsen und Texte", () => {
       ),
     ).toBeNull();
     expect(trendText([{ year: 2020, value: 1 }], "amount")).toBeNull();
+  });
+});
+
+describe("sparkline", () => {
+  it("zeichnet vom niedrigsten unten zum höchsten oben", () => {
+    expect(sparkline([0, 5, 10], 64, 20)).toBe("M2 18L32 10L62 2");
+  });
+  it("unterbricht die Linie an fehlenden Jahren und bleibt ohne Schwankung in der Mitte", () => {
+    expect(sparkline([3, null, 3, 3], 64, 20)).toBe("M2 10M42 10L62 10");
+  });
+  it("zeigt unter zwei Werten nichts", () => {
+    expect(sparkline([null, 4, null], 64, 20)).toBeNull();
+    expect(sparkline([], 64, 20)).toBeNull();
   });
 });

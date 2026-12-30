@@ -2,6 +2,8 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **30.12.2026 · Übersichtlicher.** Die lange Seite ist in Reiter geteilt: Überblick (Zu tun, Kennzahlen, Ist gegen Ziel),
+  Entwicklung (Verlauf, Dividenden, Verteilung), Bestand (mit Orderprotokoll), Strategie und Einstellungen.
 - **30.12.2026 · Fast von selbst handeln.** Der Lauf bereitet alles vor (Kandidaten, Urteile des Einstufers, Zielportfolio,
   Orderliste); Orders gehen erst nach einem Klick an wikifolio, gesammelt für alle angekreuzten. Bevor ein Titel aufgenommen
   wird, wird er eingestuft und die Bewertung gespeichert; davor holt der Lauf Fundamentaldaten, Dividenden und Splits neu.

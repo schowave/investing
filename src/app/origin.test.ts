@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navSection, originLabel, safeOrigin, stockPath } from "./origin.ts";
+import { navSection, orderReturn, originLabel, safeOrigin, stockPath } from "./origin.ts";
 
 describe("safeOrigin", () => {
   it("lässt Seiten der Anwendung zu, auch den Datenvorrat mit Filtern", () => {
@@ -55,5 +55,17 @@ describe("navSection", () => {
     expect(navSection("/", null)).toBe("/");
     expect(navSection("/portfolio/4", null)).toBe("/portfolio");
     expect(navSection("/strategie", null)).toBe("/strategie");
+  });
+});
+
+describe("orderReturn", () => {
+  it("führt auf die Seite des Portfolios, bei Unbekanntem auch", () => {
+    expect(orderReturn(3, "/portfolio/3")).toBe("/portfolio/3");
+    expect(orderReturn(3, "https://evil.example", { fehler: "zu viel" })).toBe("/portfolio/3?fehler=zu%20viel");
+    expect(orderReturn(3, null, { auftrag: "7" })).toBe("/portfolio/3?auftrag=7");
+  });
+
+  it("führt aus der Übersicht zurück zur Karte des Portfolios", () => {
+    expect(orderReturn(3, "/portfolio", { auftrag: "7" })).toBe("/portfolio?portfolio=3&auftrag=7#portfolio-3");
   });
 });

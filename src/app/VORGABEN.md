@@ -2,6 +2,14 @@
 
 Urteile des Nutzers zum Rahmen aller Seiten (`layout.tsx`, `nav.tsx`, `icons.tsx`) und zur Rangliste (`page.tsx`), neueste zuerst.
 
+- **30.12.2026 · Übersichtliche Seiten statt eines geführten Tages.** Ein Entwurf „Heute“, der durch den Tag führt, ist verworfen:
+  Stattdessen sollen die vorhandenen Seiten übersichtlicher werden und ihre Daten und Knöpfe direkt zeigen. Vorschläge aller
+  Portfolios stehen mit ihren Knöpfen in der Übersicht „Portfolios“. Die Klickstrecken des Alltags prüft `mise run ui:alltag`.
+
+- **30.12.2026 · Am Rechner ein richtiges Menü.** Auf dem Desktop soll es vernünftige Menüs geben, nicht die Ansicht vom Handy:
+  Menüleiste oben mit Aufklappmenüs, die schwebende Tab-Leiste fällt dort weg. Am Telefon bleibt sie. Ersetzt für den Rechner
+  „iPhone-Entwurf“ vom 19.12.2026; eine Seitenleiste gibt es weiter nicht.
+
 - **21.12.2026 · Kästchenspalte am iPhone schmal.** Die Spalte mit den Häkchen war viel zu breit und wurde erst beim seitlichen
   Scrollen schmal (die Regel für die Namensspalte traf auch sie). Sie ist am Telefon fest 36 px breit, vor und nach dem Scrollen.
 

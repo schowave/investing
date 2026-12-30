@@ -11,6 +11,7 @@ import { type OrderWish, orderProblem, settleOrder, validUntil, waitingOrders } 
 import { BookingError, bookExecution, recordPlacedOrder, skipOrder, undoOrder } from "../portfolio/orderBooking.ts";
 import { todoRows } from "../portfolio/orders.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
+import { orderReturn } from "./origin.ts";
 import { credentials, database } from "./server.ts";
 import { ownPortfolio, writer } from "./session.ts";
 
@@ -37,19 +38,21 @@ const text = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
 };
-const page = (id: number) => `/portfolio/${id}`;
-const failed = (id: number, message: string): never => redirect(`${page(id)}?fehler=${encodeURIComponent(message)}`);
+/** Zurück dorthin, wo der Auftrag stand: das Portfolio oder seine Karte auf „Heute“ (Feld `zurueck`). */
+const back = (id: number, form: FormData | undefined, query: Record<string, string> = {}): never =>
+  redirect(orderReturn(id, form?.get("zurueck"), query));
+const failed = (id: number, form: FormData | undefined, message: string): never => back(id, form, { fehler: message });
 
-async function orderPortfolio(id: number): Promise<Portfolio> {
+async function orderPortfolio(id: number, form: FormData | undefined): Promise<Portfolio> {
   await writer();
   const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
-  if (portfolio.source === "muster") failed(id, "Ein Musterportfolio setzt die Vorschläge selbst um.");
+  if (portfolio.source === "muster") failed(id, form, "Ein Musterportfolio setzt die Vorschläge selbst um.");
   return portfolio;
 }
 
 /** Führt eine Buchung aus; ein Grund, aus dem sie nicht geht, steht danach auf der Seite. */
-function attempt(id: number, work: () => void): void {
+function attempt(id: number, form: FormData | undefined, work: () => void): void {
   let problem: string | null = null;
   try {
     work();
@@ -57,62 +60,62 @@ function attempt(id: number, work: () => void): void {
     if (!(error instanceof BookingError)) throw error;
     problem = error.message;
   }
-  if (problem !== null) failed(id, problem);
+  if (problem !== null) failed(id, form, problem);
   // Der Zähler an „Portfolios“ steht im Layout.
   revalidatePath("/", "layout");
 }
 
 /** „Ausgeführt“: bucht Stückzahl, Barbestand und Einstand. */
 export async function executeOrder(id: number, stockId: string, action: string, form: FormData): Promise<void> {
-  const portfolio = await orderPortfolio(id);
+  const portfolio = await orderPortfolio(id, form);
   if (syncsFromWikifolio(portfolio, credentials().status(portfolio.userId).wikifolio !== null))
-    failed(id, "Der Bestand kommt aus wikifolio; nach der Order dort „Jetzt abgleichen“.");
+    failed(id, form, "Der Bestand kommt aus wikifolio; nach der Order dort „Bestand abgleichen“.");
   const db = database();
   const which = Action.safeParse(action);
-  if (!which.success || !db.stock(stockId)) return failed(id, "Diesen Vorschlag gibt es nicht.");
+  if (!which.success || !db.stock(stockId)) return failed(id, form, "Diesen Vorschlag gibt es nicht.");
   const input = Execution.safeParse({
     shares: text(form, "stueck"),
     price: text(form, "kurs"),
     fee: text(form, "gebuehr"),
     before: text(form, "bestand"),
   });
-  if (!input.success) return failed(id, input.error.issues[0]!.message);
+  if (!input.success) return failed(id, form, input.error.issues[0]!.message);
   const { shares, price, fee, before } = input.data;
-  attempt(id, () =>
+  attempt(id, form, () =>
     bookExecution(db, id, { stockId, action: which.data, shares, priceEur: price, feeEur: fee, sharesBefore: before }, new Date()),
   );
-  redirect(`${page(id)}?auftrag=${db.orders(id, 1)[0]!.id}`);
+  back(id, form, { auftrag: String(db.orders(id, 1)[0]!.id) });
 }
 
 /** „Übergehen“: blendet den Vorschlag aus, bis er sich deutlich ändert. */
 export async function passOrder(id: number, stockId: string, action: string, form: FormData): Promise<void> {
-  await orderPortfolio(id);
+  await orderPortfolio(id, form);
   const db = database();
   const which = Action.safeParse(action);
-  if (!which.success || !db.stock(stockId)) return failed(id, "Diesen Vorschlag gibt es nicht.");
+  if (!which.success || !db.stock(stockId)) return failed(id, form, "Diesen Vorschlag gibt es nicht.");
   const note = Note.safeParse(text(form, "grund"));
-  if (!note.success) return failed(id, note.error.issues[0]!.message);
-  attempt(id, () => skipOrder(db, id, { stockId, action: which.data, note: note.data }, new Date()));
-  redirect(`${page(id)}?auftrag=${db.orders(id, 1)[0]!.id}`);
+  if (!note.success) return failed(id, form, note.error.issues[0]!.message);
+  attempt(id, form, () => skipOrder(db, id, { stockId, action: which.data, note: note.data }, new Date()));
+  back(id, form, { auftrag: String(db.orders(id, 1)[0]!.id) });
 }
 
 /** „Rückgängig“: nimmt einen Eintrag des Orderprotokolls mit seiner Buchung zurück. */
-export async function revertOrder(id: number, entryId: number): Promise<void> {
-  await orderPortfolio(id);
+export async function revertOrder(id: number, entryId: number, form?: FormData): Promise<void> {
+  await orderPortfolio(id, form);
   const entry = z.number().int().positive().safeParse(entryId);
-  if (!entry.success) redirect(page(id));
-  attempt(id, () => undoOrder(database(), id, entry.data));
-  redirect(`${page(id)}?zurueck=1`);
+  if (!entry.success) return back(id, form);
+  attempt(id, form, () => undoOrder(database(), id, entry.data));
+  back(id, form, { zurueck: "1" });
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Das Wikifolio hinter einem Portfolio mit den Schlüsseln seines Nutzers; ohne beides gibt es dort nichts aufzugeben. */
-async function wikifolioOf(id: number) {
-  const portfolio = await orderPortfolio(id);
+async function wikifolioOf(id: number, form: FormData | undefined) {
+  const portfolio = await orderPortfolio(id, form);
   const keys = credentials().wikifolio(portfolio.userId);
   if (!syncsFromWikifolio(portfolio, keys !== null) || keys === null || portfolio.wikifolio === null)
-    return failed(id, "Orders aufgeben geht nur bei einem Wikifolio mit hinterlegten Schlüsseln.");
+    return failed(id, form, "Orders aufgeben geht nur bei einem Wikifolio mit hinterlegten Schlüsseln.");
   return { portfolio, keys, symbol: portfolio.wikifolio };
 }
 
@@ -122,12 +125,12 @@ async function wikifolioOf(id: number) {
  * übrigen trotzdem dort, und die Seite nennt beides.
  */
 export async function placeWikifolioOrders(id: number, form: FormData): Promise<void> {
-  const { portfolio, keys, symbol } = await wikifolioOf(id);
+  const { portfolio, keys, symbol } = await wikifolioOf(id, form);
   const db = database();
   const now = new Date();
   const date = now.toISOString().slice(0, 10);
   const chosen = new Set(form.getAll("titel").map(String));
-  if (chosen.size === 0) return failed(id, "Keine Order angehakt.");
+  if (chosen.size === 0) return failed(id, form, "Keine Order angehakt.");
   const { view, stocks } = loadPortfolio(db, portfolio, date);
   const rows = new Map(view.rows.map((row) => [row.id, row]));
   const isins = new Map(stocks.map((stock) => [stock.id, stock.isin ?? null]));
@@ -140,7 +143,7 @@ export async function placeWikifolioOrders(id: number, form: FormData): Promise<
     const input = z
       .object({ shares: decimal("Stück"), limitEur: decimal("Limit") })
       .safeParse({ shares: text(form, `stueck.${stockId}`), limitEur: text(form, `limit.${stockId}`) });
-    if (!input.success) return failed(id, `${name(stockId)}: ${input.error.issues[0]!.message}`);
+    if (!input.success) return failed(id, form, `${name(stockId)}: ${input.error.issues[0]!.message}`);
     const row = rows.get(stockId);
     const wish = { stockId, ...input.data };
     const isin = isins.get(stockId) ?? db.stock(stockId)?.isin ?? null;
@@ -151,7 +154,7 @@ export async function placeWikifolioOrders(id: number, form: FormData): Promise<
       priceDate: db.latestPrice(stockId)?.date ?? null,
       today: date,
     });
-    if (problem !== null) return failed(id, `${name(stockId)}: ${problem} Es wurde keine Order aufgegeben.`);
+    if (problem !== null) return failed(id, form, `${name(stockId)}: ${problem} Es wurde keine Order aufgegeben.`);
     wishes.push({ ...wish, action: row!.action as "kaufen" | "verkaufen", isin: isin! });
   }
   // Verkäufe zuerst: Sie machen bei wikifolio das Geld für die Käufe frei.
@@ -165,7 +168,7 @@ export async function placeWikifolioOrders(id: number, form: FormData): Promise<
   try {
     session = await WikifolioSession.open(keys);
   } catch (error) {
-    return failed(id, `Anmeldung bei wikifolio nicht gelungen: ${reasonOf(error)}`);
+    return failed(id, form, `Anmeldung bei wikifolio nicht gelungen: ${reasonOf(error)}`);
   }
   try {
     for (const wish of wishes) {
@@ -188,24 +191,21 @@ export async function placeWikifolioOrders(id: number, form: FormData): Promise<
     await session.close();
   }
   revalidatePath("/", "layout");
-  const query = new URLSearchParams({ orders: String(placed) });
+  const query: Record<string, string> = { orders: String(placed) };
   if (problems.length > 0)
-    query.set(
-      "fehler",
-      `wikifolio hat ${problems.length === 1 ? "eine Order" : `${problems.length} Orders`} nicht angenommen: ${problems.join("; ")}`,
-    );
-  redirect(`${page(id)}?${query}`);
+    query.fehler = `wikifolio hat ${problems.length === 1 ? "eine Order" : `${problems.length} Orders`} nicht angenommen: ${problems.join("; ")}`;
+  back(id, form, query);
 }
 
 /**
  * „Order löschen“: nimmt eine wartende Order bei wikifolio zurück. Wurde sie im selben Moment noch ausgeführt, steht sie danach
  * als ausgeführt im Protokoll.
  */
-export async function cancelWikifolioOrder(id: number, entryId: number): Promise<void> {
-  const { keys } = await wikifolioOf(id);
+export async function cancelWikifolioOrder(id: number, entryId: number, form?: FormData): Promise<void> {
+  const { keys } = await wikifolioOf(id, form);
   const db = database();
   const entry = waitingOrders(db.orders(id)).find((e) => e.id === entryId);
-  if (!entry?.brokerOrderId) redirect(page(id));
+  if (!entry?.brokerOrderId) return back(id, form);
   let problem: string | null = null;
   try {
     const session = await WikifolioSession.open(keys);
@@ -218,7 +218,7 @@ export async function cancelWikifolioOrder(id: number, entryId: number): Promise
   } catch (error) {
     problem = `Order bei wikifolio nicht gelöscht: ${reasonOf(error)}`;
   }
-  if (problem !== null) failed(id, problem);
+  if (problem !== null) failed(id, form, problem);
   revalidatePath("/", "layout");
-  redirect(`${page(id)}?zurueck=1`);
+  back(id, form, { zurueck: "1" });
 }

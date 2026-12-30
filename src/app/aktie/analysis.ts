@@ -384,3 +384,29 @@ export function trendText(values: readonly { year: number; value: number | null 
   if (growth === null) return null;
   return `${growth >= 0 ? "+" : "−"}${germanNumber(Math.abs(growth * 100), 1)} % pro Jahr seit ${first.year}`;
 }
+
+/**
+ * Pfad einer kleinen Linie ohne Achsen in `width` × `height`, mit 2 Punkten Rand. Fehlende Jahre unterbrechen sie; `null` unter
+ * zwei Werten, weil ein Punkt keinen Verlauf zeigt.
+ */
+export function sparkline(values: readonly (number | null)[], width: number, height: number): string | null {
+  const known = values.filter((value) => value !== null);
+  if (known.length < 2) return null;
+  const low = Math.min(...known);
+  const span = Math.max(...known) - low;
+  const round = (value: number) => Math.round(value * 10) / 10;
+  let pen = "M";
+  const parts: string[] = [];
+  values.forEach((value, index) => {
+    if (value === null) {
+      pen = "M";
+      return;
+    }
+    const x = 2 + (index / (values.length - 1)) * (width - 4);
+    // Ohne Schwankung eine Linie in der Mitte.
+    const y = span === 0 ? height / 2 : height - 2 - ((value - low) / span) * (height - 4);
+    parts.push(`${pen}${round(x)} ${round(y)}`);
+    pen = "L";
+  });
+  return parts.join("");
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import { type FundamentalsYear, sourceOfNote } from "../../../data/db.ts";
+import { sourceOfNote } from "../../../data/db.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { recentPriceJumps } from "../../../data/priceJumps.ts";
 import { runQuota } from "../../../data/runQuota.ts";
@@ -70,16 +70,19 @@ import { type Curve, DividendSection, marketData, NumbersSection, PriceSection }
 import { neighboursFrom, StockCrumbs } from "./stockCrumbs.tsx";
 import { busyWith, StockLive } from "./stockLive.tsx";
 import { OtherStrategies, OWN_STOCK_PAGES, StrategyStockView, YahooSource } from "./strategyView.tsx";
+import { YearsCompact, YearsTable } from "./years.tsx";
 
 export const dynamic = "force-dynamic";
 
 const PRICE_STEPS = [-0.3, -0.2, -0.1, 0, 0.1, 0.2];
 
-/** Reiter der Aktienseite; der Überblick ist der Normalfall und bleibt ohne Parameter. */
+/**
+ * Reiter der Aktienseite; der erste ist der Normalfall und bleibt ohne Parameter. Die Zahlen haben keinen eigenen Reiter: Sie stehen
+ * im ersten ganz und neben der Bewertung knapp (Vorgabe 30.12.2026). `?ansicht=zahlen` aus alten Links führt zum ersten.
+ */
 const TABS = [
-  { key: "ueberblick", label: "Überblick" },
+  { key: "ueberblick", label: "Überblick und Zahlen" },
   { key: "bewertung", label: "Bewertung" },
-  { key: "zahlen", label: "Zahlen" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 const tabOf = (raw: string | undefined): Tab => TABS.find((t) => t.key === raw)?.key ?? "ueberblick";
@@ -102,23 +105,6 @@ const REQUIREMENT: Record<RiskFactorId, string> = {
   currency: "berichtet in Euro, Dollar, Franken, Pfund oder Yen",
   situation: "keine Krise im Unternehmen",
 };
-
-type Series = { label: string; value: (year: FundamentalsYear) => number | null; asPercent?: boolean };
-const perShare = (pick: (y: FundamentalsYear) => number | null) => (y: FundamentalsYear) => {
-  const total = pick(y);
-  return total === null || !y.shares ? null : total / y.shares;
-};
-const SERIES: Series[] = [
-  { label: "Gewinn je Aktie", value: (y) => y.epsDiluted },
-  { label: "Dividende je Aktie", value: (y) => y.dividendPerShare },
-  { label: "Rückkäufe je Aktie", value: perShare((y) => y.repurchases) },
-  { label: "Freier Cashflow je Aktie", value: perShare((y) => y.freeCashFlow) },
-  { label: "Umsatz je Aktie", value: perShare((y) => y.revenue) },
-  { label: "Eigenkapital je Aktie", value: perShare((y) => y.equity) },
-  { label: "EBIT-Marge", value: (y) => (y.ebit === null || !y.revenue ? null : y.ebit / y.revenue), asPercent: true },
-  { label: "Nettoschulden zum EBITDA", value: (y) => (y.netDebt === null || !y.ebitda || y.ebitda <= 0 ? null : y.netDebt / y.ebitda) },
-  { label: "Aktien in Mio.", value: (y) => (y.shares === null ? null : y.shares / 1e6) },
-];
 
 /** Wert für ein Zahlenfeld: Punkt als Dezimalzeichen, höchstens zwei Nachkommastellen. */
 const fieldNumber = (value: number | undefined, asPercent: boolean) =>
@@ -152,48 +138,8 @@ export default async function StockPage(props: {
   if (!stock) notFound();
   const jobs = stockJobs(db, stock.id);
   const busy = busyWith(jobs);
-  const years = db.fundamentals(stock.id).slice(-10);
   const currency = stock.reportingCurrency;
-  const yearsTable = (
-    <details className="card more-table">
-      <summary>
-        Zehn Geschäftsjahre als Tabelle <span className="meta">Beträge in {currency}</span>
-      </summary>
-      {years.length === 0 ? (
-        <p className="empty">Keine Abschlüsse gespeichert.</p>
-      ) : (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Kennzahl</th>
-                {years.map((y) => (
-                  <th className="num" key={y.fiscalYear}>
-                    {y.fiscalYear}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {SERIES.map((series) => (
-                <tr key={series.label}>
-                  <td>{series.label}</td>
-                  {years.map((y) => {
-                    const value = series.value(y);
-                    return (
-                      <td key={y.fiscalYear} className={`num${value !== null && value < 0 ? " negative" : ""}`}>
-                        {series.asPercent ? percent(value) : amount(value)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
-  );
+  const yearsTable = <YearsTable fundamentals={db.fundamentals(stock.id)} currency={currency} />;
   // Jede Strategie ohne eigene Seite bekommt die gemeinsame Ansicht (Szenarien D); die Rückflussrendite die folgende.
   const strategy = await chosenStrategy(query.strategie);
   if (!OWN_STOCK_PAGES[strategy.id]) return <StrategyStockView stock={stock} strategy={strategy} query={query} numbersTable={yearsTable} />;
@@ -260,7 +206,9 @@ export default async function StockPage(props: {
       const dates = entries.map((entry) => entry.date).sort();
       return { source, count: entries.length, date: dates.at(-1) ?? null };
     })
-    .filter((entry) => entry.count > 0);
+    .filter((entry) => entry.count > 0)
+    // Wer zuletzt bewertet hat, steht oben; am selben Tag, wer mehr Werte gesetzt hat.
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.count - a.count);
   // Eine Einstufung nach älteren Stufen bleibt mit Recherche und Quellen sichtbar, schlägt aber nichts mehr vor.
   const outdated = judgement !== null && judgement.levelsVersion !== LEVELS_VERSION;
   const jevProposals = currentProposals(judgement);
@@ -589,8 +537,112 @@ export default async function StockPage(props: {
     </thead>
   );
 
-  // Am Telefon klebt die Speicherleiste unten über der Tab-Leiste, am Desktop oben unter der Kopfleiste: Dort schwebt die
-  // Tab-Leiste schmal in der Mitte, und zwischen ihr und einer unteren Leiste schaute die Tabelle durch (Vorgabe 20.12.2026).
+  const priceSection = (
+    <PriceSection
+      stock={stock}
+      market={market}
+      period={period}
+      curve={curve}
+      link={link}
+      reference={
+        reference === null
+          ? null
+          : {
+              value: reference,
+              label: `Rendite ${percent(hurdle)} (Hürde) bei`,
+              note: "Grün: Kurs, bei dem die innere Rendite die Hürde erreicht.",
+            }
+      }
+    />
+  );
+  // Ohne geltende Vorschläge ist „Vorschläge holen“ der erste Schritt und steht über der Bewertung, sonst darunter.
+  const proposalsFirst = judgement === null || outdated;
+  const proposalCard = (
+    <section className="card">
+      <div className="card-head">
+        <h2>Vorschläge von {judge}</h2>
+        {judgement && <span className="meta">{isoDate(judgement.createdAt.slice(0, 10))}</span>}
+      </div>
+      <div className="card-body">
+        <p className="meta">
+          {judgement
+            ? judgement.research
+              ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
+              : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche.`
+            : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
+          {outdated && " Die Stufen sind neu gefasst; diese Vorschläge gelten nicht mehr. Neu einstufen."}
+          {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
+          {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
+          {canResearch &&
+            reusableResearch &&
+            ` Neu einstufen nutzt die Recherche vom ${isoDate(reusableResearch)} (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
+        </p>
+        {canEdit && personal && (
+          <p style={{ marginTop: 8 }}>
+            <QuotaLine quota={runQuota(db, user.id)} />
+          </p>
+        )}
+        {canEdit && (
+          <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
+            {origin}
+            {canResearch ? <input type="hidden" name="research" value="on" /> : <input type="hidden" name="research" value="off" />}
+            {canResearch && reusableResearch && (
+              <label className="meta">
+                <input type="checkbox" name="fresh" value="1" /> neu recherchieren
+              </label>
+            )}
+            {busy.judging ? (
+              <button type="button" disabled aria-busy="true">
+                Wird eingestuft …
+              </button>
+            ) : (
+              <PendingButton
+                className={judgement && !outdated ? "quiet" : ""}
+                label={judgement ? "Neu einstufen" : "Vorschläge holen"}
+                pendingLabel="Wird eingestellt …"
+              />
+            )}
+          </form>
+        )}
+        {judgement?.research && (
+          <details className="research-details">
+            <summary>Recherche lesen</summary>
+            <p className="research">{judgement.research}</p>
+            {webSources.length > 0 && (
+              <ul className="notes">
+                {webSources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noreferrer">
+                      {source.title || source.url}
+                    </a>
+                    {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
+        {secFilings.length > 0 && (
+          <details className="research-details">
+            <summary>Mitteilungen an die SEC lesen</summary>
+            <ul className="notes">
+              {secFilings.map((filing) => (
+                <li key={filing.url}>
+                  {filing.pageAge && <span className="meta">{isoDate(filing.pageAge)} · </span>}
+                  <a href={filing.url} target="_blank" rel="noreferrer">
+                    {filing.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    </section>
+  );
+
+  // Am Telefon klebt die Speicherleiste unten über der Tab-Leiste, am Desktop oben unter der Kopfleiste (Vorgabe
+  // 20.12.2026). Wo die Zahlen keinen Platz daneben haben, öffnet „Zahlen“ sie darüber.
   const saveBar = (place: "top" | "bottom") => (
     <div className={`savebar savebar-${place}`}>
       {nextOpen ? (
@@ -605,6 +657,9 @@ export default async function StockPage(props: {
       ) : (
         <button type="submit">{personal ? "Eigene Werte speichern" : "Bewertung speichern"}</button>
       )}
+      <button type="button" className="quiet pane-open" popoverTarget="zahlen-daneben">
+        Zahlen
+      </button>
       <span className="meta">
         {openWithJev > 0
           ? `Speichern übernimmt ${openWithJev === 1 ? `den Vorschlag von ${judge}` : `${openWithJev} Vorschläge von ${judge}`}.`
@@ -805,22 +860,7 @@ export default async function StockPage(props: {
 
       {tab === "ueberblick" && (
         <>
-          <PriceSection
-            stock={stock}
-            market={market}
-            period={period}
-            curve={curve}
-            link={link}
-            reference={
-              reference === null
-                ? null
-                : {
-                    value: reference,
-                    label: `Rendite ${percent(hurdle)} (Hürde) bei`,
-                    note: "Grün: Kurs, bei dem die innere Rendite die Hürde erreicht.",
-                  }
-            }
-          />
+          {priceSection}
           <div className="halves">
             <DividendSection stock={stock} market={market} />
             {v.price !== null && payoutLevel !== undefined && growth !== undefined && (
@@ -875,6 +915,18 @@ export default async function StockPage(props: {
               )}
             </div>
           </section>
+          <NumbersSection
+            stock={stock}
+            market={market}
+            table={yearsTable}
+            more={
+              canEdit && admin ? (
+                <Link className="crumb" href={`/aktie/${encodeURIComponent(stock.id)}/abschluesse`}>
+                  Jahre ergänzen →
+                </Link>
+              ) : null
+            }
+          />
         </>
       )}
 
@@ -887,261 +939,125 @@ export default async function StockPage(props: {
               zurücksetzen.
             </p>
           )}
-          <div className="columns">
-            <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
-              {origin}
-              {nextOpen && <input type="hidden" name="weiterVon" value={nextOpen.from} />}
-              <fieldset className="plain" disabled={!canEdit}>
-                <div className="card-head">
-                  <div className="title-line">
-                    <h2>Bewertung</h2>
-                    <Help label="Wie bewertest du?">
-                      <p>
-                        Urteile lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt; je schlechter, desto höher der Abzug,
-                        ein Bonus ist negativ. Die Branche kann {judge} nicht beurteilen.
-                      </p>
-                      <p>
-                        Bei Rückfluss und Wachstum übernimmt ein leeres Feld den Vorschlag aus den Zahlen. Die Wachstumsgrenzen sind um den
-                        Inflationsabstand der Berichtswährung zum Euro verschoben.
-                      </p>
-                    </Help>
+          <div className="columns rating">
+            <div className="stack">
+              {proposalsFirst && proposalCard}
+              <form className="card" id="urteil" action={saveInputs.bind(null, stock.id)}>
+                {origin}
+                {nextOpen && <input type="hidden" name="weiterVon" value={nextOpen.from} />}
+                <fieldset className="plain" disabled={!canEdit}>
+                  <div className="card-head">
+                    <div className="title-line">
+                      <h2>Bewertung</h2>
+                      <Help label="Wie bewertest du?">
+                        <p>
+                          Urteile lassen sich nicht aus Zahlen ablesen. 0 heißt: Anforderung erfüllt; je schlechter, desto höher der Abzug,
+                          ein Bonus ist negativ. Die Branche kann {judge} nicht beurteilen.
+                        </p>
+                        <p>
+                          Bei Rückfluss und Wachstum übernimmt ein leeres Feld den Vorschlag aus den Zahlen. Die Wachstumsgrenzen sind um
+                          den Inflationsabstand der Berichtswährung zum Euro verschoben.
+                        </p>
+                      </Help>
+                    </div>
+                    <span className="meta">
+                      {v.missing.length === 0 ? "alle Eingaben gesetzt" : `${v.missing.length} offen`}
+                      {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ""}
+                    </span>
                   </div>
-                  <span className="meta">
-                    {v.missing.length === 0 ? "alle Eingaben gesetzt" : `${v.missing.length} offen`}
-                    {review.assessedOn ? `, zuletzt gespeichert am ${isoDate(review.assessedOn)}` : ""}
-                  </span>
-                </div>
 
-                {canEdit && saveBar("top")}
+                  {canEdit && saveBar("top")}
 
-                <p className="section-label">Dein Urteil</p>
-                {openWithJev > 0 && (
-                  <span className="hint">Felder mit Vorschlag von {judge} sind vorausgefüllt und gelten erst nach dem Speichern.</span>
-                )}
-                {situationNotice && !judgedWithProposal.includes("situation") && (
-                  <div className="notice" style={{ marginTop: 12 }}>
-                    {situationNotice}
-                  </div>
-                )}
-                <JudgementCards
-                  views={views}
-                  meta={factorMeta}
-                  judge={judge}
-                  judgedOn={judgement ? judgement.createdAt.slice(0, 10) : null}
-                  notices={situationNotice ? { situation: situationNotice } : {}}
-                  extraRows={
-                    judged.length > judgedWithProposal.length && (
-                      <div className="scroll">
-                        <table className="fits">
-                          {head}
-                          <tbody>{judged.filter((factorId) => !(judgedWithProposal as string[]).includes(factorId)).map(riskRow)}</tbody>
-                        </table>
-                      </div>
-                    )
-                  }
-                />
+                  <p className="section-label">Dein Urteil</p>
+                  {openWithJev > 0 && (
+                    <span className="hint">Felder mit Vorschlag von {judge} sind vorausgefüllt und gelten erst nach dem Speichern.</span>
+                  )}
+                  {situationNotice && !judgedWithProposal.includes("situation") && (
+                    <div className="notice" style={{ marginTop: 12 }}>
+                      {situationNotice}
+                    </div>
+                  )}
+                  <JudgementCards
+                    views={views}
+                    meta={factorMeta}
+                    judge={judge}
+                    judgedOn={judgement ? judgement.createdAt.slice(0, 10) : null}
+                    notices={situationNotice ? { situation: situationNotice } : {}}
+                    extraRows={
+                      judged.length > judgedWithProposal.length && (
+                        <div className="scroll">
+                          <table className="fits">
+                            {head}
+                            <tbody>{judged.filter((factorId) => !(judgedWithProposal as string[]).includes(factorId)).map(riskRow)}</tbody>
+                          </table>
+                        </div>
+                      )
+                    }
+                  />
 
-                <p className="section-label">Rückfluss und Wachstum</p>
-                <span className="hint">Leeres Feld: Vorschlag aus den letzten {d.fiscalYears.length || 10} Jahren.</span>
-                <div className="scroll">
-                  <table className="fits">
-                    {head}
-                    <tbody>
-                      {numberRow(
-                        "payoutLevel",
-                        "Rückflussniveau je Aktie",
-                        "Dividende plus Netto-Rückkäufe fürs kommende Jahr, höchstens der Rückflussdeckel",
-                        {
-                          min: 0,
-                          max: 1e9,
-                          step: 0.01,
-                          unit: "",
-                          asPercent: false,
-                          range: currency,
-                        },
-                      )}
-                      {numberRow(
-                        "growth",
-                        "Wachstum zu Beginn",
-                        `schmilzt über 15 Jahre auf höchstens ${percent(terminalGrowthLimit, v.inflationGap === 0 ? 0 : 1)} ab`,
-                        {
-                          min: growthLimits.min,
-                          max: growthLimits.max,
-                          step: 0.1,
-                          unit: "%",
-                          asPercent: true,
-                          range: growthRangeText(v.inflationGap),
-                        },
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                <details className="more" open={computedNeedsAttention}>
-                  <summary>
-                    Risikofaktoren aus Zahlen: zusammen {percent(computedSum, 0)}
-                    {computed.some((factorId) => v.inputs[`risk.${factorId}`] === undefined) ? ", einer ohne Vorschlag" : ""}
-                  </summary>
+                  <p className="section-label">Rückfluss und Wachstum</p>
+                  <span className="hint">Leeres Feld: Vorschlag aus den letzten {d.fiscalYears.length || 10} Jahren.</span>
                   <div className="scroll">
                     <table className="fits">
                       {head}
-                      <tbody>{computed.map(riskRow)}</tbody>
+                      <tbody>
+                        {numberRow(
+                          "payoutLevel",
+                          "Rückflussniveau je Aktie",
+                          "Dividende plus Netto-Rückkäufe fürs kommende Jahr, höchstens der Rückflussdeckel",
+                          {
+                            min: 0,
+                            max: 1e9,
+                            step: 0.01,
+                            unit: "",
+                            asPercent: false,
+                            range: currency,
+                          },
+                        )}
+                        {numberRow(
+                          "growth",
+                          "Wachstum zu Beginn",
+                          `schmilzt über 15 Jahre auf höchstens ${percent(terminalGrowthLimit, v.inflationGap === 0 ? 0 : 1)} ab`,
+                          {
+                            min: growthLimits.min,
+                            max: growthLimits.max,
+                            step: 0.1,
+                            unit: "%",
+                            asPercent: true,
+                            range: growthRangeText(v.inflationGap),
+                          },
+                        )}
+                      </tbody>
                     </table>
                   </div>
-                </details>
 
-                {canEdit && saveBar("bottom")}
-              </fieldset>
-            </form>
+                  <details className="more" open={computedNeedsAttention}>
+                    <summary>
+                      Risikofaktoren aus Zahlen: zusammen {percent(computedSum, 0)}
+                      {computed.some((factorId) => v.inputs[`risk.${factorId}`] === undefined) ? ", einer ohne Vorschlag" : ""}
+                    </summary>
+                    <div className="scroll">
+                      <table className="fits">
+                        {head}
+                        <tbody>{computed.map(riskRow)}</tbody>
+                      </table>
+                    </div>
+                  </details>
 
-            <div className="stack">
+                  {canEdit && saveBar("bottom")}
+                </fieldset>
+              </form>
+            </div>
+
+            <aside className="numbers-pane" id="zahlen-daneben" popover="auto" aria-label="Zahlen zur Bewertung">
+              <div className="pane-head">
+                <strong>{stock.name}</strong>
+                <button type="button" className="quiet" popoverTarget="zahlen-daneben" popoverTargetAction="hide">
+                  Zurück zur Bewertung
+                </button>
+              </div>
+              <YearsCompact fundamentals={market.fundamentals} currency={currency} />
               <RiskDrivers drivers={drivers} total={v.riskScore} />
-              {ownInputs.size > 0 && (
-                <section className="card">
-                  <div className="card-head">
-                    <h2>Deine eigenen Werte</h2>
-                    <span className="meta">{ownInputs.size === 1 ? "1 Wert" : `${ownInputs.size} Werte`}</span>
-                  </div>
-                  <div className="card-body">
-                    <ul className="notes">
-                      {[...ownInputs.values()].map((input) => {
-                        const asPercent = input.key !== "payoutLevel";
-                        const show = (value: number | undefined) =>
-                          value === undefined ? "Vorschlag" : asPercent ? percent(value, 1) : amount(value);
-                        const label = input.key.startsWith("risk.")
-                          ? RISK_FACTORS[input.key.slice("risk.".length) as RiskFactorId].label
-                          : input.key === "payoutLevel"
-                            ? "Rückflussniveau je Aktie"
-                            : "Wachstum zu Beginn";
-                        return (
-                          <li key={input.key}>
-                            {label}: <strong>{show(input.value)}</strong> statt gemeinsam {show(sharedInputs.get(input.key))}{" "}
-                            {canEdit && (
-                              <button type="submit" form="urteil" className="link" name="zuruecksetzen" value={input.key}>
-                                zurücksetzen
-                              </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {canEdit && ownInputs.size > 1 && (
-                      <button type="submit" form="urteil" className="quiet" name="zuruecksetzen" value="*" style={{ marginTop: 8 }}>
-                        Alle zurücksetzen
-                      </button>
-                    )}
-                  </div>
-                </section>
-              )}
-              <section className="card">
-                <div className="card-head">
-                  <h2>Wer bewertet hat</h2>
-                  {review.assessedOn && <span className="meta">{isoDate(review.assessedOn)}</span>}
-                </div>
-                <div className="card-body">
-                  {sourceSummary.length === 0 ? (
-                    <p className="meta">Noch keine Werte von Hand.</p>
-                  ) : (
-                    <ul className="notes">
-                      {sourceSummary.map((entry) => (
-                        <li key={entry.source}>
-                          <span className={`tag ${entry.source === "opus" ? "ok" : ""}`}>{SOURCE_LABEL[entry.source]}</span>{" "}
-                          {entry.count === 1 ? "1 Wert" : `${entry.count} Werte`}
-                          {entry.date ? `, zuletzt am ${isoDate(entry.date)}` : ""}
-                          {entry.source === "haiku" && <span className="meta"> · Vorfilter, Opus hat noch nicht bewertet</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
-
-              <section className="card">
-                <div className="card-head">
-                  <h2>Vorschläge von {judge}</h2>
-                  {judgement && <span className="meta">{isoDate(judgement.createdAt.slice(0, 10))}</span>}
-                </div>
-                <div className="card-body">
-                  <p className="meta">
-                    {judgement
-                      ? judgement.research
-                        ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
-                        : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche.`
-                      : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
-                    {outdated && " Die Stufen sind neu gefasst; diese Vorschläge gelten nicht mehr. Neu einstufen."}
-                    {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
-                    {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
-                    {canResearch &&
-                      reusableResearch &&
-                      ` Neu einstufen nutzt die Recherche vom ${isoDate(reusableResearch)} (bis ${RESEARCH_MAX_AGE_DAYS} Tage alt).`}
-                  </p>
-                  {canEdit && personal && (
-                    <p style={{ marginTop: 8 }}>
-                      <QuotaLine quota={runQuota(db, user.id)} />
-                    </p>
-                  )}
-                  {canEdit && (
-                    <form className="row" action={requestJudgement.bind(null, stock.id)} style={{ marginTop: 12 }}>
-                      {origin}
-                      {canResearch ? (
-                        <input type="hidden" name="research" value="on" />
-                      ) : (
-                        <input type="hidden" name="research" value="off" />
-                      )}
-                      {canResearch && reusableResearch && (
-                        <label className="meta">
-                          <input type="checkbox" name="fresh" value="1" /> neu recherchieren
-                        </label>
-                      )}
-                      {busy.judging ? (
-                        <button type="button" disabled aria-busy="true">
-                          Wird eingestuft …
-                        </button>
-                      ) : (
-                        <PendingButton
-                          className={judgement && !outdated ? "quiet" : ""}
-                          label={judgement ? "Neu einstufen" : "Vorschläge holen"}
-                          pendingLabel="Wird eingestellt …"
-                        />
-                      )}
-                    </form>
-                  )}
-                  {judgement?.research && (
-                    <details className="research-details">
-                      <summary>Recherche lesen</summary>
-                      <p className="research">{judgement.research}</p>
-                      {webSources.length > 0 && (
-                        <ul className="notes">
-                          {webSources.map((source) => (
-                            <li key={source.url}>
-                              <a href={source.url} target="_blank" rel="noreferrer">
-                                {source.title || source.url}
-                              </a>
-                              {source.pageAge && <span className="meta"> · {source.pageAge}</span>}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </details>
-                  )}
-                  {secFilings.length > 0 && (
-                    <details className="research-details">
-                      <summary>Mitteilungen an die SEC lesen</summary>
-                      <ul className="notes">
-                        {secFilings.map((filing) => (
-                          <li key={filing.url}>
-                            {filing.pageAge && <span className="meta">{isoDate(filing.pageAge)} · </span>}
-                            <a href={filing.url} target="_blank" rel="noreferrer">
-                              {filing.title}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              </section>
-
               <section className="card">
                 <div className="card-head">
                   <div className="title-line">
@@ -1233,24 +1149,89 @@ export default async function StockPage(props: {
                 </div>
               </section>
 
-              {canEdit && admin && (
-                <section className="card">
-                  <div className="card-head">
-                    <h2>Kurs von Hand</h2>
-                  </div>
-                  <form className="card-body row" action={saveManualPrice.bind(null, stock.id)}>
-                    {origin}
-                    <label htmlFor="price" className="meta">
-                      Schlusskurs in {stock.priceCurrency}
-                    </label>
-                    <input id="price" name="price" className="amount" type="text" inputMode="decimal" autoComplete="off" />
-                    <button className="quiet" type="submit">
-                      Eintragen
+              <DividendSection stock={stock} market={market} />
+              {priceSection}
+            </aside>
+          </div>
+          <div className="halves">
+            {!proposalsFirst && proposalCard}
+            <section className="card">
+              <div className="card-head">
+                <h2>Wer bewertet hat</h2>
+                {review.assessedOn && <span className="meta">{isoDate(review.assessedOn)}</span>}
+              </div>
+              <div className="card-body">
+                {sourceSummary.length === 0 ? (
+                  <p className="meta">Noch keine Werte von Hand.</p>
+                ) : (
+                  <ul className="notes">
+                    {sourceSummary.map((entry) => (
+                      <li key={entry.source}>
+                        <span className={`tag ${entry.source === "opus" ? "ok" : ""}`}>{SOURCE_LABEL[entry.source]}</span>{" "}
+                        {entry.count === 1 ? "1 Wert" : `${entry.count} Werte`}
+                        {entry.date ? `, zuletzt am ${isoDate(entry.date)}` : ""}
+                        {entry.source === "haiku" && <span className="meta"> · Vorfilter, Opus hat noch nicht bewertet</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+
+            {canEdit && admin && (
+              <section className="card">
+                <div className="card-head">
+                  <h2>Kurs von Hand</h2>
+                </div>
+                <form className="card-body row" action={saveManualPrice.bind(null, stock.id)}>
+                  {origin}
+                  <label htmlFor="price" className="meta">
+                    Schlusskurs in {stock.priceCurrency}
+                  </label>
+                  <input id="price" name="price" className="amount" type="text" inputMode="decimal" autoComplete="off" />
+                  <button className="quiet" type="submit">
+                    Eintragen
+                  </button>
+                </form>
+              </section>
+            )}
+            {ownInputs.size > 0 && (
+              <section className="card">
+                <div className="card-head">
+                  <h2>Deine eigenen Werte</h2>
+                  <span className="meta">{ownInputs.size === 1 ? "1 Wert" : `${ownInputs.size} Werte`}</span>
+                </div>
+                <div className="card-body">
+                  <ul className="notes">
+                    {[...ownInputs.values()].map((input) => {
+                      const asPercent = input.key !== "payoutLevel";
+                      const show = (value: number | undefined) =>
+                        value === undefined ? "Vorschlag" : asPercent ? percent(value, 1) : amount(value);
+                      const label = input.key.startsWith("risk.")
+                        ? RISK_FACTORS[input.key.slice("risk.".length) as RiskFactorId].label
+                        : input.key === "payoutLevel"
+                          ? "Rückflussniveau je Aktie"
+                          : "Wachstum zu Beginn";
+                      return (
+                        <li key={input.key}>
+                          {label}: <strong>{show(input.value)}</strong> statt gemeinsam {show(sharedInputs.get(input.key))}{" "}
+                          {canEdit && (
+                            <button type="submit" form="urteil" className="link" name="zuruecksetzen" value={input.key}>
+                              zurücksetzen
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {canEdit && ownInputs.size > 1 && (
+                    <button type="submit" form="urteil" className="quiet" name="zuruecksetzen" value="*" style={{ marginTop: 8 }}>
+                      Alle zurücksetzen
                     </button>
-                  </form>
-                </section>
-              )}
-            </div>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
           {history.length > 1 && (
             <section className="card">
@@ -1284,18 +1265,6 @@ export default async function StockPage(props: {
               </div>
             </section>
           )}
-        </>
-      )}
-
-      {tab === "zahlen" && (
-        <>
-          {canEdit && admin && (
-            <p className="meta">
-              Fehlen Jahre?{" "}
-              <Link href={`/aktie/${encodeURIComponent(stock.id)}/abschluesse`}>Abschlüsse aus dem Geschäftsbericht holen</Link>
-            </p>
-          )}
-          <NumbersSection stock={stock} market={market} table={yearsTable} />
         </>
       )}
     </>

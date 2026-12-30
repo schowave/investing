@@ -20,7 +20,7 @@ import { assess, type InputUpdate, inflationGapOf } from "../strategies/rueckflu
 import { INPUT_KEYS, type InputKey, parseManualInput } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import { snapshotPortfolio } from "../sync/recompute.ts";
 import { readScenarios } from "./documents.ts";
-import { safeOrigin, stockPath } from "./origin.ts";
+import { orderReturn, safeOrigin, stockPath } from "./origin.ts";
 import { UNDO_MAX } from "./pruneGroups.ts";
 import { chosenStrategy, credentials, database, today, watchlistRanking } from "./server.ts";
 import { administrator, ownPortfolio, writer } from "./session.ts";
@@ -359,7 +359,8 @@ export async function prepareCandidatesFor(id: number, form: FormData): Promise<
   const page = `/portfolio/${id}`;
   const portfolio = await ownPortfolio(id);
   if (!portfolio) redirect("/portfolio");
-  const fail = (message: string): never => redirect(`${page}?fehler=${encodeURIComponent(message)}`);
+  // Von „Heute“ aus gestartet, steht auch der Fehler dort.
+  const fail = (message: string): never => redirect(orderReturn(id, form.get("zurueck"), { fehler: message }));
   const count = CandidateCount.safeParse(form.get("anzahl"));
   if (!count.success) return fail(`Bitte eine Zahl von 0 bis ${CANDIDATES_MAX} eintragen.`);
   if (form.get("nachts") !== null) {

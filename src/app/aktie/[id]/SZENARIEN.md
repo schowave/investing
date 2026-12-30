@@ -12,6 +12,10 @@ Wann geöffnet: aus der Watchlist zum Bewerten, aus einem Portfolio vor einem Ka
 | B3  | Nur speichern und auf dem Titel bleiben                  | SOLL 2  | 1                             | wie B2                                                                               | `saveInputs` ohne `weiter`                                                                                          |
 | A3  | Vorheriger, nächster Titel derselben Liste               | KANN 1  | 1                             | ja, über dem Titel                                                                   | `neighboursFrom` (`stockCrumbs.tsx`), `stockpileNeighbours`                                                         |
 
+B5 (aufgenommen am 30.12.2026, vom Nutzer gewünscht), MUSS 3: Beim Bewerten die Zahlen sehen. Am Rechner 0 Klicks und ohne
+Scrollen neben dem Formular (scrollt für sich), unter 1100 px Breite und am Telefon 1 Klick auf „Zahlen“ in der Speicherleiste.
+Antwort aus: `YearsCompact` (`years.tsx`), Herleitung, `DividendSection`, `PriceSection`. Geprüft von `mise run ui:alltag`.
+
 B4 (aufgenommen am 29.12.2026, vom Nutzer gewünscht), MUSS 3: Einen Titel des Datenvorrats bewerten, auch wenn er nicht auf der
 Watchlist steht. 1 Klick, ohne Scrollen: in der Ansicht der Rückflussrendite „Jetzt bewerten“, solange Eingaben fehlen, in jeder
 anderen „Zur Bewertung“ in der Zeile „Nach Rückflussrendite“ (`assessmentPath`); D5 bleibt. „Speichern, weiter zu …“ und
@@ -35,22 +39,22 @@ Umgesetzt am 20.12.2026 als Karten je Faktor (`judgementCards.tsx`, Daten aus `f
 `historyLines`). Offen: Die Vorbelegung „Vorschlag X, ich Y“ aus C5 steht als Platzhalter, weil das Feld sonst eine Notiz
 von Opus überschriebe.
 
-| Nr. | Frage oder Handgriff                                                                 | Gewicht | Klicks               | ohne Scrollen                                   | Antwort aus                                                                            |
-| --- | ------------------------------------------------------------------------------------ | ------- | -------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
-| C1  | Warum gilt dieser Wert? Stufe in Worten, Wert, Herkunft und Begründung in einem Satz | MUSS 3  | 0                    | die ersten drei Faktoren am Desktop             | Vorschlag je Faktor (neu: Begründung) und geltender Wert aus `computeValuation`        |
-| C2  | Belege, Stufenleiter mit Wahrscheinlichkeiten und passender Abschnitt der Recherche  | MUSS 3  | 1 (Zeile aufklappen) | nein                                            | Vorschlag je Faktor (Belege, `probabilities`), Recherche nach Überschriften            |
-| C3  | Was braucht meine Aufmerksamkeit? Unsichere Vorschläge und solche mit Abzug zuerst   | SOLL 2  | 0                    | ja, oberste Zeilen aufgeklappt                  | Sicherheit < 70 % oder Abzug > 0 im Vorschlag                                          |
-| C4  | Alle sicheren Vorschläge übernehmen                                                  | SOLL 2  | 1                    | Knopf über den zugeklappten Zeilen              | `saveInputs` mit den Vorschlägen; rückgängig: Werte ändern und erneut speichern        |
-| C5  | Vom Vorschlag abweichen und kurz begründen                                           | MUSS 3  | 1 (Wert eingeben)    | Feld in der aufgeklappten Zeile                 | `saveInputs` speichert Wert und Begründung je Faktor; Vorbelegung „Vorschlag X, ich Y“ |
-| C6  | Vorschlag bleibt sichtbar, auch nachdem ein Wert gespeichert ist                     | MUSS 3  | 0                    | in der Zeile                                    | Vorschlag je Faktor, unabhängig vom geltenden Wert                                     |
-| C7  | Wer hat wann welchen Wert gesetzt (Verlauf je Faktor)                                | SOLL 2  | 1 (Zeile aufklappen) | nein                                            | neu: Verlauf der Eingaben je Faktor statt Überschreiben                                |
-| C8  | Was treibt den Risikowert? Beitrag je Faktor, Klick springt zur Zeile                | SOLL 2  | 0 Desktop, 1 Telefon | rechte Spalte am Desktop; am Telefon zugeklappt | `computeValuation` (Risikofaktoren)                                                    |
+| Nr. | Frage oder Handgriff                                                                 | Gewicht | Klicks               | ohne Scrollen                                         | Antwort aus                                                                            |
+| --- | ------------------------------------------------------------------------------------ | ------- | -------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| C1  | Warum gilt dieser Wert? Stufe in Worten, Wert, Herkunft und Begründung in einem Satz | MUSS 3  | 0                    | die ersten drei Faktoren am Desktop                   | Vorschlag je Faktor (neu: Begründung) und geltender Wert aus `computeValuation`        |
+| C2  | Belege, Stufenleiter mit Wahrscheinlichkeiten und passender Abschnitt der Recherche  | MUSS 3  | 1 (Zeile aufklappen) | nein                                                  | Vorschlag je Faktor (Belege, `probabilities`), Recherche nach Überschriften            |
+| C3  | Was braucht meine Aufmerksamkeit? Unsichere Vorschläge und solche mit Abzug zuerst   | SOLL 2  | 0                    | ja, oberste Zeilen aufgeklappt                        | Sicherheit < 70 % oder Abzug > 0 im Vorschlag                                          |
+| C4  | Alle sicheren Vorschläge übernehmen                                                  | SOLL 2  | 1                    | Knopf über den zugeklappten Zeilen                    | `saveInputs` mit den Vorschlägen; rückgängig: Werte ändern und erneut speichern        |
+| C5  | Vom Vorschlag abweichen und kurz begründen                                           | MUSS 3  | 1 (Wert eingeben)    | Feld in der aufgeklappten Zeile                       | `saveInputs` speichert Wert und Begründung je Faktor; Vorbelegung „Vorschlag X, ich Y“ |
+| C6  | Vorschlag bleibt sichtbar, auch nachdem ein Wert gespeichert ist                     | MUSS 3  | 0                    | in der Zeile                                          | Vorschlag je Faktor, unabhängig vom geltenden Wert                                     |
+| C7  | Wer hat wann welchen Wert gesetzt (Verlauf je Faktor)                                | SOLL 2  | 1 (Zeile aufklappen) | nein                                                  | neu: Verlauf der Eingaben je Faktor statt Überschreiben                                |
+| C8  | Was treibt den Risikowert? Beitrag je Faktor, Klick springt zur Zeile                | SOLL 2  | 0 Desktop, 1 Telefon | neben dem Formular am Desktop, am Telefon in „Zahlen“ | `computeValuation` (Risikofaktoren)                                                    |
 
 ## Aktienseite nach Höchster Dividendenrendite (aufgenommen am 20.12.2026, vom Nutzer bestätigt)
 
 Wann geöffnet: aus der Watchlist oder einem Portfolio der Dividendenrendite, um zu sehen, warum ein Titel dort steht oder fehlt,
 und vor einem Kauf oder Verkauf. Die Seite folgt der gewählten Strategie (`?strategie=`, sonst die gemerkte); gemeinsam bleiben
-Kopf, Bestandszeile, Kursverlauf und der Reiter Zahlen. Was die Strategie zeigt, liefert sie selbst über das Verzeichnis
+Kopf, Bestandszeile, Kursverlauf und Zahlen. Was die Strategie zeigt, liefert sie selbst über das Verzeichnis
 (`Strategy.explain`), damit die Seite nichts aus ihrem Ordner importiert; ohne `explain` zeigt sie Kennzahl und Gründe aus
 `Strategy.score` (`scoreExplanation`). Eine eigene Seite hat nur, wer in `OWN_STOCK_PAGES` steht (heute die Rückflussrendite);
 D6 gilt auf jeder Seite. Ausgangsstand 20.12.2026: Die Seite rechnet immer nach

@@ -272,7 +272,7 @@ describe("Orders bei wikifolio aufgeben (Spezifikation 6.4)", () => {
   it("nennt, was wikifolio ablehnt, und behält die übrigen Orders", async () => {
     reject.add("DE0000000001");
     await expect(placeWikifolioOrders(wiki, chosen(["A.DE", "B.DE"]))).rejects.toThrow(
-      "orders=1&fehler=wikifolio+hat+eine+Order+nicht+angenommen:+Test:+wikifolio+limitorders+DE0000000001:+HTTP+422+(Insufficient+funds)",
+      "orders=1&fehler=wikifolio hat eine Order nicht angenommen: Test: wikifolio limitorders DE0000000001: HTTP 422 (Insufficient funds)",
     );
     expect(db.orders(wiki).map((e) => e.stockId)).toEqual(["B.DE"]);
   });
