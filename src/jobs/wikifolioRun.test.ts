@@ -28,6 +28,12 @@ describe("Abgleich mit wikifolio auf der Portfolioseite", () => {
     expect(text()).toBe("Bestand übernommen. Anlageuniversum wird geladen: Seite 34 von 162.");
     db.finishJob(id, "done", "fertig", "");
     expect(text()).toBeNull();
+    // „Daten nachprüfen“ läuft daneben und hält den Abgleich nicht auf.
+    db.enqueueJob("data-check", { ids: ["A.US"] });
+    db.claimNextJob();
+    const beside = db.enqueueJob("wikifolio", { portfolioId: 1 }).id;
+    expect(text()).toBe("Abgleich mit wikifolio startet …");
+    db.finishJob(beside, "done", "fertig", "");
     db.enqueueJob("recompute", {});
     db.claimNextJob();
     db.enqueueJob("wikifolio", { portfolioId: 1 });

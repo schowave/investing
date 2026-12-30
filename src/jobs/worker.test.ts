@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { fakeEodhd, status } from "../test/eodhd.ts";
 import { stock } from "../test/fixtures.ts";
@@ -49,6 +49,34 @@ describe("Worker", () => {
     await runNextJob(db, deps(fetchFn));
     expect(db.job(id)!.status).toBe("cancelled");
     expect(fetchFn.calls.length).toBeLessThan(9);
+  });
+
+  it("führt „Daten nachprüfen“ neben einem langen Lauf aus, andere Läufe warten", async () => {
+    const db = new Database(":memory:");
+    db.addStockIfMissing(stock);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchFn = fakeEodhd({
+      "*": async () => {
+        await held;
+        return Response.json([]);
+      },
+    });
+    const stop = new AbortController();
+    const running = runWorker(db, deps(fetchFn), stop.signal, 5);
+    const long = db.enqueueJob("history", { refresh: false }).id;
+    const waiting = db.enqueueJob("history", { refresh: true }).id;
+    // Unbekannte Titel: Die Läufe scheitern sofort, ohne jemanden zu fragen.
+    const checks = ["A.US", "B.US"].map((id) => db.enqueueJob("data-check", { ids: [id] }).id);
+    await vi.waitFor(() => expect(checks.map((id) => db.job(id)!.status)).toEqual(["failed", "failed"]));
+    expect(db.job(long)!.status).toBe("running");
+    expect(db.job(waiting)!.status).toBe("queued");
+    release();
+    await vi.waitFor(() => expect(db.job(waiting)!.finishedAt).not.toBeNull());
+    stop.abort();
+    await running;
   });
 
   it("räumt beim Start unterbrochene Läufe auf und endet mit dem Signal", async () => {

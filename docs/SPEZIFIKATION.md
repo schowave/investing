@@ -474,7 +474,8 @@ Woher die Werte kommen:
   nie. Eingestellt wird der Lauf nach dem täglichen Abgleich für gehaltene und beobachtete Titel (höchstens 40, derselbe Titel mit
   denselben Zahlen frühestens nach 30 Tagen wieder), nach „Kandidaten vorbereiten“ für neu aufgenommene und mit einem Knopf auf der
   Aktien- und der Portfolioseite; er fragt zuerst die SEC. Die Seite nennt den Bericht mit Link. Ein Abbruch (Zeitlimit, Ausfall)
-  hinterlässt keinen Vermerk, der nächste Abgleich versucht es wieder.
+  hinterlässt keinen Vermerk, der nächste Abgleich versucht es wieder. Diese Läufe warten nicht auf andere und halten keine auf
+  (6, Läufe nebeneinander).
 - **Von Hand:** Die Aktienseite zeigt Aktienzahl, Gewinn und Dividende je Aktie des letzten Abschlusses; der Verwalter vergleicht sie mit
   dem Geschäftsbericht und bestätigt. Bekannte Widersprüche sperren danach nicht mehr, außer dem Split: Den zeigt der Bericht
   nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen und geht dem Befund von Gemini vor. Aus einem Portfolio
@@ -553,6 +554,10 @@ zu prüfen.
 - **Zahlen für Menschen** (Oberfläche, Hinweise der Bewertung, Protokolle der Läufe, Rückblick) sind deutsch geschrieben, negative
   mit echtem Minuszeichen (−), auf null gerundete ohne Vorzeichen (`src/numbers.ts`); `src/repo/numbers.test.ts` lässt
   `toFixed` und `toLocaleString` nur dort zu, wo eine Maschine liest.
+- **Läufe nebeneinander** (`src/jobs/worker.ts`): Der Worker führt immer nur einen Lauf zur Zeit aus, der Reihe nach. Nur „Daten
+  nachprüfen“ läuft daneben, auch mehrfach, mit zusammen höchstens sechs Titeln gleichzeitig (`DATA_CHECK_SLOTS`); ein einzeln
+  angeklickter Titel kommt auch neben einem großen Lauf beim nächsten freien Platz dran. Meldet Gemini zu viele Anfragen, wiederholt
+  die Anwendung sie mit wachsendem Abstand.
 - **Unterbrochene Läufe** (`src/jobs/resume.ts`): Startet der Worker neu, etwa bei einem Deployment, geht ein laufender Lauf als neuer
   weiter; „Einstufen“ und „Kandidaten vorbereiten“ nur mit dem Rest. Nicht, wenn ihn jemand abgebrochen hat oder binnen einer Stunde
   schon ein Lauf derselben Art unterbrochen wurde: Dann bringt er vielleicht selbst den Worker um.

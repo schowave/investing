@@ -2333,10 +2333,25 @@ export class Database {
       .map(toJob);
   }
 
-  /** Nimmt den ältesten wartenden Lauf und markiert ihn als laufend; `null`, wenn keiner wartet. */
-  claimNextJob(): Job | null {
+  /**
+   * Nimmt den ältesten wartenden Lauf und markiert ihn als laufend; `null`, wenn keiner wartet.
+   * @param kinds nur diese Arten (`only`) oder alle außer diesen (`except`).
+   */
+  claimNextJob(kinds: { only?: readonly string[]; except?: readonly string[] } = {}): Job | null {
     return this.#transaction((tx) => {
-      const next = tx.select().from(t.jobs).where(eq(t.jobs.status, "queued")).orderBy(asc(t.jobs.id)).limit(1).get();
+      const next = tx
+        .select()
+        .from(t.jobs)
+        .where(
+          and(
+            eq(t.jobs.status, "queued"),
+            kinds.only ? inArray(t.jobs.kind, [...kinds.only]) : undefined,
+            kinds.except ? notInArray(t.jobs.kind, [...kinds.except]) : undefined,
+          ),
+        )
+        .orderBy(asc(t.jobs.id))
+        .limit(1)
+        .get();
       if (!next) return null;
       const startedAt = new Date().toISOString();
       tx.update(t.jobs).set({ status: "running", startedAt }).where(eq(t.jobs.id, next.id)).run();

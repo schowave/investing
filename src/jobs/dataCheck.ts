@@ -7,12 +7,18 @@ import { dataStatus } from "../data/dataStatus.ts";
 import type { Database, Job } from "../data/db.ts";
 import { checkWithReport, dueReportChecks, lookUpReport, reportCanSettle, reportCheckBlocker } from "../data/reportCheck.ts";
 import { checkWithSec } from "../data/sec.ts";
-import { eachParallel, type JobContext, type JobResult, reason } from "./context.ts";
+import { eachParallel, type JobContext, type JobResult, reason, Slots } from "./context.ts";
 import { costLabel, usageCost } from "./judgeCost.ts";
 
 export const DATA_CHECK_JOB = "data-check" as const;
-/** Gleichzeitige Titel; eine Suche dauert eine halbe bis drei Minuten. */
-const PARALLEL = 3;
+/**
+ * Arten von Läufen, die der Worker neben allen anderen ausführt: Sie warten fast nur auf Gemini, brauchen kein Tagesbudget von
+ * EODHD und schreiben nur ihren Prüfvermerk.
+ */
+export const SIDE_KINDS: readonly string[] = [DATA_CHECK_JOB];
+/** Gleichzeitige Titel über alle diese Läufe zusammen; eine Suche dauert eine halbe bis drei Minuten. */
+export const DATA_CHECK_SLOTS = 6;
+const slots = new Slots(DATA_CHECK_SLOTS);
 
 const Queued = z.object({ ids: z.array(z.string()) });
 /** Titel eines Laufs „Daten nachprüfen“; leer bei anderen Läufen. */
@@ -49,7 +55,7 @@ export async function checkData(ctx: JobContext, ids: readonly string[], lookUp:
   const result = await eachParallel(
     ctx,
     ids,
-    PARALLEL,
+    slots,
     async (id) => {
       const stock = db.stock(id);
       if (!stock) throw new Error("unbekannter Titel");

@@ -115,6 +115,8 @@ export async function lookUpReport(
       responseMimeType: "application/json",
       responseJsonSchema: { type: "object", properties: PROPERTIES, required: Object.keys(PROPERTIES) },
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      // Mehrere Suchen gleichzeitig können an das Ratenlimit stoßen (429); ohne diese Angabe wiederholt das Paket nichts.
+      httpOptions: { retryOptions: { attempts: 5 } },
     },
   });
   const finishReason = response.candidates?.[0]?.finishReason;

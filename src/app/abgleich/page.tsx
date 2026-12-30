@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { expectedFiscalYear, type Job } from "../../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
 import { recentPriceJumps } from "../../data/priceJumps.ts";
+import { SIDE_KINDS } from "../../jobs/dataCheck.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, isJobKind, JOB_KINDS, refreshIds } from "../../jobs/registry.ts";
 import { SYNC_RESERVE } from "../../jobs/reserve.ts";
 import { FUNDAMENTALS_CALLS } from "../../jobs/stockpile.ts";
@@ -127,7 +128,9 @@ export default async function Sync(props: {
   const operator = admin && !viewing;
   const date = today();
   const active = db.activeJobs();
-  const running = active.find((job) => job.status === "running");
+  const allRunning = active.filter((job) => job.status === "running");
+  // Der Satz oben nennt den Lauf, auf den die übrigen warten; „Daten nachprüfen“ läuft daneben.
+  const running = allRunning.find((job) => !SIDE_KINDS.includes(job.kind)) ?? allRunning[0];
   const waiting = active.filter((job) => job.status === "queued");
   const recent = db.jobs(30).filter((job) => job.status !== "queued" && job.status !== "running");
   const budget = await eodhdBudget();
@@ -273,7 +276,9 @@ export default async function Sync(props: {
           <dt>Warteschlange</dt>
           <dd>{active.length}</dd>
           <span className="sub">
-            {active.length === 0 ? "leer" : `${running ? "einer läuft" : "keiner läuft"}, ${waiting.length} warten`}
+            {active.length === 0
+              ? "leer"
+              : `${allRunning.length === 0 ? "keiner läuft" : allRunning.length === 1 ? "einer läuft" : `${allRunning.length} laufen`}, ${waiting.length} warten`}
           </span>
         </div>
       </dl>
@@ -320,8 +325,8 @@ export default async function Sync(props: {
             <h2>Was die Watchlist braucht</h2>
             <Help label="Wie arbeite ich die Schritte ab?">
               <p>
-                Von oben nach unten. Es läuft immer nur ein Lauf, weitere warten. Große Läufe lassen {n(SYNC_RESERVE)} Abrufe für den
-                Abgleich übrig.
+                Von oben nach unten. Es läuft immer nur ein Lauf, weitere warten; nur „Daten nachprüfen“ läuft daneben. Große Läufe lassen{" "}
+                {n(SYNC_RESERVE)} Abrufe für den Abgleich übrig.
               </p>
             </Help>
           </div>

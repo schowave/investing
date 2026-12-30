@@ -24,6 +24,17 @@ describe("Warteschlange der Läufe", () => {
     expect(db.jobs(2).map((j) => j.id)).toEqual([4, 3]);
   });
 
+  it("nimmt auf Wunsch nur bestimmte Arten", () => {
+    const db = new Database(":memory:");
+    db.enqueueJob("sync", {});
+    db.enqueueJob("data-check", { ids: ["A.US"] });
+    expect(db.claimNextJob({ only: ["data-check"] })!.id).toBe(2);
+    expect(db.claimNextJob({ only: ["data-check"] })).toBeNull();
+    db.enqueueJob("data-check", { ids: ["B.US"] });
+    expect(db.claimNextJob({ except: ["data-check"] })!.id).toBe(1);
+    expect(db.claimNextJob({ except: ["data-check"] })).toBeNull();
+  });
+
   it("bricht wartende sofort ab, laufende auf Anfrage", () => {
     const db = new Database(":memory:");
     const queued = db.enqueueJob("history", { refresh: false }).id;

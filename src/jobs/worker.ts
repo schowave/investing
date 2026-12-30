@@ -1,4 +1,5 @@
-// Arbeitet die Warteschlange ab, immer nur einen Lauf zur Zeit (Tagesbudget, Schreibzugriffe).
+// Arbeitet die Warteschlange ab, immer nur einen Lauf zur Zeit (Tagesbudget, Schreibzugriffe); nur „Daten nachprüfen“ läuft daneben,
+// auch mehrfach (`SIDE_KINDS`).
 // Läuft als eigener Prozess (scripts/worker.ts), damit lange Läufe die Oberfläche nicht ausbremsen.
 
 import type { Database } from "../data/db.ts";
@@ -6,6 +7,7 @@ import { alarmAfterSync, sendDigests } from "../notify/nightly.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { enqueueRecomputeIfOutdated } from "../sync/recompute.ts";
 import { type JobContext, reason } from "./context.ts";
+import { DATA_CHECK_SLOTS, SIDE_KINDS } from "./dataCheck.ts";
 import { isJobKind, JOB_KINDS, type JobKind, runJob } from "./registry.ts";
 import { resumeOrphans } from "./resume.ts";
 
@@ -21,9 +23,9 @@ export interface WorkerDeps {
   now: () => Date;
 }
 
-/** Führt den ältesten wartenden Lauf aus. `false`, wenn keiner wartet. */
-export async function runNextJob(db: Database, deps: WorkerDeps): Promise<boolean> {
-  const job = db.claimNextJob();
+/** Führt den ältesten wartenden Lauf (dieser Arten) aus. `false`, wenn keiner wartet. */
+export async function runNextJob(db: Database, deps: WorkerDeps, kinds?: Parameters<Database["claimNextJob"]>[0]): Promise<boolean> {
+  const job = db.claimNextJob(kinds);
   if (!job) return false;
   const lines: string[] = [];
   let done: number | null = null;
@@ -84,8 +86,12 @@ export async function runWorker(db: Database, deps: WorkerDeps, signal: AbortSig
   for (const line of resumeOrphans(db, deps.now())) console.log(line);
   // Neue Version der Rechnung (Deployment): gespeicherte Stände neu rechnen, bevor jemand den Datenvorrat ansieht.
   if (enqueueRecomputeIfOutdated(db)) console.log("Neue Version der Rechnung: Neurechnen eingestellt");
-  while (!signal.aborted) {
-    const ran = await runNextJob(db, deps);
-    if (!ran) await new Promise((resolve) => setTimeout(resolve, pollMs));
-  }
+  const lane = async (kinds: Parameters<Database["claimNextJob"]>[0]) => {
+    while (!signal.aborted) {
+      const ran = await runNextJob(db, deps, kinds);
+      if (!ran) await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  };
+  // Wie viele Titel die Läufe daneben gleichzeitig suchen, begrenzen ihre gemeinsamen Plätze.
+  await Promise.all([lane({ except: SIDE_KINDS }), ...Array.from({ length: DATA_CHECK_SLOTS }, () => lane({ only: SIDE_KINDS }))]);
 }

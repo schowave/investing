@@ -42,14 +42,39 @@ export function reason(error: unknown): string {
 
 export const isDailyLimit = (error: unknown) => error instanceof EodhdError && error.status === 402;
 
+/** Plätze, die sich mehrere Läufe teilen. Wer zuerst wartet, kommt zuerst dran; ein großer Lauf hält einen kleinen so nicht lange auf. */
+export class Slots {
+  readonly count: number;
+  #free: number;
+  readonly #waiting: (() => void)[] = [];
+
+  constructor(count: number) {
+    this.count = count;
+    this.#free = count;
+  }
+
+  async use<T>(work: () => Promise<T>): Promise<T> {
+    if (this.#free > 0) this.#free--;
+    else await new Promise<void>((resolve) => this.#waiting.push(resolve));
+    try {
+      return await work();
+    } finally {
+      // Der Platz geht direkt an den nächsten Wartenden.
+      const next = this.#waiting.shift();
+      if (next) next();
+      else this.#free++;
+    }
+  }
+}
+
 /**
- * Arbeitet `items` mit `parallel` gleichzeitigen Abrufen ab. Hört auf, wenn das Tageslimit erreicht ist oder
- * jemand abbricht; meldet den Fortschritt.
+ * Arbeitet `items` mit `parallel` gleichzeitigen Abrufen ab, oder auf den Plätzen, die er sich mit anderen Läufen teilt. Hört auf,
+ * wenn das Tageslimit erreicht ist oder jemand abbricht; meldet den Fortschritt.
  */
 export async function eachParallel<T>(
   ctx: JobContext,
   items: readonly T[],
-  parallel: number,
+  parallel: number | Slots,
   work: (item: T) => Promise<void>,
   label: (item: T) => string = String,
 ): Promise<{ done: number; failed: number; limitReached: boolean; stopped: boolean }> {
@@ -59,28 +84,34 @@ export async function eachParallel<T>(
   let limitReached = false;
   let stopped = false;
   ctx.progress(0, items.length);
-  async function worker(): Promise<void> {
-    while (next < items.length && !limitReached && !stopped) {
-      if (ctx.shouldStop()) {
-        stopped = true;
+  async function one(item: T): Promise<void> {
+    if (limitReached || stopped) return;
+    if (ctx.shouldStop()) {
+      stopped = true;
+      return;
+    }
+    try {
+      await work(item);
+      done++;
+    } catch (error) {
+      if (isDailyLimit(error)) {
+        limitReached = true;
         return;
       }
-      const item = items[next++]!;
-      try {
-        await work(item);
-        done++;
-      } catch (error) {
-        if (isDailyLimit(error)) {
-          limitReached = true;
-          return;
-        }
-        failed++;
-        ctx.log(`fehlt  ${label(item).padEnd(14)} ${reason(error)}`);
-      }
-      ctx.progress(done + failed, items.length);
+      failed++;
+      ctx.log(`fehlt  ${label(item).padEnd(14)} ${reason(error)}`);
     }
+    ctx.progress(done + failed, items.length);
   }
-  await Promise.all(Array.from({ length: parallel }, worker));
+  // Jeder Arbeiter wartet mit höchstens einem Titel auf einen Platz: So kommt ein einzelner Titel aus einem späteren Lauf dazwischen.
+  const slots = typeof parallel === "number" ? new Slots(parallel) : parallel;
+  const worker = async () => {
+    while (next < items.length && !limitReached && !stopped) {
+      const item = items[next++]!;
+      await slots.use(() => one(item));
+    }
+  };
+  await Promise.all(Array.from({ length: slots.count }, worker));
   if (limitReached) ctx.log(`Tageslimit erreicht nach ${done + failed} von ${items.length}. Später erneut starten setzt fort.`);
   if (stopped) ctx.log(`Abgebrochen nach ${done + failed} von ${items.length}.`);
   return { done, failed, limitReached, stopped };

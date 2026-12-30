@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import type { Database, Job } from "../data/db.ts";
+import { SIDE_KINDS } from "./dataCheck.ts";
 
 export interface WikifolioRun {
   /** Wartender oder laufender Abgleich dieses Portfolios. */
@@ -23,7 +24,8 @@ function portfolioRun(db: Database, kind: string, portfolioId: number): Wikifoli
     const args = job.kind === kind ? Args.safeParse(job.args).data : undefined;
     return args !== undefined && (args.portfolioId ?? portfolioId) === portfolioId;
   };
-  const queue = db.activeJobs();
+  // Was daneben läuft, hält niemanden auf.
+  const queue = db.activeJobs().filter((job) => !SIDE_KINDS.includes(job.kind));
   const active = queue.find(concerns) ?? null;
   const latest = db.jobs(RECENT).find((job) => job.status !== "queued" && job.status !== "running" && concerns(job)) ?? null;
   return active?.status === "queued" && queue[0] !== active ? { active, latest, blocked: true } : { active, latest };

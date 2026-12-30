@@ -3,7 +3,7 @@ import { Database } from "../data/db.ts";
 import type { lookUpReport } from "../data/reportCheck.ts";
 import { steadyYears, stock } from "../test/fixtures.ts";
 import { consoleContext, type JobContext } from "./context.ts";
-import { activeDataCheck, checkData, dataCheckIds, enqueueDataChecks } from "./dataCheck.ts";
+import { activeDataCheck, checkData, DATA_CHECK_SLOTS, dataCheckIds, enqueueDataChecks } from "./dataCheck.ts";
 
 const TODAY = "2026-12-15";
 const OTHER = { ...stock, id: "ZWEI.US" };
@@ -75,6 +75,32 @@ describe("Daten nachprüfen", () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     expect((await checkData(ctx, [OTHER.id], failing)).ok).toBe(false);
     expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it("teilt sich die Plätze mit anderen Läufen und lässt einen einzelnen Titel dazwischen", async () => {
+    const { db, ctx } = prepared();
+    const ids = Array.from({ length: DATA_CHECK_SLOTS + 4 }, (_, i) => `T${i}.US`);
+    for (const id of [...ids, "EINZELN.US"]) {
+      db.addStockIfMissing({ ...stock, id });
+      db.saveFundamentals(id, steadyYears(), "eodhd");
+      db.setListing(id, { marketCap: null, providerQuarter: null, lastReport: "2025-12-31" }, TODAY);
+    }
+    const order: string[] = [];
+    let current = 0;
+    let most = 0;
+    const slow: typeof lookUpReport = async (title, year) => {
+      order.push(title.id);
+      most = Math.max(most, ++current);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      current--;
+      return lookUp(5.9)(title, year);
+    };
+    const big = checkData(ctx, ids, slow);
+    const single = checkData(ctx, ["EINZELN.US"], slow);
+    expect((await single).summary).toContain("1 von 1");
+    expect((await big).summary).toContain(`${ids.length} von ${ids.length}`);
+    expect(most).toBe(DATA_CHECK_SLOTS);
+    expect(order.indexOf("EINZELN.US")).toBe(DATA_CHECK_SLOTS);
   });
 
   it("stellt jeden Titel nur einmal ein und nichts ohne Schlüssel", () => {
