@@ -1,16 +1,18 @@
-// „Zu tun“ der Portfolio-Seite (Szenarien P1, P2, P7 bis P9): je Auftrag eine Zeile; aufgeklappt der Orderzettel mit ISIN und
-// Stückzahl zum Kopieren, „Ausgeführt“ und „Übergehen“. Darunter eingeklappt, was zu klein ist oder übergangen wurde.
+// „Zu tun“ der Portfolio-Seite (Szenarien P1, P2, P7 bis P9, P13): je Auftrag eine Zeile; aufgeklappt der Orderzettel mit ISIN und
+// Stückzahl zum Kopieren, „Ausgeführt“ und „Übergehen“. Darunter eingeklappt, was zu klein ist oder übergangen wurde. Ein
+// Wikifolio mit Schlüsseln gibt die angehakten Vorschläge mit einem Knopf als Limit-Orders auf; was dort wartet, steht darunter.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { OrderEntry, Portfolio } from "../../../data/db.ts";
+import { LIMIT_BUFFER, priceOutdated, proposedLimit, proposedShares, validUntil } from "../../../portfolio/brokerOrders.ts";
 import { undoProblem } from "../../../portfolio/orderBooking.ts";
 import { buyReason, minOrderEur, type OrderSheet, orderFee } from "../../../portfolio/orders.ts";
 import type { PortfolioView } from "../../../portfolio/portfolioView.ts";
 import { CopyButton } from "../../copyButton.tsx";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
-import { executeOrder, passOrder, revertOrder } from "../../orderActions.ts";
+import { cancelWikifolioOrder, executeOrder, passOrder, placeWikifolioOrders, revertOrder } from "../../orderActions.ts";
 import { stockPath } from "../../origin.ts";
 import { PendingButton } from "../../pendingButton.tsx";
 
@@ -34,6 +36,21 @@ export interface OrderContext {
   readOnly: boolean;
   /** Der Bestand kommt aus wikifolio; gebucht wird dort. */
   synced: boolean;
+  /** Orders, die bei wikifolio auf ihr Limit warten. */
+  waiting: readonly OrderEntry[];
+  today: string;
+}
+
+/** Formular, zu dem die Felder aller Zeilen gehören: ein Knopf gibt die angehakten Orders zusammen auf. */
+const BROKER_FORM = "wikifolio-orders";
+
+/** Stückzahl und Limit, mit denen eine Zeile bei wikifolio aufgegeben würde; `null`, wenn dafür etwas fehlt. */
+function brokerOrder(row: Row, context: OrderContext): { shares: number; limit: number } | null {
+  if (!context.synced || context.readOnly || (row.action !== "kaufen" && row.action !== "verkaufen")) return null;
+  const shares = proposedShares(row);
+  if (shares === null || row.priceEur === null || context.isin(row.id) === null) return null;
+  if (priceOutdated(context.priceDate(row.id), context.today)) return null;
+  return { shares, limit: proposedLimit(row.priceEur, row.action) };
 }
 
 function Order({ row, context }: { row: Row; context: OrderContext }) {
@@ -47,6 +64,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
   const fee = orderFee(portfolio.source, volume);
   const cost = whole ? context.costs.get(row.id) : undefined;
   const gain = cost === undefined ? null : volume - cost - (fee ?? 0);
+  const broker = brokerOrder(row, context);
   const facts = [
     row.priceEur === null ? null : `Kurs ${amount(row.priceEur)} € vom ${isoDate(priceDate)}`,
     fee ? `Gebühr ca. ${amount(fee)} €` : null,
@@ -65,6 +83,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
           </Link>
           <small>
             {percent(row.heldWeight)} → {percent(row.targetWeight)} · {row.reason ?? buyReason(row)}
+            {broker && ` · Limit ${amount(broker.limit, broker.limit < 1 ? 4 : 2)} €`}
           </small>
         </span>
       </summary>
@@ -87,7 +106,50 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
         {!context.readOnly && (
           <>
             {context.synced ? (
-              <p className="meta">Nach der Order bei wikifolio oben „Jetzt abgleichen“.</p>
+              broker ? (
+                <div className="row">
+                  <label className="meta">
+                    <input type="checkbox" name="titel" value={row.id} form={BROKER_FORM} defaultChecked /> aufgeben
+                  </label>
+                  <label className="field">
+                    Stück
+                    <input
+                      name={`stueck.${row.id}`}
+                      form={BROKER_FORM}
+                      type="number"
+                      min={0}
+                      max={buying ? undefined : row.shares}
+                      step="any"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      defaultValue={input(broker.shares, 6)}
+                    />
+                  </label>
+                  <label className="field">
+                    Limit
+                    <input
+                      name={`limit.${row.id}`}
+                      form={BROKER_FORM}
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      defaultValue={input(broker.limit, broker.limit < 1 ? 4 : 2)}
+                    />
+                    <span className="unit">€</span>
+                  </label>
+                </div>
+              ) : (
+                <p className="meta">
+                  {isin === null
+                    ? "Ohne ISIN"
+                    : row.priceEur !== null && priceOutdated(priceDate, context.today)
+                      ? "Mit einem Kurs, der älter als eine Woche ist,"
+                      : "Ohne Kurs oder für weniger als ein Stück"}{" "}
+                  lässt sich die Order nicht von hier aufgeben; nach der Order bei wikifolio oben „Jetzt abgleichen“.
+                </p>
+              )
             ) : (
               <form className="row" action={executeOrder.bind(null, portfolio.id, row.id, row.action!)}>
                 <input type="hidden" name="bestand" value={row.shares} />
@@ -154,10 +216,48 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
   );
 }
 
+/** Orders, die bei wikifolio auf ihr Limit warten, mit „Löschen“. */
+function WaitingOrders({ context }: { context: OrderContext }) {
+  const { waiting } = context;
+  if (waiting.length === 0) return null;
+  return (
+    <>
+      <h3 className="todo-head">Bei wikifolio aufgegeben</h3>
+      <ul className="todo">
+        {waiting.map((entry) => (
+          <li key={entry.id} className="order-wait">
+            <span className={entry.action === "kaufen" ? "buy" : "sell"}>
+              {entry.action === "kaufen" ? "Kaufen" : "Verkaufen"} {entry.shares === null ? "" : `${pieces(entry.shares)} St.`}
+            </span>
+            <span>
+              <Link className="name" href={stockPath(entry.stockId, context.here)}>
+                {context.name(entry.stockId)}
+              </Link>
+              <small>
+                Limit {entry.limitEur === null ? "–" : `${amount(entry.limitEur, entry.limitEur < 1 ? 4 : 2)} €`} · gültig bis{" "}
+                {isoDate(entry.validUntil)} · aufgegeben am {isoDate(entry.at.slice(0, 10))}
+                {entry.brokerStatus ? ` · ${entry.brokerStatus}` : ""}
+              </small>
+            </span>
+            {!context.readOnly && (
+              <form action={cancelWikifolioOrder.bind(null, context.portfolio.id, entry.id)}>
+                <PendingButton className="quiet small" label="Order löschen" pendingLabel="Wird gelöscht …" />
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context: OrderContext }) {
   const { now, small, skipped } = sheet;
-  if (now.length + small.length + skipped.length === 0) return null;
+  if (now.length + small.length + skipped.length + context.waiting.length === 0) return null;
   const minimum = minOrderEur(context.portfolio.source);
+  const sendable = [...now, ...small].filter((row) => brokerOrder(row, context) !== null).length;
+  const unsendable = now.length + small.length - sendable;
+  const unsendableNote = `${unsendable === 1 ? "Ein Vorschlag geht" : `${unsendable} Vorschläge gehen`} von hier nicht an wikifolio (ISIN oder ein Kurs der letzten Woche fehlt); der Grund steht in der Zeile.`;
   return (
     <section className="card" aria-labelledby="zu-tun">
       <div className="card-head">
@@ -168,6 +268,13 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
               „Ausgeführt“ bucht Stückzahl, Barbestand und Einstand, bis zur nächsten Übernahme aus der Bank. „Übergehen“ blendet den
               Vorschlag aus, bis er die Richtung wechselt oder sich sein Betrag um mehr als ein Viertel ändert.
             </p>
+            {context.synced && (
+              <p>
+                „Orders bei wikifolio aufgeben“ schickt die angehakten Vorschläge als Limit-Orders, Verkäufe zuerst. Das Limit liegt{" "}
+                {percent(LIMIT_BUFFER, 0)} über (Kauf) oder unter (Verkauf) dem letzten Kurs und lässt sich in der Zeile ändern. Ausgeführt
+                ist eine Order erst, wenn der Kurs das Limit erreicht; der Abgleich holt Bestand und Zustand nach.
+              </p>
+            )}
             {minimum > 0 && <p>Unter {euro(minimum)} kostet eine Order oft mehr als 1 %; solche Vorschläge stehen eingeklappt.</p>}
           </Help>
         </div>
@@ -197,6 +304,20 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
           ))}
         </ol>
       )}
+      {sendable > 0 && (
+        <form id={BROKER_FORM} className="row order-send" action={placeWikifolioOrders.bind(null, context.portfolio.id)}>
+          <PendingButton
+            label={sendable === 1 ? "Order bei wikifolio aufgeben" : `${sendable} Orders bei wikifolio aufgeben`}
+            pendingLabel="Wird aufgegeben …"
+          />
+          <span className="meta">
+            Limit-Orders, gültig bis {isoDate(validUntil(context.today))}. Stückzahl, Limit und Haken stehen in jeder Zeile.
+            {unsendable > 0 && ` ${unsendableNote}`}
+          </span>
+        </form>
+      )}
+      {sendable === 0 && unsendable > 0 && context.synced && !context.readOnly && <p className="meta order-send">{unsendableNote}</p>}
+      <WaitingOrders context={context} />
       {small.length > 0 && (
         <details className="more">
           <summary>

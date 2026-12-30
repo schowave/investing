@@ -1,4 +1,4 @@
-// Abgleich mit wikifolio, wie ihn die Portfolioseite zeigt: was gerade läuft, wie weit er ist und was zuletzt herauskam
+// Läufe eines Portfolios (Abgleich mit wikifolio, Kandidaten vorbereiten), wie die Portfolioseite sie zeigt: was gerade läuft, wie weit er ist und was zuletzt herauskam
 // (Spezifikation 6, Läufe im Hintergrund).
 
 import { z } from "zod";
@@ -17,10 +17,10 @@ export interface WikifolioRun {
 const RECENT = 50;
 const Args = z.object({ portfolioId: z.number().optional() });
 
-export function wikifolioRun(db: Database, portfolioId: number): WikifolioRun {
-  // Ohne Portfolio in den Angaben gleicht der Lauf alle ab.
+/** Der Lauf einer Art für ein Portfolio; ohne Portfolio in den Angaben gilt er für alle. */
+function portfolioRun(db: Database, kind: string, portfolioId: number): WikifolioRun {
   const concerns = (job: Job) => {
-    const args = job.kind === "wikifolio" ? Args.safeParse(job.args).data : undefined;
+    const args = job.kind === kind ? Args.safeParse(job.args).data : undefined;
     return args !== undefined && (args.portfolioId ?? portfolioId) === portfolioId;
   };
   const queue = db.activeJobs();
@@ -28,6 +28,11 @@ export function wikifolioRun(db: Database, portfolioId: number): WikifolioRun {
   const latest = db.jobs(RECENT).find((job) => job.status !== "queued" && job.status !== "running" && concerns(job)) ?? null;
   return active?.status === "queued" && queue[0] !== active ? { active, latest, blocked: true } : { active, latest };
 }
+
+export const wikifolioRun = (db: Database, portfolioId: number): WikifolioRun => portfolioRun(db, "wikifolio", portfolioId);
+
+/** „Kandidaten vorbereiten“ für dieses Portfolio (Spezifikation 6.7): was läuft und was zuletzt herauskam. */
+export const candidatesRun = (db: Database, portfolioId: number): WikifolioRun => portfolioRun(db, "candidates", portfolioId);
 
 /** Was der Abgleich gerade tut; `null`, wenn keiner läuft. Nur das Anlageuniversum meldet Fortschritt, der Bestand steht dann schon. */
 export function wikifolioRunText({ active, blocked }: WikifolioRun): string | null {

@@ -193,7 +193,8 @@ Regeln:
 
 - Ein Vorschlag ist kein Urteil. Er füllt das Eingabefeld vor, die Bewertung bleibt aber unvollständig, bis gespeichert
   wird. Ein unverändert übernommener Vorschlag wird in der Notiz vermerkt („Gemini-Vorschlag vom … übernommen“, bei Jev
-  „Jev-Vorschlag …“).
+  „Jev-Vorschlag …“). Nur der Lauf „Kandidaten vorbereiten“ (6.7) speichert Vorschläge ohne diesen Blick, mit demselben
+  Vermerk; das Ergebnis steht in seinem Protokoll und auf der Aktienseite und lässt sich dort wie jede Bewertung ändern.
 - Die Stufen haben eine Fassung (`LEVELS_VERSION`). Nach einer Änderung gelten gespeicherte Vorschläge der alten Fassung nicht
   mehr; die Aktienseite bittet um eine neue Einstufung, `pnpm run judge --offen` holt sie nach. Eine Änderung der Stufen ist
   eine Änderung der Strategie (Strategie 6.3) und erhöht auch ihre `VERSION`.
@@ -687,8 +688,23 @@ Die Nachricht über ntfy nennt weder Nutzer noch Titel.
 mit welchem Gewicht, entscheidet allein die Strategie.
 
 - **Orderzettel:** Jede Zeile klappt auf: ISIN und Stückzahl zum Kopieren, Kurs mit seinem Tag, geschätzte Gebühr, bei einem Verkauf
-  auf 0 der Gewinn nach Gebühr und vor Steuer. Ein Limit schlägt die Anwendung nicht vor. Der Abgleich trägt fehlende ISINs aus den
-  gespeicherten Abschlüssen nach.
+  auf 0 der Gewinn nach Gebühr und vor Steuer. Ein Limit schlägt die Anwendung nur für ein Wikifolio vor (nächster Punkt). Der
+  Abgleich trägt fehlende ISINs aus den gespeicherten Abschlüssen nach.
+- **Orders bei wikifolio** (`src/portfolio/brokerOrders.ts`, `placeWikifolioOrders`; nur mit den Schlüsseln des Nutzers, ADR 0002):
+  Jeder Vorschlag trägt ein Kästchen „aufgeben“, eine Stückzahl und ein Limit; ein Knopf gibt alle angekreuzten als Limit-Orders
+  auf, die Verkäufe zuerst. Ohne diesen Klick geht keine Order hinaus, auch nachts nicht. Vorgeschlagen werden die Stückzahl zum
+  letzten Kurs, abgerundet auf ganze Stücke (bei einem Verkauf auf 0 alle), und ein Limit 1 % über dem letzten Kurs beim Kauf,
+  1 % darunter beim Verkauf; die Order gilt fünf Tage. Vor dem Senden prüft die Anwendung jede Order gegen den Vorschlag von
+  jetzt, nicht gegen den der geladenen Seite: Der Vorschlag muss noch bestehen, der Titel eine ISIN und einen höchstens sieben Tage alten Kurs haben und im
+  Anlageuniversum stehen, für ihn darf keine Order warten, die Stückzahl ist ganz und beim Verkauf höchstens der Bestand, das Limit liegt
+  höchstens 10 % vom letzten Kurs, und ein Kauf ist höchstens 10 % größer als der Vorschlag. Fällt eine durch, wird keine
+  gesendet. Lehnt wikifolio eine ab, bleiben die davor aufgegebenen bestehen, und die Seite nennt beides.
+- **Aufgegeben, ausgeführt, verfallen:** Eine gesendete Order steht mit dem Status „aufgegeben“, Limit, Gültigkeit und der
+  Nummer von wikifolio im Orderprotokoll und auf der Seite unter „Bei wikifolio aufgegeben“ statt unter „Zu tun“; „Order löschen“
+  nimmt sie bei wikifolio zurück. Jeder Abgleich des Wikifolios fragt vor dem Bestand den Zustand der wartenden Orders ab: eine
+  ausgeführte wird mit Stückzahl und Ausführungskurs „ausgeführt“, eine gelöschte, abgelehnte oder abgelaufene „verfallen“, und
+  ihr Vorschlag steht wieder unter „Zu tun“. Stückzahlen und Barbestand bringt weiter nur der Abgleich. Bei einer
+  Teilausführung meldet die Schnittstelle die Stückzahl der Order, nicht die ausgeführte; maßgeblich ist der Bestand.
 - **Mindestbetrag:** Vorschläge unter 1.000 € stehen bei „comdirect“ und „von Hand“ eingeklappt darunter und zählen nirgends mit
   (Feststellung, Spalte „Vorschläge“, Zähler, Nachricht), weil die Gebühr dort mehr als 1 % kostet; ein Verkauf auf 0 steht immer
   oben. Wikifolio und Musterportfolio handeln ohne Gebühr, für sie gilt kein Mindestbetrag. Musterportfolios und Rückblick
@@ -740,6 +756,29 @@ Medians der drei Jahre davor).
   Einschalten geht nur, wenn die Probe ankommt.
 - **Link:** Die Adresse der Anwendung merkt sich die Oberfläche nur aus Anfragen des Verwalters (Entscheidung auf „Abgleich“ oder
   eigenes Thema); bis dahin kommen die Nachrichten des Workers ohne Link.
+
+### 6.7 Kandidaten vorbereiten
+
+Der Lauf „Kandidaten vorbereiten“ (`src/jobs/candidates.ts`, Karte „Neue Kandidaten“ auf der Portfolioseite, nur für den
+Verwalter) nimmt dem Nutzer die Handarbeit vor einer Order ab: Titel suchen, Daten holen, einstufen, bewerten, beobachten. Er
+gilt für Portfolios einer Strategie mit Urteilsfaktoren, deren Auswahl der Watchlist folgt. Orders gibt er nicht auf; die
+schlägt danach das Zielportfolio vor, und aufgegeben werden sie mit einem Klick (6.4).
+
+1. **Offene Urteile:** Gehaltene und beobachtete Titel, denen nur die Urteilsfaktoren fehlen, werden eingestuft und gespeichert.
+2. **Auswahl:** Aus den 300 renditestärksten Titeln des Datenvorrats außerhalb der Watchlist kommen die in Frage, deren Kennzahl
+   über der Hürde liegt: über dem schwächsten Titel im Ziel, wenn das Ziel voll belegt ist, sonst über der Mindestrendite des
+   Profils. Übergangen werden Titel mit zweifelhaften Zahlen, mit Eingaben, die nur ein Mensch setzen kann (bei Finanzwerten
+   Finanzierung, Kapitalrendite und Marge), solche außerhalb des Anlageuniversums des Wikifolios, die zweite Notiz derselben
+   ISIN und Titel, die in den letzten 30 Tagen schon eingestuft und nicht aufgenommen wurden.
+3. **Je Kandidat**, höchstens zehn je Lauf: Fundamentaldaten, Dividenden und Splits neu laden (13 Abrufe; ohne Schlüssel des
+   Anbieters entfällt der Schritt), neu rechnen, und nur wenn der Titel dann noch über der Hürde liegt, mit Recherche einstufen
+   und die Bewertung speichern. Auf die Watchlist kommt er, wenn die Bewertung vollständig ist, die Zahlen nicht zweifelhaft
+   sind, der Risikowert unter der Ausschlussgrenze liegt und die Kennzahl weiter über der Hürde. Die Bewertung bleibt auch bei
+   einem abgelehnten Titel gespeichert; das Protokoll des Laufs nennt je Titel Kennzahl, Risikowert und den Grund.
+
+„Jetzt vorbereiten“ stellt den Lauf ein; „Jede Nacht so viele“ (Spalte `portfolios.auto_candidates`, 0 = aus) stellt ihn vor
+jedem nächtlichen Abgleich ein, sodass der Abgleich danach schon mit den neuen Titeln rechnet. Ein Fehler bei einem Titel
+bricht den Lauf nicht ab.
 
 ## 7. Abnahmetests für das Rechenmodul
 
@@ -922,6 +961,7 @@ Offene Fragen zur Methode stehen in Strategie 11.
 
 ## 10. Nicht in Version 1
 
-Steuern (Quellensteuer, Abgeltungsteuer), Transaktionskosten in der Auswahl des Zielportfolios (geschätzt nur im Orderzettel, 6.4), Screening über den Gesamtmarkt,
-Aufträge an die Bank und Orders bei wikifolio (comdirect und wikifolio liefern nur den Bestand, 6.1 und 4), Backtest als Funktion der Oberfläche (als Werkzeug gibt es ihn, Abschnitt 8.1; er setzt Kosten an, das
+Steuern (Quellensteuer, Abgeltungsteuer), Transaktionskosten in der Auswahl des Zielportfolios (geschätzt nur im Orderzettel, 6.4), Screening über den Gesamtmarkt
+(der Lauf „Kandidaten vorbereiten“ sieht nur den Datenvorrat durch, 6.7),
+Aufträge an die Bank (die comdirect liefert nur den Bestand, 6.1), Orders bei wikifolio ohne Bestätigung (6.4), Backtest als Funktion der Oberfläche (als Werkzeug gibt es ihn, Abschnitt 8.1; er setzt Kosten an, das
 Zielportfolio nicht), maximaler Kaufpreis nach Buchmethode, Währungsprognosen, Einstellungen für Strategie-Parameter (Abschnitt 1).

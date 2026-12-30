@@ -69,6 +69,48 @@ const UnderlyingPage = z.object({
   totalPages: z.number().int(),
 });
 
+const PlacedOrder = z.object({ orderId: z.string().min(1) });
+
+const LimitOrderAnswer = z.object({
+  orderId: z.string().min(1),
+  orderStatus: z.string(),
+  amount: z.number().finite(),
+  executionPrice: z.number().finite().nullish(),
+  statusDate: z.string().nullish(),
+});
+
+/** Eine Limit-Order: Stückzahl ganzer Stücke, Limit je Stück in der Basiswährung, gültig bis einschließlich `validUntil`. */
+export interface LimitOrderRequest {
+  symbol: string;
+  isin: string;
+  side: "buy" | "sell";
+  shares: number;
+  limit: number;
+  /** Letzter Tag der Gültigkeit (ISO). */
+  validUntil: string;
+}
+
+/** Zustand einer Limit-Order bei wikifolio, auf das verdichtet, was die Anwendung unterscheidet. */
+export type OrderOutcome = "offen" | "ausgeführt" | "beendet";
+
+/** Zustände, in denen eine Order nicht mehr ausgeführt wird: gelöscht, abgelehnt, abgelaufen, zurückgenommen. */
+const ENDED = new Set(["Deleted", "DeleteRequested", "Obsolete", "Error", "Rejected", "Undone", "Abandoned"]);
+
+/** Liest den Zustand einer Order; unbekannte Zustände gelten als offen, damit kein Vorschlag doppelt aufgegeben wird. */
+export function orderOutcome(status: string): OrderOutcome {
+  if (status === "Executed" || status === "PartiallyExecutedExecuted") return "ausgeführt";
+  return ENDED.has(status) ? "beendet" : "offen";
+}
+
+export interface LimitOrderState {
+  orderId: string;
+  /** Zustand, wie wikifolio ihn nennt (`Active`, `Executed`, …). */
+  status: string;
+  shares: number;
+  /** Kurs der Ausführung; `null`, solange nichts ausgeführt ist. */
+  executionPrice: number | null;
+}
+
 export interface WikifolioPosition {
   isin: string;
   quantity: number;
@@ -137,6 +179,46 @@ export class WikifolioSession {
         averagePurchasePrice: p.averagePurchasePrice ?? null,
       })),
     };
+  }
+
+  async #send(method: "POST" | "DELETE", path: string, what: string, body?: unknown): Promise<Response> {
+    const response = await this.#fetch(`${WIKIFOLIO_API}${path}`, {
+      method,
+      headers: { sessionToken: this.#token, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) throw await failure(response, what);
+    return response;
+  }
+
+  /** Gibt eine Limit-Order auf und nennt ihre Kennung. wikifolio nimmt sie nur an (202); ausgeführt wird sie später oder nie. */
+  async placeLimitOrder(order: LimitOrderRequest): Promise<string> {
+    const what = `limitorders ${order.isin}`;
+    const response = await this.#send("POST", "/limitorders", what, {
+      wikifolioSymbol: order.symbol,
+      underlying: order.isin,
+      amount: order.shares,
+      orderType: order.side === "buy" ? "BuyLimit" : "SellLimit",
+      validUntilDate: order.validUntil,
+      limitPrice: order.limit,
+    });
+    const parsed = PlacedOrder.safeParse(await response.json());
+    if (!parsed.success) throw new Error(`wikifolio ${what}: unerwartete Antwort`);
+    return parsed.data.orderId;
+  }
+
+  /** Zustand einer aufgegebenen Limit-Order. */
+  async limitOrder(orderId: string): Promise<LimitOrderState> {
+    const what = "limitorders";
+    const parsed = LimitOrderAnswer.safeParse(await this.#get(`/limitorders/${encodeURIComponent(orderId)}`, what));
+    if (!parsed.success) throw new Error(`wikifolio ${what}: unerwartete Antwort`);
+    const { orderStatus, amount, executionPrice } = parsed.data;
+    return { orderId: parsed.data.orderId, status: orderStatus, shares: amount, executionPrice: executionPrice ?? null };
+  }
+
+  /** Löscht eine offene Limit-Order. wikifolio nimmt den Wunsch nur an; ob sie noch ausgeführt wurde, zeigt `limitOrder`. */
+  async deleteLimitOrder(orderId: string): Promise<void> {
+    await this.#send("DELETE", `/limitorders/${encodeURIComponent(orderId)}`, "limitorders löschen");
   }
 
   /**

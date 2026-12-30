@@ -19,6 +19,15 @@ if (scheduled && !db.autoSync()) {
   db.close();
   process.exit(0);
 }
+// Vor dem nächtlichen Abgleich: neue Kandidaten für die Portfolios, die das eingeschaltet haben (Spezifikation 6.7). So rechnet
+// der Abgleich danach schon mit ihnen, und seine Nachricht nennt die Orders, die daraus folgen.
+if (scheduled && kind === "sync") {
+  for (const portfolio of db.portfolios()) {
+    if (portfolio.autoCandidates <= 0) continue;
+    const queued = db.enqueueJob("candidates", { portfolioId: portfolio.id, count: portfolio.autoCandidates, research: true });
+    console.log(`Lauf ${queued.id} (candidates) für „${portfolio.name}“ ${queued.existing ? "wartet schon oder läuft" : "eingestellt"}`);
+  }
+}
 const { id, existing } = db.enqueueJob(kind, args);
 db.close();
 console.log(existing ? `Lauf ${id} (${kind}) wartet schon oder läuft` : `Lauf ${id} (${kind}) eingestellt`);

@@ -113,6 +113,42 @@ export function skipOrder(db: Database, portfolioId: number, order: { stockId: s
   });
 }
 
+/** Was bei wikifolio aufgegeben wurde, mit der Kennung der Order dort. */
+export interface PlacedOrder {
+  stockId: string;
+  action: Action;
+  shares: number;
+  limitEur: number;
+  validUntil: string;
+  brokerOrderId: string;
+}
+
+/**
+ * Hält eine bei wikifolio aufgegebene Order im Orderprotokoll fest. Am Bestand ändert sie nichts: Ausgeführt ist sie erst, wenn
+ * der Kurs das Limit erreicht, und Stückzahl und Barbestand bringt der Abgleich mit.
+ */
+export function recordPlacedOrder(db: Database, portfolioId: number, order: PlacedOrder, now: Date): number {
+  const portfolio = db.portfolio(portfolioId)!;
+  const { proposedEur, ...basis } = decisionBasis(db, portfolio, order.stockId, order.action, now.toISOString().slice(0, 10));
+  return db.addOrder(portfolioId, {
+    ...basis,
+    proposedEur: proposedEur ?? order.shares * order.limitEur,
+    stockId: order.stockId,
+    at: now.toISOString(),
+    action: order.action,
+    status: "aufgegeben",
+    shares: order.shares,
+    priceEur: null,
+    feeEur: null,
+    note: "",
+    undo: null,
+    limitEur: order.limitEur,
+    validUntil: order.validUntil,
+    brokerOrderId: order.brokerOrderId,
+    brokerStatus: null,
+  });
+}
+
 /** Stückzahl, die nach der Buchung im Bestand stand. */
 const sharesAfter = (entry: OrderEntry) => entry.undo!.shares + (entry.action === "kaufen" ? (entry.shares ?? 0) : -(entry.shares ?? 0));
 
@@ -127,6 +163,7 @@ export interface UndoState {
 /** Warum sich ein Eintrag nicht zurücknehmen lässt, als Satz; `null`, wenn es geht. Übergangenes geht immer. */
 export function undoProblem(entry: OrderEntry, state: UndoState): string | null {
   if (entry.status === "übergangen") return null;
+  if (entry.brokerOrderId !== null) return "Die Order lief über wikifolio; zurück geht sie nur dort.";
   if (entry.undo === null || !same(sharesAfter(entry), state.holdings.get(entry.stockId) ?? 0))
     return "Der Bestand hat sich seit der Buchung geändert; korrigiere ihn unter „Bestand pflegen“.";
   // Kauf, Verkauf, Kauf derselben Aktie: Die Stückzahl passt auch zur ersten Buchung, gemeint ist aber die letzte. Und wer den

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WikifolioError, WikifolioSession, WikifolioSymbol, wikifolioCredentials } from "./wikifolio.ts";
+import { orderOutcome, WikifolioError, WikifolioSession, WikifolioSymbol, wikifolioCredentials } from "./wikifolio.ts";
 
 const credentials = { clientApiKey: "client-geheim", userApiKey: "user-geheim" };
 
@@ -128,5 +128,69 @@ describe("wikifolio-API", () => {
     await expect(WikifolioSession.open(credentials, fakeApi({ "POST /v1/sessions": () => Response.json({}) }))).rejects.toThrow(
       /unerwartete Antwort/,
     );
+  });
+
+  it("gibt eine Limit-Order auf, liest ihren Zustand und löscht sie", async () => {
+    const bodies: unknown[] = [];
+    const seen: Seen[] = [];
+    const routes = fakeApi(
+      {
+        "POST /v1/sessions": logon,
+        "POST /v1/limitorders": () => Response.json({ orderId: "o-1" }, { status: 202 }),
+        "GET /v1/limitorders/o-1": () =>
+          Response.json({ orderId: "o-1", orderStatus: "Executed", amount: 50, executionPrice: 29.4, wikifolioSymbol: "WF0SHYSEL" }),
+        "DELETE /v1/limitorders/o-1": () => new Response("", { status: 202 }),
+      },
+      seen,
+    );
+    const fetchFn = (async (input: URL | RequestInfo, init?: RequestInit) => {
+      if (typeof init?.body === "string") bodies.push(JSON.parse(init.body));
+      return routes(input, init);
+    }) as typeof fetch;
+    const session = await WikifolioSession.open(credentials, fetchFn);
+    const order = { symbol: "WF0SHYSEL", isin: "GB0004544929", shares: 50, limit: 29.5, validUntil: "2027-01-04" };
+    expect(await session.placeLimitOrder({ ...order, side: "buy" })).toBe("o-1");
+    await session.placeLimitOrder({ ...order, side: "sell" });
+    expect(bodies).toEqual([
+      {
+        wikifolioSymbol: "WF0SHYSEL",
+        underlying: "GB0004544929",
+        amount: 50,
+        orderType: "BuyLimit",
+        validUntilDate: "2027-01-04",
+        limitPrice: 29.5,
+      },
+      expect.objectContaining({ orderType: "SellLimit" }),
+    ]);
+    expect(seen[1]!.headers).toMatchObject({ sessiontoken: "6ac6fac7-2070-4226-833f-3a3049d11c6e", "content-type": "application/json" });
+    expect(await session.limitOrder("o-1")).toEqual({ orderId: "o-1", status: "Executed", shares: 50, executionPrice: 29.4 });
+    await session.deleteLimitOrder("o-1");
+    expect(seen.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/limitorders/o-1" });
+  });
+
+  it("nennt den Grund, aus dem wikifolio eine Order ablehnt, und weist unerwartete Antworten zurück", async () => {
+    const fetchFn = fakeApi({
+      "POST /v1/sessions": logon,
+      "POST /v1/limitorders": () => Response.json({ errorCode: 7, errorMessage: "Insufficient funds" }, { status: 422 }),
+      "GET /v1/limitorders/o-1": () => Response.json({ orderId: "o-1" }),
+    });
+    const session = await WikifolioSession.open(credentials, fetchFn);
+    const order = { symbol: "WF0SHYSEL", isin: "GB0004544929", side: "buy" as const, shares: 50, limit: 29.5, validUntil: "2027-01-04" };
+    await expect(session.placeLimitOrder(order)).rejects.toThrow("HTTP 422 (Insufficient funds)");
+    await expect(session.limitOrder("o-1")).rejects.toThrow("unerwartete Antwort");
+    const odd = await WikifolioSession.open(
+      credentials,
+      fakeApi({ "POST /v1/sessions": logon, "POST /v1/limitorders": () => Response.json({}, { status: 202 }) }),
+    );
+    await expect(odd.placeLimitOrder(order)).rejects.toThrow("unerwartete Antwort");
+  });
+
+  it("unterscheidet wartende, ausgeführte und beendete Orders; Unbekanntes wartet", () => {
+    expect(orderOutcome("Active")).toBe("offen");
+    expect(orderOutcome("PartiallyExecutedActive")).toBe("offen");
+    expect(orderOutcome("NeuerZustand")).toBe("offen");
+    expect(orderOutcome("Executed")).toBe("ausgeführt");
+    expect(orderOutcome("PartiallyExecutedExecuted")).toBe("ausgeführt");
+    for (const status of ["Deleted", "Rejected", "Obsolete", "Error", "Abandoned"]) expect(orderOutcome(status)).toBe("beendet");
   });
 });

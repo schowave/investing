@@ -320,6 +320,11 @@ export const portfolios = sqliteTable("portfolios", {
    * gebucht. Bei wikifolio und Musterportfolio `null`; dort gilt `synced_at` bzw. der Abgleich.
    */
   confirmedAt: text("confirmed_at"),
+  /**
+   * So viele neue Kandidaten aus dem Datenvorrat stuft der Lauf „Kandidaten vorbereiten“ je Nacht ein und nimmt sie auf die
+   * Watchlist (Spezifikation 6.7); 0 heißt aus.
+   */
+  autoCandidates: integer("auto_candidates").notNull().default(0),
 });
 
 const portfolioId = () =>
@@ -381,6 +386,12 @@ export const orderLog = sqliteTable(
     strategyVersion: text("strategy_version").notNull(),
     /** Stand vor der Buchung für „Rückgängig“; `null`, wenn es nichts zurückzunehmen gibt oder der Bestand inzwischen ersetzt ist. */
     undo: text("undo", { mode: "json" }).$type<unknown>(),
+    /** Nur Orders, die die Anwendung bei wikifolio aufgegeben hat: Limit je Stück in Euro, letzter Tag der Gültigkeit (ISO). */
+    limitEur: real("limit_eur"),
+    validUntil: text("valid_until"),
+    /** Kennung der Order bei wikifolio und ihr Zustand dort beim letzten Nachsehen (`Active`, `Executed`, …). */
+    brokerOrderId: text("broker_order_id"),
+    brokerStatus: text("broker_status"),
   },
   (t) => [index("order_log_portfolio").on(t.portfolioId, t.stockId)],
 );

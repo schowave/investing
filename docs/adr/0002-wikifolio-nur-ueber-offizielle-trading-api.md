@@ -1,3 +1,5 @@
 # wikifolio nur über die offizielle Trading-API
 
 Das eigene Wikifolio wird ausschließlich über die offizielle Trading-API von wikifolio angebunden (Schlüssel nach schriftlicher Zustimmung). Die inoffiziellen Bibliotheken über die Website-Anmeldung sind schneller verfügbar und liefern auch Wertentwicklung und Handelshistorie, verstoßen aber gegen die AGB („Maschinelle und/oder automatisierte Interaktionen … nur nach vorhergehender schriftlicher Zustimmung“), gefährden das Trader-Konto und scheitern an der Zwei-Faktor-Anmeldung beim Handeln. Deshalb führt die Anwendung ein eigenes Orderprotokoll (seit 29.12.2026, Tabelle `order_log`, Spezifikation 6.4; es hält fest, was der Nutzer mit den Vorschlägen macht, und ersetzt keine Handelshistorie), und bis die Schlüssel da sind, wird das Wikifolio von Hand gepflegt.
+
+Seit 30.12.2026 gibt die Anwendung über dieselbe Schnittstelle auch Limit-Orders auf (Spezifikation 6.4), jede erst nach einem Klick des Nutzers. Ein Wikifolio anlegen kann die Schnittstelle nicht; das geschieht von Hand auf der Website.

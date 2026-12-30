@@ -6,6 +6,7 @@ import type { Portfolio, UnmatchedPosition } from "../data/db.ts";
 import { backfillIsins, type Listing, listingsFor, pickListing } from "../data/listings.ts";
 import { type WikifolioCredentials, type WikifolioPosition, WikifolioSession } from "../data/wikifolio.ts";
 import { germanNumber } from "../numbers.ts";
+import { settleOrder, waitingOrders } from "../portfolio/brokerOrders.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
 import { resolveIsins } from "./isinLookup.ts";
 
@@ -63,12 +64,31 @@ export interface WikifolioSyncOptions {
   reloadUniverse?: boolean;
 }
 
+/**
+ * Sieht nach, was aus den Orders wurde, die die Anwendung aufgegeben hat (Spezifikation 6.4). Ein Fehler bei einer Order hält
+ * weder die anderen noch den Bestand auf: Sie bleibt als wartend stehen und wird beim nächsten Abgleich wieder gefragt.
+ */
+async function settleOrders(ctx: JobContext, session: WikifolioSession, portfolio: Portfolio & { wikifolio: string }): Promise<void> {
+  for (const entry of waitingOrders(ctx.db.orders(portfolio.id))) {
+    if (!entry.brokerOrderId) continue;
+    try {
+      const state = await session.limitOrder(entry.brokerOrderId);
+      settleOrder(ctx.db, portfolio.id, entry, state);
+      ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Order ${entry.action} ${entry.stockId}: ${state.status}`);
+    } catch (error) {
+      ctx.log(`fehlt  ${portfolio.wikifolio.padEnd(12)} Order ${entry.action} ${entry.stockId}: ${reason(error)}`);
+    }
+  }
+}
+
 async function syncOne(
   ctx: JobContext,
   session: WikifolioSession,
   portfolio: Portfolio & { wikifolio: string },
   options: WikifolioSyncOptions,
 ): Promise<void> {
+  // Erst die Orders, dann der Bestand: So steht eine ausgeführte Order nie mit dem Bestand von vor ihr auf der Seite.
+  await settleOrders(ctx, session, portfolio);
   const snapshot = await session.wikifolio(portfolio.wikifolio);
   if (snapshot.baseCurrency !== "EUR") throw new Error(`Basiswährung ${snapshot.baseCurrency}, erwartet EUR`);
   // Leere Positionen zählen nicht zum Bestand und kosten deshalb keinen Abruf.

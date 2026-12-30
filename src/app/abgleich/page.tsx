@@ -139,6 +139,8 @@ export default async function Sync(props: {
   // --- Datenstand und was jeder Schritt kostet ---
   const yahooFailing = failingYahooStocks(db);
   const prices = planPrices(db, auto ? nextScheduledRun(new Date()) : new Date(), budget?.dailyRateLimit ?? null);
+  // Der Plan zählt vom nächsten Lauf aus; damit „neu holen“ nicht wie ein Rückstand aussieht, steht der heutige Stand davor.
+  const newestPrice = [...db.latestPriceDates().values()].reduce<string | null>((a, b) => (a === null || b > a ? b : a), null);
   const priceCalls = prices.bulkCalls + prices.singleCalls;
   const tracked = refreshIds(db, "watchlist", date);
   const jumps = tracked.flatMap((id) => {
@@ -328,8 +330,9 @@ export default async function Sync(props: {
           recommended={operator && first === "prices"}
           state={
             <>
-              {n(prices.current)} aktuell, {n(prices.stale)} veraltet
+              {newestPrice ? `Kurse bis ${isoDate(newestPrice)}. ` : ""}Der nächste Abgleich holt {n(prices.stale)} neu
               {prices.neverPriced > 0 ? `, davon ${n(prices.neverPriced)} noch nie ein Kurs` : ""}
+              {prices.current > 0 ? `; ${n(prices.current)} sind dann noch aktuell` : ""}
               {prices.paused > 0 ? `; ${n(prices.paused)} pausiert, weil der Abruf wiederholt scheiterte` : ""}.{" "}
               {auto ? "Nächtlicher Abgleich ist an." : "Nächtlicher Abgleich ist aus."}
             </>

@@ -54,6 +54,8 @@ export interface OrderSheet<T> {
   small: T[];
   /** Übergangene Vorschläge mit ihrem Eintrag im Orderprotokoll. */
   skipped: { row: T; entry: OrderEntry }[];
+  /** Vorschläge, für die schon eine Order bei wikifolio liegt; sie stehen dort, bis sie ausgeführt ist oder verfällt. */
+  placed: { row: T; entry: OrderEntry }[];
 }
 
 /** @param entries Orderprotokoll des Portfolios, neueste zuerst. */
@@ -64,11 +66,13 @@ export function orderSheet<T extends Row>(
   const minimum = minOrderEur(options.source);
   const latest = new Map<string, OrderEntry>();
   for (const entry of options.entries) if (!latest.has(entry.stockId)) latest.set(entry.stockId, entry);
-  const sheet: OrderSheet<T> = { now: [], small: [], skipped: [] };
+  const sheet: OrderSheet<T> = { now: [], small: [], skipped: [], placed: [] };
   for (const row of todoRows(rows)) {
     const entry = latest.get(row.id);
     const order = row.action === "kaufen" || row.action === "verkaufen";
     if (!order) sheet.now.push(row);
+    // Eine wartende Order gilt, auch wenn der Vorschlag inzwischen kleiner oder größer ist: sonst ginge sie doppelt hinaus.
+    else if (entry?.status === "aufgegeben") sheet.placed.push({ row, entry });
     else if (stillSkipped(row, entry, options.strategy)) sheet.skipped.push({ row, entry: entry! });
     else if (isSmall(row, minimum)) sheet.small.push(row);
     else sheet.now.push(row);

@@ -265,4 +265,47 @@ describe("Bestandsquelle wechseln", () => {
     expect(db.unmatchedPositions(id)).toEqual([]);
     expect(db.tradable(id)).toBeNull();
   });
+
+  it("sieht vor dem Bestand nach, was aus den aufgegebenen Orders wurde, und lässt sich von einer nicht aufhalten", async () => {
+    const { db, id } = setup();
+    const order = (stockId: string, brokerOrderId: string) =>
+      db.addOrder(id, {
+        stockId,
+        at: "2026-12-30T08:00:00Z",
+        action: "kaufen",
+        status: "aufgegeben",
+        proposedEur: 1000,
+        shares: 30,
+        priceEur: null,
+        feeEur: null,
+        note: "",
+        metric: null,
+        rank: null,
+        strategy: "s",
+        strategyVersion: "1",
+        undo: null,
+        limitEur: 30,
+        validUntil: "2027-01-04",
+        brokerOrderId,
+      });
+    order("IMB.LSE", "o-1");
+    order("BATS.LSE", "o-2");
+    const api = fakeWikifolio(answer([{ underlying: IMB, quantity: 30, averagePurchasePrice: 29.8 }]));
+    const fetchFn = (async (input: URL | RequestInfo, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/v1/limitorders/o-1")
+        return Response.json({ orderId: "o-1", orderStatus: "Executed", amount: 30, executionPrice: 29.8 });
+      return api.fetchFn(input, init);
+    }) as typeof fetch;
+    const { ctx, log } = testContext(db, fetchFn);
+    const result = await syncWikifolios(ctx, { credentials, now: new Date() });
+    expect(result.ok).toBe(true);
+    expect(db.orders(id).map((e) => `${e.stockId} ${e.status} ${e.priceEur}`)).toEqual([
+      "BATS.LSE aufgegeben null",
+      "IMB.LSE ausgeführt 29.8",
+    ]);
+    expect(log.join("\n")).toMatch(/Order kaufen IMB\.LSE: Executed/);
+    expect(log.join("\n")).toMatch(/fehlt .*Order kaufen BATS\.LSE: wikifolio limitorders: HTTP 404/);
+    expect(db.holdings(id).get("IMB.LSE")).toBe(30);
+  });
 });

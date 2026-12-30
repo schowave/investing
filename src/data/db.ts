@@ -108,6 +108,8 @@ export interface Portfolio {
   selection: PortfolioSelection;
   /** Wann der Nutzer den Bestand zuletzt bestätigt hat (gespeichert, übernommen oder einen Auftrag gebucht; ISO-Zeitpunkt). */
   confirmedAt: string | null;
+  /** So viele neue Kandidaten nimmt „Kandidaten vorbereiten“ je Nacht auf (Spezifikation 6.7); 0 heißt aus. */
+  autoCandidates: number;
 }
 
 /** Stand einer Position vor einer Buchung; damit nimmt „Rückgängig“ sie zurück. */
@@ -124,7 +126,11 @@ export interface OrderEntry {
   stockId: string;
   at: string;
   action: "kaufen" | "verkaufen";
-  status: "ausgeführt" | "übergangen";
+  /**
+   * „aufgegeben“: Die Order liegt bei wikifolio und wartet auf ihr Limit; der Abgleich macht daraus „ausgeführt“ oder
+   * „verfallen“ (gelöscht, abgelehnt, abgelaufen).
+   */
+  status: "ausgeführt" | "übergangen" | "aufgegeben" | "verfallen";
   proposedEur: number;
   shares: number | null;
   priceEur: number | null;
@@ -135,7 +141,15 @@ export interface OrderEntry {
   strategy: string;
   strategyVersion: string;
   undo: OrderUndo | null;
+  /** Nur Orders bei wikifolio: Limit je Stück, letzter Tag der Gültigkeit, Kennung und Zustand dort. */
+  limitEur: number | null;
+  validUntil: string | null;
+  brokerOrderId: string | null;
+  brokerStatus: string | null;
 }
+
+/** Felder, die nur eine bei wikifolio aufgegebene Order trägt. */
+type BrokerFields = "limitEur" | "validUntil" | "brokerOrderId" | "brokerStatus";
 
 /** Titelwunsch eines Nutzers (Spezifikation 6.3), mit seinem Namen. */
 export interface StockRequest {
@@ -434,6 +448,7 @@ function toPortfolio(r: PortfolioRow): Portfolio {
     wikifolio: r.wikifolio,
     syncedAt: r.syncedAt,
     confirmedAt: r.confirmedAt,
+    autoCandidates: r.autoCandidates,
   };
 }
 
@@ -816,12 +831,30 @@ export class Database {
       }));
   }
 
-  addOrder(portfolioId: number, entry: Omit<OrderEntry, "id">): number {
+  addOrder(portfolioId: number, entry: Omit<OrderEntry, "id" | BrokerFields> & Partial<Pick<OrderEntry, BrokerFields>>): number {
     return this.#db
       .insert(t.orderLog)
       .values({ portfolioId, ...entry })
       .returning({ id: t.orderLog.id })
       .get().id;
+  }
+
+  /** Hält fest, was aus einer bei wikifolio aufgegebenen Order wurde. */
+  updateOrder(
+    portfolioId: number,
+    id: number,
+    change: Partial<Pick<OrderEntry, "status" | "shares" | "priceEur" | "note" | "brokerStatus">>,
+  ): void {
+    this.#db
+      .update(t.orderLog)
+      .set(change)
+      .where(and(eq(t.orderLog.portfolioId, portfolioId), eq(t.orderLog.id, id)))
+      .run();
+  }
+
+  /** Wie viele neue Kandidaten „Kandidaten vorbereiten“ je Nacht aufnimmt; 0 schaltet es aus. */
+  setAutoCandidates(portfolioId: number, count: number): void {
+    this.#db.update(t.portfolios).set({ autoCandidates: count }).where(eq(t.portfolios.id, portfolioId)).run();
   }
 
   deleteOrder(portfolioId: number, id: number): void {

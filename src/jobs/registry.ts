@@ -7,6 +7,7 @@ import { type Database, FIRST_USER_ID } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
+import { CANDIDATES_MAX, type CandidateOptions, prepareCandidates } from "./candidates.ts";
 import type { JobContext, JobResult } from "./context.ts";
 import { refreshStock } from "./fundamentals.ts";
 import { type HistoryOptions, historyTodo, loadHistory } from "./history.ts";
@@ -115,6 +116,16 @@ export const JOB_KINDS = {
     }),
     cancellable: true,
     run: (ctx: JobContext, args: JudgeOptions) => judgeStocks(ctx, args),
+  },
+  candidates: {
+    label: "Kandidaten vorbereiten",
+    args: z.object({
+      portfolioId: z.number().int().positive(),
+      count: z.number().int().min(0).max(CANDIDATES_MAX, `Höchstens ${CANDIDATES_MAX} neue Titel je Lauf.`),
+      research: z.boolean().default(true),
+    }),
+    cancellable: true,
+    run: (ctx: JobContext, args: CandidateOptions) => prepareCandidates(ctx, args),
   },
   history: {
     label: "Dividenden und Splits laden",

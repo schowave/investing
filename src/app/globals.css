@@ -1149,6 +1149,19 @@ table.plain td.num {
 .order-slip input[type="number"] {
   width: 110px;
 }
+/* Ein Knopf gibt die angehakten Orders eines Wikifolios zusammen auf; darunter, was dort schon wartet. */
+.order-send {
+  gap: 10px 16px;
+  padding: 12px var(--pad);
+  border-top: 1px solid var(--rule);
+}
+.todo-head {
+  margin: 0;
+  padding: 14px var(--pad) 6px;
+  border-top: 1px solid var(--rule);
+  font-size: 1rem;
+  font-weight: 600;
+}
 
 /* ---------- Formulare ---------- */
 label {

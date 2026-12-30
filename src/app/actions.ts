@@ -7,6 +7,7 @@ import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { chargeRuns } from "../data/runQuota.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { fetchYahooChart, YahooSymbol } from "../data/yahoo.ts";
+import { CANDIDATES_MAX } from "../jobs/candidates.ts";
 import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { stockJobs } from "../jobs/stockJobs.ts";
@@ -344,6 +345,31 @@ export async function setPortfolioSelection(id: number, form: FormData): Promise
   revalidatePath(page);
   revalidatePath("/portfolio");
   redirect(page);
+}
+
+const CandidateCount = z.coerce.number().int().min(0).max(CANDIDATES_MAX);
+
+/**
+ * „Kandidaten vorbereiten“ (Spezifikation 6.7), nur für den Verwalter: Der Lauf speichert gemeinsame Bewertungen und kostet
+ * Abrufe und Einstufungen. `nachts` stellt ein, wie viele neue Titel er jede Nacht vor dem Abgleich aufnimmt (0 schaltet es aus);
+ * sonst startet er sofort mit dieser Zahl.
+ */
+export async function prepareCandidatesFor(id: number, form: FormData): Promise<void> {
+  await administrator();
+  const page = `/portfolio/${id}`;
+  const portfolio = await ownPortfolio(id);
+  if (!portfolio) redirect("/portfolio");
+  const fail = (message: string): never => redirect(`${page}?fehler=${encodeURIComponent(message)}`);
+  const count = CandidateCount.safeParse(form.get("anzahl"));
+  if (!count.success) return fail(`Bitte eine Zahl von 0 bis ${CANDIDATES_MAX} eintragen.`);
+  if (form.get("nachts") !== null) {
+    database().setAutoCandidates(id, count.data);
+    revalidatePath(page);
+    redirect(`${page}?gespeichert=1`);
+  }
+  const blocker = judgeBlocker(true);
+  if (blocker) fail(blocker);
+  enqueueHere("candidates", { portfolioId: id, count: count.data, research: true }, page);
 }
 
 export async function deletePortfolio(id: number): Promise<void> {

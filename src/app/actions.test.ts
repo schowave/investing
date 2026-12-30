@@ -47,6 +47,7 @@ const {
   deletePortfolio,
   refreshStockData,
   requestJudgement,
+  prepareCandidatesFor,
   saveHoldings,
   saveInputs,
   saveManualPrice,
@@ -405,6 +406,31 @@ describe("Server Actions", () => {
     ]);
     await expect(cancelJob(1)).rejects.toThrow("redirect:/abgleich");
     expect(db.job(1)!.status).toBe("cancelled");
+  });
+
+  it("bereitet Kandidaten für ein Portfolio vor: sofort als Lauf oder jede Nacht, nur als Verwalter", async () => {
+    const id = db.createPortfolio("Depot", "fokussiert");
+    const page = `/portfolio/${id}`;
+    await expect(prepareCandidatesFor(id, form({ anzahl: "11" }))).rejects.toThrow(/fehler=Bitte%20eine%20Zahl%20von%200%20bis%2010/);
+    await expect(prepareCandidatesFor(id, form({ anzahl: "drei" }))).rejects.toThrow(/fehler=Bitte/);
+
+    // Die Zahl für die Nacht braucht keinen Schlüssel; der Lauf selbst schon.
+    vi.stubEnv("JUDGE_LLM", "gemini");
+    vi.stubEnv("RESEARCH_LLM", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    await expect(prepareCandidatesFor(id, form({ anzahl: "3", nachts: "" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
+    expect(db.portfolio(id)!.autoCandidates).toBe(3);
+    await expect(prepareCandidatesFor(id, form({ anzahl: "2" }))).rejects.toThrow(/fehler=GEMINI_API_KEY/);
+    expect(db.activeJobs()).toEqual([]);
+
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    await prepareCandidatesFor(id, form({ anzahl: "2" })).catch(() => undefined);
+    expect(db.activeJobs()).toMatchObject([{ kind: "candidates", args: { portfolioId: id, count: 2, research: true } }]);
+    await expect(prepareCandidatesFor(id, form({ anzahl: "0", nachts: "" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
+    expect(db.portfolio(id)!.autoCandidates).toBe(0);
+
+    signInAs("kollege@example.org");
+    await expect(prepareCandidatesFor(id, form({ anzahl: "2" }))).rejects.toThrow("forbidden");
   });
 
   it("setzt die Bestandsquelle wikifolio, gleicht gleich ab und sperrt die Pflege von Hand", async () => {

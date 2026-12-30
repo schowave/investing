@@ -258,6 +258,7 @@ describe("Datenbank: Portfolios, Suche, Handkurs", () => {
       wikifolio: null,
       syncedAt: null,
       confirmedAt: null,
+      autoCandidates: 0,
       selection: "watchlist",
       startEur: null,
       startedOn: null,

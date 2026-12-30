@@ -25,6 +25,10 @@ const skipped = (stockId: string, extra: Partial<OrderEntry> = {}): OrderEntry =
   strategy: "s",
   strategyVersion: "1",
   undo: null,
+  limitEur: null,
+  validUntil: null,
+  brokerOrderId: null,
+  brokerStatus: null,
   ...extra,
 });
 const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id);
@@ -91,5 +95,16 @@ describe("Grund und Gebühr", () => {
     expect(orderFee("comdirect", 100_000)).toBe(59.9);
     expect(orderFee("wikifolio", 4000)).toBe(0);
     expect(orderFee("hand", 4000)).toBeNull();
+  });
+
+  it("setzt Vorschläge ab, für die schon eine Order bei wikifolio liegt, auch wenn sich der Betrag ändert", () => {
+    const rows = [row("A", "kaufen", 5000), row("B", "kaufen", 2000)];
+    const entries = [skipped("A", { status: "aufgegeben", brokerOrderId: "o-1" })];
+    const sheet = orderSheet(rows, { source: "wikifolio", strategy: "s", entries });
+    expect(ids(sheet.now)).toEqual(["B"]);
+    expect(sheet.placed.map((p) => p.row.id)).toEqual(["A"]);
+    // Verfallen oder ausgeführt: Der Vorschlag steht wieder oben.
+    const later = orderSheet(rows, { source: "wikifolio", strategy: "s", entries: [skipped("A", { status: "verfallen" })] });
+    expect(ids(later.now)).toEqual(["A", "B"]);
   });
 });

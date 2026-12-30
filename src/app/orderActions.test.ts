@@ -22,7 +22,7 @@ vi.mock("next/headers", async () => {
 let db: Database;
 vi.mock("./server.ts", () => ({ database: () => db, credentials: () => new Credentials(db) }));
 
-const { executeOrder, passOrder, revertOrder } = await import("./orderActions.ts");
+const { cancelWikifolioOrder, executeOrder, passOrder, placeWikifolioOrders, revertOrder } = await import("./orderActions.ts");
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -179,5 +179,135 @@ describe("Aufträge (Spezifikation 6.4)", () => {
     );
     await expect(executeOrder(wiki, "A.DE", "kaufen", fields())).rejects.toThrow("Der Bestand kommt aus wikifolio");
     expect(loadPortfolio(db, db.portfolio(wiki)!, TODAY).holdings.size).toBe(0);
+  });
+});
+
+describe("Orders bei wikifolio aufgeben (Spezifikation 6.4)", () => {
+  let wiki: number;
+  let calls: { method: string; path: string; body: unknown }[];
+  let orderStatus: string;
+  let reject: Set<string>;
+
+  beforeEach(() => {
+    const user = db.portfolio(id)!.userId;
+    vi.stubEnv("CREDENTIALS_KEY", Buffer.alloc(32, 1).toString("base64"));
+    new Credentials(db).save(user, "wikifolio", { clientApiKey: "a", userApiKey: "b" });
+    for (const [index, stockId] of ["A.DE", "B.DE", "C.DE"].entries()) db.setIsin(stockId, `DE000000000${index + 1}`);
+    wiki = db.createPortfolio("Wiki", "top10", "wikifolio", { wikifolio: "WF000001" }, "dividendenrendite", undefined, undefined, user);
+    db.replaceWithWikifolio(wiki, { cashEur: 20_000, holdings: new Map([["C.DE", 100]]), unmatched: [], syncedAt: `${TODAY}T01:00:00Z` });
+    calls = [];
+    orderStatus = "DeleteRequested";
+    reject = new Set();
+    vi.stubGlobal("fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+      calls.push({ method, path: url.pathname, body });
+      if (url.pathname === "/v1/sessions") return method === "POST" ? Response.json({ sessionToken: "s" }) : new Response("");
+      if (url.pathname === "/v1/limitorders" && method === "POST") {
+        if (reject.has(body.underlying)) return Response.json({ errorMessage: "Insufficient funds" }, { status: 422 });
+        return Response.json({ orderId: `o-${body.underlying}` }, { status: 202 });
+      }
+      if (method === "DELETE") return new Response("", { status: 202 });
+      return Response.json({ orderId: url.pathname.split("/").at(-1), orderStatus, amount: 50, executionPrice: 50.1 });
+    });
+  });
+
+  const chosen = (ids: string[], extra: Record<string, string> = {}) => {
+    const data = form({
+      "stueck.A.DE": "50",
+      "limit.A.DE": "50,5",
+      "stueck.B.DE": "50",
+      "limit.B.DE": "50,5",
+      "stueck.C.DE": "100",
+      "limit.C.DE": "49,5",
+      ...extra,
+    });
+    for (const stockId of ids) data.append("titel", stockId);
+    return data;
+  };
+  const sent = () => calls.filter((c) => c.path === "/v1/limitorders").map((c) => c.body as Record<string, unknown>);
+
+  it("schickt die angehakten Vorschläge als Limit-Orders, Verkäufe zuerst, und hält sie im Protokoll fest", async () => {
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE", "C.DE"]))).rejects.toThrow(`redirect:/portfolio/${wiki}?orders=2`);
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        wikifolioSymbol: "WF000001",
+        underlying: "DE0000000003",
+        amount: 100,
+        orderType: "SellLimit",
+        limitPrice: 49.5,
+      }),
+      expect.objectContaining({ underlying: "DE0000000001", amount: 50, orderType: "BuyLimit", limitPrice: 50.5 }),
+    ]);
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/sessions" });
+    expect(db.orders(wiki).map((e) => `${e.status} ${e.action} ${e.stockId} ${e.shares} ${e.limitEur} ${e.brokerOrderId}`)).toEqual([
+      "aufgegeben kaufen A.DE 50 50.5 o-DE0000000001",
+      "aufgegeben verkaufen C.DE 100 49.5 o-DE0000000003",
+    ]);
+    expect(db.orders(wiki)[0]).toMatchObject({ proposedEur: 2500, metric: 0.04, strategyVersion: "1.3", validUntil: expect.any(String) });
+    // Der Bestand ändert sich erst mit dem Abgleich; der Vorschlag steht nicht mehr unter „Zu tun“.
+    expect(db.holdings(wiki)).toEqual(new Map([["C.DE", 100]]));
+    expect(
+      openOrders(db, db.portfolio(wiki)!.userId, TODAY)
+        .filter((o) => o.portfolioId === wiki)
+        .map((o) => o.stockId),
+    ).toEqual(["B.DE"]);
+  });
+
+  it("gibt keine Order doppelt auf und keine, die nicht zum Vorschlag passt; dann geht gar keine hinaus", async () => {
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE"]))).rejects.toThrow("orders=1");
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE"]))).rejects.toThrow("schon eine Order");
+    await expect(placeWikifolioOrders(wiki, chosen(["B.DE", "C.DE"], { "stueck.C.DE": "101" }))).rejects.toThrow("Mehr Stücke");
+    await expect(placeWikifolioOrders(wiki, chosen(["B.DE"], { "limit.B.DE": "60" }))).rejects.toThrow("10 % vom letzten Kurs");
+    await expect(placeWikifolioOrders(wiki, chosen(["B.DE"], { "limit.B.DE": "" }))).rejects.toThrow("Limit: bitte eine Zahl");
+    await expect(placeWikifolioOrders(wiki, chosen(["X.DE"], { "stueck.X.DE": "1", "limit.X.DE": "1" }))).rejects.toThrow(
+      "gibt es nicht mehr",
+    );
+    await expect(placeWikifolioOrders(wiki, chosen([]))).rejects.toThrow("Keine Order angehakt");
+    expect(sent()).toHaveLength(1);
+    expect(db.orders(wiki)).toHaveLength(1);
+  });
+
+  it("nennt, was wikifolio ablehnt, und behält die übrigen Orders", async () => {
+    reject.add("DE0000000001");
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE", "B.DE"]))).rejects.toThrow(
+      "orders=1&fehler=wikifolio+hat+eine+Order+nicht+angenommen:+Test:+wikifolio+limitorders+DE0000000001:+HTTP+422+(Insufficient+funds)",
+    );
+    expect(db.orders(wiki).map((e) => e.stockId)).toEqual(["B.DE"]);
+  });
+
+  it("gibt nur bei einem Wikifolio mit Schlüsseln auf und meldet eine gescheiterte Anmeldung", async () => {
+    await expect(placeWikifolioOrders(id, chosen(["A.DE"]))).rejects.toThrow("nur bei einem Wikifolio");
+    vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE"]))).rejects.toThrow("Anmeldung bei wikifolio nicht gelungen");
+    expect(db.orders(wiki)).toEqual([]);
+  });
+
+  it("löscht eine wartende Order und hält fest, wenn sie doch noch ausgeführt wurde", async () => {
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE", "B.DE"]))).rejects.toThrow("orders=2");
+    const [b, a] = db.orders(wiki);
+    await expect(cancelWikifolioOrder(wiki, a!.id)).rejects.toThrow("zurueck=1");
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/v1/limitorders/o-DE0000000001")).toBe(true);
+    expect(db.orders(wiki).find((e) => e.id === a!.id)).toMatchObject({ status: "verfallen", brokerStatus: "DeleteRequested" });
+    orderStatus = "Executed";
+    await expect(cancelWikifolioOrder(wiki, b!.id)).rejects.toThrow("zurueck=1");
+    expect(db.orders(wiki).find((e) => e.id === b!.id)).toMatchObject({ status: "ausgeführt", priceEur: 50.1 });
+    // Was über wikifolio lief, nimmt „Rückgängig“ nicht zurück; ein unbekannter Eintrag ändert nichts.
+    await expect(revertOrder(wiki, b!.id)).rejects.toThrow("lief über wikifolio");
+    await expect(cancelWikifolioOrder(wiki, 99)).rejects.toThrow(`redirect:/portfolio/${wiki}`);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE"]))).rejects.toThrow("Anmeldung");
+  });
+
+  it("meldet, wenn sich eine Order nicht löschen lässt", async () => {
+    await expect(placeWikifolioOrders(wiki, chosen(["A.DE"]))).rejects.toThrow("orders=1");
+    vi.stubGlobal("fetch", async (input: URL | RequestInfo, init?: RequestInit) =>
+      new URL(String(input)).pathname === "/v1/sessions" && init?.method === "POST"
+        ? Response.json({ sessionToken: "s" })
+        : new Response("", { status: 400 }),
+    );
+    await expect(cancelWikifolioOrder(wiki, db.orders(wiki)[0]!.id)).rejects.toThrow("Order bei wikifolio nicht gelöscht");
+    expect(db.orders(wiki)[0]!.status).toBe("aufgegeben");
   });
 });

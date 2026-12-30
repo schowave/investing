@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
-import { wikifolioRun } from "../../../jobs/wikifolioRun.ts";
+import { CANDIDATES_MAX } from "../../../jobs/candidates.ts";
+import { candidatesRun, wikifolioRun } from "../../../jobs/wikifolioRun.ts";
+import { waitingOrders } from "../../../portfolio/brokerOrders.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
 import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
 import { loadHistory } from "../../../portfolio/historyLoad.ts";
@@ -11,6 +13,7 @@ import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../../strategies/index.ts";
 import {
   deletePortfolio,
+  prepareCandidatesFor,
   saveHoldings,
   setPortfolioSelection,
   setPortfolioSource,
@@ -20,6 +23,7 @@ import {
 import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
+import { LiveUpdate } from "../../liveUpdate.tsx";
 import { revertOrder } from "../../orderActions.ts";
 import { stockPath } from "../../origin.ts";
 import { credentials, database, today } from "../../server.ts";
@@ -101,6 +105,7 @@ export default async function PortfolioPage(props: {
     gespeichert?: string;
     auftrag?: string;
     zurueck?: string;
+    orders?: string;
     lauf?: string;
     vorschau?: string;
     zeitraum?: string;
@@ -110,7 +115,7 @@ export default async function PortfolioPage(props: {
   const id = Number((await props.params).id);
   const query = await props.searchParams;
   const db = database();
-  const { user, viewing } = await session();
+  const { user, viewing, admin } = await session();
   // Nur eigene Portfolios; ein fremdes ist „nicht gefunden“ (ADR 0003).
   const portfolio = Number.isInteger(id) ? await ownPortfolio(id) : null;
   if (!portfolio) notFound();
@@ -168,6 +173,11 @@ export default async function PortfolioPage(props: {
   const brokers = { comdirect: access.comdirect !== null, wikifolio: access.wikifolio !== null };
   const fromWikifolio = syncsFromWikifolio(portfolio, brokers.wikifolio);
   const wikifolio = fromWikifolio ? wikifolioRun(db, portfolio.id) : null;
+  // „Kandidaten vorbereiten“ (Spezifikation 6.7): nur der Verwalter, nur bei einer Strategie mit Urteilen, nie in der Vorschau.
+  const preparing =
+    admin && !viewing && !isModel && preview === null && own.strategy.judgementBonus > 0 && portfolio.selection === "watchlist"
+      ? candidatesRun(db, portfolio.id)
+      : null;
   const isComdirect = portfolio.source === "comdirect";
   const isWikifolio = portfolio.source === "wikifolio";
   const unmatched = db.unmatchedPositions(portfolio.id);
@@ -199,6 +209,8 @@ export default async function PortfolioPage(props: {
     waitingLink,
     readOnly: viewing || preview !== null,
     synced: fromWikifolio,
+    waiting: waitingOrders(entries),
+    today: today(),
   };
   const handled = query.auftrag ? entries.find((e) => e.id === Number(query.auftrag)) : undefined;
   const hints = dividendHints(db, holdings.keys(), today());
@@ -418,6 +430,22 @@ export default async function PortfolioPage(props: {
         query.gespeichert && <div className="notice ok">Gespeichert.</div>
       )}
       {wikifolio && <WikifolioLive run={wikifolio} positions={heldRows.length} />}
+      {preparing && (
+        <LiveUpdate
+          active={preparing.active !== null}
+          running={
+            preparing.active?.status === "queued"
+              ? "Kandidaten vorbereiten wartet auf einen anderen Lauf …"
+              : `Kandidaten werden aufgefrischt und eingestuft${preparing.active?.progressTotal ? `: ${preparing.active.progressDone ?? 0} von ${preparing.active.progressTotal}` : ""} …`
+          }
+          failed={preparing.latest !== null && preparing.latest.status !== "done"}
+          done={
+            <>
+              Kandidaten vorbereitet: {preparing.latest?.summary ?? "fertig"}. <Link href="/abgleich">Protokoll</Link>
+            </>
+          }
+        />
+      )}
       {handled && (
         <form className="notice ok row" action={revertOrder.bind(null, portfolio.id, handled.id)}>
           <span role="status">
@@ -429,6 +457,12 @@ export default async function PortfolioPage(props: {
         </form>
       )}
       {query.zurueck && <div className="notice ok">Zurückgenommen.</div>}
+      {query.orders && Number(query.orders) > 0 && (
+        <div className="notice ok" role="status">
+          {query.orders === "1" ? "Eine Order" : `${Number(query.orders)} Orders`} bei wikifolio aufgegeben. Ausgeführt wird, sobald der
+          Kurs das Limit erreicht; der Abgleich holt den Bestand nach.
+        </div>
+      )}
       {keysMissing && (
         <div className="notice">
           Schlüssel für wikifolio fehlen: <Link href="/konto">Konto</Link>. Bis dahin Bestand von Hand pflegen.
@@ -842,6 +876,56 @@ export default async function PortfolioPage(props: {
                     Übernehmen
                   </button>
                 </div>
+              </form>
+            </section>
+          )}
+          {preparing && (
+            <section className="card" id="kandidaten">
+              <div className="card-head">
+                <div className="title-line">
+                  <h2>Neue Kandidaten</h2>
+                  <Help label="Was tut „Kandidaten vorbereiten“?">
+                    <p>
+                      Der Lauf nimmt die renditestärksten Titel des Datenvorrats, die nicht auf der Watchlist stehen
+                      {portfolio.wikifolio ? " und im Wikifolio handelbar sind" : ""}, lädt ihre Abschlüsse, Dividenden und Splits neu,
+                      lässt sie mit Recherche einstufen und speichert die Bewertung. Auf die Watchlist kommt nur, was danach vollständig
+                      bewertet, nicht ausgeschlossen und besser als der schwächste Titel des Zielportfolios ist. Vorher stuft er ein, was im
+                      Portfolio nur noch auf das Urteil wartet.
+                    </p>
+                    <p>
+                      Orders gibt er nicht auf: Die stehen danach unter „Zu tun“. Titel, die Werte von Hand brauchen (Finanzwerte),
+                      überspringt er und nennt sie im Protokoll.
+                    </p>
+                  </Help>
+                </div>
+                <span className="meta">
+                  {portfolio.autoCandidates > 0 ? `jede Nacht bis zu ${portfolio.autoCandidates}` : "nachts aus"}
+                  {preparing.latest?.finishedAt ? `, zuletzt am ${isoDate(preparing.latest.finishedAt.slice(0, 10))}` : ""}
+                </span>
+              </div>
+              <form className="card-body stack" action={prepareCandidatesFor.bind(null, portfolio.id)}>
+                <div className="row">
+                  <label className="field">
+                    Neue Titel je Lauf
+                    <input
+                      name="anzahl"
+                      type="number"
+                      min={0}
+                      max={CANDIDATES_MAX}
+                      step={1}
+                      inputMode="numeric"
+                      required
+                      defaultValue={portfolio.autoCandidates > 0 ? portfolio.autoCandidates : 5}
+                    />
+                  </label>
+                  <button type="submit" disabled={preparing.active !== null}>
+                    {preparing.active ? "Läuft …" : "Jetzt vorbereiten"}
+                  </button>
+                  <button className="quiet" type="submit" name="nachts" value="1">
+                    Jede Nacht so viele (0 = aus)
+                  </button>
+                </div>
+                {preparing.latest?.summary && <p className="meta">Letzter Lauf: {preparing.latest.summary}.</p>}
               </form>
             </section>
           )}
