@@ -95,7 +95,7 @@ function Ladder({ view, judge }: { view: FactorView; judge: string }) {
     <div>
       <p className="section-label">Stufen</p>
       <ol className="ladder">
-        {(p?.ladder ?? []).map((step) => {
+        {view.ladder.map((step) => {
           const chosen = p?.level?.value === step.value;
           const current = view.level?.value === step.value;
           return (
@@ -106,17 +106,16 @@ function Ladder({ view, judge }: { view: FactorView; judge: string }) {
                 {chosen && <span className="tag">{judge}</span>}
                 {current && view.origin && <span className="tag ok">es gilt</span>}
               </span>
-              <span
-                className="ladder-bar"
-                title={step.probability === null ? undefined : `Wahrscheinlichkeit ${percent(step.probability, 0)}`}
-              >
-                {step.probability !== null && <span style={{ width: `${Math.round(step.probability * 100)}%` }} />}
-              </span>
+              {step.probability !== null && (
+                <span className="ladder-bar" title={`Wahrscheinlichkeit ${percent(step.probability, 0)}`}>
+                  <span style={{ width: `${Math.round(step.probability * 100)}%` }} />
+                </span>
+              )}
             </li>
           );
         })}
       </ol>
-      {p?.ladder.every((step) => step.probability === null) && <p className="meta">Keine Wahrscheinlichkeiten je Stufe.</p>}
+      {p && view.ladder.every((step) => step.probability === null) && <p className="meta">Keine Wahrscheinlichkeiten je Stufe.</p>}
     </div>
   );
 }

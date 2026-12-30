@@ -646,7 +646,7 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
 - **Depot:** Jedes Portfolio merkt sich höchstens ein Depot. Beim ersten Abruf (oder wenn das gemerkte Depot fehlt) wählt der
   Nutzer es aus der Liste der Bank; mehrere Portfolios aus einem Depot gibt es nicht.
 - **Zuordnung über die ISIN:** Aktien, deren ISIN bekannt ist, gehen mit ihrer Stückzahl in den Bestand; stehen mehrere Notizen
-  mit derselben ISIN in der Datenbank, gewinnt die auf der Watchlist, dann die schon gehaltene, dann eine Stammaktie (kein
+  mit derselben ISIN in der Datenbank, gewinnt die auf der Watchlist, dann die fertig bewertete, dann die schon gehaltene, dann eine Stammaktie (kein
   CEDEAR, keine Vorzugsaktie), dann eine mit Kurs. Gehaltenen und beobachteten Aktien ohne gespeicherte ISIN trägt der Abruf sie
   aus der gespeicherten Antwort des Anbieters nach; Aktien-ISINs aus dem Depot, die dann noch fehlen, schlägt er in der
   Symbolsuche des Anbieters nach (ein Abruf je ISIN) und ordnet sie einer Notiz zu, die schon in der Datenbank steht. Nennt die

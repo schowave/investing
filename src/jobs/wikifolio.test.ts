@@ -51,7 +51,13 @@ function setup() {
 }
 
 describe("Positionen zuordnen", () => {
-  const notiz = (id: string, watched: boolean): Listing => ({ id, watched, common: true, priced: true });
+  const notiz = (id: string, watched: boolean): Listing => ({
+    id,
+    watched,
+    assessed: false,
+    common: true,
+    priced: true,
+  });
   const byIsin = new Map([[IMB, [notiz("IMB.XETRA", false), notiz("IMB.LSE", true)]]]);
 
   it("nimmt die Notiz auf der Watchlist vor der gehaltenen und fasst Stückzahlen zusammen", () => {
@@ -63,6 +69,15 @@ describe("Positionen zuordnen", () => {
     expect(matchPositions(positions, byIsin, new Map([["IMB.XETRA", 10]])).holdings).toEqual(new Map([["IMB.LSE", 150]]));
     const imDatenvorrat = new Map([[IMB, [notiz("IMB.XETRA", false), notiz("IMB.DE", false)]]]);
     expect(matchPositions(positions, imDatenvorrat, new Map([["IMB.XETRA", 10]])).holdings).toEqual(new Map([["IMB.XETRA", 150]]));
+  });
+
+  it("nimmt bei zwei beobachteten Notizen die fertig bewertete, auch wenn die andere gehalten wird", () => {
+    const beide = new Map([[IMB, [notiz("IMB.IL", true), { ...notiz("IMB.LSE", true), assessed: true }]]]);
+    const position = [{ isin: IMB, quantity: 182, averagePurchasePrice: 30 }];
+    expect(matchPositions(position, beide, new Map([["IMB.IL", 182]])).holdings).toEqual(new Map([["IMB.LSE", 182]]));
+    // Eine bewertete Notiz außerhalb der Watchlist verdrängt die beobachtete nicht: Sonst stünde der Titel doppelt im Ziel.
+    const eine = new Map([[IMB, [notiz("IMB.IL", true), { ...notiz("IMB.LSE", false), assessed: true }]]]);
+    expect(matchPositions(position, eine, new Map()).holdings).toEqual(new Map([["IMB.IL", 182]]));
   });
 
   it("führt unbekannte ISINs mit Einstandswert, leere Positionen gar nicht", () => {

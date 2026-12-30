@@ -3065,6 +3065,11 @@ details.basis > summary {
   margin-top: 10px;
   font-size: 13px;
 }
+/* Hier rückt schon der Rahmen ein. */
+.basis-body .section-label,
+.research-details .section-label {
+  padding-inline: 0;
+}
 .basis-body input[type="text"] {
   width: 100%;
 }

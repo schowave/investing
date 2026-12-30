@@ -71,7 +71,9 @@ export interface FactorView {
   setOn: string | null;
   /** Stufe des geltenden Werts in Worten. */
   level: LevelText | null;
-  proposal: (FactorProposal & { level: LevelText | null; ladder: (LevelText & { probability: number | null })[] }) | null;
+  proposal: (FactorProposal & { level: LevelText | null }) | null;
+  /** Alle Stufen des Faktors, auch ohne Vorschlag: Gerade dann braucht man sie. Wahrscheinlichkeiten nur vom Einstufer. */
+  ladder: (LevelText & { probability: number | null })[];
   /** Abschnitt der Recherche zum Faktor. */
   research: string | null;
   /** Frühere und heutige Werte von Hand, jüngster zuerst; `value` leer heißt gelöscht (C7). */
@@ -110,12 +112,9 @@ export function factorViews(args: {
         ? {
             ...proposal,
             level: nearestLevel(levels, proposal.value),
-            ladder: levels.map((level, index) => ({
-              ...level,
-              probability: hasProbabilities ? (probabilities[String(index)] ?? 0) : null,
-            })),
           }
         : null,
+      ladder: levels.map((level, index) => ({ ...level, probability: hasProbabilities ? (probabilities[String(index)] ?? 0) : null })),
       research: researchSection(args.research, factor),
       history: args.history?.[factor] ?? [],
       safe: proposal !== undefined && proposal.confidence >= SAFE_CONFIDENCE && proposal.value <= 0,

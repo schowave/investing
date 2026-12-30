@@ -19,6 +19,7 @@ const current = (shares: Record<string, number> = {}, cashEur = 100, otherEur = 
 const listing = (id: string, watched: boolean, extra: Partial<Listing> = {}): Listing => ({
   id,
   watched,
+  assessed: false,
   common: true,
   priced: true,
   ...extra,

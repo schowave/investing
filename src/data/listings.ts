@@ -8,6 +8,8 @@ import { FUNDAMENTALS_KIND } from "./eodhdSnapshot.ts";
 export interface Listing {
   id: string;
   watched: boolean;
+  /** Die jüngste Bewertung ist vollständig. */
+  assessed: boolean;
   /** Stammaktie laut Anbieter (kein CEDEAR, keine Vorzugsaktie); unbekannt zählt als ja. */
   common: boolean;
   /** Es gibt einen Kurs. */
@@ -15,11 +17,12 @@ export interface Listing {
 }
 
 /**
- * Mehrere Notizen derselben ISIN: die auf der Watchlist, dann die schon gehaltene, dann eine Stammaktie (kein CEDEAR mit
- * eigenem Bezugsverhältnis), dann eine mit Kurs, zuletzt die erste nach Symbol.
+ * Mehrere Notizen derselben ISIN: die auf der Watchlist, dann die fertig bewertete, dann die schon gehaltene, dann eine Stammaktie
+ * (kein CEDEAR mit eigenem Bezugsverhältnis), dann eine mit Kurs, zuletzt die erste nach Symbol. Die Bewertung steht vor dem
+ * Bestand, damit ein Abgleich eine Position von einer Notiz mit kaputten Abschlüssen wegholt (HSBK.IL, 30.12.2026).
  */
 export function pickListing(listings: readonly Listing[], held: ReadonlyMap<string, number>): string {
-  const rank = (l: Listing) => [Number(l.watched), Number(held.has(l.id)), Number(l.common), Number(l.priced)];
+  const rank = (l: Listing) => [Number(l.watched), Number(l.assessed), Number(held.has(l.id)), Number(l.common), Number(l.priced)];
   const sorted = [...listings].sort((a, b) => {
     const [ra, rb] = [rank(a), rank(b)];
     const diff = ra.map((value, i) => rb[i]! - value).find((d) => d !== 0);
@@ -41,6 +44,7 @@ export function listingsFor(db: Database, isins: readonly string[]): Map<string,
         return {
           id,
           watched: watched.has(id),
+          assessed: db.latestValuation(id)?.complete ?? false,
           common: type === null || type === "Common Stock",
           priced: db.latestPrice(id) !== null,
         };

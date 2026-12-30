@@ -2,6 +2,9 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **30.12.2026 · Stufen immer zeigen.** Ohne Vorschlag des Einstufers war „Stufen“ in der Grundlage leer, gerade dann braucht man
+  sie zum Eintragen. Sie stehen jetzt bei jedem Faktor, Balken nur mit Wahrscheinlichkeiten.
+
 - **30.12.2026 · Recherche lesbar gesetzt.** Die Recherche des Einstufers zeigte rohe Markdown-Zeichen (`###`, `**`). Sie steht
   jetzt mit Überschriften und Aufzählungen da, ganz und als Abschnitt je Faktor (`src/app/researchText.tsx`), die Quellen darunter
   mit eigener Überschrift.

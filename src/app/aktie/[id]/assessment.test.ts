@@ -70,11 +70,11 @@ describe("factorViews", () => {
     const moat = views.find((v) => v.factor === "moat")!;
     expect(moat).toMatchObject({ value: 0, origin: "Opus", setOn: "2026-11-25", level: { text: "erfüllt" }, deviates: true });
     expect(moat.proposal).toMatchObject({ reason: "Starke Marke.", level: { text: "Bonus" } });
-    expect(moat.proposal!.ladder.map((step) => step.probability)).toEqual([0.75, 0.25, 0]);
+    expect(moat.ladder.map((step) => step.probability)).toEqual([0.75, 0.25, 0]);
     expect(moat.research).toBe("Strong brand.\nSecond line.");
     const situation = views.find((v) => v.factor === "situation")!;
     expect(situation).toMatchObject({ origin: "Zahlen", note: null, deviates: false });
-    expect(situation.proposal!.ladder.every((step) => step.probability === null)).toBe(true);
+    expect(situation.ladder.every((step) => step.probability === null)).toBe(true);
     const management = views.find((v) => v.factor === "management")!;
     expect(management).toMatchObject({ value: undefined, origin: null, level: null, research: "**Nothing found.**" });
   });
@@ -82,6 +82,8 @@ describe("factorViews", () => {
   it("kommt ohne Vorschlag aus", () => {
     const [view] = factorViews({ factors: ["moat"], values: {}, sources: {}, proposals: {}, levels, research: null });
     expect(view).toMatchObject({ proposal: null, safe: false, deviates: false, research: null });
+    // Die Stufen stehen trotzdem da, ohne Wahrscheinlichkeiten.
+    expect(view!.ladder).toEqual(levels.moat.map((level) => ({ ...level, probability: null })));
   });
 });
 
