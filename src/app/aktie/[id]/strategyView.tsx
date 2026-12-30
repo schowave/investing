@@ -309,7 +309,7 @@ export async function StrategyStockView(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       <YahooSource stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
-      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
+      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} checking={busy.checking} />
       {dividend && (
         <div className="notice">
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.

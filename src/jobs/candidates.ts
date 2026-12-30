@@ -21,6 +21,7 @@ import { judgeStock } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { assess, computeValuation, type InputUpdate } from "../strategies/rueckflussrendite/valuation/run.ts";
 import type { InputKey } from "../strategies/rueckflussrendite/valuation/valuation.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
+import { enqueueDataChecks } from "./dataCheck.ts";
 import { refreshStock } from "./fundamentals.ts";
 import { JUDGE_MAX, judgeBlocker } from "./judge.ts";
 
@@ -260,6 +261,9 @@ export async function prepareCandidates(
     }
     ctx.progress(index + 1, picked.length);
   }
+
+  // Gekauft wird nur, was bestätigt ist: Neue Titel gleich mit dem Geschäftsbericht vergleichen lassen.
+  enqueueDataChecks(db, added, today);
 
   const parts = [
     `${judged} Titel eingestuft und gespeichert`,

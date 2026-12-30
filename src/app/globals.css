@@ -3685,6 +3685,12 @@ fieldset.plain {
   gap: 2px 20px;
   margin: 6px 0 8px;
 }
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .data-confirmed {
   display: flex;
   flex-wrap: wrap;

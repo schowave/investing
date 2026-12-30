@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { confirmData } from "../data/dataStatus.ts";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
+import { REPORT_CHECKS_MAX, reportCheckBlocker } from "../data/reportCheck.ts";
 import { chargeRuns } from "../data/runQuota.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
 import { fetchYahooChart, YahooSymbol } from "../data/yahoo.ts";
 import { CANDIDATES_MAX } from "../jobs/candidates.ts";
+import { DATA_CHECK_JOB } from "../jobs/dataCheck.ts";
 import { JUDGE_MAX, judgeBlocker, withoutProposals } from "../jobs/judge.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, JOB_KINDS, type JobKind } from "../jobs/registry.ts";
 import { stockJobs } from "../jobs/stockJobs.ts";
@@ -549,6 +551,17 @@ export async function withdrawStockData(stockId: string, form: FormData): Promis
   await administrator();
   database().deleteDataCheck(stockId, "hand");
   afterDataCheck(stockId, form);
+}
+
+/** „Von Gemini prüfen lassen“: vergleicht die Titel mit SEC und Geschäftsbericht, auch wenn der letzte Versuch noch frisch ist. */
+export async function startDataCheck(ids: string[], returnTo: string): Promise<void> {
+  await administrator();
+  const db = database();
+  const known = [...new Set(ids)].filter((id) => db.stock(id) !== null).slice(0, REPORT_CHECKS_MAX);
+  const blocker = reportCheckBlocker();
+  const back = LocalPath.safeParse(returnTo).success ? returnTo : "/";
+  if (blocker) redirect(`${back}${back.includes("?") ? "&" : "?"}fehler=${encodeURIComponent(blocker)}`);
+  enqueueHere(DATA_CHECK_JOB, { ids: known }, back);
 }
 
 /** „Annahmen stimmen weiter“: Der Gewinn der letzten vier Quartale bis `quarter` ist angesehen (Strategie 7.5). */

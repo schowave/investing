@@ -60,6 +60,7 @@ const {
   setPortfolioSource,
   setWatched,
   startHistory,
+  startDataCheck,
   startIndexImport,
   startJudging,
   startJudgingOpen,
@@ -751,6 +752,23 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
 });
 
 describe("Datenstand (Spezifikation 4.3)", () => {
+  it("stellt „Von Gemini prüfen lassen“ ein, nur für bekannte Titel, den Verwalter und mit Schlüssel", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    await expect(startDataCheck(["IMB.LSE"], "/portfolio/1")).rejects.toThrow("redirect:/portfolio/1?fehler=GEMINI_API_KEY");
+    await expect(startDataCheck(["IMB.LSE"], "https://example.org")).rejects.toThrow("redirect:/?fehler=GEMINI_API_KEY");
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    await startDataCheck(["IMB.LSE", "IMB.LSE", "FEHLT"], "/aktie/IMB.LSE");
+    expect(
+      db
+        .activeJobs()
+        .filter((job) => job.kind === "data-check")
+        .map((job) => job.args),
+    ).toEqual([{ ids: ["IMB.LSE"] }]);
+    signInAs("kollege@example.org");
+    await expect(startDataCheck(["IMB.LSE"], "/")).rejects.toThrow();
+    vi.unstubAllEnvs();
+  });
+
   it("bestätigt und nimmt zurück, nur für den Verwalter", async () => {
     const back = "/aktie/IMB.LSE?von=%2Fvorrat";
     await expect(confirmStockData("IMB.LSE", form({ von: "/vorrat" }))).rejects.toThrow(`redirect:${back}`);

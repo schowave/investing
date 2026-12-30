@@ -16,6 +16,14 @@ export function apart(a: number | null | undefined, b: number | null | undefined
   return a && b && a > 0 && b > 0 ? Math.max(a / b, b / a) : null;
 }
 
+/** Ob zwei Werte um höchstens den Faktor `tolerance` auseinanderliegen, auch bei Verlusten. */
+export const fits = (value: number, other: number, tolerance: number): boolean =>
+  Math.abs(value - other) <= (1 - 1 / tolerance) * Math.max(Math.abs(value), Math.abs(other)) + 1e-9;
+
+/** Der Kandidat, der dem Wert am nächsten liegt; mindestens einer muss da sein. */
+export const closest = (value: number, candidates: readonly number[]): number =>
+  candidates.reduce((best, c) => (Math.abs(c - value) < Math.abs(best - value) ? c : best));
+
 /**
  * Aktienzahl des letzten Abschlusses gegen die der Notiz (Börsenwert durch Kurs). Liegen sie um `MIN_SHARE_MISMATCH` auseinander,
  * verbrieft der Titel eine andere Einheit als die Aktie aus den Abschlüssen (Hinterlegungsschein), die Aktienzahl hat sich seither

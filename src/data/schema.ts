@@ -588,15 +588,20 @@ export const rawDocuments = sqliteTable(
 
 /** Woran die Daten eines Titels geprüft sind (Spezifikation 4.3) und wofür der Vermerk gilt. */
 export interface DataCheckNote {
-  /** SEC: was abweicht, als Sätze. */
+  /** SEC und Gemini: was abweicht, als Sätze. */
   problems?: string[];
-  /** Von Hand: Widersprüche, die dabei bekannt waren und seither nicht mehr sperren. */
+  /** Von Hand und Gemini: Widersprüche, die der Vergleich mit dem Geschäftsbericht geklärt hat; sie sperren nicht mehr. */
   accepted?: string[];
+  /** Gemini: was sich nicht vergleichen ließ, als Sätze. */
+  open?: string[];
+  /** Gemini: der Bericht, aus dem die Zahlen stammen. */
+  document?: string | null;
+  url?: string | null;
 }
 
 /**
  * Prüfvermerke je Titel, für alle Nutzer gemeinsam wie die Abschlüsse. `source`: `sec` (Abgleich mit den Meldungen bei der SEC),
- * `hand` (mit dem Geschäftsbericht verglichen), `quartal` (Annahmen nach dem Quartal `period` angesehen, Strategie 7.5).
+ * `hand` (mit dem Geschäftsbericht verglichen), `gemini` (dasselbe, Zahlen von Gemini herausgesucht), `quartal` (Annahmen nach dem Quartal `period` angesehen, Strategie 7.5).
  */
 export const dataChecks = sqliteTable(
   "data_checks",

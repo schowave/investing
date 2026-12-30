@@ -5,6 +5,7 @@ import { backfillIsins } from "../data/listings.ts";
 import { START_WATCHLIST } from "../data/seed.ts";
 import { runDailySync, type SyncReport, syncSucceeded } from "../sync/dailySync.ts";
 import { type JobContext, type JobResult, reason } from "./context.ts";
+import { enqueueDataChecks } from "./dataCheck.ts";
 import { syncWikifolios, type WikifolioKeys } from "./wikifolio.ts";
 
 function describeFundamentals(result: NonNullable<SyncReport["fundamentals"]>): string[] {
@@ -62,6 +63,9 @@ export async function syncJob(ctx: JobContext, backup: { dir: string; keep: numb
   backfillIsins(ctx.db, [...new Set([...ctx.db.watchlistIds(), ...ctx.db.heldStockIds()])]);
   const report = await runDailySync(ctx.db, ctx.token, new Date(), ctx.fetchFn);
   for (const line of describeSyncReport(report)) ctx.log(line);
+  // Was danach noch unbestätigt ist, vergleicht ein eigener Lauf mit dem Geschäftsbericht: Er dauert Minuten und kostet Geld.
+  const unconfirmed = enqueueDataChecks(ctx.db, [...new Set([...ctx.db.heldStockIds(), ...ctx.db.watchlistIds()])], ctx.today);
+  if (unconfirmed > 0) ctx.log(`${unconfirmed} Titel ohne bestätigte Daten: Lauf „Daten nachprüfen“ eingestellt.`);
   const ok = syncSucceeded(report) && wikifolioOk;
   const summary = `${wikifolioOk ? "" : "wikifolio fehlgeschlagen, "}${report.pricesLoaded} Kurse geladen, ${report.valuations} Bewertungen${
     report.pricesDeferred.length ? `, ${report.pricesDeferred.length} Titel warten auf Budget` : ""

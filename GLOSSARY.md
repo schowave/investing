@@ -107,7 +107,7 @@ _Avoid_: Anfrage (das ist die nach mehr Läufen)
 ## Handeln
 
 **Datenstand**:
-Wie belastbar die Abschlüsse eines Titels sind: _bestätigt_ (SEC oder Geschäftsbericht stimmen überein), _unbestätigt_ oder
+Wie belastbar die Abschlüsse eines Titels sind: _bestätigt_ (SEC oder Geschäftsbericht stimmen überein, verglichen von der Anwendung oder von Hand), _unbestätigt_ oder
 _widersprüchlich_ (eine Gegenprobe schlägt an). Gekauft wird nur, was bestätigt ist.
 _Avoid_: Datenqualität, verifiziert
 

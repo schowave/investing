@@ -1,11 +1,12 @@
-// Läufe, die einen einzelnen Titel betreffen (Daten aktualisieren, Einstufen): Die Aktienseite zeigt, was gerade läuft, lädt
+// Läufe, die einen einzelnen Titel betreffen (Daten aktualisieren, Einstufen, Daten nachprüfen): Die Aktienseite zeigt, was gerade läuft, lädt
 // sich selbst nach, bis es fertig ist, und meldet dann, was herauskam (Spezifikation 6, Läufe im Hintergrund).
 
 import { z } from "zod";
 import type { Database, Job } from "../data/db.ts";
+import { type DATA_CHECK_JOB, dataCheckIds } from "./dataCheck.ts";
 
 /** Läufe, die die Aktienseite beobachtet. */
-type StockJobKind = "stock-refresh" | "judge";
+type StockJobKind = "stock-refresh" | "judge" | typeof DATA_CHECK_JOB;
 
 export interface StockJob {
   id: number;
@@ -31,7 +32,7 @@ const JudgeArgs = z.object({ ids: z.array(z.string()) });
 function concerns(job: Job, stockId: string): job is Job & { kind: StockJobKind } {
   if (job.kind === "stock-refresh") return RefreshArgs.safeParse(job.args).data?.id === stockId;
   if (job.kind === "judge") return JudgeArgs.safeParse(job.args).data?.ids.includes(stockId) ?? false;
-  return false;
+  return dataCheckIds(job).includes(stockId);
 }
 
 const view = (job: Job & { kind: StockJobKind }): StockJob => ({ id: job.id, kind: job.kind, status: job.status, summary: job.summary });

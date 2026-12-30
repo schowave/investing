@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
+import { activeDataCheck } from "../../../jobs/dataCheck.ts";
 import { candidatesRun, wikifolioRun } from "../../../jobs/wikifolioRun.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
 import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
@@ -10,13 +11,14 @@ import { minOrderEur, orderSheet } from "../../../portfolio/orders.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../../strategies/index.ts";
-import { saveHoldings, setPortfolioStrategy, startWikifolioSync } from "../../actions.ts";
+import { saveHoldings, setPortfolioStrategy, startDataCheck, startWikifolioSync } from "../../actions.ts";
 import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent } from "../../format.ts";
 import { Help } from "../../help.tsx";
 import { LinkPending } from "../../linkPending.tsx";
 import { LiveUpdate } from "../../liveUpdate.tsx";
 import { stockPath } from "../../origin.ts";
+import { PendingButton } from "../../pendingButton.tsx";
 import { credentials, database, today } from "../../server.ts";
 import { ownPortfolio, session } from "../../session.ts";
 import { HoldingFinder } from "../holdingFinder.tsx";
@@ -179,6 +181,8 @@ export default async function PortfolioPage(props: {
     admin && !viewing && !isModel && preview === null && own.strategy.judgementBonus > 0 && portfolio.selection === "watchlist"
       ? candidatesRun(db, portfolio.id)
       : null;
+  // Alle Titel, nicht nur die noch gesperrten: Während des Laufs fallen bestätigte schon heraus.
+  const checking = activeDataCheck(db, view.rows.map((row) => row.id).concat(view.unconfirmed));
   const isComdirect = portfolio.source === "comdirect";
   const isWikifolio = portfolio.source === "wikifolio";
   const unmatched = db.unmatchedPositions(portfolio.id);
@@ -458,8 +462,22 @@ export default async function PortfolioPage(props: {
               </Link>
             </Fragment>
           ))}
+          {admin && !viewing && checking === null && (
+            <form action={startDataCheck.bind(null, view.unconfirmed, here)} className="data-actions">
+              <PendingButton className="quiet" label="Alle von Gemini prüfen lassen" pendingLabel="Wird eingestellt …" />
+            </form>
+          )}
         </details>
       )}
+      <LiveUpdate
+        active={checking !== null}
+        running={`Daten werden mit SEC und Geschäftsbericht verglichen${checking?.progressTotal ? `: ${checking.progressDone ?? 0} von ${checking.progressTotal}` : ""} …`}
+        done={
+          <>
+            Daten nachgeprüft. <Link href="/abgleich">Protokoll</Link>
+          </>
+        }
+      />
       {view.unpriced.length > 0 && (
         <div className="notice">Ohne Kurs, nicht im Wert: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>
       )}

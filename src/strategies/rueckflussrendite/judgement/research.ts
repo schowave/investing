@@ -5,7 +5,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { geminiModel, researchWithGemini } from "./researchGemini.ts";
+import { geminiModel } from "../../../data/gemini.ts";
+import { researchWithGemini } from "./researchGemini.ts";
 import { sectionStart } from "./researchHeading.ts";
 
 const RESEARCH_MODEL = "claude-opus-5-5";

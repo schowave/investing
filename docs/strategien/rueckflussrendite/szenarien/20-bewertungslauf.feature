@@ -188,6 +188,28 @@ Funktionalität: Bewertung aus dem Datenbestand
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann gelten die Zahlen nicht als zweifelhaft
 
+    Szenario: Gemini findet im Geschäftsbericht einen Schein über zwanzig Aktien
+      Der Bericht zählt Aktien, der Abschluss des Anbieters Scheine; umgerechnet stimmen beide. Damit ist geklärt, warum der
+      Börsenwert für eine andere Stückzahl steht.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 40
+      Und der Anbieter kennt das Quartal bis 30.09.2026 und einen Börsenwert von 2000 Aktien, der letzte Abschluss endet am 31.12.2025
+      Und am 15.12.2026 findet Gemini im Geschäftsbericht umgerechnet dieselben Zahlen, je Schein 20 Aktien
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen nicht als zweifelhaft
+
+    Szenario: Ohne Schein klärt der Geschäftsbericht die Aktienzahl nicht
+      Der Bericht bestätigt den Abschluss, aber warum die Notiz für zwanzigmal so viele Aktien steht, bleibt offen, etwa nach einer
+      Fusion.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 40
+      Und der Anbieter kennt das Quartal bis 30.09.2026 und einen Börsenwert von 2000 Aktien, der letzte Abschluss endet am 31.12.2025
+      Und am 15.12.2026 findet Gemini im Geschäftsbericht umgerechnet dieselben Zahlen, je Schein 1 Aktien
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft
+
     Szenario: Ein Rückflussniveau von Hand hebt die Grenzen auf
       Wer das Rückflussniveau setzt, hat Kurs und Zahlen angesehen; ein sehr niedriger Kurs kann echt sein.
 

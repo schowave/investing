@@ -5,6 +5,7 @@
 import type { Database, Stock, StoredJudgement } from "../../../data/db.ts";
 import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
+import { geminiModel } from "../../../data/gemini.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
 import { buildEvidence, type Evidence } from "./evidence.ts";
@@ -14,7 +15,6 @@ import type { ScoreQuestion } from "./jev.ts";
 import { askJev } from "./jev.ts";
 import type { Research, ResearchSubject, ResearchUsage } from "./research.ts";
 import { hasFinancialSection, researchAvailable, researchCompany } from "./research.ts";
-import { geminiModel } from "./researchGemini.ts";
 import type { MarketFacts } from "./situation.ts";
 import { marketFacts, marketWarnings } from "./situation.ts";
 

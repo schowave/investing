@@ -11,6 +11,7 @@ function runningText(active: StockJob[], judge: string): string {
   const parts = [
     active.some((job) => job.kind === "stock-refresh") && "Daten werden neu geladen und bewertet.",
     active.some((job) => job.kind === "judge") && `${judge} stuft ein (bis zu drei Minuten).`,
+    active.some((job) => job.kind === "data-check") && "Daten werden mit SEC und Geschäftsbericht verglichen (meist ein bis drei Minuten).",
   ].filter(Boolean);
   return `${parts.join(" ")}${waiting}`;
 }
@@ -31,14 +32,16 @@ function doneText(job: StockJob, bewertung: string) {
       </>
     );
   }
+  if (job.kind === "data-check") return <>Daten nachgeprüft; der Datenstand oben ist aktuell.</>;
   return <>Neue Zahlen geladen.</>;
 }
 
 /** Welche Läufe für den Titel gerade laufen: die Knöpfe dazu sind so lange gesperrt und sagen es. */
-export function busyWith(jobs: StockJobs): { refreshing: boolean; judging: boolean } {
+export function busyWith(jobs: StockJobs): { refreshing: boolean; judging: boolean; checking: boolean } {
   return {
     refreshing: jobs.active.some((job) => job.kind === "stock-refresh"),
     judging: jobs.active.some((job) => job.kind === "judge"),
+    checking: jobs.active.some((job) => job.kind === "data-check"),
   };
 }
 

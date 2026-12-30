@@ -6,6 +6,7 @@ import { expect, vi } from "vitest";
 import { confirmData } from "../../data/dataStatus.ts";
 import { BOND_KEY, type NewStock as Company, Database, FIRST_USER_ID, type FundamentalsYear } from "../../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
+import { checkWithReport } from "../../data/reportCheck.ts";
 import { type LoadedPortfolio, loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
@@ -1046,6 +1047,38 @@ runScenarios(
       database().saveFundamentals(id, world.years, "eodhd");
       confirmData(database(), database().stock(id)!, date);
     });
+    Step(
+      "am {datum} findet Gemini im Geschäftsbericht umgerechnet dieselben Zahlen, je Schein {zahl} Aktien",
+      async (_ctx, date: string, perReceipt: number) => {
+        const { id } = quietStock(world.company.id);
+        database().saveFundamentals(id, world.years, "eodhd");
+        const last = world.years.at(-1)!;
+        const title = database().stock(id)!;
+        await checkWithReport(database(), title, new Date(`${date}T12:00:00Z`), async () => ({
+          figures: {
+            found: true,
+            document: "Geschäftsbericht",
+            documentUrl: null,
+            sourceType: "annual_report",
+            fiscalYearEnd: title.lastReport!,
+            currency: title.reportingCurrency,
+            netIncomeMillions: null,
+            dilutedSharesMillions: (last.shares! * perReceipt) / 1e6,
+            basicSharesMillions: null,
+            sharesOutstandingMillions: null,
+            dilutedEps: last.epsDiluted! / perReceipt,
+            dividendDeclaredPerShare: last.dividendPerShare! / perReceipt,
+            dividendPaidPerShare: null,
+            dividendsPaidMillions: null,
+            dividendCurrency: null,
+            sharesPerDepositaryReceipt: perReceipt === 1 ? null : perReceipt,
+            remarks: null,
+          },
+          model: "gemini",
+          usage: { inputTokens: 0, outputTokens: 0 },
+        }));
+      },
+    );
     Step(
       "der Anbieter meldet je Quartal {zahl} Gewinn bis {datum}, im Geschäftsjahr bis {datum} waren es {zahl}",
       (_ctx, perQuarter: number, newest: string, yearEnd: string, lastYear: number) => {

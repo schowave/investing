@@ -915,7 +915,8 @@ soll deshalb nicht zu niedrig angesetzt werden (Webinar).
 Gekauft und aufgestockt wird nur, wessen Daten bestätigt sind: Aktienzahl, Gewinn und Dividende des letzten Abschlusses stimmen
 mit einer zweiten Quelle überein, und keine Gegenprobe widerspricht (Aktienzahl gegen die der Notiz, Dividende im Abschluss gegen
 die gezahlte, Split gegen den Abschluss; Grenzen in 10.3). Die zweite Quelle sind die Meldungen bei der SEC oder der
-Geschäftsbericht, den ein Mensch verglichen hat. Der Kandidat dahinter rückt nach. Bestand und Verkäufe berührt die Bestätigung
+Geschäftsbericht: Ein Sprachmodell sucht dessen Zahlen heraus, ohne unsere zu kennen, und die Anwendung vergleicht sie mit
+festen Grenzen, oder ein Mensch vergleicht selbst. Der Kandidat dahinter rückt nach. Bestand und Verkäufe berührt die Bestätigung
 nicht. Musterportfolios handeln ohne Geld und ohne sie; der Rückblick kennt sie nicht.
 
 Die Hürde ist die Rendite der zehnjährigen Euro-Staatsanleihe bester Bonität (Zinsstrukturkurve der Europäischen

@@ -757,7 +757,7 @@ export default async function StockPage(props: {
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.
         </div>
       )}
-      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={canEdit && admin} />
+      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={canEdit && admin} checking={busy.checking} />
       {v.complete && needsReview(review) && (
         <div className="notice">
           <strong>Prüfung fällig</strong> (Bewertung vom {isoDate(review.assessedOn)}); Speichern bestätigt sie.

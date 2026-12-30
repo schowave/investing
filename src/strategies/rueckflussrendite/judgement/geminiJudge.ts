@@ -5,9 +5,9 @@
 
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
+import { geminiModel } from "../../../data/gemini.ts";
 import type { Evidence } from "./evidence.ts";
 import type { ScoreQuestion } from "./jev.ts";
-import { geminiModel } from "./researchGemini.ts";
 
 const SYSTEM = `You rate listed companies for a long-term value investor on fixed levels, one question per factor.
 

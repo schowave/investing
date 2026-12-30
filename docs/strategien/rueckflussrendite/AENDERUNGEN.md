@@ -12,6 +12,22 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 31.12.2026 · Version 1.3 (unverändert) · angenommen · Gemini vergleicht mit dem Geschäftsbericht
+
+- **Anlass:** Wer nicht bei der SEC meldet, musste von Hand mit dem Geschäftsbericht verglichen werden. Der Nutzer möchte das nicht.
+- **Regel:** Strategie 7.1 (zweite Quelle). Umsetzung und Grenzen: Spezifikation 4.3.
+- **Vorher:** Den Geschäftsbericht verglich ein Mensch. **Nachher:** Gemini sucht die Zahlen heraus, ohne unsere zu kennen, die Anwendung
+  vergleicht; von Hand geht es weiterhin.
+- **Prüfung:** 16 Titel am 31.12.2026. Bestätigt: Adobe, KB Home, Westlake Partners, EVS, 3i, Betsson, Kumba, Briq, Navigator, JD.com,
+  OPAP (heute Allwyn; der Widerspruch zur Notiz seit der Fusion bleibt) und Halyk mit 40 Aktien je Schein. Widersprüchlich, zu Recht:
+  X Financial (Aktienzahl 6,9 statt 39,1 Mio.) und SLM (Dividende 3,38 statt 0,52 USD). Offen: Murapol, dessen Geschäftsjahr im Dezember endet,
+  beim Anbieter im September. TBC lief ins Zeitlimit. Im ersten Durchgang hielt Gemini die JD-Aktie aus Hongkong für den
+  amerikanischen Schein; seither entscheidet laut Anfrage die ISIN, und eine unklare Einheit bleibt offen.
+- **Kennzahlen:** keine; der Rückblick kennt den Datenstand nicht, der Abdruck 1.3 gilt weiter.
+- **Grenzen:** Gemini kann sich verlesen. Dass alle drei Zahlen dabei zufällig zu unseren passen, ist unwahrscheinlich; ein falscher
+  Widerspruch sperrt nur den Kauf und lässt sich von Hand aufheben.
+- **Entscheidung:** angenommen, auf Wunsch des Nutzers.
+
 ## 30.12.2026 · Version 1.3 (unverändert) · angenommen · Kein Kauf ohne bestätigte Daten
 
 - **Anlass:** Bei Halyk, X Financial und Sandisk fielen Datenfehler erst beim Nachrechnen auf. Eine Durchsicht des Datenbestands

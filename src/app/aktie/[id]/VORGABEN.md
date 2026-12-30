@@ -2,6 +2,9 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **31.12.2026 · Nicht von Hand vergleichen.** Den Vergleich mit dem Geschäftsbericht soll Gemini übernehmen. Er läuft jetzt nachts von
+  selbst und auf Knopfdruck; „Selbst verglichen, stimmt“ bleibt als zweiter Weg.
+
 - **30.12.2026 · Kein Kauf ohne bestätigte Daten.** Immer wieder tauchten Fehler in den Zahlen des Anbieters auf. Jeder Titel zeigt
   jetzt seinen Datenstand; den Abgleich mit der SEC macht die Anwendung, alles andere bestätigt man einmal selbst, danach meldet
   sie sich nur noch, wenn sich Aktienzahl oder Dividende stark ändern.

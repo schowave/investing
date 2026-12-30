@@ -93,7 +93,7 @@ export interface Stock {
 }
 
 /** Herkunft eines Prüfvermerks (`data_checks`). */
-export type DataCheckSource = "sec" | "hand" | "quartal";
+export type DataCheckSource = "sec" | "hand" | "gemini" | "quartal";
 type DataCheckState = "bestätigt" | "widersprüchlich" | "offen";
 
 export interface DataCheck {

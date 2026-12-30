@@ -449,7 +449,7 @@ Kein Portfolio kauft oder stockt auf, was nicht bestätigt ist (Strategie 7.1). 
 (`src/data/dataStatus.ts`), für alle Strategien und Nutzer gleich:
 
 - **widersprüchlich:** Eine Gegenprobe schlägt an: Aktienzahl gegen die der Notiz, Dividende im Abschluss gegen die gezahlte (hier in
-  Berichtswährung umgerechnet), ein Split ohne Beleg für die Bereinigung, oder die Meldungen bei der SEC weichen ab. Anders als in
+  Berichtswährung umgerechnet), ein Split ohne Beleg für die Bereinigung, oder die Meldungen bei der SEC oder der Geschäftsbericht weichen ab. Anders als in
   4.1 hebt ein Rückflussniveau von Hand keinen Widerspruch auf.
 - **bestätigt:** Kein offener Widerspruch, und SEC oder Geschäftsbericht bestätigen die Zahlen.
 - **unbestätigt:** alles andere, auch ein Titel ohne Abschlüsse.
@@ -464,9 +464,20 @@ Woher die Werte kommen:
   einem festen Verhältnis abweichen, wenn sie zur Notiz passt. Es genügt, dass einer der üblichen Posten passt. Fehlt das letzte
   Geschäftsjahr dort, bleibt der Titel unbestätigt. Verglichen wird neu, wenn sich die Zahlen ändern, sonst nach sieben Tagen,
   solange nichts bestätigt ist. Fällt die SEC aus, bleibt der letzte Stand; der Abgleich gilt trotzdem als vollständig.
+- **Gemini:** Was die SEC nicht bestätigt, vergleicht der Lauf „Daten nachprüfen“ mit dem Geschäftsbericht (`src/data/reportCheck.ts`,
+  `src/jobs/dataCheck.ts`, braucht `GEMINI_API_KEY`). Gemini sucht den Bericht im Netz und nennt Aktienzahl, Gewinn und Dividende
+  daraus; unsere Zahlen stehen nicht in der Anfrage. Den Vergleich macht die Anwendung: Aktienzahl (verwässert, unverwässert oder am
+  Stichtag) und Gewinn (je Aktie oder Konzerngewinn) auf 10 %, Dividende (beschlossen, gezahlt oder als Summe) auf 15 %, aus anderer
+  Währung umgerechnet auf 25 %, bei Hinterlegungsscheinen je Schein. Bestätigt ist ein Titel nur, wenn alle drei passen und der
+  Bericht vom Unternehmen stammt und zum selben Geschäftsjahr gehört. Fehlt etwas, bleibt er unbestätigt mit dem Grund. Der Vergleich
+  klärt die Gegenprobe zur Dividende, die zur Aktienzahl nur bei einem Hinterlegungsschein, den Split und einen Widerspruch der SEC
+  nie. Eingestellt wird der Lauf nach dem täglichen Abgleich für gehaltene und beobachtete Titel (höchstens 40, derselbe Titel mit
+  denselben Zahlen frühestens nach 30 Tagen wieder), nach „Kandidaten vorbereiten“ für neu aufgenommene und mit einem Knopf auf der
+  Aktien- und der Portfolioseite; er fragt zuerst die SEC. Die Seite nennt den Bericht mit Link. Ein Abbruch (Zeitlimit, Ausfall)
+  hinterlässt keinen Vermerk, der nächste Abgleich versucht es wieder.
 - **Von Hand:** Die Aktienseite zeigt Aktienzahl, Gewinn und Dividende je Aktie des letzten Abschlusses; der Verwalter vergleicht sie mit
   dem Geschäftsbericht und bestätigt. Bekannte Widersprüche sperren danach nicht mehr, außer dem Split: Den zeigt der Bericht
-  nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen.
+  nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen und geht dem Befund von Gemini vor.
 
 Eine Bestätigung gilt auch für neue Geschäftsjahre, solange die Aktienzahl um höchstens ein Viertel und die Dividende je Aktie um
 höchstens das Doppelte abweicht; sonst meldet die Aktienseite, dass sie erneut zu vergleichen ist. Die Vermerke stehen in

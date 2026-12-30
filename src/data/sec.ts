@@ -8,7 +8,7 @@ import { sameValues } from "./dataStatus.ts";
 import type { Database, DataCheck, FundamentalsYear, Stock } from "./db.ts";
 import { storedSnapshot } from "./eodhdSnapshot.ts";
 import { minusYears } from "./payments.ts";
-import { shareMismatch } from "./plausibility.ts";
+import { closest, fits, shareMismatch } from "./plausibility.ts";
 
 const DAY = 86_400_000;
 const YEARS_COMPARED = 3;
@@ -87,10 +87,6 @@ export function compareWithSec(
         .map((e) => e.val),
     );
   };
-  const closest = (value: number, candidates: readonly number[]) =>
-    candidates.reduce((best, c) => (Math.abs(c - value) < Math.abs(best - value) ? c : best));
-  const fits = (value: number, other: number, tolerance: number) =>
-    Math.abs(value - other) <= (1 - 1 / tolerance) * Math.max(Math.abs(value), Math.abs(other)) + 1e-9;
 
   const problems: string[] = [];
   const currency = stock.reportingCurrency.toUpperCase();

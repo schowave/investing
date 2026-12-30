@@ -14,7 +14,7 @@ Wann geöffnet: aus der Watchlist zum Bewerten, aus einem Portfolio vor einem Ka
 
 A4 (aufgenommen am 30.12.2026, vom Nutzer gewünscht), MUSS 3: Stimmen die Daten, und darf der Titel gekauft werden? 0 Klicks, in
 jeder Ansicht gleich: bestätigt eine Zeile, sonst ein Hinweis mit Befunden, Aktienzahl, Gewinn und Dividende zum Vergleich mit dem
-Geschäftsbericht. Bestätigen 1 Klick, „Zurücknehmen“ macht es rückgängig. Antwort aus: `dataStatus` (`src/data/dataStatus.ts`),
+Geschäftsbericht. „Von Gemini prüfen lassen“ 1 Klick (`startDataCheck`, Bericht mit Link danach). Selbst bestätigen 1 Klick, „Zurücknehmen“ macht es rückgängig. Antwort aus: `dataStatus` (`src/data/dataStatus.ts`),
 `confirmStockData`, `withdrawStockData`. Tests: `src/data/dataStatus.test.ts`, `src/app/actions.test.ts`.
 
 B5 (aufgenommen am 30.12.2026, vom Nutzer gewünscht), MUSS 3: Beim Bewerten die Zahlen sehen. Am Rechner 0 Klicks und ohne

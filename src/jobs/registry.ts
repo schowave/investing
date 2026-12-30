@@ -5,10 +5,12 @@ import { z } from "zod";
 import { Credentials } from "../data/credentials.ts";
 import { type Database, FIRST_USER_ID } from "../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { REPORT_CHECKS_MAX } from "../data/reportCheck.ts";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { RECOMPUTE_JOB, recomputeAll } from "../sync/recompute.ts";
 import { CANDIDATES_MAX, type CandidateOptions, prepareCandidates } from "./candidates.ts";
 import type { JobContext, JobResult } from "./context.ts";
+import { checkData, DATA_CHECK_JOB } from "./dataCheck.ts";
 import { refreshStock } from "./fundamentals.ts";
 import { type HistoryOptions, historyTodo, loadHistory } from "./history.ts";
 import { JUDGE_MAX, type JudgeOptions, judgeStocks } from "./judge.ts";
@@ -66,6 +68,12 @@ export const JOB_KINDS = {
     args: z.object({ id: z.string().min(1) }),
     cancellable: false,
     run: (ctx: JobContext, args: { id: string }) => refreshStock(ctx, args.id),
+  },
+  [DATA_CHECK_JOB]: {
+    label: "Daten nachprüfen",
+    args: z.object({ ids: z.array(z.string().min(1).max(40)).min(1, "Kein Titel zu prüfen.").max(REPORT_CHECKS_MAX) }),
+    cancellable: true,
+    run: (ctx: JobContext, args: { ids: string[] }) => checkData(ctx, args.ids),
   },
   "add-stocks": {
     label: "Titel aufnehmen",
