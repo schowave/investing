@@ -8,8 +8,8 @@ x-investing: &investing
     - path: .env # EODHD_API_TOKEN, TYPESAFE_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, RESEARCH_LLM, SEC_USER_AGENT, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, ADMIN_EMAILS, CREDENTIALS_KEY, NTFY_TOPIC (Werte, keine $(…)); comdirect und wikifolio je Nutzer auf der Seite „Konto“
       required: false
   environment:
-    # Die Proxmox-Sicherung hält ältere Stände; im LXC genügen drei tägliche Sicherungen.
-    INVESTING_BACKUP_KEEP: "3"
+    # Die Proxmox-Sicherung hält ältere Stände; im LXC genügen zwei tägliche Sicherungen (je 1,4 GB).
+    INVESTING_BACKUP_KEEP: "2"
   volumes:
     - ./data:/data # gehört UID 10001 (Benutzer im Container)
 
