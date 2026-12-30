@@ -47,7 +47,7 @@ Heimatwährung meldet, fallen heraus.
 **Regel.** Kandidat ist jeder Titel der Watchlist dieser Strategie und jeder Titel, den das Portfolio hält, mit einer Dividendenrendite über
 null, die nicht zweifelhaft ist (2.3). Wie bei jeder Strategie muss das Portfolio den Titel kaufen können (bei einem Wikifolio
 steht er im Anlageuniversum; was es hält, gilt als handelbar), und ein Portfolio kann seine Auswahl auf die Titel beschränken,
-die es schon hält (Rückflussrendite 7.1). Die
+die es schon hält; gekauft wird nur, wessen Daten bestätigt sind (Rückflussrendite 7.1). Die
 `profil.positionen` mit der höchsten Rendite bilden das Zielportfolio, jeder mit bis zu `profil.gewicht` (2.3). Gibt es weniger,
 bleibt der Rest Bargeld.
 

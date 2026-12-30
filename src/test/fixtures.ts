@@ -1,6 +1,7 @@
 // Gemeinsame Testdaten: eine ruhige Beispielaktie mit zehn Geschäftsjahren.
 
-import type { FundamentalsYear, NewStock } from "../data/db.ts";
+import { confirmData } from "../data/dataStatus.ts";
+import type { Database, FundamentalsYear, NewStock } from "../data/db.ts";
 
 /** Steht beim Anlegen auf der Watchlist jeder Strategie (`watched`). */
 export const stock: NewStock = {
@@ -45,4 +46,9 @@ export function steadyYears(change: (year: FundamentalsYear, index: number) => v
     change(year, i);
     return year;
   });
+}
+
+/** Bestätigt die Daten aller Titel (Spezifikation 4.3), damit Portfolios sie kaufen; nach dem Speichern der Abschlüsse aufrufen. */
+export function confirmAll(db: Database, date = "2026-11-19"): void {
+  for (const each of db.stocks({ includeStockpile: true })) confirmData(db, each, date);
 }

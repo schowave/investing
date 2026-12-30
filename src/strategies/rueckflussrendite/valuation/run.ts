@@ -4,18 +4,20 @@
 // der Bewertung. Sein Format steht deshalb nur hier, geschrieben in `valueStock`, gelesen in `computeValuation`.
 
 import { z } from "zod";
-import { priceInReportingCurrency, splitBasis } from "../../../data/basis.ts";
+import { priceInReportingCurrency } from "../../../data/basis.ts";
+import { acceptedFindings, paidByYear } from "../../../data/dataStatus.ts";
 import { type Database, type Stock, sourceOfNote } from "../../../data/db.ts";
 import { storedEstimateTrend } from "../../../data/eodhdSnapshot.ts";
+import { dividendMismatch, openSplit, shareMismatch } from "../../../data/plausibility.ts";
 import { germanNumber } from "../../../numbers.ts";
 import { RISK_FACTOR_IDS, RISK_FACTORS, ratingInRange } from "../calc/risk.ts";
 import { currentProposals, judgeName } from "../judgement/factors.ts";
 import { dataWarnings } from "./dataChecks.ts";
 import { applyOwnInputs } from "./ownInputs.ts";
 import type { Basis, Review } from "./review.ts";
-import { basisOf, estimateShiftOf, reviewOf } from "./review.ts";
+import { basisOf, estimateShiftOf, profitShiftOf, reviewOf } from "./review.ts";
 import type { InputKey, InputValues, Proposals, Valuation } from "./valuation.ts";
-import { dividendMismatch, dividendsByYear, evaluate, INPUT_KEYS, proposeInputs, shareJump } from "./valuation.ts";
+import { dividendsByYear, evaluate, INPUT_KEYS, proposeInputs, shareJump } from "./valuation.ts";
 
 /**
  * Version der Rechnung. Erhöhen, wenn sich Vorschläge oder Bewertung für gespeicherte Daten ändern: Der Worker
@@ -23,7 +25,7 @@ import { dividendMismatch, dividendsByYear, evaluate, INPUT_KEYS, proposeInputs,
  * seit der Bewertung auch aus der neuen Rechnung kommen können. Ältere Tagesstände im Verlauf bleiben, wie sie gerechnet
  * wurden; an der Versionsgrenze kann der Verlauf deshalb springen.
  */
-export const CALC_VERSION = 12;
+export const CALC_VERSION = 13;
 
 /** Gespeicherter Tagesstand; nur `calcVersion` und die Vorschläge werden wieder gelesen. */
 const StoredDetails = z.object({
@@ -94,21 +96,24 @@ export function computeValuation(
   if (appChecks) {
     proposals.details.shareJump = shareJump(fundamentals.slice(-10));
     // Der Titel ist nur ein Bruchteil der Aktie aus den Abschlüssen (Partizipationsschein): Dividende im Abschluss gegen gezahlte.
-    // Mit Sonderdividenden: Der Abschluss weist aus, was gezahlt wurde, nicht nur das Regelmäßige.
-    const paid = payments === null ? null : dividendsByYear(payments, stock.reportingCurrency, date, true);
-    proposals.details.dividendMismatch = dividendMismatch(fundamentals, paid);
+    proposals.details.dividendMismatch = dividendMismatch(fundamentals, paidByYear(db, stock, payments, date));
+    // Aktienzahl gegen die der Notiz (Hinterlegungsschein, Fusion, falsches Feld).
+    proposals.details.shareMismatch = shareMismatch(fundamentals, stock.providerShares);
+    // Wer die Zahlen mit dem Geschäftsbericht verglichen und bestätigt hat, hat diese beiden Widersprüche gesehen (Spezifikation 4.3).
+    if (proposals.details.dividendMismatch || proposals.details.shareMismatch) {
+      const last = fundamentals.at(-1)!;
+      const accepted = acceptedFindings(db, stock.id, last);
+      if (accepted.has("dividende")) proposals.details.dividendMismatch = null;
+      if (accepted.has("aktienzahl")) proposals.details.shareMismatch = null;
+    }
   }
-  // Split ab dem Beginn des letzten Geschäftsjahrs, ohne Beleg, dass die Zahlen bereinigt sind. Ab Jahresbeginn statt
-  // Jahresende, weil das Geschäftsjahr nicht im Dezember enden muss; einen Split im Jahr selbst erkennt splitBasis als bereinigt.
-  const lastYear = fundamentals.at(-1)?.fiscalYear;
-  if (appChecks && !proposals.details.unadjustedSplit && lastYear !== undefined) {
-    const later = history.splits.find(
-      (s) => Math.abs(s.ratio - 1) >= 0.2 && s.date >= `${lastYear}-01-01` && s.date <= date && splitBasis(fundamentals, s) !== "adjusted",
-    );
+  // Split ab dem Beginn des letzten Geschäftsjahrs, ohne Beleg, dass die Zahlen bereinigt sind.
+  if (appChecks && !proposals.details.unadjustedSplit) {
+    const later = openSplit(stock, fundamentals, history.splits, date);
     if (later) {
       proposals.details.unadjustedSplit = later;
       proposals.notes.push(
-        `Aktiensplit vom ${later.date} liegt nach dem letzten Abschluss (${lastYear}); ob dessen Zahlen je Aktie schon bereinigt sind, zeigt erst der nächste.`,
+        `Aktiensplit vom ${later.date} liegt nach dem letzten Abschluss (${fundamentals.at(-1)!.fiscalYear}); ob dessen Zahlen je Aktie schon bereinigt sind, zeigt erst der nächste Bericht.`,
       );
     }
   }
@@ -119,11 +124,14 @@ export function computeValuation(
   // Tag der Bewertung (Strategie 7.5): der letzte Tag, an dem sie gespeichert wurde, auch unverändert, oder der jüngste Tag
   // eines geänderten Werts von Hand, falls der später liegt (Titel von vor `markAssessed`). Ohne Wert von Hand keine Bewertung.
   let assessedOn: string | null = null;
+  // Tag der jüngsten Änderung an den Annahmen über den Gewinn; ein gespeichertes Urteil zählt dafür nicht.
+  let assumedOn: string | null = null;
   for (const input of options.manual === false ? [] : db.manualInputs(stock.id)) {
     if (!(INPUT_KEYS as string[]).includes(input.key)) continue;
     manual[input.key as InputKey] = input.value;
     const setOn = input.updatedAt.slice(0, 10);
     if (assessedOn === null || setOn > assessedOn) assessedOn = setOn;
+    if ((input.key === "payoutLevel" || input.key === "growth") && (assumedOn === null || setOn > assumedOn)) assumedOn = setOn;
     // Ein Betrag je Aktie, der vor einem Split gesetzt wurde, passt danach nicht mehr zum Kurs.
     if (input.key === "payoutLevel") manual.payoutLevel = afterSplits(input, history.splits, proposals.notes);
   }
@@ -186,6 +194,13 @@ export function computeValuation(
     priceBefore,
     priceNow: price,
     estimateShift: estimates && assessedOn !== null ? estimateShiftOf({ assessedOn, ...estimates }) : null,
+    profitShift: estimates?.recentProfit
+      ? profitShiftOf({
+          recent: estimates.recentProfit,
+          assumedOn,
+          acknowledged: db.dataChecks(stock.id).quartal?.period ?? null,
+        })
+      : null,
   });
 
   return { stock, priceDate: latest?.date ?? null, proposals, valuation, review, ownedBy };

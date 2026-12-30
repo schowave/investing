@@ -25,6 +25,15 @@ export interface EodhdFundamentals {
   quoteCurrency: string | null;
   /** ISIN in Großbuchstaben; `null`, wenn der Anbieter keine gültige nennt. */
   isin: string | null;
+  /** Gegenprobe zur Aktienzahl und Stichtag des letzten Abschlusses (`Database.setListing`). */
+  listing: Listing;
+}
+
+export interface Listing {
+  /** Börsenwert in der Hauptwährung der Notiz; `null`, wenn der Anbieter keinen nennt. */
+  marketCap: number | null;
+  providerQuarter: string | null;
+  lastReport: string | null;
 }
 
 type Row = Record<string, unknown>;
@@ -40,6 +49,7 @@ const StatementSchema = z.looseObject({ currency_symbol: z.string().nullish(), y
 const FundamentalsAnswer = z
   .looseObject({
     General: z.looseObject({}).catch({}).optional(),
+    Highlights: z.looseObject({}).catch({}).optional(),
     Financials: z
       .looseObject({
         Income_Statement: StatementSchema.catch({}).optional(),
@@ -124,6 +134,36 @@ function sharesPerDate(dates: readonly string[], balance: Statement, outstanding
   });
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Was die Kennzahlen des Anbieters über die Notiz sagen, unabhängig von der Bilanz. */
+function listingOf(highlights: Row | undefined, lastReport: string | null): Listing {
+  const marketCap = num(highlights?.MarketCapitalization);
+  const quarter = highlights?.MostRecentQuarter;
+  return {
+    marketCap: marketCap !== null && marketCap > 0 ? marketCap : null,
+    providerQuarter: typeof quarter === "string" && ISO_DAY.test(quarter) ? quarter : null,
+    lastReport,
+  };
+}
+
+/** Nur `listingOf` aus einer gespeicherten Rohantwort, zum Nachtragen; eine unlesbare Antwort ergibt leere Werte. */
+export function parseListing(json: string): Listing {
+  let data: unknown = {};
+  try {
+    data = JSON.parse(json);
+  } catch {
+    // Leere Werte: Der nächste Abruf ersetzt die Antwort.
+  }
+  const root = FundamentalsAnswer.parse(data);
+  return listingOf(
+    root.Highlights,
+    Object.keys(root.Financials?.Income_Statement?.yearly ?? {})
+      .sort()
+      .at(-1) ?? null,
+  );
+}
+
 export function parseEodhdFundamentals(data: unknown): EodhdFundamentals {
   const root = FundamentalsAnswer.parse(data);
   const income: Statement = root.Financials?.Income_Statement?.yearly ?? {};
@@ -182,6 +222,7 @@ export function parseEodhdFundamentals(data: unknown): EodhdFundamentals {
     foundedYear: foundedYearFrom(text(root.General?.Description)),
     quoteCurrency: text(root.General?.CurrencyCode),
     isin: isinOf(text(root.General?.ISIN)),
+    listing: listingOf(root.Highlights, dates.at(-1) ?? null),
   };
 }
 

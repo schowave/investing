@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Database, type StoredJudgement } from "../data/db.ts";
 import { FINANCIAL_FACTORS, JUDGED_FACTORS, judgedFactorsOf, LEVELS_VERSION } from "../strategies/rueckflussrendite/judgement/factors.ts";
 import { recomputeAll } from "../sync/recompute.ts";
-import { steadyYears, stock } from "../test/fixtures.ts";
+import { confirmAll, steadyYears, stock } from "../test/fixtures.ts";
 import { awaitingJudgement, type CandidateDeps, pickCandidates, prepareCandidates } from "./candidates.ts";
 import type { JobContext, JobResult } from "./context.ts";
 import { runJob } from "./registry.ts";
@@ -119,6 +119,7 @@ describe("Kandidaten vorbereiten: Auswahl (Spezifikation 6.7)", () => {
       db.saveJudgement(stockId, judgement(0));
       db.setWatched(portfolio().strategy, stockId, true, user);
     }
+    confirmAll(db, TODAY);
     await prepareCandidates(context(db).ctx, { portfolioId: id, count: 0, research: true }, deps(db));
     const pick = pickCandidates(db, portfolio(), TODAY, 5);
     expect(pick.threshold).toBeGreaterThan(0.07);

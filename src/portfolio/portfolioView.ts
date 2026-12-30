@@ -23,6 +23,11 @@ export interface PortfolioItem {
    * (Strategie 7.1). Fehlt der Wert, gilt der Titel als handelbar.
    */
   tradable?: boolean;
+  /**
+   * `false`: Die Daten sind nicht bestätigt (`dataStatus`): kein Kauf und kein Zukauf, Verkäufe unberührt (Strategie 7.1).
+   * Fehlt der Wert, gibt es keine Einschränkung.
+   */
+  confirmed?: boolean;
 }
 
 interface PortfolioRow {
@@ -75,6 +80,8 @@ export interface PortfolioView {
   heldWithoutReturn: string[];
   /** Titel, die Kandidat wären, aber in diesem Portfolio nicht handelbar sind (Strategie 7.1). */
   untradable: string[];
+  /** Titel, die ohne bestätigte Daten nicht gekauft oder aufgestockt werden (Strategie 7.1). */
+  unconfirmed: string[];
 }
 
 /** Mit dem Gewicht gemittelte innere Rendite; Titel ohne Gewicht oder ohne Rendite bleiben außen vor. */
@@ -114,6 +121,9 @@ function waitingFor(item: PortfolioItem, wording: Wording): "bewerten" | "prüfe
 
 /** Grund eines Teilverkaufs: Der Titel bleibt im Ziel, bekam aber nur noch den freien Rest (Strategie 7.2, Schritt 3). */
 const PARTIAL_SALE = "Titel mit höherer Rendite gehen vor; für das ganze Gewicht reicht der Rest nicht";
+
+/** Grund, warum ein gehaltener Titel unter seinem Zielgewicht bleibt. */
+const NO_TOP_UP = "Daten nicht bestätigt, kein Zukauf";
 
 const isWaiting = (row: PortfolioRow) => row.action === "bewerten" || row.action === "prüfen";
 
@@ -157,7 +167,8 @@ export function buildPortfolioView(
     held: item.shares > 0,
   }));
   // Nicht handelbare Titel sind keine Kandidaten; gehaltene bleiben es, denn was im Portfolio liegt, lässt sich auch verkaufen.
-  const buyable = (item: PortfolioItem) => item.tradable !== false || item.shares > 0;
+  // Ebenso Titel ohne bestätigte Daten.
+  const buyable = (item: PortfolioItem) => (item.tradable !== false && item.confirmed !== false) || item.shares > 0;
   // Was stehen bleibt, belegt seinen Anteil vorab wie die sonstigen Anlagen; sonst verlangte das Ziel mehr Käufe, als Geld da ist.
   const waitingWeight = items.reduce((sum, item) => sum + (waitingFor(item, wording) ? weight(item) : 0), 0);
   const target = targetPortfolio(
@@ -167,6 +178,7 @@ export function buildPortfolioView(
   );
   const targetWeight = new Map(target.positions.map((p) => [p.id, p.weight]));
   const proposal = new Map(proposals(stocks, target).map((p) => [p.id, p]));
+  const noTopUp = (item: PortfolioItem) => item.confirmed === false && item.shares > 0 && proposal.get(item.id)?.action === "kaufen";
 
   const rows = items
     .filter((item) => item.shares > 0 || targetWeight.has(item.id))
@@ -174,7 +186,7 @@ export function buildPortfolioView(
       const waiting = waitingFor(item, wording);
       // Ohne Kurs ist das Gewicht unbekannt: kein Kauf über das volle Ziel, kein Verkauf ohne Betrag.
       const unpriced = item.shares > 0 && item.priceEur === null;
-      const suggested = waiting || unpriced ? undefined : proposal.get(item.id);
+      const suggested = waiting || unpriced || noTopUp(item) ? undefined : proposal.get(item.id);
       const inTarget = targetWeight.has(item.id);
       return {
         id: item.id,
@@ -186,12 +198,21 @@ export function buildPortfolioView(
         action: waiting ?? suggested?.action ?? (inTarget ? "halten" : null),
         change: suggested?.change ?? 0,
         changeEur: (suggested?.change ?? 0) * totalEur,
-        reason: !inTarget ? reasonFor(item, profile, wording) : suggested?.action === "verkaufen" ? PARTIAL_SALE : null,
+        reason: !inTarget
+          ? reasonFor(item, profile, wording)
+          : suggested?.action === "verkaufen"
+            ? PARTIAL_SALE
+            : noTopUp(item)
+              ? NO_TOP_UP
+              : null,
       };
     })
     .sort((a, b) => b.targetWeight - a.targetWeight || b.heldWeight - a.heldWeight || a.id.localeCompare(b.id));
 
   const byId = new Map(items.map((item) => [item.id, item]));
+  /** Titel, die Kandidat wären, aber aus diesem Grund nicht gekauft werden. */
+  const blocked = (why: (item: PortfolioItem) => boolean) =>
+    stocks.filter((stock, index) => items[index]!.shares <= 0 && why(items[index]!) && isCandidate(stock, profile)).map((s) => s.id);
   return {
     totalEur,
     cashWeight: totalEur > 0 ? cashEur / totalEur : 0,
@@ -204,6 +225,11 @@ export function buildPortfolioView(
     heldReturn: averageReturn(items.map((item) => ({ weight: weight(item), innerReturn: usable(item) }))),
     targetReturn: averageReturn(items.map((item) => ({ weight: targetWeight.get(item.id) ?? 0, innerReturn: usable(item) }))),
     heldWithoutReturn: items.filter((item) => weight(item) > 0 && usable(item) === null).map((item) => item.id),
-    untradable: stocks.filter((stock, index) => !buyable(items[index]!) && isCandidate(stock, profile)).map((stock) => stock.id),
+    untradable: blocked((item) => item.tradable === false),
+    // Was das Wikifolio ohnehin nicht handelt, muss niemand prüfen.
+    unconfirmed: [
+      ...blocked((item) => item.tradable !== false && item.confirmed === false),
+      ...items.filter((item) => noTopUp(item) && !waitingFor(item, wording)).map((item) => item.id),
+    ],
   };
 }

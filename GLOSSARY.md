@@ -106,6 +106,11 @@ _Avoid_: Anfrage (das ist die nach mehr Läufen)
 
 ## Handeln
 
+**Datenstand**:
+Wie belastbar die Abschlüsse eines Titels sind: _bestätigt_ (SEC oder Geschäftsbericht stimmen überein), _unbestätigt_ oder
+_widersprüchlich_ (eine Gegenprobe schlägt an). Gekauft wird nur, was bestätigt ist.
+_Avoid_: Datenqualität, verifiziert
+
 **Vorschlag**:
 Eine Gewichtsänderung eines Titels, die die Anwendung aus Ist-Bestand und Zielportfolio ableitet (kaufen oder verkaufen).
 _Avoid_: Empfehlung, Signal

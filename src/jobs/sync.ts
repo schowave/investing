@@ -31,6 +31,9 @@ function describeSyncReport(report: SyncReport): string[] {
   if (report.dividendsLoaded) lines.push(`Dividenden und Splits: ${report.dividendsLoaded} Titel aufgefrischt.`);
   for (const { id, error } of report.dividendErrors ?? []) lines.push(`Dividenden nicht geladen ${id.padEnd(12)} ${error}`);
   if (report.fundamentals) lines.push(...describeFundamentals(report.fundamentals));
+  if (report.sec && report.sec.checked > 0)
+    lines.push(`Vergleich mit der SEC: ${report.sec.checked} Titel, davon ${report.sec.confirmed} bestätigt.`);
+  for (const { id, error } of report.sec?.errors ?? []) lines.push(`SEC nicht erreicht ${id.padEnd(12)} ${error}`);
   for (const error of report.referenceErrors) lines.push(`Bezugsgröße nicht geladen: ${error}`);
   for (const { id, error } of report.valuationErrors ?? []) lines.push(`nicht bewertet ${id.padEnd(12)} ${error}`);
   lines.push(

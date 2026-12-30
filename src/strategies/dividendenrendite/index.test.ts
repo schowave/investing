@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Database } from "../../data/db.ts";
 import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
-import { stock } from "../../test/fixtures.ts";
+import { confirmAll, stock } from "../../test/fixtures.ts";
 import { keyedValues, markdownTables, parseValue } from "../document.ts";
 import { strategyRanking } from "../ranking.ts";
 import { DIVIDENDENRENDITE, dividendDerivation, dividendYield, explainYield, PROFILE_TOP10, RULES, trailingDividends } from "./index.ts";
@@ -121,6 +121,7 @@ describe("Höchste Dividendenrendite", () => {
 
   it("rechnet ein Portfolio nach seiner Strategie und verkauft, was nicht mehr dazugehört", () => {
     const db = prepared();
+    confirmAll(db, TODAY);
     const id = db.createPortfolio("Hochzins", "top10", "hand", {}, "dividendenrendite");
     db.setHolding(id, "NULL.XETRA", 10);
     db.setHolding(id, "D01.XETRA", 10);

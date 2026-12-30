@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { syncsFromWikifolio } from "../../../data/wikifolio.ts";
 import { candidatesRun, wikifolioRun } from "../../../jobs/wikifolioRun.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
@@ -443,6 +444,21 @@ export default async function PortfolioPage(props: {
         <div className="notice">
           Nicht im Anlageuniversum des Wikifolios, übergangen: {view.untradable.map((s) => names.get(s)).join(", ")}.
         </div>
+      )}
+      {view.unconfirmed.length > 0 && (
+        <details className="notice">
+          <summary>
+            {view.unconfirmed.length === 1 ? "Ein Titel" : `${view.unconfirmed.length} Titel`} ohne bestätigte Daten, kein Kauf
+          </summary>
+          {view.unconfirmed.map((id, index) => (
+            <Fragment key={id}>
+              {index > 0 && ", "}
+              <Link href={stockPath(id, here)} prefetch={false}>
+                {names.get(id)}
+              </Link>
+            </Fragment>
+          ))}
+        </details>
       )}
       {view.unpriced.length > 0 && (
         <div className="notice">Ohne Kurs, nicht im Wert: {view.unpriced.map((s) => names.get(s)).join(", ")}.</div>

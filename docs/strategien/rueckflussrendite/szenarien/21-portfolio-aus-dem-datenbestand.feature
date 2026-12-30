@@ -71,3 +71,41 @@ Funktionalität: Portfolio aus dem Datenbestand
       Und ein Portfolio im Profil "top10" hält 4000 € bar
       Wenn das Portfolio am 15.12.2026 gerechnet wird
       Dann rechnet das Portfolio nach dem Profil "fokussiert"
+
+  Regel: Kein Kauf ohne bestätigte Daten (7.1)
+
+    Szenario: Ein Kandidat ohne Bestätigung wird übergangen
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und in der Watchlist stehen ruhige Unternehmen zu diesen Kursen:
+        | Titel | Kurs | bewertet am |
+        | A     | 40   | 01.12.2026  |
+        | B     | 38   | 01.12.2026  |
+      Und die Daten von B hat niemand bestätigt
+      Und ein Portfolio im Profil "fokussiert" hält 4000 € bar
+      Wenn das Portfolio am 15.12.2026 gerechnet wird
+      Dann schlägt das Portfolio für A "kaufen" vor
+      Und kommt B im Portfolio nicht vor
+      Und nennt das Portfolio als nicht bestätigt: "B"
+
+    Szenario: Ein gehaltener Titel ohne Bestätigung wird nicht aufgestockt
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und in der Watchlist stehen ruhige Unternehmen zu diesen Kursen:
+        | Titel | Kurs | bewertet am |
+        | B     | 40   | 01.12.2026  |
+      Und die Daten von B hat niemand bestätigt
+      Und ein Portfolio im Profil "fokussiert" hält 1 Stück B und 4000 € bar
+      Wenn das Portfolio am 15.12.2026 gerechnet wird
+      Dann hebt das Portfolio B mit dem Grund "Daten nicht bestätigt, kein Zukauf" nicht an
+      Und nennt das Portfolio als nicht bestätigt: "B"
+
+    Szenario: Verkauft wird auch ohne Bestätigung
+      Zum Kurs 400 liegt die innere Rendite unter der Hürde.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und in der Watchlist stehen ruhige Unternehmen zu diesen Kursen:
+        | Titel | Kurs | bewertet am |
+        | B     | 400  | 01.12.2026  |
+      Und die Daten von B hat niemand bestätigt
+      Und ein Portfolio im Profil "fokussiert" hält 10 Stück B und 0 € bar
+      Wenn das Portfolio am 15.12.2026 gerechnet wird
+      Dann schlägt das Portfolio für B "verkaufen" vor

@@ -32,6 +32,15 @@ export const stocks = sqliteTable(
     source: text("source").notNull().default("eodhd"),
     /** Kürzel bei Yahoo Finance (z. B. 7203.T), nur bei `source` "yahoo"; auf der Aktienseite änderbar. */
     yahooSymbol: text("yahoo_symbol"),
+    /**
+     * Aktienzahl der Notiz: Börsenwert laut Anbieter durch den Kurs beim Abruf; 0, wenn eins davon fehlt. Gegenprobe zur
+     * Aktienzahl aus dem Abschluss (Spezifikation 4.3).
+     */
+    providerShares: real("provider_shares"),
+    /** Ende des jüngsten Quartals, das der Anbieter kennt; leer, wenn er keins nennt. */
+    providerQuarter: text("provider_quarter"),
+    /** Ende des letzten Geschäftsjahrs mit Abschluss; `null`, solange die Rohantwort nicht daraufhin gelesen ist. */
+    lastReport: text("last_report"),
   },
   (t) => [index("stocks_isin").on(t.isin)],
 );
@@ -575,6 +584,36 @@ export const rawDocuments = sqliteTable(
     body: blob("body", { mode: "buffer" }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.stockId, t.kind] }), index("raw_documents_kind").on(t.kind)],
+);
+
+/** Woran die Daten eines Titels geprüft sind (Spezifikation 4.3) und wofür der Vermerk gilt. */
+export interface DataCheckNote {
+  /** SEC: was abweicht, als Sätze. */
+  problems?: string[];
+  /** Von Hand: Widersprüche, die dabei bekannt waren und seither nicht mehr sperren. */
+  accepted?: string[];
+}
+
+/**
+ * Prüfvermerke je Titel, für alle Nutzer gemeinsam wie die Abschlüsse. `source`: `sec` (Abgleich mit den Meldungen bei der SEC),
+ * `hand` (mit dem Geschäftsbericht verglichen), `quartal` (Annahmen nach dem Quartal `period` angesehen, Strategie 7.5).
+ */
+export const dataChecks = sqliteTable(
+  "data_checks",
+  {
+    stockId: stockId(),
+    source: text("source").notNull(),
+    /** bestätigt, widersprüchlich, offen (Quelle hat nichts Vergleichbares). */
+    state: text("state").notNull(),
+    checkedAt: text("checked_at").notNull(),
+    /** Geschäftsjahr (`2025`) oder Quartalsende (`2026-09-30`), für das der Vermerk gilt; leer ohne Abschluss. */
+    period: text("period").notNull(),
+    /** Aktienzahl und Dividende je Aktie, die verglichen wurden. */
+    shares: real("shares"),
+    dividend: real("dividend"),
+    note: text("note", { mode: "json" }).$type<DataCheckNote>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.stockId, t.source] })],
 );
 
 /** Verbrauch einer Einstufung: Aufruf des Einstufers und, falls neu, die Recherche mit ihren Suchen. */

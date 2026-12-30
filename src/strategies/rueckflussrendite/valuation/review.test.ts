@@ -10,7 +10,15 @@ const basis: Basis = { payoutLevel: 3, growth: 0.05, earningsLevel: 6, numberRis
 describe("reviewOf", () => {
   it("verlangt ohne Eingabe von Hand keine Prüfung", () => {
     const review = reviewOf({ assessedOn: null, today: "2026-11-19", before: null, now: basis });
-    expect(review).toEqual({ assessedOn: null, overdue: false, changes: [], calcChanged: false, priceDrop: null, estimateShift: null });
+    expect(review).toEqual({
+      assessedOn: null,
+      overdue: false,
+      changes: [],
+      calcChanged: false,
+      priceDrop: null,
+      estimateShift: null,
+      profitShift: null,
+    });
     expect(needsReview(review)).toBe(false);
   });
 
@@ -168,6 +176,7 @@ describe("Prüfstand aus der Datenbank", () => {
       calcChanged: false,
       priceDrop: null,
       estimateShift: null,
+      profitShift: null,
     });
 
     // Neue Abschlüsse: Der freie Cashflow trägt nur noch 2,50 statt 3,00 je Aktie.
@@ -324,5 +333,48 @@ describe("Wachstum in Euro-Kaufkraft", () => {
     expect(review(0.1, 0.1115, 0).changes).toHaveLength(1);
     expect(review(0.1, 0.1115, 0.175).changes).toHaveLength(0);
     expect(review(0.1, 0.13, 0.175).changes).toHaveLength(1);
+  });
+});
+
+describe("Gewinn der letzten vier Quartale", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("bleibt gemeldet, wenn nur ein Urteil gespeichert wird, und endet mit neuen Annahmen oder der Bestätigung", () => {
+    vi.useFakeTimers();
+    const at = (day: string) => vi.setSystemTime(new Date(`${day}T09:00:00Z`));
+    at("2026-06-01");
+    const db = new Database(":memory:");
+    db.addStockIfMissing(stock);
+    db.saveFundamentals(stock.id, steadyYears(), "eodhd");
+    assess(db, stock, [{ key: "payoutLevel", value: 3 }], "2026-06-01");
+    const quarters = { "2025-12-31": 20, "2026-03-31": 15, "2026-06-30": 15, "2026-09-30": 13 };
+    db.saveRawDocument(
+      stock.id,
+      "eodhd-fundamentals",
+      JSON.stringify({
+        Highlights: { RevenueTTM: 1000, ProfitMargin: 0.06 },
+        Financials: {
+          Income_Statement: {
+            yearly: { "2025-12-31": { netIncome: 100 } },
+            quarterly: Object.fromEntries(Object.entries(quarters).map(([date, netIncome]) => [date, { netIncome }])),
+          },
+        },
+        Earnings: { History: { a: { date: "2026-09-30", reportDate: "2026-10-28" } } },
+      }),
+    );
+    at("2026-11-10");
+    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2026-11-10");
+    const shift = () => computeValuation(db, stock, "2026-11-12").review.profitShift;
+    expect(shift()).toEqual({ shift: expect.closeTo(-0.37, 9), quarter: "2026-09-30" });
+
+    const seen = { state: "bestätigt", checkedAt: "2026-11-12", period: "2026-09-30", shares: null, dividend: null, note: {} } as const;
+    db.saveDataCheck(stock.id, "quartal", { ...seen, period: "2026-06-30" });
+    expect(shift()).not.toBeNull();
+    db.saveDataCheck(stock.id, "quartal", seen);
+    expect(shift()).toBeNull();
+    db.deleteDataCheck(stock.id, "quartal");
+    assess(db, stock, [{ key: "payoutLevel", value: 2 }], "2026-11-10");
+    expect(shift()).toBeNull();
+    db.close();
   });
 });

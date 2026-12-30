@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { confirmData } from "../data/dataStatus.ts";
 import { FEEDBACK_VERDICTS, PORTFOLIO_SOURCES } from "../data/db.ts";
 import { chargeRuns } from "../data/runQuota.ts";
 import { syncsFromWikifolio, WikifolioSymbol } from "../data/wikifolio.ts";
@@ -526,6 +527,44 @@ export async function refreshStockData(stockId: string, form: FormData): Promise
   await administrator();
   if (!database().stock(stockId)) redirect("/");
   enqueueHere("stock-refresh", { id: stockId }, stockPage(stockId, form));
+}
+
+/** Prüfvermerke ändern, was jedes Portfolio kaufen darf (`dataStatus`): zurück auf die Aktienseite, alle Seiten neu. */
+function afterDataCheck(stockId: string, form: FormData): never {
+  revalidatePath("/", "layout");
+  redirect(stockPage(stockId, form));
+}
+
+/** Der Verwalter hat Aktienzahl und Dividende mit dem Geschäftsbericht verglichen; das gilt für alle Nutzer. */
+export async function confirmStockData(stockId: string, form: FormData): Promise<void> {
+  await administrator();
+  const db = database();
+  const stock = db.stock(stockId);
+  if (!stock) redirect("/");
+  confirmData(db, stock, today());
+  afterDataCheck(stockId, form);
+}
+
+export async function withdrawStockData(stockId: string, form: FormData): Promise<void> {
+  await administrator();
+  database().deleteDataCheck(stockId, "hand");
+  afterDataCheck(stockId, form);
+}
+
+/** „Annahmen stimmen weiter“: Der Gewinn der letzten vier Quartale bis `quarter` ist angesehen (Strategie 7.5). */
+export async function acknowledgeProfit(stockId: string, quarter: string, form: FormData): Promise<void> {
+  await administrator();
+  const db = database();
+  if (!db.stock(stockId) || !z.iso.date().safeParse(quarter).success) redirect("/");
+  db.saveDataCheck(stockId, "quartal", {
+    state: "bestätigt",
+    checkedAt: new Date().toISOString(),
+    period: quarter,
+    shares: null,
+    dividend: null,
+    note: {},
+  });
+  afterDataCheck(stockId, form);
 }
 
 /**

@@ -912,6 +912,12 @@ soll deshalb nicht zu niedrig angesetzt werden (Webinar).
 - das Portfolio sie kaufen kann. Ein Depot kann jede Aktie kaufen; bei einem Wikifolio muss sie im Anlageuniversum stehen. Was
   ein Portfolio bereits hält, gilt als handelbar.
 
+Gekauft und aufgestockt wird nur, wessen Daten bestätigt sind: Aktienzahl, Gewinn und Dividende des letzten Abschlusses stimmen
+mit einer zweiten Quelle überein, und keine Gegenprobe widerspricht (Aktienzahl gegen die der Notiz, Dividende im Abschluss gegen
+die gezahlte, Split gegen den Abschluss; Grenzen in 10.3). Die zweite Quelle sind die Meldungen bei der SEC oder der
+Geschäftsbericht, den ein Mensch verglichen hat. Der Kandidat dahinter rückt nach. Bestand und Verkäufe berührt die Bestätigung
+nicht. Musterportfolios handeln ohne Geld und ohne sie; der Rückblick kennt sie nicht.
+
 Die Hürde ist die Rendite der zehnjährigen Euro-Staatsanleihe bester Bonität (Zinsstrukturkurve der Europäischen
 Zentralbank) plus `huerde.aufschlag`, mindestens `huerde.mindestwert`; liegt keine Anleiherendite vor, gilt
 `huerde.ersatzwert` (10.1). Überfällige Bewertungen (7.5) bleiben zulässig.
@@ -928,10 +934,11 @@ ausgehen.
 Ohne die Einschränkung bliebe sein Gewicht als Bargeld liegen, statt an den nächsten Kandidaten zu gehen. Das Risiko steckt bereits zweimal in der
 Rechnung, in der Ausfallwahrscheinlichkeit und im Positionslimit; ein weiterer Aufschlag würde es dreifach zählen. Bargeld
 bringt nichts. Passen Kurs und Zahlen nicht zusammen, ist die innere Rendite meist ein Datenfehler (andere Stückelung, falsche
-Währung, unbereinigter Split) und steht gerade deshalb oben; wer danach kauft, kauft den Fehler.
+Währung, unbereinigter Split) und steht gerade deshalb oben; wer danach kauft, kauft den Fehler. Die Grenzen finden nur grobe Fehler; ein Wert von Hand schaltet
+sie zum Teil ab. Deshalb braucht jeder Kauf eine zweite Quelle.
 
 **Herkunft.** Interview: „Ich habe nicht so eine klare Zielrendite“, aber Aktien müssen Anleihen schlagen; kein Bargeld.
-Anleiherendite als Hürde ohne Aufschlag, Handelbarkeit je Portfolio und Ausschluss zweifelhafter Zahlen: eigene Setzung. Die frühere Regel (Anleiherendite plus 5 Punkte, mindestens 7 %, und
+Anleiherendite als Hürde ohne Aufschlag, Handelbarkeit je Portfolio, Ausschluss zweifelhafter Zahlen und bestätigte Daten: eigene Setzung. Die frühere Regel (Anleiherendite plus 5 Punkte, mindestens 7 %, und
 das schon im vorsichtigen Fall) ist gestrichen: Sie ließ im Depot des Autors nur einen von 18 Titeln zu und hielt drei Viertel
 bar.
 
@@ -1057,7 +1064,11 @@ auch die Vorschläge aus den Zahlen festgehalten. Eine vollständige Bewertung i
   Schätzung von mindestens `pruefung.schaetzung_analysten`, deren früherer Stand über 0 liegt. Der Anbieter nennt den Stand
   vor 7, 30, 60 und 90 Tagen; verglichen wird mit dem ältesten davon, der nicht vor dem Tag der Bewertung liegt. In den
   ersten sieben Tagen nach der Bewertung und bei einer Bewertung, die älter ist als 90 Tage, reicht der Vergleich deshalb
-  nicht bis zu ihr zurück.
+  nicht bis zu ihr zurück, oder
+- der Gewinn der letzten vier Quartale um mehr als `pruefung.quartalsgewinn` von dem des letzten Geschäftsjahrs abweicht. Das gilt,
+  bis nach der Meldung des Quartals jemand Rückflussniveau oder Wachstum ändert oder bestätigt, dass die Annahmen weiter stimmen.
+  Gerechnet wird der Gewinn auf zwei Wegen, als Summe der Quartale und als Umsatz mal Marge; er zählt nur, wenn beide in dieselbe
+  Richtung abweichen, und dann die kleinere Abweichung.
 
 Der Titel bleibt bis zur Prüfung Kandidat. Ein gefallener Kurs ist kein Verkaufsgrund (7.4); er löst nur die Prüfung aus.
 Analystenschätzungen lösen ebenfalls nur die Prüfung aus; in Rückflussniveau, Wachstum und Rendite gehen sie nicht ein.
@@ -1065,7 +1076,8 @@ Analystenschätzungen lösen ebenfalls nur die Prüfung aus; in Rückflussniveau
 **Begründung.** Kleinere Verschiebungen deckt die Bandbreite ab; was über sie hinausgeht, deckt die Bewertung nicht mehr.
 Abschlüsse kommen einmal im Jahr; ein stark gefallener Kurs und eine verschobene Gewinnschätzung zeigen früher an, dass sich
 an den Aussichten etwas geändert haben kann. Manchmal hat der Markt recht. Die Schätzung selbst ist kein verlässlicher Wert,
-ihre Veränderung aber ein brauchbarer Hinweis.
+ihre Veränderung aber ein brauchbarer Hinweis. Ein Wert von Hand folgt den Zahlen nicht mehr; bricht der Gewinn unterjährig
+ein, bliebe er sonst bis zum nächsten Abschluss stehen.
 
 **Herkunft.** Der Autor versieht jede Bewertung mit einem Datum und gleicht monatlich ab, ob sich die Zahlen seither
 verschoben haben: Bei wenigen Prozent bleibt sie stehen, bei mehr sieht er sich das Unternehmen im Ganzen wieder an
@@ -1075,7 +1087,8 @@ monatlich, ob sie sich gegenüber dem Vormonat stark verändert haben, und bewer
 das Interview nennt „plus minus wenige Prozent“.
 
 **Schwächen.** Der Vergleich der Schätzungen reicht höchstens 90 Tage zurück und bezieht sich auf den Tag, an dem die Daten
-des Titels zuletzt geladen wurden; bei Titeln ohne oder mit wenigen Analysten fehlt er. Ob Schätzungen auch das Niveau
+des Titels zuletzt geladen wurden; bei Titeln ohne oder mit wenigen Analysten fehlt er. Der Quartalsgewinn fehlt bei Unternehmen, die nur halbjährlich berichten;
+ein Gewinn, der bleibt, wo das Wachstum ihn steigen ließ, fällt nicht auf. Ob Schätzungen auch das Niveau
 verbessern, ist offen (11.13).
 
 ## 8. Rückblick: Ergebnisse und ihre Grenzen
@@ -1304,6 +1317,7 @@ Ergebnis eines Laufs, kein Parameter).
 | `pruefung.kursrueckgang`             | 25 %            | 7.5       | Webinar, eigene Setzung   | Kursrückgang seit der Bewertung, der eine Prüfung auslöst; der Autor nennt „stark fallende Kurse“ ohne Zahl                                                                                                               |
 | `pruefung.schaetzung`                | 20 %            | 7.5       | Webinar, eigene Setzung   | Verschiebung der Gewinnschätzung seit der Bewertung, die eine Prüfung auslöst; der Autor nennt „stark verändert“ ohne Zahl. Bei 10 % schlug am 25.11.2026 in 30 Tagen ein Drittel der Watchlist an, bei 20 % ein Sechstel |
 | `pruefung.schaetzung_analysten`      | 3 Analysten     | 7.5       | eigene Setzung            | Die Schätzung eines oder zweier Analysten springt zu leicht                                                                                                                                                               |
+| `pruefung.quartalsgewinn`            | 20 %            | 7.5       | eigene Setzung            | Abweichung des Gewinns der letzten vier Quartale vom letzten Geschäftsjahr, die eine Prüfung auslöst; am 30.12.2026 traf das 15 von 39 gehaltenen oder beobachteten Titeln                                                |
 
 ### 10.2 Eigene Setzungen ohne eigenen Zahlenwert
 
@@ -1339,6 +1353,7 @@ Diese Werte gehören nicht zu den Regeln der Strategie, beeinflussen aber, welch
 | `plausibilitaet.kurs_gewinn` | 2-fach     | Kurs unter diesem Vielfachen des Gewinnniveaus gilt als Datenfehler, ebenso                                                                                                                                                                              |
 | `plausibilitaet.aktienzahl`  | 3-fach     | Springt die Aktienzahl um mindestens dieses Vielfache und später ungefähr zurück, gilt das als Datenfehler; nur in der Anwendung, nicht im Rückblick (11.20)                                                                                             |
 | `plausibilitaet.dividende`   | 3-fach     | Weist der letzte Abschluss mindestens dieses Vielfache der Dividende aus, die der Titel mit Sonderdividenden gezahlt hat, verbrieft er nur einen Bruchteil der Aktie (Partizipationsschein); nur in der Anwendung, entfällt bei Rückflussniveau von Hand |
+| `plausibilitaet.stueckzahl`  | 2-fach     | Weicht die Aktienzahl im letzten Abschluss um dieses Vielfache von der der Notiz ab (Börsenwert durch Kurs), passen Werte je Aktie und Kurs nicht zusammen; nur in der Anwendung, entfällt bei Rückflussniveau von Hand oder bestätigten Daten (7.1)     |
 | `plausibilitaet.kursalter`   | 30 Tage    | Kurs, der so weit hinter dem jüngsten Kurs seiner Börse liegt, gilt im Datenbestand als veraltet (meist ein umbenanntes Kürzel)                                                                                                                          |
 | `handwert.wachstum_min`      | −20 %      | Kleinstes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                                     |
 | `handwert.wachstum_max`      | 30 %       | Größtes Wachstum, das von Hand eingegeben werden kann (Euro-Kaufkraft); Eingabeschutz, keine Regel                                                                                                                                                       |

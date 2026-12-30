@@ -25,7 +25,7 @@ import {
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { migrateDatabase } from "./migrate.ts";
-import type { JudgementUsage } from "./schema.ts";
+import type { DataCheckNote, JudgementUsage } from "./schema.ts";
 import * as t from "./schema.ts";
 import { normalizeSector } from "./sector.ts";
 
@@ -85,6 +85,26 @@ export interface Stock {
   source?: StockSource;
   /** Kürzel bei Yahoo Finance, nur bei `source` "yahoo". */
   yahooSymbol?: string | null;
+  /** Aktienzahl der Notiz laut Kennzahlen des Anbieters und das Quartal dazu; Gegenprobe (`dataStatus.ts`). */
+  providerShares?: number | null;
+  providerQuarter?: string | null;
+  /** Ende des letzten Geschäftsjahrs mit Abschluss. */
+  lastReport?: string | null;
+}
+
+/** Herkunft eines Prüfvermerks (`data_checks`). */
+export type DataCheckSource = "sec" | "hand" | "quartal";
+type DataCheckState = "bestätigt" | "widersprüchlich" | "offen";
+
+export interface DataCheck {
+  state: DataCheckState;
+  /** ISO-Zeitpunkt. */
+  checkedAt: string;
+  /** Geschäftsjahr oder Quartalsende, für das der Vermerk gilt. */
+  period: string;
+  shares: number | null;
+  dividend: number | null;
+  note: DataCheckNote;
 }
 
 /** Datenquelle eines Titels: EODHD oder, für Titel, die EODHD nicht führt, Yahoo Finance (Spezifikation 4.1). */
@@ -450,6 +470,9 @@ function toStock(r: StockRow): Stock {
     isin: r.isin,
     source: r.source === "yahoo" ? "yahoo" : "eodhd",
     yahooSymbol: r.yahooSymbol,
+    providerShares: r.providerShares,
+    providerQuarter: r.providerQuarter,
+    lastReport: r.lastReport,
   };
 }
 
@@ -2645,6 +2668,61 @@ export class Database {
   /** Sektor nach GICS laut Anbieter. */
   setGicSector(id: string, gicSector: string): void {
     this.#db.update(t.stocks).set({ gicSector }).where(eq(t.stocks.id, id)).run();
+  }
+
+  /**
+   * Gegenprobe zur Aktienzahl und Stichtag des letzten Abschlusses (`parseListing`). Die Aktienzahl der Notiz ist der Börsenwert
+   * durch den Kurs von `fetchedOn`, dem Tag, an dem der Anbieter ihn nannte; ohne Kurs in den Tagen danach gilt der jüngste.
+   */
+  setListing(
+    id: string,
+    listing: { marketCap: number | null; providerQuarter: string | null; lastReport: string | null },
+    fetchedOn: string,
+  ): void {
+    const since = new Date(Date.parse(fetchedOn) - 7 * 86_400_000).toISOString().slice(0, 10);
+    const close = (this.closesSince(id, since).findLast((price) => price.date <= fetchedOn) ?? this.latestPrice(id))?.close;
+    this.#db
+      .update(t.stocks)
+      .set({
+        providerShares: listing.marketCap !== null && close ? listing.marketCap / close : 0,
+        providerQuarter: listing.providerQuarter ?? "",
+        lastReport: listing.lastReport ?? "",
+      })
+      .where(eq(t.stocks.id, id))
+      .run();
+  }
+
+  /** Titel mit gespeicherter Rohantwort, die noch nicht auf `setListing` hin gelesen wurde. */
+  stockIdsWithoutListing(kind: string): string[] {
+    return this.#db
+      .select({ id: t.stocks.id })
+      .from(t.stocks)
+      .innerJoin(t.rawDocuments, and(eq(t.rawDocuments.stockId, t.stocks.id), eq(t.rawDocuments.kind, kind)))
+      .where(isNull(t.stocks.lastReport))
+      .all()
+      .map((r) => r.id);
+  }
+
+  /** Prüfvermerke eines Titels nach Herkunft. */
+  dataChecks(stockId: string): Partial<Record<DataCheckSource, DataCheck>> {
+    const rows = this.#db.select().from(t.dataChecks).where(eq(t.dataChecks.stockId, stockId)).all();
+    return Object.fromEntries(rows.map(({ stockId: _, source, ...check }) => [source, { ...check, state: check.state as DataCheckState }]));
+  }
+
+  /** Setzt den Prüfvermerk einer Herkunft; es gilt immer nur der jüngste. */
+  saveDataCheck(stockId: string, source: DataCheckSource, check: DataCheck): void {
+    this.#db
+      .insert(t.dataChecks)
+      .values({ stockId, source, ...check })
+      .onConflictDoUpdate({ target: [t.dataChecks.stockId, t.dataChecks.source], set: check })
+      .run();
+  }
+
+  deleteDataCheck(stockId: string, source: DataCheckSource): void {
+    this.#db
+      .delete(t.dataChecks)
+      .where(and(eq(t.dataChecks.stockId, stockId), eq(t.dataChecks.source, source)))
+      .run();
   }
 
   /** Trägt das Gründungsjahr nach, wenn noch keines gesetzt ist. */

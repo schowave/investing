@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { runNextJob } from "../jobs/worker.ts";
 import { fakeEodhd, status } from "../test/eodhd.ts";
-import { stock } from "../test/fixtures.ts";
+import { confirmAll, stock } from "../test/fixtures.ts";
 import { APP_URL_SETTING, alarmAfterSync, alarmIfOverdue, sendDigests, setDigestTopic, syncFailure } from "./nightly.ts";
 
 const NOW = new Date("2026-12-29T00:40:00Z");
@@ -86,6 +86,7 @@ describe("Nachricht an einen Nutzer", () => {
       db.saveManualPrice(id, TODAY, 50);
       db.saveDividends(id, [{ date: "2026-12-01", value: 2, currency: "EUR", period: "" }]);
     }
+    confirmAll(db, TODAY);
     db.setWatched("dividendenrendite", "A.DE", true, user);
     const depot = db.createPortfolio("Depot", "top10", "hand", {}, "dividendenrendite", undefined, undefined, user);
     db.setCash(depot, 50_000);

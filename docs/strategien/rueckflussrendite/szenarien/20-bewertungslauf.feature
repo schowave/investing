@@ -147,6 +147,47 @@ Funktionalität: Bewertung aus dem Datenbestand
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann gelten die Zahlen nicht als zweifelhaft
 
+    Szenario: Ein Split nach dem Ende des Geschäftsjahrs, noch im selben Kalenderjahr
+      Wie bei Sandisk: Das Geschäftsjahr endet im Juni, der Split folgt im November. Dass die Aktienzahl von 2024 auf 2025 gleich
+      blieb, sagt über ihn nichts; beide Abschlüsse sind von vorher.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2025 zu 40
+      Und der Anbieter kennt das Quartal bis 30.09.2025 und einen Börsenwert von 100 Aktien, der letzte Abschluss endet am 30.06.2025
+      Und am 20.11.2025 teilt es seine Aktien im Verhältnis 8 zu 1
+      Wenn die Bewertung am 15.12.2025 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft
+      Und nennt ein Hinweis "Aktiensplit vom 2025-11-20"
+
+    Szenario: Ein Quartal nach dem Split belegt, dass die Abschlüsse bereinigt sind
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2025 zu 40
+      Und der Anbieter kennt das Quartal bis 30.09.2025 und einen Börsenwert von 100 Aktien, der letzte Abschluss endet am 30.06.2025
+      Und am 01.08.2025 teilt es seine Aktien im Verhältnis 8 zu 1
+      Wenn die Bewertung am 15.12.2025 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen nicht als zweifelhaft
+
+    Szenario: Die Aktienzahl im Abschluss passt nicht zur Notiz
+      Der Börsenwert steht für 2.000 Stück, der Abschluss nennt 100: ein Hinterlegungsschein, eine Fusion seit dem Abschluss oder
+      ein Datenfehler (`plausibilitaet.stueckzahl`, 10.3).
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 40
+      Und der Anbieter kennt das Quartal bis 30.09.2026 und einen Börsenwert von 2000 Aktien, der letzte Abschluss endet am 31.12.2025
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen als zweifelhaft: "Aktienzahl im Abschluss 2025 weicht um den Faktor 20,0 von der Notiz ab: Der Titel verbrieft offenbar eine andere Einheit, oder eine der Zahlen ist falsch."
+
+    Szenario: Wer die Zahlen mit dem Geschäftsbericht verglichen hat, hebt beide Widersprüche auf
+      Aktienzahl und Dividende weichen um das Zwanzigfache ab, der Geschäftsbericht nennt aber dieselben Werte wie der Abschluss.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 14.12.2026 zu 40
+      Und das ruhige Unternehmen zahlte von 2016 bis 2025 jedes Jahr eine Dividende von 0,1
+      Und der Anbieter kennt das Quartal bis 30.09.2026 und einen Börsenwert von 2000 Aktien, der letzte Abschluss endet am 31.12.2025
+      Und am 15.12.2026 bestätigt jemand die Zahlen mit dem Geschäftsbericht
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann gelten die Zahlen nicht als zweifelhaft
+
     Szenario: Ein Rückflussniveau von Hand hebt die Grenzen auf
       Wer das Rückflussniveau setzt, hat Kurs und Zahlen angesehen; ein sehr niedriger Kurs kann echt sein.
 
@@ -155,6 +196,19 @@ Funktionalität: Bewertung aus dem Datenbestand
       Und es wird am 01.06.2026 mit einem Rückflussniveau von 2 bewertet
       Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
       Dann gelten die Zahlen nicht als zweifelhaft
+
+  Regel: Prüfung aus der gespeicherten Antwort (7.5)
+
+    Szenario: Der Gewinn bricht nach der Bewertung ein
+      Das Rückflussniveau ist von Hand gesetzt und folgt den Zahlen nicht mehr; die Prüfung meldet den Einbruch.
+
+      Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
+      Und das ruhige Unternehmen notiert am 01.06.2026 zu 40
+      Und es wird am 01.06.2026 mit einem Rückflussniveau von 2 bewertet
+      Und der Anbieter meldet je Quartal 150 Gewinn bis 30.09.2026, im Geschäftsjahr bis 31.12.2025 waren es 1000
+      Wenn die Bewertung am 15.12.2026 aus dem Datenbestand gerechnet wird
+      Dann ist die Bewertung zu prüfen
+      Und meldet die Prüfung einen Gewinn von etwa -40 % gegenüber dem letzten Geschäftsjahr
 
   Regel: Nur regelmäßige Dividenden (3.4)
 

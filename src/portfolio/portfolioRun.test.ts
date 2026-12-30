@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BOND_KEY, Database } from "../data/db.ts";
 import { PROFILE_FOCUSED, PROFILE_GLOBAL } from "../strategies/rueckflussrendite/calc/index.ts";
-import { steadyYears, stock } from "../test/fixtures.ts";
+import { RISK_FACTOR_IDS } from "../strategies/rueckflussrendite/calc/risk.ts";
+import { assess } from "../strategies/rueckflussrendite/valuation/run.ts";
+import { confirmAll, steadyYears, stock } from "../test/fixtures.ts";
 import { loadPortfolio } from "./portfolioRun.ts";
+
+const RISKS = RISK_FACTOR_IDS.map((id) => ({ key: `risk.${id}` as const, value: 0 }));
 
 function prepared() {
   const db = new Database(":memory:");
@@ -84,5 +88,20 @@ describe("loadPortfolio", () => {
     db.setTradable(id, ["US0000000001"], "2026-11-19T06:00:00Z");
     // TEST.US ist ohne Urteil kein Kandidat und erscheint deshalb auch nicht als übergangen (Filter selbst: portfolioView.test.ts).
     expect(loadPortfolio(db, db.portfolio(id)!, "2026-11-19").view.untradable).toEqual([]);
+  });
+});
+
+describe("Datenstand (Spezifikation 4.3)", () => {
+  it("kauft nichts Unbestätigtes, außer in einem Musterportfolio", () => {
+    const db = prepared();
+    assess(db, stock, RISKS, "2026-11-19");
+    const view = (source: "hand" | "muster") => {
+      const id = db.createPortfolio(source, "fokussiert", source, {}, "rueckflussrendite", 1000);
+      return loadPortfolio(db, db.portfolio(id)!, "2026-11-19").view;
+    };
+    expect(view("hand")).toMatchObject({ rows: [], unconfirmed: [stock.id] });
+    expect(view("muster")).toMatchObject({ rows: [{ id: stock.id, action: "kaufen" }], unconfirmed: [] });
+    confirmAll(db);
+    expect(view("hand")).toMatchObject({ rows: [{ id: stock.id, action: "kaufen" }], unconfirmed: [] });
   });
 });

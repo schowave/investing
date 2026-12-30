@@ -14,3 +14,6 @@ export function germanNumber(value: number, digits: number, minDigits = digits):
 export function germanPercent(value: number, digits = 1): string {
   return `${germanNumber(value * 100, digits)} %`;
 }
+
+/** ISO-Datum als 20.11.2026. */
+export const isoToGerman = (date: string): string => date.slice(0, 10).split("-").reverse().join(".");

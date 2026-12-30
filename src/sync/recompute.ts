@@ -10,6 +10,8 @@
 // Dividenden und hält den Tagesstand fest.
 
 import type { Database, Portfolio, ScreeningRow, StrategyScreeningRow } from "../data/db.ts";
+import { parseListing } from "../data/eodhdFundamentals.ts";
+import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
 import { type ForwardScore, logStrategyForward } from "../portfolio/forward.ts";
 import { bookingStates, type FollowedTrade, followProposals, settleCorporateActions } from "../portfolio/musterportfolio.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
@@ -66,6 +68,17 @@ export function stalePrice(priceDate: string | null, newestOnExchange: string | 
 const exchangeOf = (stockId: string) => stockId.slice(stockId.lastIndexOf(".") + 1);
 
 /**
+ * Trägt die Gegenprobe zur Aktienzahl und den Stichtag des letzten Abschlusses aus den gespeicherten Rohantworten nach. Nötig für
+ * Titel, die vor dieser Angabe geladen wurden: beim ersten Neurechnen nach dem Deployment alle, danach keine.
+ */
+function fillListings(db: Database): void {
+  for (const id of db.stockIdsWithoutListing(FUNDAMENTALS_KIND)) {
+    const document = db.rawDocument(id, FUNDAMENTALS_KIND);
+    if (document) db.setListing(id, parseListing(document.body), document.fetchedAt.slice(0, 10));
+  }
+}
+
+/**
  * @param date ISO-Datum der Tagesstände, z. B. 2026-11-19.
  * @param follow Musterportfolios setzen die Vorschläge um; nur der tägliche Abgleich.
  * @param others Kennzahlen der anderen Strategien neu rechnen, auch ohne Abgleich und neue Version: der Auftrag „Neu rechnen“,
@@ -76,6 +89,7 @@ export function recomputeAll(
   date: string,
   { follow = false, others = false }: { follow?: boolean; others?: boolean } = {},
 ): RecomputeReport {
+  fillListings(db);
   const held = new Set<string>();
   for (const portfolio of db.portfolios()) for (const id of db.holdings(portfolio.id).keys()) held.add(id);
   const report: RecomputeReport = { valuations: 0, screened: 0, portfolios: 0, valuationErrors: [] };

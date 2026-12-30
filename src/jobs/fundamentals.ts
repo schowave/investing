@@ -6,6 +6,7 @@ import type { EodhdFundamentals } from "../data/eodhdFundamentals.ts";
 import { fetchEodhdFundamentalsRaw, parseEodhdFundamentals, stockFromEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchDividends, fetchMonthlyCloses, fetchSplits } from "../data/eodhdHistory.ts";
 import { FUNDAMENTALS_KIND } from "../data/eodhdSnapshot.ts";
+import { checkWithSec } from "../data/sec.ts";
 import { loadYahooHistory } from "../data/yahoo.ts";
 import { germanPercent } from "../numbers.ts";
 import { valueStock } from "../strategies/rueckflussrendite/valuation/run.ts";
@@ -55,6 +56,7 @@ export function ingestFundamentals(
   if (securityType !== null) db.setSecurityType(symbol, securityType);
   if (parsed.gicSector !== null) db.setGicSector(symbol, parsed.gicSector);
   if (parsed.isin !== null) db.setIsin(symbol, parsed.isin);
+  db.setListing(symbol, parsed.listing, new Date().toISOString().slice(0, 10));
   if (options.keepRaw) db.saveRawDocument(symbol, FUNDAMENTALS_KIND, raw);
   const own = options.keepOwnYears ? db.ownFiscalYears(symbol) : new Set<number>();
   db.saveFundamentals(
@@ -133,7 +135,14 @@ export async function refreshStock(ctx: JobContext, stockId: string): Promise<Jo
     // Ohne Kurs-Tarif gibt es keine Historie; die Bewertung nimmt dann die Dividenden aus den Abschlüssen.
     ctx.log(`fehlt  ${stock.id.padEnd(10)} Historie: ${reason(error)}`);
   }
-  const { valuation } = valueStock(ctx.db, stock, ctx.today);
+  try {
+    const state = await checkWithSec(ctx.db, stock.id, new Date(), ctx.fetchFn);
+    if (state !== null) ctx.log(`ok     ${stock.id.padEnd(10)} Vergleich mit der SEC: ${state}`);
+  } catch (error) {
+    ctx.log(`fehlt  ${stock.id.padEnd(10)} Vergleich mit der SEC: ${reason(error)}`);
+  }
+  // Neu gelesen: Die Abschlüsse bringen die Gegenprobe zur Aktienzahl mit.
+  const { valuation } = valueStock(ctx.db, ctx.db.stock(stock.id) ?? stock, ctx.today);
   const rate = valuation.returns?.base;
   return { summary: `${stock.name} aktualisiert${rate == null ? "" : `, innere Rendite ${germanPercent(rate)}`}`, ok: true };
 }

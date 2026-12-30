@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Database } from "../data/db.ts";
 import { DIVIDENDENRENDITE } from "../strategies/dividendenrendite/index.ts";
 import { recomputeAll, snapshotPortfolio } from "../sync/recompute.ts";
-import { stock } from "../test/fixtures.ts";
+import { confirmAll, stock } from "../test/fixtures.ts";
 import { DEFAULT_START_EUR, proposedTrades } from "./musterportfolio.ts";
 import { compareStrategies } from "./portfolioRun.ts";
 
@@ -301,6 +301,7 @@ describe("Musterportfolio: Buchung robust gegen neu geladene Daten und Fehler", 
 describe("compareStrategies", () => {
   it("rechnet für jedes Paar aus Strategie und Profil das Ziel desselben Bestands", () => {
     const db = prepared();
+    confirmAll(db, TODAY);
     const id = db.createPortfolio("Depot", "fokussiert", "hand", {}, "rueckflussrendite", 1000);
     const [result] = compareStrategies(
       db,

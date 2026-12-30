@@ -130,7 +130,9 @@ einen Wert von Hand.
   Berichtswährung; bei Titeln mit Kurs in anderer Währung steckt der Wechselkurs mit darin. Die Gewinnschätzungen
   (`pruefung.schaetzung`) stehen in der gespeicherten Fundamentals-Antwort des Anbieters (`Earnings.Trend`, Zeiträume `0y` und
   `+1y`, Stand heute und vor 7, 30, 60, 90 Tagen); „heute“ ist der Tag des Abrufs, neue Abrufe braucht der Auslöser nicht. Er
-  wird nur für Titel mit einer Bewertung von Hand gelesen.
+  wird nur für Titel mit einer Bewertung von Hand gelesen. Der Gewinn der letzten vier Quartale (`pruefung.quartalsgewinn`) kommt aus
+  derselben Antwort; „Annahmen stimmen weiter“ hält fest, bis zu welchem Quartal er angesehen ist (`data_checks`, Quelle `quartal`).
+  Nennt der Anbieter den Tag der Meldung nicht, gilt der 60. Tag nach dem Quartalsende.
 - **Unvollständig bewertete gehaltene Titel:** bekommen keinen Verkaufsvorschlag, sondern den Hinweis „erst bewerten“, außer
   der Risikowert aus den gesetzten Faktoren erreicht auch nach Abzug der größtmöglichen Urteilsboni noch den Ausschluss
   (`judgementBonus` der Strategie, bei der Rückflussrendite die Boni der Urteilsfaktoren zusammen; Strategie 7.4). Bei
@@ -370,13 +372,16 @@ und ein Aktiensplit, um den die Zahlen je Aktie offenbar nicht bereinigt sind.
   ungefähr zurück (Datenfehler; XYF, NLB; echte Kapitalmaßnahmen und Gratisaktien kehren nicht zurück und zählen nicht), und
   ein Split nach dem letzten Abschluss, solange nicht
   erkennbar ist, ob dessen Zahlen bereinigt sind (Sandisk 2026; nur in der Anwendung, der Rückblick überspringt solche Monate
-  selbst). Beide bleiben auch bei einem Rückflussniveau von Hand bestehen, weil es die übrigen Werte je Aktie nicht behebt.
+  selbst). Liegt der Split nach dem Ende des letzten Geschäftsjahrs, gilt er erst als bereinigt, wenn der Anbieter ein Quartal
+  danach führt und die Aktienzahl der Notiz zum Abschluss passt (`openSplit` in `src/data/plausibility.ts`). Beide bleiben auch bei einem Rückflussniveau von Hand bestehen, weil es die übrigen Werte je Aktie nicht behebt.
   Ebenfalls nur in der Anwendung: Weist der letzte Abschluss mindestens das Dreifache der Dividende aus, die der Titel im Jahr
   des Abschlusses oder im Jahr davor gezahlt hat (`plausibilitaet.dividende`), verbrieft der Titel nur einen Bruchteil der
   Aktie, auf die sich Aktienzahl und Werte je Aktie beziehen (Lindt: Partizipationsschein zu einem Zehntel der Namenaktie,
   Rendite 30 % statt 5 %; ebenso Partizipationsscheine von Kantonalbanken, Vorzugspapiere mit den Zahlen der Stammaktie,
   Hinterlegungsscheine). Nur diese Richtung, weil sie die Rendite überzeichnet. Ein Rückflussniveau von Hand hebt die Warnung
-  auf, weil die Dividendenhistorie manchmal selbst falsch ist (Halyk: Beträge in anderer Einheit).
+  auf, weil die Dividendenhistorie manchmal selbst falsch ist (Halyk: Beträge in anderer Einheit). Dasselbe gilt für eine
+  Aktienzahl, die um mindestens das Doppelte von der der Notiz abweicht (`plausibilitaet.stueckzahl`; Halyk, Samsung und
+  NLB als Hinterlegungsscheine, OPAP nach der Fusion mit Allwyn). Beide Warnungen entfallen auch, wenn jemand die Zahlen mit dem Geschäftsbericht verglichen und bestätigt hat (4.3).
   Im Datenvorrat gilt zusätzlich ein Kurs als unbrauchbar, der mehr als 30 Tage hinter dem jüngsten Kurs seiner Börse liegt
   (`plausibilitaet.kursalter`); meist gehört er zu einem umbenannten oder eingestellten Kürzel (ASGN → EFOR). Veralten alle
   Kurse einer Börse gemeinsam (Abgleich ausgesetzt, ältere Kopie der Datenbank), gilt das nicht.
@@ -437,6 +442,36 @@ Die Anwendung ist so gebaut, dass sie mit dem kostenlosen Tarif (20 Abrufe am Ta
   auf), oder die Zahlen einzelner Titel per CSV eintragen.
 - **Neue Titel**, die nicht im Datenvorrat liegen, brauchen den bezahlten Tarif oder die CSV-Eingabe.
 - **Mehr als etwa 20 Titel mit täglichem Kurs:** Tarif „EOD Historical Data“ für rund 20 € im Monat (100.000 Abrufe am Tag).
+
+### 4.3 Datenstand: Gegenproben und zweite Quelle
+
+Kein Portfolio kauft oder stockt auf, was nicht bestätigt ist (Strategie 7.1). Jeder Titel hat einen Datenstand
+(`src/data/dataStatus.ts`), für alle Strategien und Nutzer gleich:
+
+- **widersprüchlich:** Eine Gegenprobe schlägt an: Aktienzahl gegen die der Notiz, Dividende im Abschluss gegen die gezahlte (hier in
+  Berichtswährung umgerechnet), ein Split ohne Beleg für die Bereinigung, oder die Meldungen bei der SEC weichen ab. Anders als in
+  4.1 hebt ein Rückflussniveau von Hand keinen Widerspruch auf.
+- **bestätigt:** Kein offener Widerspruch, und SEC oder Geschäftsbericht bestätigen die Zahlen.
+- **unbestätigt:** alles andere, auch ein Titel ohne Abschlüsse.
+
+Woher die Werte kommen:
+
+- **Aktienzahl der Notiz:** Börsenwert laut Anbieter durch den Kurs am Tag des Abrufs, dazu das jüngste Quartal und das Ende
+  des letzten Geschäftsjahrs (`stocks.provider_shares`, `provider_quarter`, `last_report`). Gesetzt beim Laden der Abschlüsse; für ältere Titel trägt das erste Neurechnen sie aus den gespeicherten Antworten nach.
+- **SEC:** Der tägliche Abgleich und „Daten aktualisieren“ vergleichen gehaltene und beobachtete Titel mit CIK mit den dort gemeldeten
+  Zahlen (`src/data/sec.ts`, kostenlos, höchstens 50 Titel je Lauf): Gewinn, Eigenkapital und Bilanzsumme der letzten drei
+  Geschäftsjahre auf 10 %, Aktienzahl auf 10 %, Dividenden auf das Anderthalbfache. Bei Hinterlegungsscheinen darf die Aktienzahl in
+  einem festen Verhältnis abweichen, wenn sie zur Notiz passt. Es genügt, dass einer der üblichen Posten passt. Fehlt das letzte
+  Geschäftsjahr dort, bleibt der Titel unbestätigt. Verglichen wird neu, wenn sich die Zahlen ändern, sonst nach sieben Tagen,
+  solange nichts bestätigt ist. Fällt die SEC aus, bleibt der letzte Stand; der Abgleich gilt trotzdem als vollständig.
+- **Von Hand:** Die Aktienseite zeigt Aktienzahl, Gewinn und Dividende je Aktie des letzten Abschlusses; der Verwalter vergleicht sie mit
+  dem Geschäftsbericht und bestätigt. Bekannte Widersprüche sperren danach nicht mehr, außer dem Split: Den zeigt der Bericht
+  nicht, weil er selbst von vorher ist. Die Bestätigung lässt sich zurücknehmen.
+
+Eine Bestätigung gilt auch für neue Geschäftsjahre, solange die Aktienzahl um höchstens ein Viertel und die Dividende je Aktie um
+höchstens das Doppelte abweicht; sonst meldet die Aktienseite, dass sie erneut zu vergleichen ist. Die Vermerke stehen in
+`data_checks`. Die Portfolioseite nennt Titel, die nur deshalb nicht gekauft werden. Musterportfolios kaufen ohne Bestätigung, weil
+sie ohne Geld die Strategie prüfen; Rückblick und Vorwärtsprotokoll kennen den Datenstand nicht.
 
 ## 5. Arbeitsablauf
 

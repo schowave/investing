@@ -3,7 +3,7 @@ import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
 import { openOrders } from "../portfolio/openOrders.ts";
 import { loadPortfolio } from "../portfolio/portfolioRun.ts";
-import { stock } from "../test/fixtures.ts";
+import { confirmAll, stock } from "../test/fixtures.ts";
 import { ADMIN, signInAs } from "../test/session.ts";
 
 vi.mock("next/navigation", () => ({
@@ -45,6 +45,7 @@ beforeEach(() => {
     db.saveManualPrice(stockId, TODAY, 50);
     db.saveDividends(stockId, stockId === "C.DE" ? [] : [{ date: daysAgo(30), value: 2, currency: "EUR", period: "" }]);
   }
+  confirmAll(db, TODAY);
   id = db.createPortfolio("Depot", "top10", "comdirect", {}, "dividendenrendite", undefined, undefined, user);
   db.setCash(id, 20_000);
   db.setHolding(id, "C.DE", 100);

@@ -49,7 +49,7 @@ import {
   priceToEarnings,
   withSuggestions,
 } from "../../../strategies/rueckflussrendite/valuation/valuation.ts";
-import { refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
+import { acknowledgeProfit, refreshStockData, requestJudgement, saveInputs, saveManualPrice, setWatched } from "../../actions.ts";
 import { nextToAssess } from "../../assessQueue.ts";
 import { dividendHintText } from "../../dividendText.ts";
 import { amount, isoDate, percent, SOURCE_LABEL } from "../../format.ts";
@@ -64,6 +64,7 @@ import { chosenStrategy, database, today, watchlistRanking } from "../../server.
 import { ownPortfolioName, session } from "../../session.ts";
 import { periodOf, priceForReturn } from "../analysis.ts";
 import { factorViews, riskDrivers } from "./assessment.ts";
+import { DataNotice } from "./dataNotice.tsx";
 import { guideFor } from "./guide.ts";
 import { JudgementCards, RiskDrivers } from "./judgementCards.tsx";
 import { LivePreview } from "./livePreview.tsx";
@@ -756,6 +757,7 @@ export default async function StockPage(props: {
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.
         </div>
       )}
+      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={canEdit && admin} />
       {v.complete && needsReview(review) && (
         <div className="notice">
           <strong>Prüfung fällig</strong> (Bewertung vom {isoDate(review.assessedOn)}); Speichern bestätigt sie.
@@ -774,7 +776,19 @@ export default async function StockPage(props: {
                 {percent(review.estimateShift.shift, 0)}; zählt nicht zur Rendite.
               </li>
             )}
+            {review.profitShift !== null && (
+              <li>
+                Gewinn der vier Quartale bis {isoDate(review.profitShift.quarter)}: {review.profitShift.shift > 0 ? "+" : ""}
+                {percent(review.profitShift.shift, 0)} gegenüber dem letzten Geschäftsjahr. Passen Rückflussniveau und Wachstum noch?
+              </li>
+            )}
           </ul>
+          {review.profitShift !== null && canEdit && admin && (
+            <form action={acknowledgeProfit.bind(null, stock.id, review.profitShift.quarter)}>
+              {origin}
+              <PendingButton className="quiet" label="Annahmen stimmen weiter" pendingLabel="Wird gespeichert …" />
+            </form>
+          )}
         </div>
       )}
       <StockLive jobs={jobs} bewertung={`${link({ ansicht: "bewertung" })}#urteil`} />

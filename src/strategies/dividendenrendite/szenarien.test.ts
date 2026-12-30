@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import { Database } from "../../data/db.ts";
 import { loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
+import { confirmAll } from "../../test/fixtures.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
 import { profileFor } from "../index.ts";
 import { type StrategyRankingRow, strategyRanking } from "../ranking.ts";
@@ -34,6 +35,8 @@ let world: {
   db: Database | null;
   holding: { cash: number; shares: Map<string, number> } | null;
   portfolio: ReturnType<typeof loadPortfolio> | null;
+  /** Die Daten der Watchlist hat niemand bestätigt; sonst gelten sie als bestätigt. */
+  unconfirmed: boolean;
   /** `null`: Dividenden nie geladen (anders als „zahlt keine“). */
   loaded: boolean;
   historical: ReturnType<typeof DIVIDENDENRENDITE.scoreAt> | null;
@@ -55,6 +58,7 @@ const reset = () => {
     db: null,
     holding: null,
     portfolio: null,
+    unconfirmed: false,
     loaded: true,
     historical: null,
   };
@@ -229,11 +233,18 @@ runScenarios(
         };
       },
     );
+    Step("die Daten der Titel hat niemand bestätigt", () => {
+      world.unconfirmed = true;
+    });
+    Step("nennt das Portfolio als nicht bestätigt: {titel}", (_ctx, id: string) => {
+      expect(world.portfolio!.view.unconfirmed).toEqual([id]);
+    });
     Step("das Portfolio gerechnet wird", () => {
       const db = watchlistDatabase();
       const { cash, shares } = world.holding!;
       const id = db.createPortfolio("Szenario", "top10", "hand", {}, DIVIDENDENRENDITE.id, cash);
       db.replaceHoldings(id, { cashEur: cash, otherEur: 0, shares });
+      if (!world.unconfirmed) confirmAll(db, STICHTAG_ZIEL);
       world.portfolio = loadPortfolio(db, db.portfolio(id)!, STICHTAG_ZIEL);
     });
     Step("stehen im Portfolio diese Vorschläge:", (_ctx, rows: Rows) => {

@@ -12,6 +12,30 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 30.12.2026 · Version 1.3 (unverändert) · angenommen · Kein Kauf ohne bestätigte Daten
+
+- **Anlass:** Bei Halyk, X Financial und Sandisk fielen Datenfehler erst beim Nachrechnen auf. Eine Durchsicht des Datenbestands
+  (30.12.2026) fand: Bei 1.398 von 19.299 Titeln (7 %) passt die Aktienzahl im Abschluss nicht zur Notiz. Die meisten blendete der
+  Datenvorrat schon aus, 62 nicht (Halyk in London, OPAP nach der Fusion mit Allwyn, Pinnacle nach der Übernahme von Synovus). Ein
+  Rückflussniveau von Hand schaltete drei von fünf Gegenproben ab, und alle gehaltenen Titel tragen eins. Der Split von Sandisk
+  (8:1 am 20.11.2026, Geschäftsjahr bis Juni) galt als bereinigt, weil er im Kalenderjahr des letzten Abschlusses liegt. Die
+  Rechnung selbst stimmte: Eine unabhängig geschriebene Fassung der Renditeformel ergab bei 1.574 Titeln dieselben Werte.
+- **Regel:** Strategie 7.1 (bestätigte Daten), 7.5 (Gewinn der letzten vier Quartale), 10.1 (`pruefung.quartalsgewinn`), 10.3
+  (`plausibilitaet.stueckzahl`); Dividendenrendite 2.2. Umsetzung: Spezifikation 4.3.
+- **Vorher:** Gekauft wurde jeder Kandidat ohne zweifelhafte Zahlen. **Nachher:** Gekauft und aufgestockt wird nur, was der Vergleich
+  mit der SEC oder mit dem Geschäftsbericht bestätigt hat und wem keine Gegenprobe widerspricht. Ein Split nach dem Ende des letzten
+  Geschäftsjahrs gilt erst als bereinigt, wenn ein Quartal danach es belegt. Der Datenvorrat blendet Titel aus, deren Aktienzahl
+  nicht zur Notiz passt. Eine Bewertung ist zu prüfen, wenn der Gewinn der letzten vier Quartale um mehr als 20 % abweicht.
+- **Kennzahlen:** keine; der Rückblick und das Vorwärtsprotokoll kennen weder die Bestätigung noch die neuen Gegenproben
+  (`manual: false`, 11.20) und rechnen unverändert. Der Abdruck 1.3 gilt weiter, die Version bleibt deshalb.
+- **Verworfen:** Die Aktienzahl der Notiz aus Umsatz und Umsatz je Aktie. Bei ausländischen Titeln in den USA mischt der Anbieter dort
+  Währungen; ASML, SAP, TSMC und HSBC hätten als falsch gegolten. Börsenwert durch Kurs liegt bei ihnen zwischen 0,93 und 1,00.
+- **Zur Schwelle von 20 %:** Am 30.12.2026 wichen 15 von 39 gehaltenen oder beobachteten Titeln nach beiden Rechenwegen ab, von
+  X Financial (−60 %) bis Sandisk (+70 %); bei 12 weiteren widersprachen sich die Wege, meist Halbjahresmelder.
+- **Grenzen:** Bei der SEC melden nur US-Unternehmen und einige ausländische; die übrigen muss jemand einmal vergleichen. Ein
+  Fehler, den beide Quellen teilen, bleibt unentdeckt.
+- **Entscheidung:** angenommen, auf Wunsch des Nutzers.
+
 ## 30.12.2026 · Version 1.3 · angenommen · Feste Stufen für die drei Urteile eines Finanzwerts
 
 - **Anlass:** Der Lauf „Kandidaten vorbereiten“ (Spezifikation 6.7) überging Finanzwerte, weil Finanzierung, Kapitalrendite und

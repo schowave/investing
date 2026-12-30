@@ -3,13 +3,13 @@ import { priceInReportingCurrency } from "../../../data/basis.ts";
 import type { FundamentalsYear } from "../../../data/db.ts";
 import { Database } from "../../../data/db.ts";
 import { foundedYearFrom, parseEodhdFundamentals, stockFromEodhd } from "../../../data/eodhdFundamentals.ts";
+import { dividendMismatch } from "../../../data/plausibility.ts";
 import { recomputeAll } from "../../../sync/recompute.ts";
 import { steadyYears, stock } from "../../../test/fixtures.ts";
 import { dividendLevel, dividendWasCut, toLocalTerms } from "../calc/index.ts";
 import { computeValuation, inflationGapOf, valueStock } from "./run.ts";
 import type { InputValues } from "./valuation.ts";
 import {
-  dividendMismatch,
   dividendsByYear,
   doubtfulNumbers,
   evaluate,
@@ -551,8 +551,6 @@ describe("Dividendenhistorie und Splits", () => {
   it("nimmt ohne Währungsangabe die Berichtswährung und lässt „Supplemental“ wie jede Sonderzahlung weg", () => {
     const payments = [pay("2025-03-01", 0.5, ""), pay("2025-06-01", 2, "GBP", "Supplemental Dividend")];
     expect([...dividendsByYear(payments, "GBP", "2026-11-19")!]).toEqual([[2025, 0.5]]);
-    // Für den Vergleich mit dem Abschluss zählt, was wirklich gezahlt wurde.
-    expect(dividendsByYear(payments, "GBP", "2026-11-19", true)!.get(2025)).toBe(2.5);
   });
 
   it("hält einen kleinen Split bei unveränderter Aktienzahl nicht für unbereinigt", () => {
@@ -699,7 +697,7 @@ describe("doubtfulNumbers", () => {
     const shares = steadyYears((y) => (y.shares = y.fiscalYear >= 2025 ? 500 : 100));
     const proposals = proposeInputs(stock, shares, 1, 2026, { dividendsByYear: null, splits: [{ date: "2025-02-11", ratio: 5 }] });
     expect(doubtfulNumbers(evaluate(proposals.values, {}, 40), proposals)).toBe(
-      "Aktiensplit vom 2025-02-11 ist in den Zahlen nicht bereinigt.",
+      "Aktiensplit vom 2025-02-11 ist in den Zahlen nicht oder noch nicht nachweisbar bereinigt.",
     );
     expect(doubtfulNumbers(evaluate(proposals.values, { payoutLevel: 1 }, 40), proposals)).toMatch(/Aktiensplit/);
   });

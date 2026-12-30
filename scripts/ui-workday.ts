@@ -12,6 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { DAILY, type Handle, MAX_DAILY_CLICKS, MAX_DAILY_PAGES, overBudget, PORTFOLIOS, type Way } from "../src/app/workday.ts";
 import { Credentials } from "../src/data/credentials.ts";
+import { confirmData } from "../src/data/dataStatus.ts";
 import { Database } from "../src/data/db.ts";
 import { STRATEGIES } from "../src/strategies/index.ts";
 import { strategyRanking } from "../src/strategies/ranking.ts";
@@ -42,6 +43,8 @@ function stage(): void {
   for (const { stock } of complete) {
     const price = db.latestPrice(stock.id);
     if (price) db.saveManualPrice(stock.id, today, price.close);
+    // Ohne bestätigte Daten schlüge kein Portfolio einen Kauf vor (Spezifikation 4.3).
+    confirmData(db, stock, today);
   }
   // Drei Titel mit offenem Urteil, damit es etwas zu bewerten gibt.
   const open = complete.slice(3, 6).map((row) => row.stock.id);

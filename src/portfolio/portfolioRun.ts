@@ -1,5 +1,6 @@
 // Stellt für ein Portfolio aus der Datenbank Ist und Ziel gegenüber, nach der Strategie des Portfolios.
 
+import { dataStatus } from "../data/dataStatus.ts";
 import type { Database, Portfolio, Stock } from "../data/db.ts";
 import { dailyProfile, type ScoreCache, type Strategy, type StrategyChoice, strategyOf } from "../strategies/index.ts";
 import type { PortfolioView } from "./portfolioView.ts";
@@ -18,6 +19,15 @@ export interface LoadedPortfolio {
   view: PortfolioView;
   /** Titel, deren Zahlen nicht zum Kurs passen, mit Begründung (siehe `doubtfulNumbers`). */
   doubtful: Map<string, string>;
+}
+
+/** Datenstand bestätigt (`dataStatus`); ein Titel mit unlesbaren Zahlen hält das Portfolio nicht an, er wird nur nicht gekauft. */
+function confirmedData(db: Database, stock: Stock, date: string): boolean {
+  try {
+    return dataStatus(db, stock, date).state === "bestätigt";
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -62,6 +72,8 @@ export function loadPortfolio(
         priceEur: price && perEur ? price.close / perEur : null,
         doubtful: score.doubtful !== null,
         tradable: tradable === null || tradable.stockIds.has(stock.id),
+        // Ein Musterportfolio handelt ohne Geld und ohne jemanden, der bestätigt; es prüft die Strategie, nicht die Daten.
+        confirmed: portfolio.source === "muster" || confirmedData(db, stock, date),
       };
     }),
     strategy,

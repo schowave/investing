@@ -20,6 +20,10 @@ export const PRICE_DROP = 0.25;
 export const ESTIMATE_SHIFT = 0.2;
 /** So viele Analysten müssen hinter einer Schätzung stehen, damit sie zählt (`pruefung.schaetzung_analysten`). */
 export const ESTIMATE_MIN_ANALYSTS = 3;
+/** Der Gewinn der letzten vier Quartale weicht um mehr als diesen Anteil vom letzten Geschäftsjahr ab (`pruefung.quartalsgewinn`). */
+export const PROFIT_SHIFT = 0.2;
+/** So lange nach dem Quartalsende gilt es als gemeldet, wenn der Anbieter den Tag nicht nennt. */
+const REPORTED_AFTER_DAYS = 60;
 /** Rückblicke, die der Anbieter zum Stand der Schätzung liefert, in Tagen. */
 const ESTIMATE_LOOKBACKS = [90, 60, 30, 7] as const;
 
@@ -61,6 +65,36 @@ export function estimateShiftOf(args: { assessedOn: string; fetchedOn: string; t
   return shift === null ? null : { shift, days };
 }
 
+export interface ProfitShift {
+  /** Abweichung vom Gewinn des letzten Geschäftsjahrs, z. B. −0,4. */
+  shift: number;
+  /** Ende des jüngsten Quartals. */
+  quarter: string;
+}
+
+/**
+ * Gewinn der letzten vier Quartale gegen das letzte Geschäftsjahr, auf dem Rückflussniveau und Wachstum stehen. Er zählt nur, wenn
+ * Quartalssumme und Umsatz mal Marge in dieselbe Richtung über `PROFIT_SHIFT` hinausgehen: Bei Halbjahresmeldern und lückenhaften
+ * Daten widersprechen sie sich. `null` auch, wenn das letzte Jahr keinen Gewinn brachte oder jemand die Annahmen seit der Meldung
+ * angepasst (`assumedOn`) oder für dieses Quartal bestätigt hat (`acknowledged`).
+ */
+export function profitShiftOf(args: {
+  recent: { quarter: string; reportedOn: string | null; byQuarters: number; byMargin: number; lastYear: number } | null;
+  /** Tag der jüngsten Änderung an Rückflussniveau oder Wachstum; `null`, wenn beides der Vorschlag ist. */
+  assumedOn: string | null;
+  acknowledged: string | null;
+}): ProfitShift | null {
+  const { recent, assumedOn, acknowledged } = args;
+  if (recent === null || recent.lastYear <= 0 || acknowledged === recent.quarter) return null;
+  const known = new Date(Date.parse(recent.quarter) + REPORTED_AFTER_DAYS * 86_400_000).toISOString().slice(0, 10);
+  if (assumedOn !== null && assumedOn >= (recent.reportedOn ?? known)) return null;
+  const shifts = [recent.byQuarters, recent.byMargin].map((profit) => profit / recent.lastYear - 1);
+  const [a, b] = shifts as [number, number];
+  if (Math.sign(a) !== Math.sign(b)) return null;
+  const shift = Math.abs(a) < Math.abs(b) ? a : b;
+  return Math.abs(shift) > PROFIT_SHIFT + 1e-9 ? { shift, quarter: recent.quarter } : null;
+}
+
 /** Die Zahlen, auf denen eine Bewertung steht: Vorschläge aus den Abschlüssen, ohne das Urteil des Nutzers. */
 export interface Basis {
   payoutLevel: number | null;
@@ -97,6 +131,8 @@ export interface Review {
   priceDrop: number | null;
   /** Verschiebung der Gewinnschätzung seit der Bewertung, wenn sie über `ESTIMATE_SHIFT` liegt; sonst `null`. */
   estimateShift: EstimateShift | null;
+  /** Der Gewinn der letzten vier Quartale passt nicht mehr zu den Annahmen (`profitShiftOf`); sonst `null`. */
+  profitShift: ProfitShift | null;
 }
 
 const number = (value: number, digits: number) => germanNumber(value, digits);
@@ -151,9 +187,11 @@ export function reviewOf(args: {
   priceNow?: number | null;
   /** Verschiebung der Gewinnschätzung seit der Bewertung (`estimateShiftOf`). */
   estimateShift?: EstimateShift | null;
+  profitShift?: ProfitShift | null;
 }): Review {
   const { assessedOn, before, now } = args;
-  if (assessedOn === null) return { assessedOn, overdue: false, changes: [], calcChanged: false, priceDrop: null, estimateShift: null };
+  if (assessedOn === null)
+    return { assessedOn, overdue: false, changes: [], calcChanged: false, priceDrop: null, estimateShift: null, profitShift: null };
   const estimate = args.estimateShift ?? null;
   const { priceBefore, priceNow } = args;
   const drop = priceBefore && priceNow && priceBefore > 0 && priceNow > 0 ? 1 - priceNow / priceBefore : 0;
@@ -174,10 +212,13 @@ export function reviewOf(args: {
     calcChanged: before !== null && (args.calcChanged ?? false),
     priceDrop: drop > PRICE_DROP + 1e-9 ? drop : null,
     estimateShift: estimate !== null && Math.abs(estimate.shift) > ESTIMATE_SHIFT + 1e-9 ? estimate : null,
+    profitShift: args.profitShift ?? null,
   };
 }
 
 /** Die Bewertung sollte wieder angesehen werden. */
 export function needsReview(review: Review): boolean {
-  return review.overdue || review.changes.length > 0 || review.priceDrop !== null || review.estimateShift !== null;
+  return (
+    review.overdue || review.changes.length > 0 || review.priceDrop !== null || review.estimateShift !== null || review.profitShift !== null
+  );
 }

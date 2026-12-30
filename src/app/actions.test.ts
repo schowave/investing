@@ -45,7 +45,10 @@ const {
   createModelPortfolios,
   createPortfolio,
   deletePortfolio,
+  acknowledgeProfit,
+  confirmStockData,
   refreshStockData,
+  withdrawStockData,
   requestJudgement,
   prepareCandidatesFor,
   saveHoldings,
@@ -744,5 +747,22 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     await expect(startSync("/abgleich")).rejects.toThrow("forbidden");
     expect(db.watchlistIds("rueckflussrendite", stefan.id)).toEqual(new Set(["IMB.LSE"]));
     expect(db.portfolios()).toEqual([]);
+  });
+});
+
+describe("Datenstand (Spezifikation 4.3)", () => {
+  it("bestätigt und nimmt zurück, nur für den Verwalter", async () => {
+    const back = "/aktie/IMB.LSE?von=%2Fvorrat";
+    await expect(confirmStockData("IMB.LSE", form({ von: "/vorrat" }))).rejects.toThrow(`redirect:${back}`);
+    expect(db.dataChecks("IMB.LSE").hand?.state).toBe("bestätigt");
+    await expect(withdrawStockData("IMB.LSE", form({}))).rejects.toThrow("redirect:/aktie/IMB.LSE");
+    expect(db.dataChecks("IMB.LSE").hand).toBeUndefined();
+    await expect(acknowledgeProfit("IMB.LSE", "2026-09-30", form({}))).rejects.toThrow("redirect:/aktie/IMB.LSE");
+    expect(db.dataChecks("IMB.LSE").quartal?.period).toBe("2026-09-30");
+    await expect(acknowledgeProfit("IMB.LSE", "gestern", form({}))).rejects.toThrow(/^redirect:\/$/);
+    await expect(confirmStockData("FEHLT", form({}))).rejects.toThrow(/^redirect:\/$/);
+    signInAs("kollege@example.org");
+    await expect(confirmStockData("IMB.LSE", form({}))).rejects.toThrow();
+    expect(db.dataChecks("IMB.LSE").hand).toBeUndefined();
   });
 });

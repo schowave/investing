@@ -165,3 +165,20 @@ Funktionalität: Zielportfolio der zehn höchsten Dividendenrenditen
         | A     | kaufen    |
         | B     | bewerten  |
         | C     | verkaufen |
+
+  Regel: Kein Kauf ohne bestätigte Daten (2.2)
+
+    Szenario: Unbestätigte Daten sperren Käufe, keine Verkäufe
+      Angenommen die Watchlist enthält:
+        | Titel | Kurs | Dividende |
+        | A     | 100  | 6         |
+        | B     | 100  | –         |
+        | C     | 100  | 0         |
+      Und die Daten der Titel hat niemand bestätigt
+      Und ein Portfolio hält je 10 Stück B und C und 8000 € bar
+      Wenn das Portfolio gerechnet wird
+      Dann stehen im Portfolio diese Vorschläge:
+        | Titel | Vorschlag |
+        | B     | bewerten  |
+        | C     | verkaufen |
+      Und nennt das Portfolio als nicht bestätigt: A

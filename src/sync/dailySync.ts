@@ -13,6 +13,7 @@ import { searchEodhd } from "../data/eodhdFundamentals.ts";
 import { fetchBulkLastDay, fetchSplits } from "../data/eodhdHistory.ts";
 import { fetchSupplementRates } from "../data/fxSupplement.ts";
 import { fetchBondYield, fetchInflationForecasts } from "../data/reference.ts";
+import { runSecChecks, type SecReport } from "../data/sec.ts";
 import { fetchYahooChart, rangeForGap } from "../data/yahoo.ts";
 import { refreshDividends } from "./dividendRefresh.ts";
 import { type FundamentalsRefresh, fundamentalsQueue, refreshStaleFundamentals } from "./fundamentalsRefresh.ts";
@@ -60,6 +61,8 @@ export interface SyncReport {
   dividendErrors?: { id: string; error: string }[];
   /** Aufgefrischte Jahresabschlüsse (fehlt in älteren Läufen und ohne Token). */
   fundamentals?: FundamentalsRefresh;
+  /** Vergleich der Abschlüsse mit den Meldungen bei der SEC (fehlt in älteren Läufen). */
+  sec?: SecReport;
   valuations: number;
   screened: number;
   portfolios: number;
@@ -424,6 +427,14 @@ export async function runDailySync(
       fetchFn,
     });
   }
+
+  // --- Zweite Quelle: Abschlüsse der gehaltenen und beobachteten Titel mit den Meldungen bei der SEC vergleichen ---
+  report.sec = await runSecChecks(
+    db,
+    all.filter((s) => group(s) < 2),
+    now,
+    fetchFn,
+  );
 
   // --- Bewertungen, Screening und Portfolios aus den frischen Kursen ---
   Object.assign(report, recomputeAll(db, date, { follow: true }));

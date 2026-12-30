@@ -3678,6 +3678,20 @@ fieldset.plain {
     inset: -9px -2px;
   }
 }
+/* Datenstand auf der Aktienseite (dataNotice.tsx): Werte zum Vergleich mit dem Geschäftsbericht, bestätigt nur eine Zeile. */
+.data-basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 6px 0 8px;
+}
+.data-confirmed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: var(--gap);
+}
 .notice-list {
   margin: 4px 0 0;
   padding-left: 18px;

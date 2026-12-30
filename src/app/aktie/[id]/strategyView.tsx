@@ -23,6 +23,7 @@ import { database, today, watchlistRanking } from "../../server.ts";
 import { ownPortfolioName, session, userId } from "../../session.ts";
 import { switchedOrigin } from "../../strategyChoice.ts";
 import { periodOf } from "../analysis.ts";
+import { DataNotice } from "./dataNotice.tsx";
 import { rankPosition } from "./rankPosition.ts";
 import { scoreExplanation } from "./scoreExplanation.ts";
 import { type Curve, DividendSection, marketData, NumbersSection, PriceSection } from "./sections.tsx";
@@ -308,6 +309,7 @@ export async function StrategyStockView(props: {
 
       {query.fehler && <div className="notice error">{query.fehler}</div>}
       <YahooSource stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
+      <DataNotice stock={stock} von={von} strategie={strategy.id} editable={admin && !viewing} />
       {dividend && (
         <div className="notice">
           <strong>Dividende prüfen.</strong> {dividendHintText(dividend)}.

@@ -3,7 +3,9 @@
 
 import { join } from "node:path";
 import { expect, vi } from "vitest";
+import { confirmData } from "../../data/dataStatus.ts";
 import { BOND_KEY, type NewStock as Company, Database, FIRST_USER_ID, type FundamentalsYear } from "../../data/db.ts";
+import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
 import { type LoadedPortfolio, loadPortfolio } from "../../portfolio/portfolioRun.ts";
 import { isCandidate, type Proposal, proposals, type Stock, type TargetPortfolio, targetPortfolio } from "../../portfolio/target.ts";
 import { parseDate, parseNumber, parsePercent, portfolioSteps, type Rows, runScenarios } from "../../test/scenarios.ts";
@@ -47,7 +49,7 @@ import { RUECKFLUSSRENDITE } from "./index.ts";
 import { FACTOR_QUESTIONS, type JudgedFactor, proposalFromScore } from "./judgement/factors.ts";
 import { questionsFor } from "./judgement/judge.ts";
 import { type Ranking, rankWatchlist } from "./valuation/ranking.ts";
-import { type Basis, type EstimateRow, estimateShiftOf, needsReview, type Review, reviewOf } from "./valuation/review.ts";
+import { type Basis, type EstimateRow, estimateShiftOf, needsReview, profitShiftOf, type Review, reviewOf } from "./valuation/review.ts";
 import { assess, computeValuation, type InputUpdate, type StockValuation } from "./valuation/run.ts";
 import {
   doubtfulNumbers,
@@ -105,6 +107,12 @@ let world: {
   /** Fehler aus dem Formular der Aktienseite („im Formular eingetragen wird“). */
   formError: string | null;
   portfolio: LoadedPortfolio | null;
+  /** Titel, deren Daten niemand bestätigt hat; alle übrigen gelten als bestätigt. */
+  unconfirmed: Set<string>;
+  /** Gewinn der letzten vier Quartale (7.5), Tag der letzten Änderung an den Annahmen und bestätigtes Quartal. */
+  recentProfit: Parameters<typeof profitShiftOf>[0]["recent"];
+  assumedOn: string | null;
+  acknowledged: string | null;
   historical: ReturnType<typeof RUECKFLUSSRENDITE.scoreAt> | null;
 };
 
@@ -244,6 +252,10 @@ const reset = () => {
     run: null,
     formError: null,
     portfolio: null,
+    unconfirmed: new Set(),
+    recentProfit: null,
+    assumedOn: null,
+    acknowledged: null,
     historical: null,
   };
 };
@@ -865,6 +877,24 @@ runScenarios(
     Step("der Kurs lag damals bei {zahl} und liegt heute bei {zahl}", (_ctx, before: number, now: number) => {
       Object.assign(world.review, { priceBefore: before, priceNow: now });
     });
+    Step(
+      "der Gewinn der letzten vier Quartale bis {datum} ist {zahl}, im letzten Geschäftsjahr war er {zahl}",
+      (_ctx, quarter: string, recent: number, lastYear: number) => {
+        world.recentProfit = { quarter, reportedOn: null, byQuarters: recent, byMargin: recent, lastYear };
+      },
+    );
+    Step("Umsatz mal Marge ergibt dagegen {zahl}", (_ctx, byMargin: number) => {
+      world.recentProfit = { ...world.recentProfit!, byMargin };
+    });
+    Step("Rückflussniveau oder Wachstum wurde zuletzt am {datum} geändert", (_ctx, date: string) => {
+      world.assumedOn = date;
+    });
+    Step("jemand hat bestätigt, dass die Annahmen nach dem Quartal bis {datum} weiter stimmen", (_ctx, quarter: string) => {
+      world.acknowledged = quarter;
+    });
+    Step("meldet die Prüfung einen Gewinn von etwa {prozent} gegenüber dem letzten Geschäftsjahr", (_ctx, value: number) => {
+      expect(Math.abs(reviewed().profitShift!.shift - value)).toBeLessThan(ABOUT);
+    });
     Step("die Prüfung läuft", () => {
       const r = world.review;
       const estimate =
@@ -879,6 +909,7 @@ runScenarios(
         priceBefore: r.priceBefore,
         priceNow: r.priceNow,
         estimateShift: estimate,
+        profitShift: profitShiftOf({ recent: world.recentProfit, assumedOn: world.assumedOn, acknowledged: world.acknowledged }),
       });
     });
     const reviewed = () => {
@@ -1002,11 +1033,44 @@ runScenarios(
     Step("am {datum} teilt es seine Aktien im Verhältnis {zahl} zu 1", (_ctx, date: string, ratio: number) => {
       database().saveSplits(quietStock(world.company.id).id, [{ date, ratio }]);
     });
+    Step(
+      "der Anbieter kennt das Quartal bis {datum} und einen Börsenwert von {zahl} Aktien, der letzte Abschluss endet am {datum}",
+      (_ctx, providerQuarter: string, shares: number, lastReport: string) => {
+        const { id } = quietStock(world.company.id);
+        const price = database().latestPrice(id)!;
+        database().setListing(id, { marketCap: shares * price.close, providerQuarter, lastReport }, price.date);
+      },
+    );
+    Step("am {datum} bestätigt jemand die Zahlen mit dem Geschäftsbericht", (_ctx, date: string) => {
+      const { id } = quietStock(world.company.id);
+      database().saveFundamentals(id, world.years, "eodhd");
+      confirmData(database(), database().stock(id)!, date);
+    });
+    Step(
+      "der Anbieter meldet je Quartal {zahl} Gewinn bis {datum}, im Geschäftsjahr bis {datum} waren es {zahl}",
+      (_ctx, perQuarter: number, newest: string, yearEnd: string, lastYear: number) => {
+        const ends = [9, 6, 3, 0].map((months) => {
+          const day = new Date(`${newest.slice(0, 7)}-01T00:00:00Z`);
+          day.setUTCMonth(day.getUTCMonth() - months + 1, 0);
+          return day.toISOString().slice(0, 10);
+        });
+        const answer = {
+          Highlights: { RevenueTTM: 40 * perQuarter, ProfitMargin: 0.1 },
+          Financials: {
+            Income_Statement: {
+              quarterly: Object.fromEntries(ends.map((end) => [end, { netIncome: perQuarter }])),
+              yearly: { [yearEnd]: { netIncome: lastYear } },
+            },
+          },
+        };
+        database().saveRawDocument(quietStock(world.company.id).id, FUNDAMENTALS_KIND, JSON.stringify(answer));
+      },
+    );
     Step("die Bewertung am {datum} aus dem Datenbestand gerechnet wird", (_ctx, date: string) => {
       // Neue Abschlüsse aus „in den Geschäftsjahren gilt“ ersetzen die gespeicherten, wie beim Abgleich.
       const stock = quietStock(world.company.id);
       database().saveFundamentals(stock.id, world.years, "eodhd");
-      world.run = computeValuation(database(), stock, date);
+      world.run = computeValuation(database(), database().stock(stock.id)!, date);
       world.proposals = world.run.proposals;
       world.valuation = world.run.valuation;
       world.reviewResult = world.run.review;
@@ -1084,11 +1148,21 @@ runScenarios(
     Step("ein Portfolio im Profil {string} hält {zahl} € bar", (_ctx, profile: string, cash: number) => {
       holding = { profile, shares: new Map(), cash };
     });
+    Step("die Daten von {titel} hat niemand bestätigt", (_ctx, id: string) => {
+      world.unconfirmed.add(id);
+    });
+    Step("hebt das Portfolio {titel} mit dem Grund {string} nicht an", (_ctx, id: string, reason: string) => {
+      expect(loaded().view.rows.find((r) => r.id === id)).toMatchObject({ action: "halten", change: 0, reason });
+    });
+    Step("nennt das Portfolio als nicht bestätigt: {string}", (_ctx, ids: string) => {
+      expect(loaded().view.unconfirmed.join(", ")).toBe(ids);
+    });
     Step("das Portfolio am {datum} gerechnet wird", (_ctx, date: string) => {
       if (!holding) throw new Error("Erst ein Portfolio anlegen");
       const db = database();
       const id = db.createPortfolio("Szenario", holding.profile, "hand", {}, "rueckflussrendite", holding.cash);
       db.replaceHoldings(id, { cashEur: holding.cash, otherEur: 0, shares: holding.shares });
+      for (const stock of db.stocks({ includeStockpile: true })) if (!world.unconfirmed.has(stock.id)) confirmData(db, stock, date);
       world.portfolio = loadPortfolio(db, db.portfolio(id)!, date);
     });
     const loaded = () => {

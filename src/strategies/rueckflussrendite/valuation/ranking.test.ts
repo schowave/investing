@@ -33,6 +33,7 @@ function valued(
       calcChanged: false,
       priceDrop: null,
       estimateShift: null,
+      profitShift: null,
     },
   } as unknown as StockValuation;
 }

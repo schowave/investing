@@ -111,6 +111,11 @@ export interface Proposals {
      * (computeValuation), wie `shareJump`.
      */
     dividendMismatch: { fiscalYear: number; factor: number } | null;
+    /**
+     * Die Aktienzahl im letzten Abschluss passt nicht zur Notiz (`shareMismatch`). Nur in der Anwendung gesetzt, wie `shareJump`,
+     * und nicht, wenn jemand die Zahlen mit dem Geschäftsbericht verglichen hat; fehlt in älteren Tagesständen.
+     */
+    shareMismatch?: { fiscalYear: number; factor: number } | null;
   };
   /** Hinweise für die Oberfläche, z. B. gegriffene Deckelung oder fehlende Daten. */
   notes: string[];
@@ -128,21 +133,18 @@ export interface History {
  * Das laufende Kalenderjahr ist erst am Jahresende vollständig: Für es zählen die Zahlungen der letzten zwölf Monate, sonst
  * sähe ein Abschluss aus dem laufenden Jahr wie eine Kürzung aus. Liefert `null`, wenn eine Zahlung in einer anderen Währung als
  * der Berichtswährung vorliegt (Hinterlegungsscheine); dann bleibt es bei der Rechnung aus der gezahlten Summe.
- *
- * @param includeSpecial Auch Sonderdividenden zählen: was der Titel wirklich gezahlt hat, für den Vergleich mit dem Abschluss.
  */
 export function dividendsByYear(
   payments: readonly { date: string; value: number; currency: string; period: string }[],
   reportingCurrency: string,
   today: string,
-  includeSpecial = false,
 ): Map<number, number> | null {
   const result = new Map<number, number>();
   const thisYear = Number(today.slice(0, 4));
   const yearAgo = minusYears(today, 1);
   let trailing = 0;
   for (const raw of payments) {
-    if (raw.date > today || (!includeSpecial && SPECIAL_PERIOD.test(raw.period))) continue;
+    if (raw.date > today || SPECIAL_PERIOD.test(raw.period)) continue;
     const payment = inMajorUnit(raw, reportingCurrency);
     if (payment.currency !== reportingCurrency.toUpperCase()) return null;
     const year = Number(payment.date.slice(0, 4));
@@ -200,27 +202,6 @@ export function shareJump(years: readonly { fiscalYear: number; shares: number |
     if (back) return { fiscalYear: first.fiscalYear, factor: Math.max(first.ratio, 1 / first.ratio) };
   }
   return null;
-}
-
-/** Ab diesem Vielfachen der gezahlten Dividende passt die Dividende im Abschluss nicht zum Titel (`plausibilitaet.dividende`, Strategie 10.3). */
-export const MIN_DIVIDEND_MISMATCH = 3;
-
-/**
- * Dividende je Aktie im letzten Abschluss gegen die Dividendenhistorie des Titels (Jahr des Abschlusses oder davor, das
- * höhere): Ist sie mindestens `MIN_DIVIDEND_MISMATCH`-mal so hoch, beziehen sich die Abschlüsse auf eine größere Einheit als
- * der Titel (Lindt: Partizipationsschein zu einem Zehntel der Namenaktie, auf die die Aktienzahl lautet). Ohne Zahlungen in
- * beiden Jahren gibt es nichts zu vergleichen. Nur diese Richtung: Sie überzeichnet die Rendite.
- */
-export function dividendMismatch(
-  years: readonly { fiscalYear: number; dividendPerShare: number | null }[],
-  dividendsByYear: ReadonlyMap<number, number> | null,
-): { fiscalYear: number; factor: number } | null {
-  const last = years.at(-1);
-  if (!last || !dividendsByYear || !(last.dividendPerShare! > 0)) return null;
-  const paid = Math.max(dividendsByYear.get(last.fiscalYear) ?? 0, dividendsByYear.get(last.fiscalYear - 1) ?? 0);
-  if (!(paid > 0)) return null;
-  const factor = last.dividendPerShare! / paid;
-  return factor >= MIN_DIVIDEND_MISMATCH ? { fiscalYear: last.fiscalYear, factor } : null;
 }
 
 /** Wie `germanPercent`, aber ohne die Nachkommastelle bei ganzen Werten: `0.03` wird `3 %`. Für Grenzen. */
@@ -849,13 +830,17 @@ function implausibleReason(price: number | null, payoutLevel: number | undefined
  */
 export function doubtfulNumbers(valuation: Valuation, proposals: Proposals): string | null {
   const split = proposals.details.unadjustedSplit;
-  if (split) return `Aktiensplit vom ${split.date} ist in den Zahlen nicht bereinigt.`;
+  if (split) return `Aktiensplit vom ${split.date} ist in den Zahlen nicht oder noch nicht nachweisbar bereinigt.`;
   // Wie der Split ein Fehler der Reihe selbst: Ein Rückflussniveau von Hand behebt die übrigen Werte je Aktie nicht.
   const jump = proposals.details.shareJump;
   if (jump) {
     return `Aktienzahl springt ${jump.fiscalYear} um den Faktor ${germanNumber(jump.factor, 1)} und später zurück: andere Stückelung in einem Teil der Jahre.`;
   }
   if (valuation.manual.includes("payoutLevel")) return null;
+  const units = proposals.details.shareMismatch;
+  if (units) {
+    return `Aktienzahl im Abschluss ${units.fiscalYear} weicht um den Faktor ${germanNumber(units.factor, 1)} von der Notiz ab: Der Titel verbrieft offenbar eine andere Einheit, oder eine der Zahlen ist falsch.`;
+  }
   const mismatch = proposals.details.dividendMismatch;
   if (mismatch) {
     return `Dividende je Aktie laut Abschluss ${mismatch.fiscalYear} ist das ${germanNumber(mismatch.factor, 1)}-Fache der gezahlten: Der Titel verbrieft offenbar nur einen Bruchteil der Aktie, auf die sich die Abschlüsse beziehen.`;

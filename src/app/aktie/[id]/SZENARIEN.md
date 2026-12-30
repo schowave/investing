@@ -12,6 +12,11 @@ Wann geöffnet: aus der Watchlist zum Bewerten, aus einem Portfolio vor einem Ka
 | B3  | Nur speichern und auf dem Titel bleiben                  | SOLL 2  | 1                             | wie B2                                                                               | `saveInputs` ohne `weiter`                                                                                          |
 | A3  | Vorheriger, nächster Titel derselben Liste               | KANN 1  | 1                             | ja, über dem Titel                                                                   | `neighboursFrom` (`stockCrumbs.tsx`), `stockpileNeighbours`                                                         |
 
+A4 (aufgenommen am 30.12.2026, vom Nutzer gewünscht), MUSS 3: Stimmen die Daten, und darf der Titel gekauft werden? 0 Klicks, in
+jeder Ansicht gleich: bestätigt eine Zeile, sonst ein Hinweis mit Befunden, Aktienzahl, Gewinn und Dividende zum Vergleich mit dem
+Geschäftsbericht. Bestätigen 1 Klick, „Zurücknehmen“ macht es rückgängig. Antwort aus: `dataStatus` (`src/data/dataStatus.ts`),
+`confirmStockData`, `withdrawStockData`. Tests: `src/data/dataStatus.test.ts`, `src/app/actions.test.ts`.
+
 B5 (aufgenommen am 30.12.2026, vom Nutzer gewünscht), MUSS 3: Beim Bewerten die Zahlen sehen. Am Rechner 0 Klicks und ohne
 Scrollen neben dem Formular (scrollt für sich), unter 1100 px Breite und am Telefon 1 Klick auf „Zahlen“ in der Speicherleiste.
 Antwort aus: `YearsCompact` (`years.tsx`), Herleitung, `DividendSection`, `PriceSection`. Geprüft von `mise run ui:alltag`.

@@ -15,7 +15,13 @@ export interface EodhdSnapshot {
   /** Umsatz des letzten Quartals gegen das Vorjahresquartal, z. B. -0.18. */
   quarterlyRevenueGrowth: number | null;
   /** Gemeldete und geschätzte Quartalsgewinne, ungeordnet. */
-  earnings: { date: string; epsActual: number | null; epsEstimate: number | null; surprisePercent: number | null }[];
+  earnings: {
+    date: string;
+    reportDate: string | null;
+    epsActual: number | null;
+    epsEstimate: number | null;
+    surprisePercent: number | null;
+  }[];
   company: {
     industry: string | null;
     ipoDate: string | null;
@@ -37,6 +43,22 @@ export interface EodhdSnapshot {
   analystRatings: { rating: number | null; targetPrice: number | null } | null;
   /** Gewinnschätzungen je Aktie mit ihrem Verlauf, je Zeitraum (`0y` laufendes, `+1y` nächstes Geschäftsjahr, `0q`, `+1q`). */
   estimateTrend: EstimateTrend[];
+  /** Gewinn der letzten vier Quartale; `null`, wenn der Anbieter keine vier aufeinanderfolgenden Quartale führt. */
+  recentProfit: RecentProfit | null;
+}
+
+/** Gewinn der letzten vier Quartale auf zwei Wegen: Nur wenn beide übereinstimmen, ist er belastbar (Halbjahresmelder, Lücken). */
+export interface RecentProfit {
+  /** Ende des jüngsten Quartals und Tag der Meldung, soweit bekannt. */
+  quarter: string;
+  reportedOn: string | null;
+  /** Summe der Quartalsgewinne. */
+  byQuarters: number;
+  /** Umsatz über zwölf Monate mal Gewinnmarge. */
+  byMargin: number;
+  /** Gewinn des letzten Geschäftsjahrs und dessen Ende. */
+  lastYear: number;
+  lastReport: string;
 }
 
 export interface EstimateTrend {
@@ -76,7 +98,7 @@ function listOf<T>(row: z.ZodType<T>) {
 }
 
 const Officer = z.looseObject({ Name: Text, Title: Text }).transform((o) => [o.Name, o.Title].filter(Boolean).join(", "));
-const Quarter = z.looseObject({ date: z.string(), epsActual: Num, epsEstimate: Num, surprisePercent: Num });
+const Quarter = z.looseObject({ date: z.string(), reportDate: Text, epsActual: Num, epsEstimate: Num, surprisePercent: Num });
 const Trend = z
   .looseObject({
     period: Text,
@@ -116,6 +138,39 @@ const Insider = z
     heldAfter: t.postTransactionAmount,
   }));
 
+/** Vier aufeinanderfolgende Quartalsenden liegen höchstens so viele Tage auseinander; Halbjahresmelder kommen auf 540. */
+const FOUR_QUARTERS_DAYS = 300;
+const Statement = z.looseObject({ quarterly: Section.optional(), yearly: Section.optional() }).catch({});
+
+function recentProfitOf(root: z.infer<typeof Answer>): RecentProfit | null {
+  const income = Statement.parse(root.Financials?.Income_Statement);
+  const profits = (rows: Record<string, unknown> | undefined) =>
+    Object.entries(rows ?? {})
+      .map(([date, row]) => ({ date, profit: Num.parse(Section.parse(row).netIncome) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  const last = profits(income.yearly).at(-1);
+  const four = profits(income.quarterly).slice(-4);
+  const revenue = Num.parse(root.Highlights?.RevenueTTM);
+  const margin = Num.parse(root.Highlights?.ProfitMargin);
+  const newest = four.at(-1);
+  if (!last || last.profit === null || !newest || four.length < 4 || revenue === null || margin === null) return null;
+  if (newest.date <= last.date || (Date.parse(newest.date) - Date.parse(four[0]!.date)) / 86_400_000 > FOUR_QUARTERS_DAYS) return null;
+  let byQuarters = 0;
+  for (const { profit } of four) {
+    if (profit === null) return null;
+    byQuarters += profit;
+  }
+  const reported = root.Earnings?.History.find((entry) => entry.date === newest.date)?.reportDate ?? null;
+  return {
+    quarter: newest.date,
+    reportedOn: reported,
+    byQuarters,
+    byMargin: revenue * margin,
+    lastYear: last.profit,
+    lastReport: last.date,
+  };
+}
+
 const Answer = z
   .looseObject({
     General: z
@@ -132,6 +187,7 @@ const Answer = z
       .optional(),
     Technicals: Section.optional(),
     Highlights: Section.optional(),
+    Financials: Section.optional(),
     Earnings: z
       .looseObject({ History: listOf(Quarter), Trend: listOf(Trend) })
       .catch({ History: [], Trend: [] })
@@ -166,6 +222,7 @@ export function parseEodhdSnapshot(json: string): EodhdSnapshot {
     insiderTransactions: root.InsiderTransactions,
     analystRatings: root.AnalystRatings ? { rating: root.AnalystRatings.Rating, targetPrice: root.AnalystRatings.TargetPrice } : null,
     estimateTrend: root.Earnings?.Trend ?? [],
+    recentProfit: recentProfitOf(root),
   };
 }
 
@@ -206,8 +263,13 @@ export function storedSnapshot(db: Database, stockId: string): EodhdSnapshot | n
   return stored(db, stockId)?.snapshot ?? null;
 }
 
-/** Verlauf der Gewinnschätzungen mit dem Tag des Abrufs, auf den sich „vor 30 Tagen“ bezieht; `null` ohne Rohantwort. */
-export function storedEstimateTrend(db: Database, stockId: string): { fetchedOn: string; trend: EstimateTrend[] } | null {
+/** Verlauf der Gewinnschätzungen und Gewinn der letzten vier Quartale mit dem Tag des Abrufs, auf den sich „vor 30 Tagen“ bezieht; `null` ohne Rohantwort. */
+export function storedEstimateTrend(
+  db: Database,
+  stockId: string,
+): { fetchedOn: string; trend: EstimateTrend[]; recentProfit: RecentProfit | null } | null {
   const entry = stored(db, stockId);
-  return entry ? { fetchedOn: entry.fetchedAt.slice(0, 10), trend: entry.snapshot.estimateTrend } : null;
+  return entry
+    ? { fetchedOn: entry.fetchedAt.slice(0, 10), trend: entry.snapshot.estimateTrend, recentProfit: entry.snapshot.recentProfit }
+    : null;
 }

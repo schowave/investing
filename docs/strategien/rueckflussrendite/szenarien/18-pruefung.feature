@@ -85,3 +85,44 @@ Funktionalität: Prüfung der Bewertungen
         | laufendes     | 5         | 1,00  | 3,00        | 3,00         | 3,00         | 3,00         |
       Wenn die Prüfung läuft
       Dann ist die Bewertung nicht zu prüfen
+
+  Regel: Gewinn der letzten vier Quartale (7.5)
+
+    Szenario: Der Gewinn ist seit dem letzten Abschluss um 37 % gefallen
+      Angenommen eine Bewertung vom 01.12.2026, heute ist der 15.12.2026
+      Und der Gewinn der letzten vier Quartale bis 30.09.2026 ist 63, im letzten Geschäftsjahr war er 100
+      Und Rückflussniveau oder Wachstum wurde zuletzt am 01.06.2026 geändert
+      Wenn die Prüfung läuft
+      Dann ist die Bewertung zu prüfen
+      Und meldet die Prüfung einen Gewinn von etwa -37 % gegenüber dem letzten Geschäftsjahr
+
+    Szenario: Ein um 15 % kleinerer Gewinn löst nichts aus
+      Angenommen eine Bewertung vom 01.12.2026, heute ist der 15.12.2026
+      Und der Gewinn der letzten vier Quartale bis 30.09.2026 ist 85, im letzten Geschäftsjahr war er 100
+      Wenn die Prüfung läuft
+      Dann ist die Bewertung nicht zu prüfen
+
+    Szenario: Die zwei Rechenwege widersprechen sich
+      Wie bei Unternehmen, die nur halbjährlich berichten: Die Summe der Quartale halbiert sich, Umsatz mal Marge steigt.
+
+      Angenommen eine Bewertung vom 01.12.2026, heute ist der 15.12.2026
+      Und der Gewinn der letzten vier Quartale bis 30.09.2026 ist 50, im letzten Geschäftsjahr war er 100
+      Und Umsatz mal Marge ergibt dagegen 135
+      Wenn die Prüfung läuft
+      Dann ist die Bewertung nicht zu prüfen
+
+    Szenario: Die Annahmen wurden nach der Meldung angepasst
+      Ohne genannten Tag gilt das Quartal bis zum 30.09.2026 am 29.11.2026 als gemeldet.
+
+      Angenommen eine Bewertung vom 01.12.2026, heute ist der 15.12.2026
+      Und der Gewinn der letzten vier Quartale bis 30.09.2026 ist 63, im letzten Geschäftsjahr war er 100
+      Und Rückflussniveau oder Wachstum wurde zuletzt am 01.12.2026 geändert
+      Wenn die Prüfung läuft
+      Dann ist die Bewertung nicht zu prüfen
+
+    Szenario: Jemand hat die Annahmen für dieses Quartal bestätigt
+      Angenommen eine Bewertung vom 01.12.2026, heute ist der 15.12.2026
+      Und der Gewinn der letzten vier Quartale bis 30.09.2026 ist 63, im letzten Geschäftsjahr war er 100
+      Und jemand hat bestätigt, dass die Annahmen nach dem Quartal bis 30.09.2026 weiter stimmen
+      Wenn die Prüfung läuft
+      Dann ist die Bewertung nicht zu prüfen

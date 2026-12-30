@@ -230,3 +230,25 @@ describe("Datenvorrat nach anderen Strategien", () => {
     ]);
   });
 });
+
+describe("Gegenprobe zur Aktienzahl", () => {
+  it("trägt sie einmal aus den gespeicherten Antworten nach und blendet unpassende Titel im Datenvorrat aus", () => {
+    const db = prepared();
+    db.saveRawDocument(
+      "VORRAT.US",
+      "eodhd-fundamentals",
+      JSON.stringify({
+        Highlights: { MarketCapitalization: "80000", MostRecentQuarter: "2026-09-30" },
+        Financials: { Income_Statement: { yearly: { "2025-12-31": {} } } },
+      }),
+    );
+    db.saveRawDocument("GEHALTEN.US", "eodhd-fundamentals", "kaputt");
+    recomputeAll(db, "2026-11-19");
+    expect(db.stock("VORRAT.US")).toMatchObject({ providerShares: 2000, providerQuarter: "2026-09-30", lastReport: "2025-12-31" });
+    expect(db.stock("GEHALTEN.US")).toMatchObject({ providerShares: 0, lastReport: "" });
+    expect(db.stockIdsWithoutListing("eodhd-fundamentals")).toEqual([]);
+    expect(db.screening({}, 10).map((r) => r.stock.id)).not.toContain("VORRAT.US");
+    expect(db.screening({ includeImplausible: true }, 10).map((r) => r.stock.id)).toContain("VORRAT.US");
+    db.close();
+  });
+});
