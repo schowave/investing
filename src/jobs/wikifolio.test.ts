@@ -163,6 +163,17 @@ describe("Wikifolio abgleichen", () => {
     }
   });
 
+  it("zählt eine Aktie zum Anlageuniversum, sobald ihre ISIN bekannt ist, auch nach dem Laden", async () => {
+    const { db, id } = setup();
+    db.addStockIfMissing(listing("SPAETER.US", "", { isin: undefined }));
+    const { ctx, log } = testContext(db, fakeWikifolio(answer([]), [[IMB], ["US48666K1097"]]).fetchFn);
+    await syncWikifolios(ctx, { credentials, now: new Date("2026-11-24T06:00:00Z") });
+    expect(db.tradable(id)).toMatchObject({ stockIds: new Set(["IMB.LSE", "IMB.XETRA"]), isins: 2 });
+    expect(log.join("\n")).toContain("Anlageuniversum: 2 ISINs, davon 2 Notizen bekannt");
+    db.setIsin("SPAETER.US", "US48666K1097");
+    expect(db.tradable(id)!.stockIds).toEqual(new Set(["IMB.LSE", "IMB.XETRA", "SPAETER.US"]));
+  });
+
   it("lädt das Anlageuniversum erst nach einer Woche neu", async () => {
     const { db, id } = setup();
     const api = fakeWikifolio(answer([]));

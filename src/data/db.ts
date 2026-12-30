@@ -776,7 +776,7 @@ export class Database {
         .run();
       if (before?.source !== source) tx.delete(t.unmatchedPositions).where(eq(t.unmatchedPositions.portfolioId, portfolioId)).run();
       if (before?.wikifolio !== wikifolio) {
-        tx.delete(t.tradableStocks).where(eq(t.tradableStocks.portfolioId, portfolioId)).run();
+        tx.delete(t.tradableIsins).where(eq(t.tradableIsins.portfolioId, portfolioId)).run();
         tx.delete(t.tradableLoaded).where(eq(t.tradableLoaded.portfolioId, portfolioId)).run();
       }
     });
@@ -959,26 +959,31 @@ export class Database {
       .all();
   }
 
-  /** Speichert, welche Aktien im Anlageuniversum eines Wikifolios handelbar sind (ersetzt den vorigen Stand). */
-  setTradable(portfolioId: number, stockIds: Iterable<string>, loadedAt: string, isins: number): void {
+  /** Speichert das Anlageuniversum eines Wikifolios als ISINs (ersetzt den vorigen Stand). */
+  setTradable(portfolioId: number, isins: Iterable<string>, loadedAt: string): void {
+    const unique = [...new Set(isins)];
     this.#transaction((tx) => {
-      tx.delete(t.tradableStocks).where(eq(t.tradableStocks.portfolioId, portfolioId)).run();
-      for (const stockId of new Set(stockIds)) tx.insert(t.tradableStocks).values({ portfolioId, stockId }).run();
+      tx.delete(t.tradableIsins).where(eq(t.tradableIsins.portfolioId, portfolioId)).run();
+      for (const isin of unique) tx.insert(t.tradableIsins).values({ portfolioId, isin }).run();
       tx.insert(t.tradableLoaded)
-        .values({ portfolioId, loadedAt, isins })
-        .onConflictDoUpdate({ target: t.tradableLoaded.portfolioId, set: { loadedAt, isins } })
+        .values({ portfolioId, loadedAt, isins: unique.length })
+        .onConflictDoUpdate({ target: t.tradableLoaded.portfolioId, set: { loadedAt, isins: unique.length } })
         .run();
     });
   }
 
-  /** Handelbare Aktien eines Wikifolios; `null`, solange das Anlageuniversum nie geladen wurde (dann gilt keine Einschränkung). */
+  /**
+   * Handelbare Aktien eines Wikifolios; `null`, solange das Anlageuniversum nie geladen wurde (dann gilt keine Einschränkung).
+   * Die Aktien hängen über ihre ISIN am Universum, gelesen mit dem Stand von jetzt: Eine später gefundene ISIN zählt sofort.
+   */
   tradable(portfolioId: number): { stockIds: Set<string>; loadedAt: string; isins: number } | null {
     const loaded = this.#db.select().from(t.tradableLoaded).where(eq(t.tradableLoaded.portfolioId, portfolioId)).get();
     if (!loaded) return null;
     const rows = this.#db
-      .select({ stockId: t.tradableStocks.stockId })
-      .from(t.tradableStocks)
-      .where(eq(t.tradableStocks.portfolioId, portfolioId))
+      .select({ stockId: t.stocks.id })
+      .from(t.tradableIsins)
+      .innerJoin(t.stocks, eq(t.stocks.isin, t.tradableIsins.isin))
+      .where(eq(t.tradableIsins.portfolioId, portfolioId))
       .all();
     return { stockIds: new Set(rows.map((r) => r.stockId)), loadedAt: loaded.loadedAt, isins: loaded.isins };
   }
@@ -2635,14 +2640,6 @@ export class Database {
         if (shares > 0) tx.insert(t.holdings).values({ portfolioId, stockId, shares }).run();
       }
     });
-  }
-
-  /** Aktien je ISIN (Watchlist und Datenvorrat); eine ISIN kann mehrere Notizen haben. */
-  stocksByIsin(): Map<string, Stock[]> {
-    const result = new Map<string, Stock[]>();
-    const rows = this.#db.select().from(t.stocks).where(sql`${t.stocks.isin} IS NOT NULL`).orderBy(t.stocks.id).all();
-    for (const row of rows) result.set(row.isin!, [...(result.get(row.isin!) ?? []), toStock(row)]);
-    return result;
   }
 
   /** Sektor nach GICS laut Anbieter. */

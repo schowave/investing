@@ -113,10 +113,9 @@ async function syncOne(
   const tradable = ctx.db.tradable(portfolio.id);
   if (options.reloadUniverse || !tradable || ageInDays(tradable.loadedAt, options.now) >= UNIVERSE_MAX_AGE_DAYS) {
     const universe = await session.underlyings(portfolio.wikifolio, { onPage: ctx.progress });
-    const byIsin = ctx.db.stocksByIsin();
-    const stockIds = [...universe].flatMap((isin) => (byIsin.get(isin) ?? []).map((s) => s.id));
-    ctx.db.setTradable(portfolio.id, stockIds, options.now.toISOString(), universe.size);
-    ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${universe.size} ISINs, davon ${stockIds.length} Notizen bekannt`);
+    ctx.db.setTradable(portfolio.id, universe, options.now.toISOString());
+    const known = ctx.db.tradable(portfolio.id)!.stockIds.size;
+    ctx.log(`ok     ${portfolio.wikifolio.padEnd(12)} Anlageuniversum: ${universe.size} ISINs, davon ${known} Notizen bekannt`);
   }
 }
 

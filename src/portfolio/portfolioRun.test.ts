@@ -81,7 +81,7 @@ describe("loadPortfolio", () => {
     const id = db.createPortfolio("Wikifolio", "fokussiert");
     db.setWikifolio(id, "WF0SHYSEL");
     expect(loadPortfolio(db, db.portfolio(id)!, "2026-11-19").view.untradable).toEqual([]);
-    db.setTradable(id, ["ALT.US"], "2026-11-19T06:00:00Z", 1);
+    db.setTradable(id, ["US0000000001"], "2026-11-19T06:00:00Z");
     // TEST.US ist ohne Urteil kein Kandidat und erscheint deshalb auch nicht als übergangen (Filter selbst: portfolioView.test.ts).
     expect(loadPortfolio(db, db.portfolio(id)!, "2026-11-19").view.untradable).toEqual([]);
   });

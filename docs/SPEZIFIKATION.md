@@ -347,8 +347,8 @@ Regeln:
   neue Titel nimmt er nicht auf. Positionen ohne passende Aktie stehen mit ihrem Einstandswert unter sonstige
   Anlagen und werden auf der Portfolioseite genannt; aufgenommen werden sie von Hand über den Datenvorrat. Das Anlageuniversum
   (Strategie 7.1) kommt seitenweise mit höchstens 1000 ISINs je Abruf und wird höchstens einmal je Woche geladen; gespeichert
-  wird nur die Schnittmenge mit den Aktien der Datenbank. Eine Aktie, die nach dem Laden dazukommt, gilt bis zum nächsten Laden
-  als nicht handelbar. Ohne Schlüssel bleibt der letzte Stand stehen. Orders gibt die Anwendung noch nicht auf.
+  werden alle seine ISINs (`tradable_isins`), die Aktien hängen beim Lesen über ihre ISIN daran. Eine Aktie, die nach dem Laden
+  dazukommt oder deren ISIN erst dann gefunden wird, ist damit sofort handelbar. Ohne Schlüssel bleibt der letzte Stand stehen. Orders gibt die Anwendung noch nicht auf.
 - **Lizenz:** Der Tarif ist ein Privattarif für einen einzelnen Nutzer. Die Daten dürfen lokal gespeichert, aber nicht für
   andere angezeigt werden (9).
 

@@ -429,16 +429,16 @@ export const comdirectDepots = sqliteTable(
 );
 
 /**
- * Aktien, die im Anlageuniversum eines Wikifolios handelbar sind (Strategie 7.1). Gespeichert wird nur die Schnittmenge mit den
- * Aktien der Datenbank, nicht das ganze Universum; wann es geladen wurde, steht in `tradable_loaded`.
+ * Das Anlageuniversum eines Wikifolios als ISINs (Strategie 7.1), vollständig und nicht nur, was die Datenbank beim Laden kannte:
+ * Eine Aktie, deren ISIN erst später bekannt wird, ist damit sofort handelbar. Wann es geladen wurde, steht in `tradable_loaded`.
  */
-export const tradableStocks = sqliteTable(
-  "tradable_stocks",
+export const tradableIsins = sqliteTable(
+  "tradable_isins",
   {
     portfolioId: portfolioId(),
-    stockId: stockId(),
+    isin: text("isin").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.portfolioId, t.stockId] })],
+  (t) => [primaryKey({ columns: [t.portfolioId, t.isin] })],
 );
 
 /** Wann das Anlageuniversum eines Wikifolios zuletzt vollständig geladen wurde und wie viele ISINs es enthielt. */

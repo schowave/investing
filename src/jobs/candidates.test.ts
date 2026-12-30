@@ -104,7 +104,7 @@ describe("Kandidaten vorbereiten: Auswahl (Spezifikation 6.7)", () => {
   it("lässt bei einem Wikifolio nur Titel aus dessen Anlageuniversum zu", () => {
     const { db, id, portfolio } = setup();
     db.setWikifolio(id, "WF000001");
-    db.setTradable(id, ["GUT2.DE", "TEUER.DE"], `${TODAY}T01:00:00Z`, 2);
+    db.setTradable(id, ["DE000000GUT2", "DE000000TEUE"], `${TODAY}T01:00:00Z`);
     const pick = pickCandidates(db, portfolio(), TODAY, 5);
     expect(ids(pick.picked)).toEqual(["GUT2.DE"]);
     expect(pick.skipped).toContainEqual({ id: "GUT1.DE", why: "nicht im Anlageuniversum des Wikifolios" });
@@ -269,7 +269,7 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
     await expect(run(other)).rejects.toThrow("kennt keine Urteile");
     db.setWikifolio(id, "WF000001");
     await expect(run(id)).rejects.toThrow("Anlageuniversum des Wikifolios ist noch nicht geladen");
-    db.setTradable(id, [], `${TODAY}T01:00:00Z`, 0);
+    db.setTradable(id, [], `${TODAY}T01:00:00Z`);
     db.setSelection(id, "bestand");
     await expect(run(id)).rejects.toThrow("folgt nur seinem Bestand");
     db.setSelection(id, "watchlist");
