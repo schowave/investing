@@ -25,7 +25,7 @@ import {
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { STRATEGY_IDS } from "../strategies/ids.ts";
 import { migrateDatabase } from "./migrate.ts";
-import type { DataCheckNote, JudgementUsage } from "./schema.ts";
+import type { DataCheckNote, JudgementUsage, ModelCall } from "./schema.ts";
 import * as t from "./schema.ts";
 import { normalizeSector } from "./sector.ts";
 
@@ -2389,6 +2389,20 @@ export class Database {
       .values({ stockId, ...judgement })
       .onConflictDoUpdate({ target: t.judgements.stockId, set: judgement })
       .run();
+  }
+
+  saveModelCall(call: Omit<ModelCall, "id">): void {
+    this.#db.insert(t.modelCalls).values(call).run();
+  }
+
+  /** Aufrufe von Gemini in einem Monat (`YYYY-MM`), älteste zuerst. */
+  modelCalls(month: string): ModelCall[] {
+    return this.#db
+      .select()
+      .from(t.modelCalls)
+      .where(like(t.modelCalls.at, `${month}-%`))
+      .orderBy(asc(t.modelCalls.at))
+      .all();
   }
 
   /**

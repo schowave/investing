@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { costLabel, judgeCost, nextPriceChange, priceOf, totalCost, usageCost } from "./judgeCost.ts";
+import { Database } from "../data/db.ts";
+import {
+  costLabel,
+  FREE_SEARCHES,
+  judgeCost,
+  monthCost,
+  nextPriceChange,
+  priceOf,
+  searchesFree,
+  totalCost,
+  usageCost,
+} from "./judgeCost.ts";
 
 const sample = (judgeIn: number, researchIn: number | null, model = "gemini-3.8-flash") => ({
   judgeModel: model,
@@ -54,5 +65,33 @@ describe("Kostenschätzung vor dem Einstufen", () => {
     expect(costLabel(2.5)).toBe("2,50 $");
     expect(costLabel(0.996)).toBe("1,00 $");
     expect(costLabel(0.0996)).toBe("10 Cent");
+  });
+
+  it("rechnet Flex zum halben Preis und freie Suchen nicht", () => {
+    const { usage } = sample(50_000, 100_000);
+    const flex = { judge: { ...usage.judge, flex: true }, research: usage.research };
+    expect(usageCost(flex, models, "2026-12-20", true)).toBeCloseTo(0.0225 + 0.09, 9);
+    expect(priceOf("claude-opus-5-5", "2026-12-20", true)?.search).toBe(0.01);
+  });
+
+  it("summiert den Monat je Zweck und berechnet Suchen erst über der Freimenge", () => {
+    const db = new Database(":memory:");
+    expect(monthCost(db, "2027-01-15")).toEqual({ usd: 0, purposes: [], searches: 0, since: null });
+    const call = { model: "gemini-3.8-flash", inputTokens: 1_000_000, outputTokens: 0, searches: 10, flex: false };
+    db.saveModelCall({ ...call, at: "2026-12-31T10:00:00Z", purpose: "daten" });
+    db.saveModelCall({ ...call, at: "2027-01-02T10:00:00Z", purpose: "daten", flex: true });
+    db.saveModelCall({ ...call, at: "2027-01-03T10:00:00Z", purpose: "recherche" });
+    db.saveModelCall({ ...call, at: "2027-01-04T10:00:00Z", purpose: "daten", model: "unbekannt" });
+    const january = monthCost(db, "2027-01-15");
+    expect(january).toMatchObject({ searches: 30, since: "2027-01-02" });
+    expect(january.purposes).toEqual([
+      { purpose: "recherche", usd: 1.5 },
+      { purpose: "daten", usd: 0.75 },
+    ]);
+    expect(january.usd).toBeCloseTo(2.25, 9);
+    expect(searchesFree(db, "2027-01-15")).toBe(true);
+    db.saveModelCall({ ...call, at: "2027-01-05T10:00:00Z", purpose: "recherche", inputTokens: 0, searches: FREE_SEARCHES });
+    expect(monthCost(db, "2027-01-15").usd).toBeCloseTo(2.25 + 30 * 0.014, 9);
+    expect(searchesFree(db, "2027-01-15")).toBe(false);
   });
 });

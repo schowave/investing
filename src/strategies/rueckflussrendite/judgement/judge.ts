@@ -6,6 +6,7 @@ import type { Database, Stock, StoredJudgement } from "../../../data/db.ts";
 import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { geminiModel } from "../../../data/gemini.ts";
+import type { JudgementUsage } from "../../../data/schema.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
 import { buildEvidence, type Evidence } from "./evidence.ts";
@@ -108,7 +109,7 @@ async function askJudge(
 ): Promise<{
   model: string;
   proposals: Record<string, FactorProposal>;
-  usage: { inputTokens: number; outputTokens: number } | null;
+  usage: JudgementUsage["judge"];
 }> {
   const proposals: Record<string, FactorProposal> = {};
   if (chosenJudge() === "gemini") {

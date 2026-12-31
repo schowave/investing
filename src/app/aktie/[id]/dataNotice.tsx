@@ -141,7 +141,8 @@ export async function DataNotice(props: {
                 : <ReportLink report={report} />
               </>
             )}
-            . {report.open.join(" ")}
+            . {report.open.join(" ")} Mit denselben Zahlen kommt fast immer dasselbe heraus; von selbst sieht Gemini nach 30 Tagen wieder
+            nach.
           </p>
         )}
         {split ? (
@@ -152,7 +153,8 @@ export async function DataNotice(props: {
               {!checking && reportCanSettle(status, stock) && (
                 <form action={startDataCheck.bind(null, [stock.id], stockPath(stock.id, von, { strategie }))}>
                   <PendingButton
-                    label={report ? "Noch einmal von Gemini prüfen lassen" : "Von Gemini prüfen lassen"}
+                    className={report ? "quiet" : ""}
+                    label={report ? "Trotzdem noch einmal prüfen" : "Von Gemini prüfen lassen"}
                     pendingLabel="Wird eingestellt …"
                   />
                 </form>

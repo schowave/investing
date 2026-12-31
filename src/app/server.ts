@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { Credentials } from "../data/credentials.ts";
 import { Database } from "../data/db.ts";
+import { recordGeminiCalls } from "../data/gemini.ts";
 import { STRATEGIES, type Strategy, strategyById } from "../strategies/index.ts";
 import { type Ranking, rankWatchlist } from "../strategies/rueckflussrendite/valuation/ranking.ts";
 import { userId } from "./session.ts";
@@ -28,6 +29,7 @@ export function database(): Database {
     holder.investingDb = new Database(
       process.env.INVESTING_DB ?? join(/*turbopackIgnore: true*/ process.cwd(), "data", "investing.sqlite"),
     );
+    recordGeminiCalls(holder.investingDb);
   }
   return holder.investingDb;
 }

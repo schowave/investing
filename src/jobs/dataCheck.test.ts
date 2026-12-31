@@ -69,12 +69,13 @@ describe("Daten nachprüfen", () => {
       throw new Error("Gemini lieferte keine lesbaren Zahlen.");
     });
     const result = await checkData(ctx, [stock.id, OTHER.id, "FEHLT"], failing);
-    expect(failing).toHaveBeenCalledTimes(1);
+    // Zweimal für den einen Titel: sparsam, dann gründlich.
+    expect(failing).toHaveBeenCalledTimes(2);
     expect(result).toEqual({ summary: "0 von 3 Titeln bestätigt, 2 fehlgeschlagen", ok: false });
     expect(lines.join("\n")).toMatch(/offen: .*Split vom 20\.11\.2026/);
     vi.stubEnv("GEMINI_API_KEY", "");
     expect((await checkData(ctx, [OTHER.id], failing)).ok).toBe(false);
-    expect(failing).toHaveBeenCalledTimes(1);
+    expect(failing).toHaveBeenCalledTimes(2);
   });
 
   it("teilt sich die Plätze mit anderen Läufen und lässt einen einzelnen Titel dazwischen", async () => {
@@ -88,12 +89,12 @@ describe("Daten nachprüfen", () => {
     const order: string[] = [];
     let current = 0;
     let most = 0;
-    const slow: typeof lookUpReport = async (title, year) => {
+    const slow: typeof lookUpReport = async (title, year, thorough) => {
       order.push(title.id);
       most = Math.max(most, ++current);
       await new Promise((resolve) => setTimeout(resolve, 5));
       current--;
-      return lookUp(5.9)(title, year);
+      return lookUp(5.9)(title, year, thorough);
     };
     const big = checkData(ctx, ids, slow);
     const single = checkData(ctx, ["EINZELN.US"], slow);

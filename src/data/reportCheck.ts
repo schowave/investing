@@ -2,12 +2,12 @@
 // daraus; unsere Zahlen erfährt es nicht, damit es sie nicht nur bestätigt. Verglichen wird hier, mit festen Grenzen. Das
 // Ergebnis ist ein Prüfvermerk (`data_checks`), aus dem `dataStatus.ts` den Datenstand bildet (Spezifikation 4.3).
 
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { germanNumber, isoToGerman } from "../numbers.ts";
 import { type DataStatus, dataStatus, sameValues } from "./dataStatus.ts";
 import type { Database, DataCheck, FundamentalsYear, Stock } from "./db.ts";
-import { geminiModel } from "./gemini.ts";
+import { askGemini, GeminiCreditError, geminiModel, geminiUsage } from "./gemini.ts";
 import { closest, fits } from "./plausibility.ts";
 
 const DAY = 86_400_000;
@@ -25,6 +25,8 @@ export const REPORT_CHECKS_MAX = 40;
 const REMARK_LENGTH = 200;
 /** Die meisten Suchen dauern eine halbe bis drei Minuten, einzelne deutlich länger. */
 const TIMEOUT_MS = 480_000;
+/** Die sparsame Suche brauchte am 31.12.2026 höchstens anderthalb Minuten. */
+const QUICK_TIMEOUT_MS = 180_000;
 
 const text = z.string().trim().min(1).nullable().catch(null);
 const figure = z.number().nullable().catch(null);
@@ -90,31 +92,34 @@ export interface ReportLookup {
 export const reportCheckBlocker = (): string | null =>
   process.env.GEMINI_API_KEY ? null : "GEMINI_API_KEY fehlt; ohne ihn kann Gemini keinen Geschäftsbericht suchen.";
 
-/** Lässt Gemini die Zahlen des letzten Geschäftsjahrs heraussuchen. Die Anfrage nennt unsere Werte nicht. */
+/**
+ * Lässt Gemini die Zahlen des letzten Geschäftsjahrs heraussuchen. Die Anfrage nennt unsere Werte nicht.
+ * @param thorough mit mehr Denkaufwand, rund zwanzigmal so teuer.
+ */
 export async function lookUpReport(
   stock: Pick<Stock, "id" | "name" | "isin" | "lastReport" | "reportingCurrency">,
   fiscalYear: number,
+  thorough: boolean,
 ): Promise<ReportLookup> {
   const blocker = reportCheckBlocker();
   if (blocker) throw new Error(blocker);
   const model = geminiModel();
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const question = [
     `Company: ${stock.name}`,
     `Ticker: ${stock.id}, ISIN ${stock.isin ?? "unknown"}`,
     `Fiscal year ended ${stock.lastReport} (fiscal year ${fiscalYear})`,
     `Reporting currency: ${stock.reportingCurrency}`,
   ].join("\n");
-  const response = await ai.models.generateContent({
+  const { response } = await askGemini("daten", {
     model,
     contents: [{ role: "user", parts: [{ text: question }] }],
     config: {
       systemInstruction: SYSTEM,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+      thinkingConfig: { thinkingLevel: thorough ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW },
       tools: [{ googleSearch: {} }],
       responseMimeType: "application/json",
       responseJsonSchema: { type: "object", properties: PROPERTIES, required: Object.keys(PROPERTIES) },
-      abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      abortSignal: AbortSignal.timeout(thorough ? TIMEOUT_MS : QUICK_TIMEOUT_MS),
       // Mehrere Suchen gleichzeitig können an das Ratenlimit stoßen (429); ohne diese Angabe wiederholt das Paket nichts.
       httpOptions: { retryOptions: { attempts: 5 } },
     },
@@ -127,15 +132,7 @@ export async function lookUpReport(
   } catch {
     throw new Error(`Gemini lieferte keine lesbaren Zahlen${finishReason ? ` (${finishReason})` : ""}.`);
   }
-  const u = response.usageMetadata;
-  return {
-    figures,
-    model: response.modelVersion ?? model,
-    usage: {
-      inputTokens: (u?.promptTokenCount ?? 0) + (u?.toolUsePromptTokenCount ?? 0),
-      outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
-    },
-  };
+  return { figures, model: response.modelVersion ?? model, usage: geminiUsage(response) };
 }
 
 interface ReportResult {
@@ -272,7 +269,10 @@ export function dueReportChecks(db: Database, ids: readonly string[], date: stri
     .slice(0, REPORT_CHECKS_MAX);
 }
 
-/** Sucht den Bericht, vergleicht und speichert den Vermerk. */
+/**
+ * Sucht den Bericht, vergleicht und speichert den Vermerk. Erst sparsam: Passen unsere Zahlen zu dem, was Gemini ohne sie zu kennen
+ * findet, ist das kein Zufall. Alles andere (Widerspruch, Lücke, keine Antwort) entscheidet erst eine gründliche Suche.
+ */
 export async function checkWithReport(
   db: Database,
   stock: Stock,
@@ -281,8 +281,20 @@ export async function checkWithReport(
 ): Promise<ReportResult & Pick<ReportLookup, "model" | "usage">> {
   const last = db.fundamentals(stock.id).at(-1);
   if (!last) throw new Error("keine Abschlüsse");
-  const { figures, model, usage } = await lookUp(stock, last.fiscalYear);
-  const result = compareWithReport(stock, last, figures, (currency) => db.latestFxRate(currency));
+  const compare = (found: ReportLookup) => compareWithReport(stock, last, found.figures, (currency) => db.latestFxRate(currency));
+  const quick = await lookUp(stock, last.fiscalYear, false).catch((error: unknown) => {
+    if (error instanceof GeminiCreditError) throw error;
+    return null;
+  });
+  const settled = quick !== null && compare(quick).state === "bestätigt";
+  const found = settled ? quick : await lookUp(stock, last.fiscalYear, true);
+  const { figures, model } = found;
+  const spent = quick === null || settled ? [found] : [quick, found];
+  const usage = {
+    inputTokens: spent.reduce((sum, lookup) => sum + lookup.usage.inputTokens, 0),
+    outputTokens: spent.reduce((sum, lookup) => sum + lookup.usage.outputTokens, 0),
+  };
+  const result = compare(found);
   const { state, problems, open, accepted } = result;
   db.saveDataCheck(stock.id, "gemini", {
     state,

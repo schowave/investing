@@ -135,13 +135,14 @@ describe("Lauf „Einstufen“", () => {
     const estimate = judgeEstimates(db, ["A.US", "B.US", "C.US"], "2026-12-20").withResearch;
     // A hat eine junge Recherche, B und C bräuchten eine neue.
     expect(estimate.researching).toBe(2);
-    expect(estimate.total).toBeCloseTo(3 * 0.0375 + 2 * 0.16, 9);
+    // Suchen kosten nichts, solange die Freimenge reicht.
+    expect(estimate.total).toBeCloseTo(3 * 0.0375 + 2 * 0.09, 9);
     expect(estimate.priceChange).toBe("2027-01-01");
     expect(judgeEstimates(db, ["B.US"], "2026-12-20").withoutResearch).toMatchObject({ researching: 0 });
 
     judgeStock.mockResolvedValue(measured("2026-12-20"));
     const result = await judgeStocks(context(db).ctx, { ids: ["B.US"], research: true });
-    expect(result.summary).toBe("1 von 1 Titeln eingestuft, etwa 20 Cent laut Listenpreis; Vorschläge gelten erst nach dem Speichern");
+    expect(result.summary).toBe("1 von 1 Titeln eingestuft, etwa 13 Cent laut Listenpreis; Vorschläge gelten erst nach dem Speichern");
   });
 
   it("nimmt je Teil die jüngsten Messungen des Modells, auch wenn neuere Läufe ohne Recherche dazwischen liegen", () => {

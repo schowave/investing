@@ -4,6 +4,7 @@ import { expectedFiscalYear, type Job } from "../../data/db.ts";
 import { FUNDAMENTALS_KIND } from "../../data/eodhdSnapshot.ts";
 import { recentPriceJumps } from "../../data/priceJumps.ts";
 import { SIDE_KINDS } from "../../jobs/dataCheck.ts";
+import { costLabel, FREE_SEARCHES, type MonthCost, monthCost } from "../../jobs/judgeCost.ts";
 import { CONFIRM_CALLS, estimateHistory, estimateRefresh, isJobKind, JOB_KINDS, refreshIds } from "../../jobs/registry.ts";
 import { SYNC_RESERVE } from "../../jobs/reserve.ts";
 import { FUNDAMENTALS_CALLS } from "../../jobs/stockpile.ts";
@@ -21,6 +22,13 @@ import { RunRequests } from "./runRequests.tsx";
 import { StockRequests } from "./stockRequests.tsx";
 
 export const dynamic = "force-dynamic";
+
+const PURPOSES: Record<MonthCost["purposes"][number]["purpose"], string> = {
+  einstufen: "Einstufen",
+  recherche: "Recherche",
+  daten: "Datenprüfung",
+  bericht: "Berichte",
+};
 
 const label = (job: Job) => (isJobKind(job.kind) ? JOB_KINDS[job.kind].label : job.kind);
 
@@ -138,6 +146,7 @@ export default async function Sync(props: {
   const requested = query.lauf ? db.job(Number(query.lauf)) : null;
   const self = "/abgleich";
   const auto = db.autoSync();
+  const gemini = monthCost(db, date);
 
   // --- Datenstand und was jeder Schritt kostet ---
   const yahooFailing = failingYahooStocks(db);
@@ -279,6 +288,15 @@ export default async function Sync(props: {
             {active.length === 0
               ? "leer"
               : `${allRunning.length === 0 ? "keiner läuft" : allRunning.length === 1 ? "einer läuft" : `${allRunning.length} laufen`}, ${waiting.length} warten`}
+          </span>
+        </div>
+        <div className="figure">
+          <dt>Gemini im {new Date(`${date}T12:00:00Z`).toLocaleDateString("de-DE", { month: "long" })}</dt>
+          <dd>{costLabel(gemini.usd)}</dd>
+          <span className="sub">
+            {gemini.since === null
+              ? "noch kein Aufruf"
+              : `seit ${isoDate(gemini.since)}: ${gemini.purposes.map((p) => `${PURPOSES[p.purpose]} ${costLabel(p.usd)}`).join(", ")}; ${n(gemini.searches)} von ${n(FREE_SEARCHES)} freien Suchen`}
           </span>
         </div>
       </dl>

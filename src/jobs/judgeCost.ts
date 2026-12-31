@@ -1,8 +1,9 @@
 // Kostenschätzung vor dem Lauf „Einstufen“ (Szenarien V6, R6): gemessener Verbrauch der letzten Einstufungen (Spalte
-// `judgements.usage`) mal Listenpreis. Die Preise stehen hier mit Gültigkeit; Google hat sie für Gemini 3.8 Flash nicht
-// verbindlich veröffentlicht, die Werte stammen aus Preisvergleichen (Stand 20.12.2026) und sind bei Abweichung hier zu ändern.
+// `judgements.usage`) mal Listenpreis, und was Gemini diesen Monat gekostet hat (`model_calls`). Die Preise stehen hier mit
+// Gültigkeit, nach https://aistudio.google.com/docs/pricing (Stand 31.12.2026); bei Abweichung hier zu ändern.
 
-import type { JudgementUsage } from "../data/schema.ts";
+import type { Database } from "../data/db.ts";
+import type { JudgementUsage, ModelCall } from "../data/schema.ts";
 import { germanNumber } from "../numbers.ts";
 
 /** Listenpreis in US-Dollar: je Million Tokens Eingabe und Ausgabe (Denken zählt zur Ausgabe), je Suche. */
@@ -16,21 +17,62 @@ interface Price {
 }
 
 const PRICES: readonly Price[] = [
-  // Einführungspreis bis 31.12.2026, danach doppelt; Suchen mit Google 14 $ je 1.000 (die ersten 5.000 im Monat frei, hier nicht abgezogen).
+  // Einführungspreis bis 31.12.2026, danach doppelt; Suchen mit Google 14 $ je 1.000 über der Freimenge (`FREE_SEARCHES`).
   { prefix: "gemini-3.8-flash", from: "2026-01-01", input: 0.75, output: 3.75, search: 0.014 },
   { prefix: "gemini-3.8-flash", from: "2027-01-01", input: 1.5, output: 7.5, search: 0.014 },
   { prefix: "gemini-3.5-flash-lite", from: "2026-01-01", input: 0.3, output: 2.5, search: 0.014 },
   { prefix: "claude-opus-5-5", from: "2026-01-01", input: 4, output: 20, search: 0.01 },
 ];
 
-/** Preis eines Modells an einem Tag; `null`, wenn das Modell nicht in der Tabelle steht. */
-export function priceOf(model: string, today: string): Price | null {
+const isGemini = (model: string) => model.startsWith("gemini-");
+/** Suchen, die Google im Monat nicht berechnet, für alle Modelle ab Gemini 3 zusammen. */
+export const FREE_SEARCHES = 5000;
+/** So viele müssen übrig sein, damit eine Schätzung sie als frei zählt: Ein Lauf braucht bis zu 50-mal rund zehn. */
+const SEARCH_MARGIN = 1000;
+/** Tarif „Flex“ gegen den Listenpreis der Tokens. */
+const FLEX_FACTOR = 0.5;
+
+/**
+ * Preis eines Modells an einem Tag; `null`, wenn das Modell nicht in der Tabelle steht.
+ * @param searchesFree Die Freimenge an Suchen reicht noch (`searchesFree`).
+ */
+export function priceOf(model: string, today: string, searchesFree = false): Price | null {
   const valid = PRICES.filter((p) => model.startsWith(p.prefix) && p.from <= today).sort((a, b) => b.from.localeCompare(a.from));
-  return valid[0] ?? null;
+  const price = valid[0] ?? null;
+  return price && searchesFree && isGemini(model) ? { ...price, search: 0 } : price;
 }
 
-const usd = (tokens: { inputTokens: number; outputTokens: number; searches?: number }, price: Price) =>
-  (tokens.inputTokens * price.input + tokens.outputTokens * price.output) / 1e6 + (tokens.searches ?? 0) * price.search;
+const usd = (tokens: { inputTokens: number; outputTokens: number; searches?: number; flex?: boolean }, price: Price) =>
+  ((tokens.inputTokens * price.input + tokens.outputTokens * price.output) / 1e6) * (tokens.flex ? FLEX_FACTOR : 1) +
+  (tokens.searches ?? 0) * price.search;
+
+export interface MonthCost {
+  usd: number;
+  /** Kosten der Tokens je Zweck, höchste zuerst; bezahlte Suchen stehen nur in der Summe. */
+  purposes: { purpose: ModelCall["purpose"]; usd: number }[];
+  /** Gemeldete Suchen; „Daten nachprüfen“ meldet seine nicht. */
+  searches: number;
+  /** Tag des ersten Aufrufs im Monat, `null` ohne einen. */
+  since: string | null;
+}
+
+/** Was Gemini in dem Monat von `today` nach Listenpreis gekostet hat, die freien Suchen abgezogen. */
+export function monthCost(db: Database, today: string): MonthCost {
+  const calls = db.modelCalls(today.slice(0, 7));
+  const perPurpose = new Map<ModelCall["purpose"], number>();
+  let searches = 0;
+  for (const call of calls) {
+    searches += call.searches;
+    const price = priceOf(call.model, call.at.slice(0, 10), true);
+    if (price) perPurpose.set(call.purpose, (perPurpose.get(call.purpose) ?? 0) + usd(call, price));
+  }
+  const purposes = [...perPurpose].map(([purpose, cost]) => ({ purpose, usd: cost })).sort((a, b) => b.usd - a.usd);
+  const paid = Math.max(0, searches - FREE_SEARCHES) * (priceOf("gemini-3.8-flash", today)?.search ?? 0);
+  return { usd: purposes.reduce((sum, p) => sum + p.usd, paid), purposes, searches, since: calls[0]?.at.slice(0, 10) ?? null };
+}
+
+/** Ob die Freimenge an Suchen für die nächsten Läufe noch reicht. */
+export const searchesFree = (db: Database, today: string): boolean => monthCost(db, today).searches + SEARCH_MARGIN <= FREE_SEARCHES;
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -55,9 +97,10 @@ export function judgeCost(
   samples: readonly { judgeModel: string; researchModel: string | null; usage: JudgementUsage }[],
   models: { judge: string; research: string },
   today: string,
+  free = false,
 ): JudgeCost {
   const judgePrice = priceOf(models.judge, today);
-  const researchPrice = priceOf(models.research, today);
+  const researchPrice = priceOf(models.research, today, free);
   const judge = samples.flatMap((s) =>
     s.usage.judge && judgePrice && s.judgeModel.startsWith(judgePrice.prefix) ? [usd(s.usage.judge, judgePrice)] : [],
   );
@@ -94,10 +137,11 @@ export function usageCost(
   usage: JudgementUsage | null | undefined,
   models: { judge: string; research: string | null },
   today: string,
+  free = false,
 ): number | null {
   if (!usage) return null;
   const judgePrice = priceOf(models.judge, today);
-  const researchPrice = models.research ? priceOf(models.research, today) : null;
+  const researchPrice = models.research ? priceOf(models.research, today, free) : null;
   if ((usage.judge && !judgePrice) || (usage.research && !researchPrice)) return null;
   return (usage.judge ? usd(usage.judge, judgePrice!) : 0) + (usage.research ? usd(usage.research, researchPrice!) : 0);
 }

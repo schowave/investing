@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import type { Database } from "../../data/db.ts";
+import { dueReportChecks } from "../../data/reportCheck.ts";
 import { activeDataCheck } from "../../jobs/dataCheck.ts";
 import type { PortfolioView } from "../../portfolio/portfolioView.ts";
 import { startDataCheck } from "../actions.ts";
 import { LiveUpdate } from "../liveUpdate.tsx";
 import { PendingButton } from "../pendingButton.tsx";
+import { today } from "../server.ts";
 
 export function UnconfirmedNotice(props: {
   db: Database;
@@ -23,6 +25,8 @@ export function UnconfirmedNotice(props: {
   const { unconfirmed } = view;
   // Alle Titel, nicht nur die noch gesperrten: Während des Laufs fallen bestätigte schon heraus.
   const checking = activeDataCheck(db, [...view.rows.map((row) => row.id), ...unconfirmed]);
+  // Was mit denselben Zahlen schon ein Ergebnis hat, kostet nur noch einmal Geld; einzeln geht es auf der Aktienseite trotzdem.
+  const due = operator && checking === null ? dueReportChecks(db, unconfirmed, today(), new Date()) : [];
   return (
     <>
       {unconfirmed.length > 0 && (
@@ -36,10 +40,21 @@ export function UnconfirmedNotice(props: {
               </Link>
             </Fragment>
           ))}
-          {operator && checking === null && (
-            <form action={startDataCheck.bind(null, unconfirmed, here)} className="data-actions">
-              <PendingButton className="quiet" label="Alle von Gemini prüfen lassen" pendingLabel="Wird eingestellt …" />
+          {due.length > 0 && (
+            <form action={startDataCheck.bind(null, due, here)} className="data-actions">
+              <PendingButton
+                className="quiet"
+                label={
+                  due.length === unconfirmed.length
+                    ? "Alle von Gemini prüfen lassen"
+                    : `${due.length} noch ungeprüfte von Gemini prüfen lassen`
+                }
+                pendingLabel="Wird eingestellt …"
+              />
             </form>
+          )}
+          {operator && checking === null && due.length === 0 && (
+            <p className="meta">Nichts Neues zu prüfen; Gemini sieht nach 30 Tagen oder bei neuen Zahlen wieder nach.</p>
           )}
         </details>
       )}

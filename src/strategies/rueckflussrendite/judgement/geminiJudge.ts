@@ -3,9 +3,9 @@
 // Begründung und die Belege aus der Evidence, auf die sie sich stützt. Gesucht wird nicht: Was nicht in der Evidence
 // steht, gibt es für die Einstufung nicht.
 
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { geminiModel } from "../../../data/gemini.ts";
+import { askGemini, geminiModel, geminiUsage } from "../../../data/gemini.ts";
 import type { Evidence } from "./evidence.ts";
 import type { ScoreQuestion } from "./jev.ts";
 
@@ -43,7 +43,7 @@ export interface ReasonedAnswer {
 export interface GeminiJudgeResult {
   model: string;
   answers: Record<string, ReasonedAnswer>;
-  usage: { inputTokens: number; outputTokens: number };
+  usage: { inputTokens: number; outputTokens: number; flex?: boolean };
 }
 
 const Answer = z.object({
@@ -99,17 +99,21 @@ export async function askGeminiJudge(
   model = geminiModel(),
 ): Promise<GeminiJudgeResult> {
   if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const response = await ai.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
-    config: {
-      systemInstruction: SYSTEM,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-      responseMimeType: "application/json",
-      responseJsonSchema: responseSchema(questions),
+  const { response, flex } = await askGemini(
+    "einstufen",
+    {
+      model,
+      contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
+      config: {
+        systemInstruction: SYSTEM,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        responseMimeType: "application/json",
+        responseJsonSchema: responseSchema(questions),
+      },
     },
-  });
+    // Gesucht wird hier nicht; die Recherche davor bleibt im normalen Tarif, mit Suche war „Flex“ überlastet (31.12.2026).
+    { flex: true },
+  );
   const finishReason = response.candidates?.[0]?.finishReason;
   if (finishReason === "MAX_TOKENS") throw new Error("Die Einstufung wurde abgeschnitten (MAX_TOKENS).");
   let data: unknown;
@@ -127,10 +131,9 @@ export async function askGeminiJudge(
     const { probabilities, ...rest } = parsed.data;
     answers[name] = { ...rest, probabilities: Object.fromEntries(probabilities.map((p, index) => [String(index), p])) };
   }
-  const u = response.usageMetadata;
   return {
     model: response.modelVersion ?? model,
     answers,
-    usage: { inputTokens: u?.promptTokenCount ?? 0, outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0) },
+    usage: { ...geminiUsage(response), ...(flex ? { flex } : {}) },
   };
 }

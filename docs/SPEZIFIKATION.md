@@ -152,6 +152,7 @@ Lauf nennen beide Seiten die Kosten je Titel und, in der Watchlist, für die off
 gemessenen Verbrauchs der letzten 20 Messungen desselben Modells, je Teil (Einstufer, Recherche) getrennt (Spalte
 `judgements.usage`; eine wiederverwendete Recherche behält ihre Messung von damals) mal Listenpreis aus der Tabelle in
 `src/jobs/judgeCost.ts`, mit Gültigkeit je Preis. Titel mit einer höchstens 30 Tage alten Recherche zählen ohne neue Recherche.
+Freie Suchen (5.000 im Monat für Gemini) zählen nicht, solange davon noch mindestens 1.000 übrig sind.
 Ohne Messung steht dort, dass die Kosten noch nicht gemessen sind, ohne hinterlegten Preis, dass sie sich nicht schätzen lassen;
 nach dem Lauf nennt seine Zusammenfassung die in ihm bezahlten Kosten, „mindestens“, wenn Titel fehlschlugen oder keinen Preis
 haben. Während des Laufs dreht sich am Namen jedes Titels, der darin wartet oder dran ist, ein Spinner, und die Seite holt
@@ -159,6 +160,13 @@ alle fünf Sekunden neue Daten (6, Läufe im Hintergrund); danach funkelt dort e
 Bewertung (`judgeStates`). Die
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil die
 Unterlagen englisch sind.
+
+**Kosten von Gemini** (`src/data/gemini.ts`): Jeder Aufruf steht mit Zweck, Verbrauch und gemeldeten Suchen in `model_calls`, auch
+wenn die Antwort unbrauchbar war; ein Abbruch meldet keinen Verbrauch und fehlt. `/abgleich` zeigt daraus die Summe des Monats
+je Zweck nach Listenpreis (`monthCost`), Suchen erst über der Freimenge; maßgeblich bleibt die Abrechnung bei Google. Das Einstufen
+selbst fragt zuerst im Tarif „Flex“ zum halben Preis, wartet darauf höchstens drei Minuten und fragt sonst im normalen; nach einer
+Ablehnung bleibt es eine halbe Stunde beim normalen. Recherche und Datenprüfung suchen im Netz und nutzen „Flex“ nicht. Ist das
+Guthaben aufgebraucht, sagt das Protokoll es.
 
 1. **Lage am Markt:** Abstand des letzten Kurses zum 52-Wochen-Hoch (nur mit einem Kurs, der höchstens sieben Tage vor dem
    Stichtag liegt) und Umsatz des letzten Quartals gegen das Vorjahresquartal (nicht bei Finanzwerten), aus den Rohdaten von
@@ -469,10 +477,11 @@ Woher die Werte kommen:
   daraus; unsere Zahlen stehen nicht in der Anfrage. Den Vergleich macht die Anwendung: Aktienzahl (verwässert, unverwässert oder am
   Stichtag) und Gewinn (je Aktie oder Konzerngewinn) auf 10 %, Dividende (beschlossen, gezahlt oder als Summe) auf 15 %, aus anderer
   Währung umgerechnet auf 25 %, bei Hinterlegungsscheinen je Schein. Bestätigt ist ein Titel nur, wenn alle drei passen und der
-  Bericht vom Unternehmen stammt und zum selben Geschäftsjahr gehört. Fehlt etwas, bleibt er unbestätigt mit dem Grund. Der Vergleich
+  Bericht vom Unternehmen stammt und zum selben Geschäftsjahr gehört. Fehlt etwas, bleibt er unbestätigt mit dem Grund. Gesucht wird erst
+  mit wenig Denkaufwand; nur wenn dabei keine Bestätigung herauskommt, entscheidet eine gründliche Suche. Der Vergleich
   klärt die Gegenprobe zur Dividende, die zur Aktienzahl nur bei einem Hinterlegungsschein, den Split und einen Widerspruch der SEC
   nie. Eingestellt wird der Lauf nach dem täglichen Abgleich für gehaltene und beobachtete Titel (höchstens 40, derselbe Titel mit
-  denselben Zahlen frühestens nach 30 Tagen wieder), nach „Kandidaten vorbereiten“ für neu aufgenommene und mit einem Knopf auf der
+  denselben Zahlen frühestens nach 30 Tagen wieder; das gilt auch für den Knopf der Portfolioseite, nicht für den der Aktienseite), nach „Kandidaten vorbereiten“ für neu aufgenommene und mit einem Knopf auf der
   Aktien- und der Portfolioseite; er fragt zuerst die SEC. Die Seite nennt den Bericht mit Link. Ein Abbruch (Zeitlimit, Ausfall)
   hinterlässt keinen Vermerk, der nächste Abgleich versucht es wieder. Diese Läufe warten nicht auf andere und halten keine auf
   (6, Läufe nebeneinander).

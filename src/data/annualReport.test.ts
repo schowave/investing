@@ -6,7 +6,6 @@ import {
   parseStoredProposal,
   parseStoredRun,
   proposeFromReport,
-  type ReportClient,
   reportPrompt,
   runStatus,
   toCsv,
@@ -14,6 +13,7 @@ import {
 import { compareYears, costEstimate } from "./annualReportView.ts";
 import { FUNDAMENTAL_FIELDS, type FundamentalsYear, toColumn } from "./db.ts";
 import { CSV_HEADER, parseFundamentalsCsv } from "./fundamentalsCsv.ts";
+import type { GeminiClient } from "./gemini.ts";
 
 const subject = { id: "7203.YAHOO", name: "Toyota Motor", reportingCurrency: "JPY" };
 const empty = Object.fromEntries(FUNDAMENTAL_FIELDS.map((field) => [field, null])) as Omit<FundamentalsYear, "fiscalYear">;
@@ -106,7 +106,7 @@ describe("Vorschlag holen", () => {
   const clientWith = (answer: unknown) => {
     const generateContent = vi.fn(async (_params: unknown) => answer);
     return {
-      client: { models: { generateContent } } as unknown as ReportClient,
+      client: { models: { generateContent } } as unknown as GeminiClient,
       params: () => generateContent.mock.calls[0]![0] as Params,
     };
   };
@@ -154,7 +154,7 @@ describe("Vorschlag holen", () => {
 
   it("meldet eine Zeitüberschreitung verständlich und reicht andere Fehler durch", async () => {
     const pdf = { kind: "pdf", name: "a.pdf", data: new Uint8Array([1]) } as const;
-    const failing = (error: Error) => ({ models: { generateContent: async () => Promise.reject(error) } }) as unknown as ReportClient;
+    const failing = (error: Error) => ({ models: { generateContent: async () => Promise.reject(error) } }) as unknown as GeminiClient;
     const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
     await expect(proposeFromReport(subject, [], pdf, { client: failing(timeout) })).rejects.toThrow("nicht binnen 8 Minuten");
     await expect(proposeFromReport(subject, [], pdf, { client: failing(new Error("503")) })).rejects.toThrow("503");

@@ -16,7 +16,7 @@ import {
 } from "../strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchKeyName, researchModelName } from "../strategies/rueckflussrendite/judgement/research.ts";
 import { eachParallel, type JobContext, type JobResult } from "./context.ts";
-import { costLabel, type JudgeCost, judgeCost, nextPriceChange, priceOf, totalCost, usageCost } from "./judgeCost.ts";
+import { costLabel, type JudgeCost, judgeCost, nextPriceChange, priceOf, searchesFree, totalCost, usageCost } from "./judgeCost.ts";
 
 export interface JudgeOptions {
   ids: string[];
@@ -78,7 +78,7 @@ export function judgeEstimates(
     ...(judgePrice ? db.judgementUsages("judge", judgePrice.prefix, COST_SAMPLES) : []),
     ...(researchPrice ? db.judgementUsages("research", researchPrice.prefix, COST_SAMPLES) : []),
   ];
-  const perTitle = judgeCost(samples, models, today);
+  const perTitle = judgeCost(samples, models, today, searchesFree(db, today));
   const researched = db.researchDates(ids);
   const researching = ids.filter((id) => {
     const known = researched.get(id);
@@ -147,7 +147,12 @@ export async function judgeStocks(ctx: JobContext, options: JudgeOptions): Promi
       const reused = judgement.researchedAt !== null && judgement.researchedAt !== ctx.today;
       // Eine wiederverwendete Recherche trägt ihre alte Messung, bezahlt wurde sie in diesem Lauf nicht.
       const paid = judgement.usage && reused ? { ...judgement.usage, research: null } : judgement.usage;
-      const cost = usageCost(paid, { judge: judgement.judgeModel, research: judgement.researchModel }, ctx.today);
+      const cost = usageCost(
+        paid,
+        { judge: judgement.judgeModel, research: judgement.researchModel },
+        ctx.today,
+        searchesFree(ctx.db, ctx.today),
+      );
       if (cost === null) unpriced++;
       else spent += cost;
       const values = Object.entries(judgement.proposals)

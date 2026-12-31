@@ -5,7 +5,7 @@ import { steadyYears, stock } from "../test/fixtures.ts";
 const replies: unknown[] = [];
 const requests: { contents: unknown; config: { tools?: unknown } }[] = [];
 vi.mock("@google/genai", () => ({
-  ThinkingLevel: { MEDIUM: "MEDIUM" },
+  ThinkingLevel: { LOW: "LOW", MEDIUM: "MEDIUM" },
   GoogleGenAI: class {
     models = {
       generateContent: async (params: (typeof requests)[number]) => {
@@ -19,6 +19,7 @@ vi.mock("@google/genai", () => ({
 const { checkWithReport, compareWithReport, dueReportChecks, lookUpReport, reportCheckBlocker } = await import("./reportCheck.ts");
 const { dataStatus, confirmData } = await import("./dataStatus.ts");
 const { Database } = await import("./db.ts");
+const { GeminiCreditError } = await import("./gemini.ts");
 type Figures = Parameters<typeof compareWithReport>[2];
 
 /** Westlake Chemical Partners 2025, wie Gemini es am 31.12.2026 fand. */
@@ -143,7 +144,7 @@ const steady: Figures = {
   dividendDeclaredPerShare: 2,
 };
 const lookUp =
-  (figures: Partial<Figures> = {}) =>
+  (figures: Partial<Figures> = {}): typeof lookUpReport =>
   async () => ({
     figures: { ...steady, ...figures },
     model: "gemini-3.8-flash",
@@ -214,6 +215,54 @@ describe("checkWithReport", () => {
     expect(due()).toEqual([]);
   });
 
+  it("sucht erst sparsam und nur ohne Bestätigung gründlich", async () => {
+    const { db, title, status } = prepared();
+    const asked: boolean[] = [];
+    const both =
+      (quick: () => ReturnType<typeof lookUpReport>, thorough = lookUp()): typeof lookUpReport =>
+      (one, year, hard) => {
+        asked.push(hard);
+        return hard ? thorough(one, year, hard) : quick();
+      };
+    const found = lookUp();
+    await checkWithReport(
+      db,
+      title(),
+      NOW,
+      both(() => found(title(), 2025, false)),
+    );
+    expect(asked).toEqual([false]);
+    // Lücke oder keine Antwort: Die gründliche Suche entscheidet, bezahlt sind beide.
+    asked.length = 0;
+    const empty = lookUp({ found: false });
+    const { usage } = await checkWithReport(
+      db,
+      title(),
+      NOW,
+      both(() => empty(title(), 2025, false)),
+    );
+    expect(asked).toEqual([false, true]);
+    expect(usage.inputTokens).toBe(2 * (await found(title(), 2025, true)).usage.inputTokens);
+    await checkWithReport(
+      db,
+      title(),
+      NOW,
+      both(() => Promise.reject(new Error("TOO_MANY_TOOL_CALLS"))),
+    );
+    expect(status().state).toBe("bestätigt");
+    // Ohne Guthaben hilft auch die gründliche Suche nicht.
+    asked.length = 0;
+    await expect(
+      checkWithReport(
+        db,
+        title(),
+        NOW,
+        both(() => Promise.reject(new GeminiCreditError())),
+      ),
+    ).rejects.toThrow(/Guthaben/);
+    expect(asked).toEqual([false]);
+  });
+
   it("braucht einen Abschluss", async () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
@@ -238,7 +287,7 @@ describe("lookUpReport", () => {
       modelVersion: "gemini-3.8-flash",
       usageMetadata: { promptTokenCount: 100, toolUsePromptTokenCount: 400, candidatesTokenCount: 50, thoughtsTokenCount: 30 },
     });
-    const { figures, usage } = await lookUpReport(title, 2025);
+    const { figures, usage } = await lookUpReport(title, 2025, true);
     expect(figures).toEqual({ ...westlake, documentUrl: null, dilutedSharesMillions: null, basicSharesMillions: null });
     expect(usage).toEqual({ inputTokens: 500, outputTokens: 80 });
     const asked = JSON.stringify(requests[0]!.contents);
@@ -249,11 +298,11 @@ describe("lookUpReport", () => {
 
   it("meldet abgeschnittene und unlesbare Antworten und einen fehlenden Schlüssel", async () => {
     replies.push({ candidates: [{ finishReason: "MAX_TOKENS" }] }, { text: "kein JSON", candidates: [{ finishReason: "STOP" }] }, {});
-    await expect(lookUpReport(title, 2025)).rejects.toThrow(/abgeschnitten/);
-    await expect(lookUpReport(title, 2025)).rejects.toThrow(/keine lesbaren Zahlen \(STOP\)/);
-    await expect(lookUpReport(title, 2025)).rejects.toThrow(/keine lesbaren Zahlen\.$/);
+    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/abgeschnitten/);
+    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/keine lesbaren Zahlen \(STOP\)/);
+    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/keine lesbaren Zahlen\.$/);
     vi.stubEnv("GEMINI_API_KEY", "");
     expect(reportCheckBlocker()).toMatch(/GEMINI_API_KEY fehlt/);
-    await expect(lookUpReport(title, 2025)).rejects.toThrow(/GEMINI_API_KEY fehlt/);
+    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/GEMINI_API_KEY fehlt/);
   });
 });

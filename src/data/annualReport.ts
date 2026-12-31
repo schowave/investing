@@ -2,10 +2,11 @@
 // den Bericht (PDF oder Seite des Unternehmens) und schlägt Jahreszeilen vor. Gespeichert wird erst, wenn der Verwalter die
 // Zeilen als CSV geprüft hat (src/app/fundamentalsActions.ts). Nur auf Anstoß, weil jeder Aufruf Geld kostet.
 
-import { type GenerateContentParameters, type GenerateContentResponse, GoogleGenAI, type Part, ThinkingLevel } from "@google/genai";
+import { type Part, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { FUNDAMENTAL_FIELDS, type FundamentalField, type FundamentalsYear, type Stock, toColumn } from "./db.ts";
 import { CSV_HEADER } from "./fundamentalsCsv.ts";
+import { askGemini, type GeminiClient, geminiUsage } from "./gemini.ts";
 
 /** Gemini-Modell für den Vorschlag: dasselbe wie für Recherche und Einstufung (`GEMINI_MODEL`, sonst der Standard). */
 export const reportModel = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
@@ -254,11 +255,6 @@ async function fetchReport(url: string, fetcher: typeof fetch): Promise<Document
   return { kind: "text", text };
 }
 
-/** Der Teil des Clients, den der Vorschlag braucht; Tests geben einen eigenen. */
-export interface ReportClient {
-  models: { generateContent(params: GenerateContentParameters): Promise<GenerateContentResponse> };
-}
-
 /** Gründe, aus denen Gemini eine Antwort verweigert oder abbricht, statt zu antworten. */
 const BLOCKED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "OTHER"]);
 
@@ -270,7 +266,7 @@ export async function proposeFromReport(
   stock: Pick<Stock, "id" | "name" | "reportingCurrency">,
   existing: readonly FundamentalsYear[],
   input: ReportInput,
-  deps: { client?: ReportClient; fetcher?: typeof fetch; now?: () => Date } = {},
+  deps: { client?: GeminiClient; fetcher?: typeof fetch; now?: () => Date } = {},
 ): Promise<ReportProposal> {
   if (!deps.client && !process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
   const document: Document = input.kind === "pdf" ? { kind: "pdf", data: input.data } : await fetchReport(input.url, deps.fetcher ?? fetch);
@@ -280,9 +276,9 @@ export async function proposeFromReport(
       ? { inlineData: { mimeType: "application/pdf", data: Buffer.from(document.data).toString("base64") } }
       : { text: `# Report: ${source}\n\n${document.text}` };
   const model = reportModel();
-  const client = deps.client ?? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const response = await client.models
-    .generateContent({
+  const { response } = await askGemini(
+    "bericht",
+    {
       model,
       contents: [{ role: "user", parts: [part, { text: reportPrompt(stock, existing) }] }],
       config: {
@@ -293,21 +289,20 @@ export async function proposeFromReport(
         responseMimeType: "application/json",
         responseJsonSchema: PROPOSAL_SCHEMA,
       },
-    })
-    .catch((error: unknown) => {
-      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-        throw new Error(`Gemini hat nicht binnen ${REPORT_TIMEOUT_MS / 60_000} Minuten geantwortet.`);
-      }
-      throw error;
-    });
+    },
+    deps.client ? { client: deps.client } : {},
+  ).catch((error: unknown) => {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new Error(`Gemini hat nicht binnen ${REPORT_TIMEOUT_MS / 60_000} Minuten geantwortet.`);
+    }
+    throw error;
+  });
   const blocked = response.promptFeedback?.blockReason;
   const finishReason = response.candidates?.[0]?.finishReason;
   if (blocked || (finishReason && BLOCKED.has(finishReason))) throw new Error(`Gemini hat abgelehnt (${blocked ?? finishReason}).`);
   if (finishReason === "MAX_TOKENS") throw new Error("Die Antwort wurde abgeschnitten (MAX_TOKENS).");
   const { years, notes, remarks } = mapAnswer(response.text ?? "");
   if (years.length === 0) throw new Error("Im Bericht fanden sich keine Jahreszahlen.");
-  const u = response.usageMetadata;
-  const usage = { inputTokens: u?.promptTokenCount ?? 0, outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0) };
   return {
     source,
     createdAt: (deps.now?.() ?? new Date()).toISOString(),
@@ -315,6 +310,6 @@ export async function proposeFromReport(
     csv: toCsv(years),
     notes,
     remarks,
-    usage,
+    usage: geminiUsage(response),
   };
 }

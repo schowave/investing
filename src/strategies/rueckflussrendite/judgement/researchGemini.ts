@@ -2,15 +2,14 @@
 // GEMINI_MODEL).
 // Gleiche Aufgabe und gleiches Ergebnis wie in research.ts; das Modell sucht selbst, so oft es will.
 
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { geminiModel } from "../../../data/gemini.ts";
+import { ThinkingLevel } from "@google/genai";
+import { askGemini, geminiModel, geminiUsage } from "../../../data/gemini.ts";
 import type { Research } from "./research.ts";
 
 /** Recherchiert ein Unternehmen mit Gemini. Benötigt GEMINI_API_KEY. */
 export async function researchWithGemini(system: string, prompt: string): Promise<Research> {
   const model = geminiModel();
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const response = await ai.models.generateContent({
+  const { response } = await askGemini("recherche", {
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {
@@ -33,12 +32,6 @@ export async function researchWithGemini(system: string, prompt: string): Promis
   for (const chunk of candidate?.groundingMetadata?.groundingChunks ?? []) {
     if (chunk.web?.uri) sources.set(chunk.web.uri, { url: chunk.web.uri, title: chunk.web.title ?? chunk.web.uri, pageAge: null });
   }
-  // Die Suchergebnisse, die das Modell liest, zählen als Eingabe (toolUsePromptTokenCount).
-  const u = response.usageMetadata;
-  const usage = {
-    inputTokens: (u?.promptTokenCount ?? 0) + (u?.toolUsePromptTokenCount ?? 0),
-    outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
-    searches: candidate?.groundingMetadata?.webSearchQueries?.length ?? 0,
-  };
+  const usage = { ...geminiUsage(response), searches: candidate?.groundingMetadata?.webSearchQueries?.length ?? 0 };
   return { model: response.modelVersion ?? model, text, sources: [...sources.values()], usage };
 }

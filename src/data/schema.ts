@@ -623,7 +623,8 @@ export const dataChecks = sqliteTable(
 
 /** Verbrauch einer Einstufung: Aufruf des Einstufers und, falls neu, die Recherche mit ihren Suchen. */
 export interface JudgementUsage {
-  judge: { inputTokens: number; outputTokens: number } | null;
+  /** `flex`: zum halben Preis (Googles Tarif „Flex“). */
+  judge: { inputTokens: number; outputTokens: number; flex?: boolean } | null;
   research: { inputTokens: number; outputTokens: number; searches: number } | null;
 }
 
@@ -660,6 +661,25 @@ export const judgements = sqliteTable("judgements", {
    */
   usage: text("usage", { mode: "json" }).$type<JudgementUsage>(),
 });
+
+/** Jeder Aufruf von Gemini mit seinem Verbrauch, für die Kosten des Monats und die freien Suchen (Spezifikation 3). */
+export const modelCalls = sqliteTable(
+  "model_calls",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    at: text("at").notNull(),
+    /** Wofür: Einstufung, Recherche dazu, Daten nachprüfen, Abschlüsse aus einem Bericht. */
+    purpose: text("purpose").$type<"einstufen" | "recherche" | "daten" | "bericht">().notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    /** Suchen, soweit Gemini sie meldet; bei Antworten als JSON meldet es keine. */
+    searches: integer("searches").notNull(),
+    flex: integer("flex", { mode: "boolean" }).notNull(),
+  },
+  (t) => [index("model_calls_at").on(t.at)],
+);
+export type ModelCall = typeof modelCalls.$inferSelect;
 
 /** Warteschlange der Hintergrundläufe (Abgleich, Importe). Der Worker arbeitet sie nacheinander ab. */
 export const jobs = sqliteTable(

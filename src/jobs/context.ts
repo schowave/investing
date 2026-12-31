@@ -3,6 +3,7 @@
 
 import type { Database } from "../data/db.ts";
 import { EodhdError } from "../data/eodhd.ts";
+import { recordGeminiCalls } from "../data/gemini.ts";
 
 export interface JobContext {
   db: Database;
@@ -119,6 +120,7 @@ export async function eachParallel<T>(
 
 /** Kontext für die Kommandozeile: Protokoll auf die Konsole, kein Abbruch. */
 export function consoleContext(db: Database): JobContext {
+  recordGeminiCalls(db);
   return {
     db,
     token: process.env.EODHD_API_TOKEN ?? null,
