@@ -3540,7 +3540,7 @@ fieldset.plain {
 .nowrap {
   white-space: nowrap;
 }
-/* Überschrift mit Fragezeichen (help.tsx): die Erklärung liegt als Feld unter der Zeile über dem Inhalt. */
+/* Überschrift mit Fragezeichen (help.tsx): die Erklärung liegt als Feld unter dem Zeichen über dem Inhalt. */
 .title-line {
   position: relative;
   display: flex;
@@ -3550,6 +3550,10 @@ fieldset.plain {
 .title-line h1,
 .title-line h2 {
   margin-bottom: 0;
+}
+/* Bezug für das Feld der Erklärung, auch außerhalb einer `.title-line`. */
+.help {
+  position: relative;
 }
 .help summary {
   position: relative;
@@ -3621,14 +3625,12 @@ fieldset.plain {
   display: none;
 }
 @media (max-width: 820px) {
-  /* Aufgeklappt über die ganze Breite, egal wo das „?“ steht. */
+  /* Aufgeklappt über die ganze Breite, egal wo das „?“ steht; nach links rückt sie help.tsx. Nicht `fixed` ohne `top`: Safari setzt
+     das nach dem Scrollen unter den Bildschirm. */
   .help-body {
-    position: fixed;
-    top: auto;
-    left: 16px;
-    right: 16px;
-    width: auto;
-    margin-top: 8px;
+    width: calc(100vw - 32px);
+    /* Beim Holen ins Bild über der unteren Leiste und unter dem Kopf bleiben. */
+    scroll-margin: 80px 0 calc(90px + env(safe-area-inset-bottom));
   }
   /* Unter 16 px vergrößert Safari die Seite beim Antippen eines Feldes. */
   input:not([type="checkbox"], [type="radio"], [type="hidden"]),

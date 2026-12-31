@@ -2,10 +2,22 @@
 
 // Fragezeichen neben einer Überschrift: Die Erklärung einer Seite oder eines Abschnitts steht dahinter statt als Text darüber,
 // damit oben nur steht, was sich ändert (Zahlen, Stand). Ein <details>, damit es ohne JavaScript aufgeht; das Skript schließt
-// es bei Klick daneben, Escape und Seitenwechsel. Das Feld liegt über dem Inhalt, am Anfang der Zeile (`.title-line`).
+// es bei Klick daneben, Escape und Seitenwechsel. Das Feld liegt über dem Inhalt, unter dem Zeichen.
 
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
+
+/** Abstand der Erklärung zum Bildschirmrand. */
+const EDGE = 16;
+
+/** Hängt die Erklärung ans „?“, rückt sie nach links, wo sie über den rechten Rand ragte, und holt sie ganz ins Bild. */
+function place(box: HTMLDetailsElement) {
+  const body = box.querySelector<HTMLElement>(".help-body");
+  if (!box.open || !body) return;
+  const right = box.getBoundingClientRect().left + body.offsetWidth;
+  body.style.left = `${Math.min(0, document.documentElement.clientWidth - EDGE - right)}px`;
+  body.scrollIntoView({ block: "nearest" });
+}
 
 export function Help({ label = "Erklärung", children }: { label?: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -31,7 +43,7 @@ export function Help({ label = "Erklärung", children }: { label?: string; child
     };
   }, []);
   return (
-    <details className="help" ref={ref}>
+    <details className="help" ref={ref} onToggle={(event) => place(event.currentTarget)}>
       <summary aria-label={label} title={label}>
         <span aria-hidden="true">?</span>
       </summary>
