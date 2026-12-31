@@ -797,8 +797,9 @@ mit welchem Gewicht, entscheidet allein die Strategie.
   Teilausführung meldet die Schnittstelle die Stückzahl der Order, nicht die ausgeführte; maßgeblich ist der Bestand.
 - **Mindestbetrag:** Vorschläge unter 1.000 € stehen bei „comdirect“ und „von Hand“ eingeklappt darunter und zählen nirgends mit
   (Feststellung, Spalte „Vorschläge“, Zähler, Nachricht), weil die Gebühr dort mehr als 1 % kostet; ein Verkauf auf 0 steht immer
-  oben. Wikifolio und Musterportfolio handeln ohne Gebühr, für sie gilt kein Mindestbetrag. Musterportfolios und Rückblick
-  setzen weiter jeden Vorschlag um.
+  oben. Ein Wikifolio handelt ohne Gebühr; dort liegt die Grenze bei 0,5 % des Portfoliowerts, auf 10 € gerundet, sonst hielte jede
+  kleine Abweichung vom Zielgewicht einen Vorschlag offen. Eingeklappte Orders sind nicht angehakt und gehen nur mit, wenn der Nutzer
+  sie selbst anhakt. Musterportfolios und Rückblick setzen weiter jeden Vorschlag um.
 - **Gebühr:** comdirect 4,90 € und 0,25 % des Volumens, mindestens 9,90 €, höchstens 59,90 €, ohne Entgelt des Börsenplatzes. Die
   Werte stammen aus Vergleichsportalen (12/2026), nicht aus dem Preisverzeichnis der Bank, und sind im Orderzettel änderbar. „Von
   Hand“ kennt die Anwendung keine Gebühr.

@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { Database } from "../../data/db.ts";
 import { syncsFromWikifolio } from "../../data/wikifolio.ts";
 import { candidatesRun, wikifolioRun } from "../../jobs/wikifolioRun.ts";
-import { minOrderEur, orderSheet } from "../../portfolio/orders.ts";
+import { orderSheet } from "../../portfolio/orders.ts";
 import type { LoadedPortfolio } from "../../portfolio/portfolioRun.ts";
 import { prepareCandidatesFor, startWikifolioSync } from "../actions.ts";
 import { isoDate } from "../format.ts";
@@ -36,7 +36,12 @@ export function Desk(props: {
 }) {
   const { db, portfolio, loaded, keys, viewing, operator, today, query } = props;
   const entries = db.orders(portfolio.id);
-  const sheet = orderSheet(loaded.view.rows, { source: portfolio.source, strategy: loaded.strategy.id, entries });
+  const sheet = orderSheet(loaded.view.rows, {
+    source: portfolio.source,
+    totalEur: loaded.view.totalEur,
+    strategy: loaded.strategy.id,
+    entries,
+  });
   const synced = syncsFromWikifolio(portfolio, keys.wikifolio);
   const context = orderContext(db, portfolio, loaded, { here: PORTFOLIOS, readOnly: viewing, synced, entries, today });
   const run = synced ? wikifolioRun(db, portfolio.id) : null;
@@ -53,7 +58,7 @@ export function Desk(props: {
             <h2>
               <Link href={page}>{portfolio.name}</Link>
             </h2>
-            <OrderHelp synced={synced} minimum={minOrderEur(portfolio.source)} />
+            <OrderHelp synced={synced} minimum={sheet.minimum} />
           </div>
           <p className="meta">
             {empty ? "noch kein Bestand" : proposed || (sheet.now.length > 0 ? "wartet auf Bewertungen" : "keine Vorschläge")}

@@ -20,6 +20,7 @@ export function openOrders(db: Database, user: number, date: string, cache: Scor
       const { view } = loadPortfolio(db, portfolio, date, cache);
       const sheet = orderSheet(view.rows, {
         source: portfolio.source,
+        totalEur: view.totalEur,
         strategy: strategyOf(portfolio).strategy.id,
         entries: db.orders(portfolio.id),
       });

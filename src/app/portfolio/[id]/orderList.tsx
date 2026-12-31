@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { OrderEntry, Portfolio } from "../../../data/db.ts";
 import { LIMIT_BUFFER, priceOutdated, proposedLimit, proposedShares, validUntil } from "../../../portfolio/brokerOrders.ts";
 import { undoProblem } from "../../../portfolio/orderBooking.ts";
-import { buyReason, minOrderEur, type OrderSheet, orderFee } from "../../../portfolio/orders.ts";
+import { buyReason, type OrderSheet, orderFee } from "../../../portfolio/orders.ts";
 import type { PortfolioView } from "../../../portfolio/portfolioView.ts";
 import type { Strategy } from "../../../strategies/index.ts";
 import { CopyButton } from "../../copyButton.tsx";
@@ -69,7 +69,8 @@ function brokerOrder(row: Row, context: OrderContext): { shares: number; limit: 
   return { shares, limit: proposedLimit(row.priceEur, row.action) };
 }
 
-function Order({ row, context }: { row: Row; context: OrderContext }) {
+/** @param small Unter dem Mindestbetrag: geht nur mit, wer es selbst anhakt. */
+function Order({ row, context, small = false }: { row: Row; context: OrderContext; small?: boolean }) {
   const { portfolio } = context;
   const buying = row.action === "kaufen";
   const volume = Math.abs(row.changeEur);
@@ -125,7 +126,7 @@ function Order({ row, context }: { row: Row; context: OrderContext }) {
               broker ? (
                 <div className="row">
                   <label className="meta">
-                    <input type="checkbox" name="titel" value={row.id} form={brokerForm(context)} defaultChecked /> aufgeben
+                    <input type="checkbox" name="titel" value={row.id} form={brokerForm(context)} defaultChecked={!small} /> aufgeben
                   </label>
                   <label className="field">
                     Stück
@@ -282,7 +283,7 @@ export function OrderList({ sheet, context }: { sheet: OrderSheet<Row>; context:
       <div className="card-head">
         <div className="title-line">
           <h2 id="zu-tun">Zu tun</h2>
-          <OrderHelp synced={context.synced} minimum={minOrderEur(context.portfolio.source)} />
+          <OrderHelp synced={context.synced} minimum={sheet.minimum} />
         </div>
         <span className="meta">Zeile antippen für den Orderzettel</span>
       </div>
@@ -305,19 +306,39 @@ export function OrderHelp({ synced, minimum }: { synced: boolean; minimum: numbe
           eine Order erst, wenn der Kurs das Limit erreicht; der Abgleich holt Bestand und Zustand nach.
         </p>
       )}
-      {minimum > 0 && <p>Unter {euro(minimum)} kostet eine Order oft mehr als 1 %; solche Vorschläge stehen eingeklappt.</p>}
+      {minimum > 0 && (
+        <p>
+          Unter {euro(minimum)} {synced ? "ändert eine Order das Portfolio kaum" : "kostet eine Order oft mehr als 1 %"}; solche Vorschläge
+          stehen eingeklappt.
+        </p>
+      )}
     </Help>
   );
 }
 
 /** Die Aufträge eines Portfolios ohne Karte: Zeilen, gemeinsamer Knopf, Wartendes, Kleines, Übergangenes. */
 export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context: OrderContext }) {
-  const { now, small, skipped } = sheet;
+  const { now, small, skipped, minimum } = sheet;
   if (isEmpty(sheet, context)) return null;
-  const minimum = minOrderEur(context.portfolio.source);
-  const sendable = [...now, ...small].filter((row) => brokerOrder(row, context) !== null).length;
-  const unsendable = now.length + small.length - sendable;
+  const canSend = (row: Row) => brokerOrder(row, context) !== null;
+  const sendable = now.filter(canSend).length;
+  const unsendable = now.length - sendable;
   const unsendableNote = `${unsendable} nicht von hier: ISIN oder Kurs der letzten Woche fehlt, siehe Zeile.`;
+  const sendForm = (
+    <form id={brokerForm(context)} className="row order-send" action={placeWikifolioOrders.bind(null, context.portfolio.id)}>
+      <Origin context={context} />
+      <PendingButton
+        label={
+          sendable > 1 ? `${sendable} Orders bei wikifolio aufgeben` : `${sendable === 1 ? "Order" : "Angehakte"} bei wikifolio aufgeben`
+        }
+        pendingLabel="Wird aufgegeben …"
+      />
+      <span className="meta">
+        Limit-Orders bis {isoDate(validUntil(context.today))}, änderbar je Zeile.
+        {unsendable > 0 && ` ${unsendableNote}`}
+      </span>
+    </form>
+  );
   return (
     <>
       {now.length === 0 && <p className="empty">{small.length > 0 ? `Nichts ab ${euro(minimum)}.` : "Nichts offen."}</p>}
@@ -344,19 +365,7 @@ export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context:
           ))}
         </ol>
       )}
-      {sendable > 0 && (
-        <form id={brokerForm(context)} className="row order-send" action={placeWikifolioOrders.bind(null, context.portfolio.id)}>
-          <Origin context={context} />
-          <PendingButton
-            label={sendable === 1 ? "Order bei wikifolio aufgeben" : `${sendable} Orders bei wikifolio aufgeben`}
-            pendingLabel="Wird aufgegeben …"
-          />
-          <span className="meta">
-            Limit-Orders bis {isoDate(validUntil(context.today))}, änderbar je Zeile.
-            {unsendable > 0 && ` ${unsendableNote}`}
-          </span>
-        </form>
-      )}
+      {sendable > 0 && sendForm}
       {sendable === 0 && unsendable > 0 && context.synced && !context.readOnly && <p className="meta order-send">{unsendableNote}</p>}
       <WaitingOrders context={context} />
       {small.length > 0 && (
@@ -367,10 +376,11 @@ export function OrderRows({ sheet, context }: { sheet: OrderSheet<Row>; context:
           <ol className="todo">
             {small.map((row) => (
               <li key={row.id}>
-                <Order row={row} context={context} />
+                <Order row={row} context={context} small />
               </li>
             ))}
           </ol>
+          {sendable === 0 && small.some(canSend) && sendForm}
         </details>
       )}
       {skipped.length > 0 && (

@@ -59,19 +59,28 @@ describe("orderSheet", () => {
   ];
 
   it("klappt Käufe und Teilverkäufe unter 1.000 € ein, nie einen Verkauf auf 0", () => {
-    const sheet = orderSheet(rows, { source: "comdirect", strategy: "s", entries: [] });
+    const sheet = orderSheet(rows, { source: "comdirect", totalEur: 0, strategy: "s", entries: [] });
     expect(ids(sheet.now)).toEqual(["rest", "grenze", "zweifel"]);
     expect(ids(sheet.small)).toEqual(["teil", "klein"]);
   });
 
-  it("zeigt bei einem Wikifolio jeden Vorschlag: Dort kostet eine Order nichts", () => {
-    expect(minOrderEur("hand")).toBe(1000);
-    expect(orderSheet(rows, { source: "wikifolio", strategy: "s", entries: [] }).small).toEqual([]);
+  it("klappt bei einem Wikifolio ein, was unter einem halben Prozent des Portfolios liegt", () => {
+    expect(minOrderEur("hand", 90_000)).toBe(1000);
+    expect(minOrderEur("muster", 90_000)).toBe(0);
+    const sheet = orderSheet([...rows, row("ein-euro", "kaufen", 1), row("knapp", "kaufen", 450)], {
+      source: "wikifolio",
+      totalEur: 90_123,
+      strategy: "s",
+      entries: [],
+    });
+    expect(sheet.minimum).toBe(450);
+    expect(ids(sheet.now)).toEqual(["rest", "grenze", "klein", "knapp", "zweifel"]);
+    expect(ids(sheet.small)).toEqual(["teil", "ein-euro"]);
   });
 
   it("blendet Übergangenes aus, bis Betrag, Richtung oder Strategie sich ändern", () => {
     const sheet = (changeEur: number, entries: OrderEntry[], strategy = "s") =>
-      orderSheet([row("a", changeEur > 0 ? "kaufen" : "verkaufen", changeEur)], { source: "hand", strategy, entries });
+      orderSheet([row("a", changeEur > 0 ? "kaufen" : "verkaufen", changeEur)], { source: "hand", totalEur: 0, strategy, entries });
     expect(sheet(2000, [skipped("a")]).skipped).toHaveLength(1);
     expect(sheet(2500, [skipped("a")]).skipped).toHaveLength(1);
     expect(sheet(2501, [skipped("a")]).now).toHaveLength(1);
@@ -100,11 +109,11 @@ describe("Grund und Gebühr", () => {
   it("setzt Vorschläge ab, für die schon eine Order bei wikifolio liegt, auch wenn sich der Betrag ändert", () => {
     const rows = [row("A", "kaufen", 5000), row("B", "kaufen", 2000)];
     const entries = [skipped("A", { status: "aufgegeben", brokerOrderId: "o-1" })];
-    const sheet = orderSheet(rows, { source: "wikifolio", strategy: "s", entries });
+    const sheet = orderSheet(rows, { source: "wikifolio", totalEur: 0, strategy: "s", entries });
     expect(ids(sheet.now)).toEqual(["B"]);
     expect(sheet.placed.map((p) => p.row.id)).toEqual(["A"]);
     // Verfallen oder ausgeführt: Der Vorschlag steht wieder oben.
-    const later = orderSheet(rows, { source: "wikifolio", strategy: "s", entries: [skipped("A", { status: "verfallen" })] });
+    const later = orderSheet(rows, { source: "wikifolio", totalEur: 0, strategy: "s", entries: [skipped("A", { status: "verfallen" })] });
     expect(ids(later.now)).toEqual(["A", "B"]);
   });
 });

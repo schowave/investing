@@ -26,11 +26,18 @@ export function todoRows<T extends Pick<Row, "action" | "changeEur" | "shares">>
   ];
 }
 
+/** Anteil am Portfolio, ab dem sich eine Order im Wikifolio lohnt: Sie kostet keine Gebühr, aber die Spanne zwischen An- und Verkauf. */
+const WIKIFOLIO_MIN_SHARE = 0.005;
+
 /**
- * Ab diesem Betrag lohnt sich ein Auftrag. Bei einem echten Depot kostet eine Order um 10 €, unter 1.000 € also mehr als 1 %; ein
- * Wikifolio und ein Musterportfolio handeln ohne Gebühr.
+ * Ab diesem Betrag lohnt sich ein Auftrag. Bei einem echten Depot kostet eine Order um 10 €, unter 1.000 € also mehr als 1 %. Ein
+ * Wikifolio handelt ohne Gebühr; dort hielte jede Abweichung vom Zielgewicht einen Vorschlag offen, auch über 1 €. Ein
+ * Musterportfolio setzt seine Vorschläge selbst um.
  */
-export const minOrderEur = (source: PortfolioSource): number => (source === "hand" || source === "comdirect" ? 1000 : 0);
+export function minOrderEur(source: PortfolioSource, totalEur: number): number {
+  if (source === "muster") return 0;
+  return source === "wikifolio" ? Math.round((WIKIFOLIO_MIN_SHARE * totalEur) / 10) * 10 : 1000;
+}
 
 /** Ein Verkauf auf 0 ist nie zu klein: Der Titel soll ganz weg. */
 const isSmall = (row: Row, minimum: number) => Math.abs(row.changeEur) < minimum && !(row.action === "verkaufen" && row.targetWeight === 0);
@@ -52,21 +59,26 @@ export interface OrderSheet<T> {
   now: T[];
   /** Vorschläge unter dem Mindestbetrag. */
   small: T[];
+  /** Der Mindestbetrag in Euro. */
+  minimum: number;
   /** Übergangene Vorschläge mit ihrem Eintrag im Orderprotokoll. */
   skipped: { row: T; entry: OrderEntry }[];
   /** Vorschläge, für die schon eine Order bei wikifolio liegt; sie stehen dort, bis sie ausgeführt ist oder verfällt. */
   placed: { row: T; entry: OrderEntry }[];
 }
 
-/** @param entries Orderprotokoll des Portfolios, neueste zuerst. */
+/**
+ * @param options.totalEur Wert des Portfolios, für den Mindestbetrag.
+ * @param options.entries Orderprotokoll des Portfolios, neueste zuerst.
+ */
 export function orderSheet<T extends Row>(
   rows: readonly T[],
-  options: { source: PortfolioSource; strategy: string; entries: readonly OrderEntry[] },
+  options: { source: PortfolioSource; totalEur: number; strategy: string; entries: readonly OrderEntry[] },
 ): OrderSheet<T> {
-  const minimum = minOrderEur(options.source);
+  const minimum = minOrderEur(options.source, options.totalEur);
   const latest = new Map<string, OrderEntry>();
   for (const entry of options.entries) if (!latest.has(entry.stockId)) latest.set(entry.stockId, entry);
-  const sheet: OrderSheet<T> = { now: [], small: [], skipped: [], placed: [] };
+  const sheet: OrderSheet<T> = { now: [], small: [], minimum, skipped: [], placed: [] };
   for (const row of todoRows(rows)) {
     const entry = latest.get(row.id);
     const order = row.action === "kaufen" || row.action === "verkaufen";

@@ -5,7 +5,7 @@ import { candidatesRun, wikifolioRun } from "../../../jobs/wikifolioRun.ts";
 import { baselineOf, changesSince } from "../../../portfolio/changes.ts";
 import { dividendHints, dividendOutlook } from "../../../portfolio/dividends.ts";
 import { loadHistory } from "../../../portfolio/historyLoad.ts";
-import { minOrderEur, orderSheet } from "../../../portfolio/orders.ts";
+import { orderSheet } from "../../../portfolio/orders.ts";
 import { compareStrategies, loadPortfolio } from "../../../portfolio/portfolioRun.ts";
 import type { Share } from "../../../portfolio/portfolioView.ts";
 import { allChoices, choiceByKey, choiceKey, choiceLabel, STRATEGIES, strategyOf } from "../../../strategies/index.ts";
@@ -167,7 +167,7 @@ export default async function PortfolioPage(props: {
   const targetCount = view.rows.filter((r) => r.targetWeight > 0).length;
   // Was jetzt zu tun ist, zuerst und geordnet (Szenario P1); Kleines und Übergangenes eingeklappt darunter.
   const entries = db.orders(portfolio.id);
-  const sheet = orderSheet(view.rows, { source: portfolio.source, strategy: strategy.id, entries });
+  const sheet = orderSheet(view.rows, { source: portfolio.source, totalEur: view.totalEur, strategy: strategy.id, entries });
   const empty = holdings.size === 0 && portfolio.cashEur === 0 && portfolio.otherEur === 0;
   const start = isModel && portfolio.startEur && portfolio.startedOn ? { date: portfolio.startedOn, totalEur: portfolio.startEur } : null;
   const waiting = view.rows.filter((r) => r.action === "bewerten" || r.action === "prüfen").length;
@@ -235,7 +235,7 @@ export default async function PortfolioPage(props: {
       targetCount === 0
         ? "Kein Kandidat; das Ziel ist nur Barbestand."
         : sheet.small.length > 0
-          ? `Nur Abweichungen unter ${euro(minOrderEur(portfolio.source))}.`
+          ? `Nur Abweichungen unter ${euro(sheet.minimum)}.`
           : sheet.skipped.length > 0
             ? "Nichts offen; Vorschläge übergangen."
             : "Bestand und Ziel stimmen überein.";

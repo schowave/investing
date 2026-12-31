@@ -41,6 +41,7 @@ export default async function Portfolios(props: {
     // Dieselbe Auswahl wie „Zu tun“: ab dem Mindestbetrag, ohne Übergangenes.
     const sheet = orderSheet(loaded.view.rows, {
       source: portfolio.source,
+      totalEur: loaded.view.totalEur,
       strategy: loaded.strategy.id,
       entries: db.orders(portfolio.id),
     });

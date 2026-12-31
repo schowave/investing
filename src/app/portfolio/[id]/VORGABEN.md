@@ -2,6 +2,8 @@
 
 Urteile des Nutzers, neueste zuerst.
 
+- **31.12.2026 · Keine Kleinstorders im Wikifolio.** „Zu tun“ schlug Käufe über 1 €, 137 € und 260 € vor. Orders unter 0,5 % des
+  Portfoliowerts stehen jetzt auch dort eingeklappt und sind nicht angehakt; das ersetzt „keine Schwelle“ vom 29.12.
 - **30.12.2026 · Übersichtlicher.** Die lange Seite ist in Reiter geteilt: Überblick (Zu tun, Kennzahlen, Ist gegen Ziel),
   Entwicklung (Verlauf, Dividenden, Verteilung), Bestand (mit Orderprotokoll), Strategie und Einstellungen.
 - **30.12.2026 · Fast von selbst handeln.** Der Lauf bereitet alles vor (Kandidaten, Urteile des Einstufers, Zielportfolio,
