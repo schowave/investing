@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { orderOutcome, WikifolioError, WikifolioSession, WikifolioSymbol, wikifolioCredentials } from "./wikifolio.ts";
 
 const credentials = { clientApiKey: "client-geheim", userApiKey: "user-geheim" };
@@ -166,6 +166,55 @@ describe("wikifolio-API", () => {
     expect(await session.limitOrder("o-1")).toEqual({ orderId: "o-1", status: "Executed", shares: 50, executionPrice: 29.4 });
     await session.deleteLimitOrder("o-1");
     expect(seen.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/limitorders/o-1" });
+  });
+
+  it("schickt höchstens vier Anfragen je Sekunde und wiederholt eine deshalb abgewiesene Order", async () => {
+    vi.useFakeTimers();
+    try {
+      const sentAt: number[] = [];
+      let refuse = 1;
+      const api = fakeApi({
+        "POST /v1/sessions": logon,
+        "POST /v1/limitorders": () => {
+          if (refuse-- > 0) return Response.json({ errorMessage: "Maximum admitted 5 per 1s. Retry after 1s." }, { status: 429 });
+          return Response.json({ orderId: "o" }, { status: 202 });
+        },
+      });
+      const fetchFn = ((input: URL | RequestInfo, init?: RequestInit) => {
+        sentAt.push(Date.now());
+        return api(input, init);
+      }) as typeof fetch;
+      const sleep = async (ms: number) => void vi.advanceTimersByTime(ms);
+      const session = await WikifolioSession.open(credentials, fetchFn, sleep);
+      const order = { symbol: "WF0X", isin: "GB0004544929", side: "buy" as const, shares: 1, limit: 1, validUntil: "2027-01-04" };
+      for (let i = 0; i < 10; i++) expect(await session.placeLimitOrder(order)).toBe("o");
+      // Anmeldung, zehn Orders und eine Wiederholung; je Sekunde nie mehr als vier.
+      expect(sentAt).toHaveLength(12);
+      expect(sentAt.every((at, i) => i < 4 || at - sentAt[i - 4]! > 1000)).toBe(true);
+
+      // Lange Sperre (Wochenlimit), keine Angabe oder dauerhaft abgewiesen: Der Grund kommt an.
+      const refusing = async (answer: () => Response) => {
+        let calls = 0;
+        const refusal = await WikifolioSession.open(
+          credentials,
+          fakeApi({
+            "POST /v1/sessions": logon,
+            "POST /v1/limitorders": () => {
+              calls++;
+              return answer();
+            },
+          }),
+          sleep,
+        );
+        await expect(refusal.placeLimitOrder(order)).rejects.toThrow("HTTP 429");
+        return calls;
+      };
+      expect(await refusing(() => new Response("", { status: 429, headers: { "retry-after": "86400" } }))).toBe(1);
+      expect(await refusing(() => new Response("", { status: 429 }))).toBe(1);
+      expect(await refusing(() => new Response("", { status: 429, headers: { "retry-after": "1" } }))).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("nennt den Grund, aus dem wikifolio eine Order ablehnt, und weist unerwartete Antworten zurück", async () => {

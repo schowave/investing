@@ -784,7 +784,8 @@ mit welchem Gewicht, entscheidet allein die Strategie.
   jetzt, nicht gegen den der geladenen Seite: Der Vorschlag muss noch bestehen, der Titel eine ISIN und einen höchstens sieben Tage alten Kurs haben und im
   Anlageuniversum stehen oder schon gehalten sein (Strategie 7.1), für ihn darf keine Order warten, die Stückzahl ist ganz und beim Verkauf höchstens der Bestand, das Limit liegt
   höchstens 10 % vom letzten Kurs, und ein Kauf ist höchstens 10 % größer als der Vorschlag. Fällt eine durch, wird keine
-  gesendet. Lehnt wikifolio eine ab, bleiben die davor aufgegebenen bestehen, und die Seite nennt beides.
+  gesendet. wikifolio lässt fünf Anfragen je Sekunde zu: Die Anwendung schickt höchstens vier und wiederholt, was deshalb trotzdem
+  abgewiesen wird (`src/data/wikifolio.ts`). Lehnt wikifolio eine ab, bleiben die davor aufgegebenen bestehen, und die Seite nennt beides.
 - **Aufgegeben, ausgeführt, verfallen:** Eine gesendete Order steht mit dem Status „aufgegeben“, Limit, Gültigkeit und der
   Nummer von wikifolio im Orderprotokoll und auf der Seite unter „Bei wikifolio aufgegeben“ statt unter „Zu tun“; „Order löschen“
   nimmt sie bei wikifolio zurück. Jeder Abgleich des Wikifolios fragt vor dem Bestand den Zustand der wartenden Orders ab: eine

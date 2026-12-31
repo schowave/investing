@@ -128,6 +128,40 @@ export interface WikifolioSnapshot {
   positions: WikifolioPosition[];
 }
 
+type Sleep = (ms: number) => Promise<void>;
+const pause: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** wikifolio lässt fünf Anfragen je Sekunde zu; eine bleibt frei, falls gerade noch eine andere Sitzung fragt. */
+const PER_WINDOW = 4;
+const WINDOW_MS = 1100;
+/** Abgewiesenes (429) geht so oft noch einmal hinaus, wenn wikifolio eine kurze Wartezeit nennt; ein Wochenlimit nicht. */
+const RETRIES = 3;
+const LONGEST_WAIT_S = 5;
+
+/** Sekunden, nach denen wikifolio die Anfrage wieder annimmt („Retry after 1s“); `null` ohne Angabe. */
+async function retryAfter(response: Response): Promise<number | null> {
+  const seconds = response.headers.get("retry-after") ?? /retry after (\d+)\s*s/i.exec(await response.clone().text())?.[1];
+  return seconds && /^\d+$/.test(seconds) ? Number(seconds) : null;
+}
+
+/** Hält das Limit je Sekunde ein. Eine mit 429 abgewiesene Anfrage hat wikifolio nicht bearbeitet, auch eine Order darf also noch einmal hinaus. */
+function paced(fetchFn: Fetch, sleep: Sleep): Fetch {
+  const sent: number[] = [];
+  return async (input, init) => {
+    for (let attempt = 0; ; attempt++) {
+      const oldest = sent.length < PER_WINDOW ? null : sent.shift()!;
+      const wait = oldest === null ? 0 : oldest + WINDOW_MS - Date.now();
+      if (wait > 0) await sleep(wait);
+      sent.push(Date.now());
+      const response = await fetchFn(input, init);
+      if (response.status !== 429 || attempt >= RETRIES) return response;
+      const seconds = await retryAfter(response);
+      if (seconds === null || seconds > LONGEST_WAIT_S) return response;
+      await sleep(Math.max(1, seconds) * WINDOW_MS);
+    }
+  };
+}
+
 /** Eine angemeldete Sitzung. `close()` meldet ab; der Abgleich ruft es auch im Fehlerfall auf. */
 export class WikifolioSession {
   readonly #token: string;
@@ -138,15 +172,16 @@ export class WikifolioSession {
     this.#fetch = fetchFn;
   }
 
-  static async open(credentials: WikifolioCredentials, fetchFn: Fetch = fetch): Promise<WikifolioSession> {
-    const response = await fetchFn(`${WIKIFOLIO_API}/sessions`, {
+  static async open(credentials: WikifolioCredentials, fetchFn: Fetch = fetch, sleep: Sleep = pause): Promise<WikifolioSession> {
+    const send = paced(fetchFn, sleep);
+    const response = await send(`${WIKIFOLIO_API}/sessions`, {
       method: "POST",
       headers: { clientApiKey: credentials.clientApiKey, userApiKey: credentials.userApiKey, accept: "application/json" },
     });
     if (!response.ok) throw await failure(response, "Anmeldung");
     const parsed = Logon.safeParse(await response.json());
     if (!parsed.success) throw new Error("wikifolio Anmeldung: unerwartete Antwort");
-    return new WikifolioSession(parsed.data.sessionToken, fetchFn);
+    return new WikifolioSession(parsed.data.sessionToken, send);
   }
 
   async close(): Promise<void> {

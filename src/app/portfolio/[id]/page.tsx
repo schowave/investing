@@ -400,7 +400,12 @@ export default async function PortfolioPage(props: {
           </Link>
         </form>
       )}
-      {query.fehler && <div className="notice error">Nicht gespeichert: {query.fehler}</div>}
+      {query.fehler && (
+        <div className="notice error">
+          {query.orders === undefined && "Nicht gespeichert: "}
+          {query.fehler}
+        </div>
+      )}
       {query.gespeichert === "comdirect" ? (
         <div className="notice ok">
           Bestand aus der comdirect übernommen.
