@@ -40,12 +40,34 @@ function responseSchema(questions: Record<string, ScoreQuestion>) {
   );
 }
 
-/** Stellt Claude die Bewertungsfragen. */
+/**
+ * So viele Faktoren nimmt Anthropic in einem Schema an; die neun der Finanzwerte lehnt es ab („compiled grammar is too large“).
+ * Eine Liste mit gemeinsamem Aufbau je Faktor ginge durch, dabei ließ Haiku aber oft Stufen aus (gemessen am 31.12.2026).
+ */
+const FACTORS_PER_REQUEST = 6;
+
+/** Stellt Claude die Bewertungsfragen, bei mehr als sechs Faktoren in mehreren Anfragen zugleich. */
 export async function askClaudeJudge(
   evidence: Evidence,
   questions: Record<string, ScoreQuestion>,
   model: string,
 ): Promise<ReasonedJudgeResult> {
+  const entries = Object.entries(questions);
+  const groups = Array.from({ length: Math.ceil(entries.length / FACTORS_PER_REQUEST) }, (_, index) =>
+    Object.fromEntries(entries.slice(index * FACTORS_PER_REQUEST, (index + 1) * FACTORS_PER_REQUEST)),
+  );
+  const results = await Promise.all(groups.map((group) => askGroup(evidence, group, model)));
+  return {
+    model: results[0]!.model,
+    answers: Object.assign({}, ...results.map((result) => result.answers)),
+    usage: {
+      inputTokens: results.reduce((sum, result) => sum + result.usage.inputTokens, 0),
+      outputTokens: results.reduce((sum, result) => sum + result.usage.outputTokens, 0),
+    },
+  };
+}
+
+async function askGroup(evidence: Evidence, questions: Record<string, ScoreQuestion>, model: string): Promise<ReasonedJudgeResult> {
   const response = await askClaude("einstufen", {
     model,
     max_tokens: 16000,

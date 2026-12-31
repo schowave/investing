@@ -90,6 +90,20 @@ describe("askClaudeJudge", () => {
     ]);
   });
 
+  it("teilt die neun Faktoren der Finanzwerte auf zwei Anfragen auf, weil Anthropic das Schema sonst ablehnt", async () => {
+    const names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    const nine = Object.fromEntries(names.map((name) => [name, questions.moat]));
+    const answersFor = (part: string[]) => reply(Object.fromEntries(part.map((name) => [name, answer])));
+    replies.push(answersFor(names.slice(0, 6)), answersFor(names.slice(6)));
+    const result = await askClaudeJudge(evidence, nine, "claude-haiku-5-5");
+    expect(Object.keys(result.answers)).toEqual(names);
+    expect(result.usage).toEqual({ inputTokens: 1800, outputTokens: 1000 });
+    const asked = requests.map(
+      (request) => (request.output_config as { format: { schema: { required: string[] } } }).format.schema.required,
+    );
+    expect(asked).toEqual([names.slice(0, 6), names.slice(6)]);
+  });
+
   it("schickt Haiku ohne Ersatzmodell, das es dafür nicht gibt", async () => {
     replies.push(reply({ moat: answer }));
     await askClaudeJudge(evidence, questions, "claude-haiku-5-5");

@@ -201,8 +201,12 @@ Guthaben aufgebraucht, sagt das Protokoll es.
    Ohne Schlüssel für das gewählte Modell bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
 4. **Einstufung:** Einstufer ist das gewählte Modell, ohne Wahl Gemini (`gemini-3.8-flash`, sonst `GEMINI_MODEL`), wenn es einen
    Schlüssel hat, sonst Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`); `JUDGE_LLM=gemini` oder `jev` legt die
-   Vorgabe fest. Claude (`claudeJudge.ts`) bekommt dieselbe Anweisung und Evidence und denkt ebenso sparsam (`low`); gegen
-   gespeicherte Urteile gemessen ist es noch nicht. Gemini sucht dabei nicht selbst, ist geeicht (Qualitätswerte zusammen etwa 0 %, BASF etwa
+   Vorgabe fest. Claude (`claudeJudge.ts`) bekommt dieselbe Anweisung und Evidence und denkt ebenso sparsam (`low`); bei
+   den neun Faktoren der Finanzwerte in zwei Anfragen, weil Anthropic das Schema sonst ablehnt. Haiku 5.5 taugt dafür nicht
+   (31.12.2026, fünf Titel ohne Finanzwerte, je zwei Läufe): im Mittel 5,5 Punkte je Faktor neben Gemini und fast immer strenger,
+   zwei Läufe von Gemini liegen etwa 1 Punkt auseinander. Neben den Opus-Einschätzungen dreier Titel lag Haiku 4,9 Punkte,
+   Gemini 3,5. Mehr Denkaufwand verringert den Abstand, behebt ihn aber nicht; bei Finanzwerten fehlten zudem Angaben. Sonnet
+   und Opus sind als Einstufer nicht gemessen. Gemini sucht dabei nicht selbst, ist geeicht (Qualitätswerte zusammen etwa 0 %, BASF etwa
    22 %, Bonus nur mit besonderem Beleg) und gibt je Faktor eine Begründung auf Deutsch und bis zu vier datierte Belege aus den
    Unterlagen; beides wird mit dem Vorschlag gespeichert und auf der Aktienseite unter dem Faktor gezeigt. Gemessen gegen
    gespeicherte Urteile mit `pnpm run einstufer-vergleich` (20.12.2026: Gemini 2,6 Punkte im Mittel daneben, Jev 2,8; beim
