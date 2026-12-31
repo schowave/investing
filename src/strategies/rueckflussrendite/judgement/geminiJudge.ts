@@ -43,7 +43,7 @@ export interface ReasonedAnswer {
 export interface GeminiJudgeResult {
   model: string;
   answers: Record<string, ReasonedAnswer>;
-  usage: { inputTokens: number; outputTokens: number; flex?: boolean };
+  usage: { inputTokens: number; outputTokens: number };
 }
 
 const Answer = z.object({
@@ -99,21 +99,17 @@ export async function askGeminiJudge(
   model = geminiModel(),
 ): Promise<GeminiJudgeResult> {
   if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
-  const { response, flex } = await askGemini(
-    "einstufen",
-    {
-      model,
-      contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
-      config: {
-        systemInstruction: SYSTEM,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-        responseMimeType: "application/json",
-        responseJsonSchema: responseSchema(questions),
-      },
+  const response = await askGemini("einstufen", {
+    model,
+    contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
+    config: {
+      systemInstruction: SYSTEM,
+      // Gemessen am 31.12.2026: kaum mehr Abweichung als zwischen zwei Läufen mit MEDIUM, ein Drittel billiger (Spezifikation 3).
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      responseMimeType: "application/json",
+      responseJsonSchema: responseSchema(questions),
     },
-    // Gesucht wird hier nicht; die Recherche davor bleibt im normalen Tarif, mit Suche war „Flex“ überlastet (31.12.2026).
-    { flex: true },
-  );
+  });
   const finishReason = response.candidates?.[0]?.finishReason;
   if (finishReason === "MAX_TOKENS") throw new Error("Die Einstufung wurde abgeschnitten (MAX_TOKENS).");
   let data: unknown;
@@ -134,6 +130,6 @@ export async function askGeminiJudge(
   return {
     model: response.modelVersion ?? model,
     answers,
-    usage: { ...geminiUsage(response), ...(flex ? { flex } : {}) },
+    usage: geminiUsage(response),
   };
 }

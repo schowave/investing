@@ -110,7 +110,7 @@ export async function lookUpReport(
     `Fiscal year ended ${stock.lastReport} (fiscal year ${fiscalYear})`,
     `Reporting currency: ${stock.reportingCurrency}`,
   ].join("\n");
-  const { response } = await askGemini("daten", {
+  const response = await askGemini("daten", {
     model,
     contents: [{ role: "user", parts: [{ text: question }] }],
     config: {

@@ -46,55 +46,28 @@ const outOfCredit = (error: unknown) =>
   (error as { status?: unknown } | null)?.status === 402 ||
   /prepayment credits are depleted/i.test(error instanceof Error ? error.message : "");
 
-/** So lange wartet ein Aufruf auf den halben Preis, dann geht er zum vollen. */
-const FLEX_TIMEOUT_MS = 180_000;
-/** War „Flex“ überlastet, fragen die nächsten Aufrufe so lange nicht danach: Jeder Versuch kostet sonst Minuten. */
-const FLEX_PAUSE_MS = 1_800_000;
-let flexPausedUntil = 0;
-
 /**
  * Ruft Gemini auf und schreibt den Verbrauch mit, auch wenn die Antwort danach unbrauchbar ist: Bezahlt ist sie trotzdem.
- * @param options.flex erst zum halben Preis versuchen (Googles Tarif „Flex“: langsamer, bei Überlastung abgelehnt), sonst zum vollen.
+ * Immer im normalen Tarif: „Flex“ zum halben Preis lehnte am 31.12.2026 vier von fünf Einstufungen und jede Suche ab.
  */
 export async function askGemini(
   purpose: ModelCall["purpose"],
   params: GenerateContentParameters,
-  options: { flex?: boolean; client?: GeminiClient } = {},
-): Promise<{ response: GenerateContentResponse; flex: boolean }> {
-  const client = options.client ?? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const send = async (flex: boolean) => {
-    const response = await client.models
-      .generateContent(
-        flex
-          ? { ...params, config: { ...params.config, serviceTier: "flex" as never, abortSignal: AbortSignal.timeout(FLEX_TIMEOUT_MS) } }
-          : params,
-      )
-      .catch((error: unknown) => {
-        throw outOfCredit(error) ? new GeminiCreditError() : error;
-      });
-    // Bedient Google die Anfrage doch im normalen Tarif, kostet sie den vollen Preis; ohne Angabe zählt der volle.
-    const cheap = flex && response.usageMetadata?.serviceTier === "flex";
-    try {
-      holder.geminiRecorder?.({
-        at: new Date().toISOString(),
-        purpose,
-        model: response.modelVersion ?? params.model,
-        ...geminiUsage(response),
-        searches: response.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length ?? 0,
-        flex: cheap,
-      });
-    } catch (error) {
-      console.warn(`Verbrauch von Gemini nicht mitgeschrieben: ${error instanceof Error ? error.message : error}`);
-    }
-    return { response, flex: cheap };
-  };
-  if (options.flex && Date.now() >= flexPausedUntil) {
-    try {
-      return await send(true);
-    } catch (error) {
-      if (error instanceof GeminiCreditError) throw error;
-      flexPausedUntil = Date.now() + FLEX_PAUSE_MS;
-    }
+  client: GeminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }),
+): Promise<GenerateContentResponse> {
+  const response = await client.models.generateContent(params).catch((error: unknown) => {
+    throw outOfCredit(error) ? new GeminiCreditError() : error;
+  });
+  try {
+    holder.geminiRecorder?.({
+      at: new Date().toISOString(),
+      purpose,
+      model: response.modelVersion ?? params.model,
+      ...geminiUsage(response),
+      searches: response.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length ?? 0,
+    });
+  } catch (error) {
+    console.warn(`Verbrauch von Gemini nicht mitgeschrieben: ${error instanceof Error ? error.message : error}`);
   }
-  return send(false);
+  return response;
 }

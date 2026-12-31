@@ -9,7 +9,7 @@ import type { Research } from "./research.ts";
 /** Recherchiert ein Unternehmen mit Gemini. Benötigt GEMINI_API_KEY. */
 export async function researchWithGemini(system: string, prompt: string): Promise<Research> {
   const model = geminiModel();
-  const { response } = await askGemini("recherche", {
+  const response = await askGemini("recherche", {
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {

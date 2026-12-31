@@ -163,9 +163,8 @@ Unterlagen englisch sind.
 
 **Kosten von Gemini** (`src/data/gemini.ts`): Jeder Aufruf steht mit Zweck, Verbrauch und gemeldeten Suchen in `model_calls`, auch
 wenn die Antwort unbrauchbar war; ein Abbruch meldet keinen Verbrauch und fehlt. `/abgleich` zeigt daraus die Summe des Monats
-je Zweck nach Listenpreis (`monthCost`), Suchen erst über der Freimenge; maßgeblich bleibt die Abrechnung bei Google. Das Einstufen
-selbst fragt zuerst im Tarif „Flex“ zum halben Preis, wartet darauf höchstens drei Minuten und fragt sonst im normalen; nach einer
-Ablehnung bleibt es eine halbe Stunde beim normalen. Recherche und Datenprüfung suchen im Netz und nutzen „Flex“ nicht. Ist das
+je Zweck nach Listenpreis (`monthCost`), Suchen erst über der Freimenge; maßgeblich bleibt die Abrechnung bei Google. Alles läuft
+im normalen Tarif: „Flex“ zum halben Preis lehnte am 31.12.2026 vier von fünf Einstufungen und jede Suche ab. Ist das
 Guthaben aufgebraucht, sagt das Protokoll es.
 
 1. **Lage am Markt:** Abstand des letzten Kurses zum 52-Wochen-Hoch (nur mit einem Kurs, der höchstens sieben Tage vor dem
@@ -193,7 +192,9 @@ Guthaben aufgebraucht, sagt das Protokoll es.
    22 %, Bonus nur mit besonderem Beleg) und gibt je Faktor eine Begründung auf Deutsch und bis zu vier datierte Belege aus den
    Unterlagen; beides wird mit dem Vorschlag gespeichert und auf der Aktienseite unter dem Faktor gezeigt. Gemessen gegen
    gespeicherte Urteile mit `pnpm run einstufer-vergleich` (20.12.2026: Gemini 2,6 Punkte im Mittel daneben, Jev 2,8; beim
-   Management 3,0 gegen 12,8). Der Einstufer bekommt Stammdaten und Beschreibung, zehn
+   Management 3,0 gegen 12,8). Er denkt sparsam (`LOW`): An sieben Titeln wich das am 31.12.2026 im Mittel um
+   1,2 Punkte von einem Lauf mit `MEDIUM` ab, ein zweiter Lauf mit `MEDIUM` um 0,9, bei einem Drittel weniger Kosten.
+   Helium und 4 Hydrogen wichen um 2,2 bis 2,4 Punkte ab und kosteten etwa das Doppelte, Flash-Lite um 2,4 bis 3,4. Der Einstufer bekommt Stammdaten und Beschreibung, zehn
    Geschäftsjahre, die Insidergeschäfte der letzten drei Jahre, die Lage am Markt, die Mitteilungen an die SEC und die
    Recherche mit ihrem Tag (eine wiederverwendete kann bis zu 30 Tage alt sein). Die
    Gewinnüberraschungen des Anbieters gehen nicht mit: Außerhalb der USA mischen sie Einheiten und sehen dann wie grobe

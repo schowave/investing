@@ -29,8 +29,6 @@ const isGemini = (model: string) => model.startsWith("gemini-");
 export const FREE_SEARCHES = 5000;
 /** So viele müssen übrig sein, damit eine Schätzung sie als frei zählt: Ein Lauf braucht bis zu 50-mal rund zehn. */
 const SEARCH_MARGIN = 1000;
-/** Tarif „Flex“ gegen den Listenpreis der Tokens. */
-const FLEX_FACTOR = 0.5;
 
 /**
  * Preis eines Modells an einem Tag; `null`, wenn das Modell nicht in der Tabelle steht.
@@ -42,9 +40,8 @@ export function priceOf(model: string, today: string, searchesFree = false): Pri
   return price && searchesFree && isGemini(model) ? { ...price, search: 0 } : price;
 }
 
-const usd = (tokens: { inputTokens: number; outputTokens: number; searches?: number; flex?: boolean }, price: Price) =>
-  ((tokens.inputTokens * price.input + tokens.outputTokens * price.output) / 1e6) * (tokens.flex ? FLEX_FACTOR : 1) +
-  (tokens.searches ?? 0) * price.search;
+const usd = (tokens: { inputTokens: number; outputTokens: number; searches?: number }, price: Price) =>
+  (tokens.inputTokens * price.input + tokens.outputTokens * price.output) / 1e6 + (tokens.searches ?? 0) * price.search;
 
 export interface MonthCost {
   usd: number;

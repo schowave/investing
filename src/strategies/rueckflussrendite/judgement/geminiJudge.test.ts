@@ -5,7 +5,7 @@ import type { Evidence } from "./evidence.ts";
 const replies: unknown[] = [];
 const requests: { model: string; contents: { parts: { text: string }[] }[]; config: { responseJsonSchema: unknown } }[] = [];
 vi.mock("@google/genai", () => ({
-  ThinkingLevel: { MEDIUM: "MEDIUM" },
+  ThinkingLevel: { LOW: "LOW" },
   GoogleGenAI: class {
     models = {
       generateContent: async (params: (typeof requests)[number]) => {

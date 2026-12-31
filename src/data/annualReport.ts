@@ -276,7 +276,7 @@ export async function proposeFromReport(
       ? { inlineData: { mimeType: "application/pdf", data: Buffer.from(document.data).toString("base64") } }
       : { text: `# Report: ${source}\n\n${document.text}` };
   const model = reportModel();
-  const { response } = await askGemini(
+  const response = await askGemini(
     "bericht",
     {
       model,
@@ -290,7 +290,7 @@ export async function proposeFromReport(
         responseJsonSchema: PROPOSAL_SCHEMA,
       },
     },
-    deps.client ? { client: deps.client } : {},
+    deps.client,
   ).catch((error: unknown) => {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
       throw new Error(`Gemini hat nicht binnen ${REPORT_TIMEOUT_MS / 60_000} Minuten geantwortet.`);

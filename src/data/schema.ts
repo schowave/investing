@@ -623,8 +623,7 @@ export const dataChecks = sqliteTable(
 
 /** Verbrauch einer Einstufung: Aufruf des Einstufers und, falls neu, die Recherche mit ihren Suchen. */
 export interface JudgementUsage {
-  /** `flex`: zum halben Preis (Googles Tarif „Flex“). */
-  judge: { inputTokens: number; outputTokens: number; flex?: boolean } | null;
+  judge: { inputTokens: number; outputTokens: number } | null;
   research: { inputTokens: number; outputTokens: number; searches: number } | null;
 }
 
@@ -675,7 +674,6 @@ export const modelCalls = sqliteTable(
     outputTokens: integer("output_tokens").notNull(),
     /** Suchen, soweit Gemini sie meldet; bei Antworten als JSON meldet es keine. */
     searches: integer("searches").notNull(),
-    flex: integer("flex", { mode: "boolean" }).notNull(),
   },
   (t) => [index("model_calls_at").on(t.at)],
 );

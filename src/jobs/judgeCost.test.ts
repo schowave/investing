@@ -67,19 +67,18 @@ describe("Kostenschätzung vor dem Einstufen", () => {
     expect(costLabel(0.0996)).toBe("10 Cent");
   });
 
-  it("rechnet Flex zum halben Preis und freie Suchen nicht", () => {
+  it("rechnet freie Suchen nicht", () => {
     const { usage } = sample(50_000, 100_000);
-    const flex = { judge: { ...usage.judge, flex: true }, research: usage.research };
-    expect(usageCost(flex, models, "2026-12-20", true)).toBeCloseTo(0.0225 + 0.09, 9);
+    expect(usageCost(usage, models, "2026-12-20", true)).toBeCloseTo(0.045 + 0.09, 9);
     expect(priceOf("claude-opus-5-5", "2026-12-20", true)?.search).toBe(0.01);
   });
 
   it("summiert den Monat je Zweck und berechnet Suchen erst über der Freimenge", () => {
     const db = new Database(":memory:");
     expect(monthCost(db, "2027-01-15")).toEqual({ usd: 0, purposes: [], searches: 0, since: null });
-    const call = { model: "gemini-3.8-flash", inputTokens: 1_000_000, outputTokens: 0, searches: 10, flex: false };
+    const call = { model: "gemini-3.8-flash", inputTokens: 1_000_000, outputTokens: 0, searches: 10 };
     db.saveModelCall({ ...call, at: "2026-12-31T10:00:00Z", purpose: "daten" });
-    db.saveModelCall({ ...call, at: "2027-01-02T10:00:00Z", purpose: "daten", flex: true });
+    db.saveModelCall({ ...call, at: "2027-01-02T10:00:00Z", purpose: "daten", inputTokens: 500_000 });
     db.saveModelCall({ ...call, at: "2027-01-03T10:00:00Z", purpose: "recherche" });
     db.saveModelCall({ ...call, at: "2027-01-04T10:00:00Z", purpose: "daten", model: "unbekannt" });
     const january = monthCost(db, "2027-01-15");
