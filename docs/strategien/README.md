@@ -34,8 +34,8 @@ eine Strategie nur über das Verzeichnis zu.
      teilen sich beide eine reine Funktion.
    - `profiles`: mindestens ein Profil mit den Werten für `targetPortfolio` (Basislimit, Grenzen, Tauschschwelle, Untergrenze
      der Kennzahl); `hurdle: true`, wenn die Untergrenze der Anleiherendite folgen soll, dazu `hurdleSection` mit dem Abschnitt
-     ihres Dokuments, der die Hürde regelt (Verweis in den Tageswerten); `judgementBonus`: wie weit ein Urteil
-     den Risikowert senken kann, 0 ohne Urteil.
+     ihres Dokuments, der die Hürde regelt (Verweis in den Tageswerten); `judged`: ob sie je Titel ein Urteil
+     verlangt (Risikofaktoren von Hand oder vom Einstufer).
    - `version` (aus `VERSION`) und `calcVersion`: die Version des Rechenmodells, die auch bei Änderungen der Rechnung ohne neue
      Regel steigt; der Rückblick hält sie fest.
    - Texte für die Oberfläche: `name`, `summary`, `metricLabel`, `metricNote`, `candidateRule`, `belowMinimum`; `claim`, wenn über

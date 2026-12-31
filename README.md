@@ -50,10 +50,10 @@ Hand **übersteuern**. Ein Handwert gilt, bis man ihn löscht; neue Zahlen ände
 
 ### Risiko
 
-Ein Raster aus 15 Faktoren ergibt den **Risikowert**: Beständigkeit von Gewinn und Umsatz, Finanzierung,
+Ein Raster aus 12 Faktoren ergibt den **Risikowert**: Beständigkeit von Gewinn und Umsatz, Finanzierung,
 Größe, Alter, Branche, Land, Wettbewerbsvorteile, Kapitalrendite, Marge, Management, Verlässlichkeit der
 Prognosen, freier Cashflow, Abhängigkeiten, Währung und aktuelle Lage. Zahlenfaktoren schlägt die Anwendung
-vor, Urteilsfaktoren (etwa Management oder Wettbewerbsvorteile) setzt der Nutzer selbst. Solange ein
+vor, Urteilsfaktoren (Branche, Management, Sicherheit der künftigen Gewinne) setzt der Nutzer selbst. Solange ein
 Urteilsfaktor fehlt, gilt die Bewertung als unvollständig und der Titel bleibt außen vor.
 
 | Risikowert | Klasse                      |

@@ -24,25 +24,27 @@ export function nearestLevel(levels: readonly LevelText[], value: number): Level
 }
 
 /**
- * Abschnitt der Recherche je Faktor: Die Recherche gliedert sich in „1. Branche“ bis „6. Aktuelle Lage“, bei Finanzwerten
+ * Abschnitte der Recherche je Faktor: Die Recherche gliedert sich in „1. Branche“ bis „6. Aktuelle Lage“, bei Finanzwerten
  * dazu „7. Kapital und Effizienz“ für die drei Faktoren aus Strategie 6.4 (research.ts).
  */
-const SECTION_OF: Record<JudgedFactor, number> = {
-  sector: 1,
-  moat: 2,
-  management: 3,
-  forecast: 4,
-  dependencies: 5,
-  situation: 6,
-  financing: 7,
-  returnOnCapital: 7,
-  ebitMargin: 7,
+const SECTIONS_OF: Record<JudgedFactor, readonly number[]> = {
+  sector: [1],
+  management: [3],
+  // Ein Urteil über das Gesamtbild: Prognosen, Abhängigkeiten, aktuelle Lage, zuletzt die Stellung im Wettbewerb.
+  forecast: [4, 5, 6, 2],
+  financing: [7],
+  returnOnCapital: [7],
+  ebitMargin: [7],
 };
 
-/** Text der Recherche zu einem Faktor, ohne die Überschrift; `null`, wenn die Recherche den Abschnitt nicht hat. */
+/** Text der Recherche zu einem Faktor, ohne die Überschriften; `null`, wenn die Recherche keinen seiner Abschnitte hat. */
 export function researchSection(research: string | null, factor: JudgedFactor): string | null {
   if (!research) return null;
-  const number = SECTION_OF[factor];
+  const texts = SECTIONS_OF[factor].map((number) => sectionText(research, number)).filter((text) => text !== null);
+  return texts.length > 0 ? texts.join("\n\n") : null;
+}
+
+function sectionText(research: string, number: number): string | null {
   const lines = research.split("\n");
   const start = lines.findIndex((line) => sectionStart(number).test(line));
   if (start < 0) return null;

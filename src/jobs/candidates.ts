@@ -34,7 +34,7 @@ const POOL = 300;
 /** So lange gilt eine Einstufung: Ein Titel, der danach nicht aufgenommen wurde, wird nicht gleich wieder eingestuft und bezahlt. */
 const REJUDGE_AFTER_DAYS = 30;
 
-/** Eingaben, die der Einstufer für diesen Titel vorschlägt: sechs Urteilsfaktoren, bei einem Finanzwert drei dazu (Strategie 6.4). */
+/** Eingaben, die der Einstufer für diesen Titel vorschlägt: drei Urteilsfaktoren, bei einem Finanzwert drei dazu (Strategie 6.4). */
 const judgedKeys = (stock: Stock): ReadonlySet<string> => new Set(judgedFactorsOf(stock.isFinancial).map((factor) => `risk.${factor}`));
 
 export interface CandidateOptions {
@@ -136,7 +136,7 @@ export function pickCandidates(db: Database, portfolio: Portfolio, date: string,
   for (const { stock, row } of db.screening({ outsideWatchlist: strategy.id, user }, POOL)) {
     if (picked.length >= count || row.innerReturn === null || row.innerReturn <= threshold) break;
     const skip = (why: string) => skipped.push({ id: stock.id, why });
-    if (ruledOut({ riskFloor: row.riskScore, complete: false })) continue;
+    if (ruledOut({ riskFloor: row.riskScore })) continue;
     if (stocks.some((known) => known.id === stock.id)) continue;
     if (!stock.isin) skip(NO_ISIN);
     else if (taken.has(stock.isin)) skip("andere Notierung desselben Unternehmens ist schon dabei");
@@ -164,7 +164,7 @@ export function awaitingJudgement(db: Database, portfolio: Portfolio, date: stri
   return stocks.filter((stock) => {
     const { missing, riskFloor } = computeValuation(db, stock, date, { user: portfolio.userId }).valuation;
     const judged = judgedKeys(stock);
-    return missing.length > 0 && missing.every((key) => judged.has(key)) && !ruledOut({ riskFloor, complete: false });
+    return missing.length > 0 && missing.every((key) => judged.has(key)) && !ruledOut({ riskFloor });
   });
 }
 

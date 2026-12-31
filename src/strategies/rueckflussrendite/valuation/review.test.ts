@@ -102,7 +102,7 @@ describe("reviewOf", () => {
 
 describe("Grundlage einer Bewertung", () => {
   it("summiert nur die Risikofaktoren aus Zahlen", () => {
-    const values = { payoutLevel: 2, "risk.earnings": -0.1, "risk.size": 0.15, "risk.moat": 0.2 };
+    const values = { payoutLevel: 2, "risk.earnings": -0.1, "risk.size": 0.15, "risk.forecast": 0.2 };
     expect(basisOf({ values, details: {} })).toEqual({
       payoutLevel: 2,
       growth: null,
@@ -166,7 +166,7 @@ describe("Prüfstand aus der Datenbank", () => {
     db.saveRawCloses(stock.id, [{ date: "2025-05-30", close: 40 }]);
     expect(computeValuation(db, stock, "2025-06-01").review.assessedOn).toBeNull();
 
-    db.setManualInput(stock.id, "risk.moat", 0.05);
+    db.setManualInput(stock.id, "risk.forecast", 0.05);
     valueStock(db, stock, "2025-06-01");
     valueStock(db, stock, "2025-06-15");
     expect(computeValuation(db, stock, "2025-07-01").review).toEqual({
@@ -198,7 +198,7 @@ describe("Prüfstand aus der Datenbank", () => {
     db.addStockIfMissing(stock);
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
     db.saveRawCloses(stock.id, [{ date: "2025-05-30", close: 40 }]);
-    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05 }], "2025-06-01");
 
     db.saveRawCloses(stock.id, [{ date: "2025-06-20", close: 28 }]);
     const fallen = computeValuation(db, stock, "2025-06-21").review;
@@ -218,7 +218,7 @@ describe("Prüfstand aus der Datenbank", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
-    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05 }], "2025-06-01");
     expect(computeValuation(db, stock, "2025-07-15").review.estimateShift).toBeNull();
 
     vi.setSystemTime(new Date("2025-07-15T09:00:00Z"));
@@ -253,11 +253,11 @@ describe("Bewerten mit Eingaben von Hand", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
-    assess(db, stock, [{ key: "risk.moat", value: 0.05, note: "Marke" }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05, note: "Marke" }], "2025-06-01");
     expect(computeValuation(db, stock, "2026-06-02").review.overdue).toBe(true);
 
     vi.setSystemTime(new Date("2026-06-02T09:00:00Z"));
-    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2026-06-02");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05 }], "2026-06-02");
     expect(db.manualInputs(stock.id)[0]?.updatedAt.slice(0, 10)).toBe("2025-06-01");
     expect(computeValuation(db, stock, "2026-06-03").review).toMatchObject({ assessedOn: "2026-06-02", overdue: false });
 
@@ -274,20 +274,20 @@ describe("Bewerten mit Eingaben von Hand", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
-    assess(db, stock, [{ key: "risk.moat", value: 0.05, note: "Marke" }], "2025-06-01");
-    expect(db.manualInputs(stock.id)).toMatchObject([{ key: "risk.moat", value: 0.05, note: "Marke" }]);
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05, note: "Marke" }], "2025-06-01");
+    expect(db.manualInputs(stock.id)).toMatchObject([{ key: "risk.forecast", value: 0.05, note: "Marke" }]);
     expect(storedBaseline(db.valuationDetailsAsOf(stock.id, "2025-06-01"))?.calcVersion).toBe(CALC_VERSION);
 
     // Ohne neue Notiz bleibt die alte stehen.
-    assess(db, stock, [{ key: "risk.moat", value: 0.06 }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.06 }], "2025-06-01");
     expect(db.manualInputs(stock.id)[0]?.note).toBe("Marke");
     // Eine automatische Notiz gehört zum Wert: Ändert ein Mensch den Wert, fällt sie weg.
-    assess(db, stock, [{ key: "risk.moat", value: 0.06, note: "Opus-Einschätzung vom 2025-06-01" }], "2025-06-01");
-    assess(db, stock, [{ key: "risk.moat", value: 0.06 }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.06, note: "Opus-Einschätzung vom 2025-06-01" }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.06 }], "2025-06-01");
     expect(db.manualInputs(stock.id)[0]?.note).toBe("Opus-Einschätzung vom 2025-06-01");
-    assess(db, stock, [{ key: "risk.moat", value: 0.07 }], "2025-06-01");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.07 }], "2025-06-01");
     expect(db.manualInputs(stock.id)[0]?.note).toBe("");
-    assess(db, stock, [{ key: "risk.moat", value: null }], "2025-06-02");
+    assess(db, stock, [{ key: "risk.forecast", value: null }], "2025-06-02");
     expect(db.manualInputs(stock.id)).toEqual([]);
     db.close();
   });
@@ -298,7 +298,7 @@ describe("Bewerten mit Eingaben von Hand", () => {
     const db = new Database(":memory:");
     db.addStockIfMissing(stock);
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
-    db.setManualInput(stock.id, "risk.moat", 0.05);
+    db.setManualInput(stock.id, "risk.forecast", 0.05);
     // Ein Tagesstand aus einer älteren Rechnung mit anderem Rückfluss.
     const now = computeValuation(db, stock, "2025-06-01").proposals;
     db.saveValuation(stock.id, "2025-06-01", {
@@ -363,7 +363,7 @@ describe("Gewinn der letzten vier Quartale", () => {
       }),
     );
     at("2026-11-10");
-    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2026-11-10");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05 }], "2026-11-10");
     const shift = () => computeValuation(db, stock, "2026-11-12").review.profitShift;
     expect(shift()).toEqual({ shift: expect.closeTo(-0.37, 9), quarter: "2026-09-30" });
 

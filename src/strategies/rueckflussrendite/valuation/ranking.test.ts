@@ -68,13 +68,11 @@ describe("rank", () => {
   it("schließt einen offenen Finanzwert nicht wegen seines Ersatzabzugs aus", () => {
     // Risikowert mit Ersatzabzug über 75 %, ohne ihn darunter: Das Urteil entscheidet, er bleibt aussichtsreich.
     const bank = valued("BANK", 0.08, { complete: false, riskScore: 0.8, riskFloor: 0.625 });
-    // 80 % aus den gesetzten Faktoren: Die Boni der Urteile (zusammen 30 Punkte) können ihn noch unter den Ausschluss bringen.
-    const open = valued("OFFEN", 0.07, { complete: false, riskScore: 0.8, riskFloor: 0.8 });
-    // 110 %: Auch mit allen Boni bleibt er über dem Ausschluss (Strategie 7.4).
-    const lost = valued("VERLOREN", 0.08, { complete: false, riskScore: 1.1, riskFloor: 1.1 });
-    const ranking = rank([bank, open, lost], 0.05);
-    expect(ranking.promising.map((r) => r.stock.id)).toEqual(["BANK", "OFFEN"]);
-    expect(ranking.incomplete.map((r) => r.stock.id)).toEqual(["BANK", "OFFEN"]);
+    // 75 % aus den gesetzten Faktoren: Ein offenes Urteil kann ihn nur erhöhen (Strategie 7.4).
+    const lost = valued("VERLOREN", 0.08, { complete: false, riskScore: 0.75, riskFloor: 0.75 });
+    const ranking = rank([bank, lost], 0.05);
+    expect(ranking.promising.map((r) => r.stock.id)).toEqual(["BANK"]);
+    expect(ranking.incomplete.map((r) => r.stock.id)).toEqual(["BANK"]);
     // Vollständig bewertet zählt der Risikowert, wie er ist.
     expect(rank([valued("FERTIG", 0.08, { complete: true, riskScore: 0.8, riskFloor: 0.8 })], 0.05).candidates).toEqual([]);
   });

@@ -41,7 +41,7 @@ describe("proposeInputs", () => {
     expect(values["risk.ebitMargin"]).toBeCloseTo(0);
     expect(values["risk.cashFlow"]).toBe(0);
     expect(values["risk.currency"]).toBe(0);
-    expect(values["risk.moat"]).toBeUndefined();
+    expect(values["risk.forecast"]).toBeUndefined();
     expect(notes).toEqual([]);
   });
 
@@ -280,10 +280,10 @@ describe("evaluate", () => {
   });
 
   it("lässt manuelle Werte gelten und nennt sie", () => {
-    const v = evaluate(imperial, { growth: 0, "risk.moat": -0.2 }, 30);
+    const v = evaluate(imperial, { growth: 0, "risk.ebitMargin": -0.05 }, 30);
     expect(v.inputs.growth).toBe(0);
-    expect(v.manual).toEqual(["growth", "risk.moat"]);
-    expect(v.riskScore).toBeCloseTo(0.06);
+    expect(v.manual).toEqual(["growth", "risk.ebitMargin"]);
+    expect(v.riskScore).toBeCloseTo(0.21);
   });
 
   it("ist unvollständig, solange ein Faktor oder der Kurs fehlt, rechnet aber vorläufig", () => {
@@ -324,10 +324,10 @@ describe("evaluate", () => {
     expect(complete.complete).toBe(true);
 
     // Boni anderer Faktoren verrechnen sich mit dem Ersatzabzug, der Risikowert bleibt mindestens 0.
-    const bonus = evaluate({ ...bank, "risk.moat": -0.2, "risk.management": -0.1 }, {}, 30, 0, null, null, standIns);
+    const bonus = evaluate({ ...bank, "risk.earnings": -0.1 }, {}, 30, 0, null, null, { "risk.financing": 0.1 });
     expect(bonus.riskFloor).toBe(0);
     expect(bonus.riskScore).toBe(0);
-    const someBonus = evaluate({ ...bank, "risk.moat": -0.1 }, {}, 30, 0, null, null, standIns);
+    const someBonus = evaluate({ ...bank, "risk.earnings": -0.1 }, {}, 30, 0, null, null, standIns);
     expect(someBonus.riskScore).toBeCloseTo(0.075);
 
     // Vorschau beim Tippen und Vorschau mit Vorschlägen rechnen genauso.
@@ -350,15 +350,15 @@ describe("evaluate", () => {
   });
 
   it("zeigt vorab, was offene Urteile mit Vorschlägen ergäben, ohne gesetzte Werte zu ändern", () => {
-    const { "risk.management": _m, "risk.moat": _w, ...rest } = imperial;
+    const { "risk.management": _m, "risk.forecast": _w, ...rest } = imperial;
     const v = evaluate(rest, { growth: 0.01 }, 30, 0.01, 10);
-    const preview = withSuggestions(v, { "risk.management": 0.1, "risk.moat": -0.05, growth: 0.2 })!;
+    const preview = withSuggestions(v, { "risk.management": 0.1, "risk.forecast": 0.05, growth: 0.2 })!;
     expect(preview.complete).toBe(true);
-    expect(preview.riskScore).toBeCloseTo(v.riskScore + 0.05);
+    expect(preview.riskScore).toBeCloseTo(v.riskScore + 0.15);
     expect(preview.inputs.growth).toBe(0.01);
     expect(preview.returns!.base!).toBeLessThan(v.returns!.base!);
     expect(preview.returns!.base!).toEqual(
-      evaluate({ ...imperial, "risk.management": 0.1, "risk.moat": -0.05 }, { growth: 0.01 }, 30, 0.01, 10).returns!.base,
+      evaluate({ ...imperial, "risk.management": 0.1, "risk.forecast": 0.05 }, { growth: 0.01 }, 30, 0.01, 10).returns!.base,
     );
     expect(withSuggestions(v, { growth: 0.2 })).toBeNull();
   });
@@ -397,8 +397,8 @@ describe("Datenbank", () => {
     db.saveFundamentals(stock.id, steadyYears(), "eodhd");
     db.saveRawCloses(stock.id, [{ date: "2026-11-18", close: 40 }]);
     db.setManualInput(stock.id, "growth", 0.01, "vorsichtig");
-    db.setManualInput(stock.id, "risk.moat", 0.05);
-    db.clearManualInput(stock.id, "risk.moat");
+    db.setManualInput(stock.id, "risk.forecast", 0.05);
+    db.clearManualInput(stock.id, "risk.forecast");
 
     const result = valueStock(db, stock, "2026-11-19");
     expect(result.valuation.manual).toEqual(["growth"]);
@@ -1203,7 +1203,7 @@ describe("Deckel und Einbehaltung", () => {
     expect("error" in manualField ? null : manualField.returnInputs?.earningsLevel).toBe(6);
     // Die Vorschau mit Vorschlägen für offene Eingaben bleibt bei der wirksamen Quote.
     const open = evaluate({ payoutLevel: 2.5, growth: 0.06 }, {}, 100, 0, 6, 4);
-    const filled = withSuggestions(open, { "risk.moat": 0 });
+    const filled = withSuggestions(open, { "risk.forecast": 0 });
     expect(filled?.returnInputs?.earningsLevel).toBe(4);
     expect(filled?.returns?.base).toBeCloseTo(open.returns!.base!, 12);
   });

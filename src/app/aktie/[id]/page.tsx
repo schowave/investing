@@ -97,15 +97,12 @@ const REQUIREMENT: Record<RiskFactorId, string> = {
   age: "besteht seit über 20 Jahren",
   sector: "nicht subventioniert, nicht schnelllebig, von dir verstanden",
   country: "Sitz in Europa, Nordamerika oder Japan",
-  moat: "mindestens durchschnittliche Wettbewerbsvorteile; Bonus bei starkem Burggraben",
   returnOnCapital: "Rendite auf das eingesetzte Kapital über 10 %",
   ebitMargin: "EBIT-Marge über 10 %",
-  management: "keine Hinweise auf schlechtes oder unredliches Management; Bonus bei hervorragendem",
-  forecast: "Prognosen des Unternehmens weitgehend zuverlässig",
+  management: "kein Anlass, dem Management zu misstrauen",
+  forecast: "stetige Gewinne, keine Krise, nicht von einem Kunden, Lieferanten oder Rohstoff abhängig",
   cashFlow: "erzielt freien Cashflow und schüttet verlässlich aus",
-  dependencies: "nicht von einem Rohstoff, Lieferanten oder Kunden abhängig",
   currency: "berichtet in Euro, Dollar, Franken, Pfund oder Yen",
-  situation: "keine Krise im Unternehmen",
 };
 
 /** Wert für ein Zahlenfeld: Punkt als Dezimalzeichen, höchstens zwei Nachkommastellen. */
@@ -573,7 +570,7 @@ export default async function StockPage(props: {
             ? judgement.research
               ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
               : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche.`
-            : `${judge} stuft die sechs Urteilsfaktoren ein${judge !== "Jev" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
+            : `${judge} stuft die Urteilsfaktoren ein${judge !== "Jev" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
           {outdated && " Die Stufen sind neu gefasst; diese Vorschläge gelten nicht mehr. Neu einstufen."}
           {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
           {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}
@@ -999,7 +996,7 @@ export default async function StockPage(props: {
                   {openWithJev > 0 && (
                     <span className="hint">Felder mit Vorschlag von {judge} sind vorausgefüllt und gelten erst nach dem Speichern.</span>
                   )}
-                  {situationNotice && !judgedWithProposal.includes("situation") && (
+                  {situationNotice && !judgedWithProposal.includes("forecast") && (
                     <div className="notice" style={{ marginTop: 12 }}>
                       {situationNotice}
                     </div>
@@ -1009,7 +1006,7 @@ export default async function StockPage(props: {
                     meta={factorMeta}
                     judge={judge}
                     judgedOn={judgement ? judgement.createdAt.slice(0, 10) : null}
-                    notices={situationNotice ? { situation: situationNotice } : {}}
+                    notices={situationNotice ? { forecast: situationNotice } : {}}
                     extraRows={
                       judged.length > judgedWithProposal.length && (
                         <div className="scroll">

@@ -39,7 +39,7 @@ dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Vor
 
 ## Werte
 
-- Risikofaktoren als Anteil (0.05 = 5 % Abzug, negativ = Bonus), wie in `inputs`.
+- Risikofaktoren als Anteil (0.05 = 5 % Abzug; ein Bonus, also ein negativer Wert, ist nur bei returnOnCapital und ebitMargin eines Finanzwerts erlaubt), wie in `inputs`.
 - Rückflussniveau (`payoutLevel`) je Aktie in Berichtswährung (stock.reportingCurrency), für das kommende Jahr, nach 3.7.
   Bezugsverhältnisse bei ADR/GDR, Unterwährungen (Pence, Cent) und Splits prüfen: Rückflussniveau und Kurs müssen sich auf
   dieselbe Stückelung beziehen.
@@ -47,7 +47,7 @@ dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Vor
 
 ## Aufgabe je Titel
 
-1. Stufe die sechs Urteilsfaktoren (sector, moat, management, forecast, dependencies, situation; bei Finanzwerten nach 6.4
+1. Stufe die drei Urteilsfaktoren (sector, management, forecast; bei Finanzwerten nach 6.4
    zusätzlich financing, returnOnCapital, ebitMargin) selbst ein, streng nach 6.3: Abzug nur mit benanntem Befund, fehlende
    Information ist keiner, nichts doppelt zählen.
 2. Setze ein Rückflussniveau. Prüfe den Vorschlag (Sondereffekte, Sonderdividenden, nicht nachhaltige Rückkäufe, Zyklus, Deckel,
@@ -60,7 +60,7 @@ dividends. Die meisten Titel sind frisch aus dem Datenvorrat und haben weder Vor
 
 Je Titel eine Datei unter dem Namen aus dem Auftrag im selben Verzeichnis, genau so. `reportingCurrency` ist
 `stock.reportingCurrency` aus dem Dossier, auch wenn du die Berichtswährung für falsch hältst (dann unter `dataIssues`
-melden); sonst wird die Datei abgewiesen. Faktoren als `sector`, `moat` usw. (`risk.sector` geht auch).
+melden); sonst wird die Datei abgewiesen. Faktoren als `sector`, `forecast` usw. (`risk.sector` geht auch).
 
 ```json
 {

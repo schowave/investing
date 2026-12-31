@@ -92,7 +92,7 @@ der Strategie nicht.
 
 ## 2. Eingaben in der Anwendung: Vorschlag und Übersteuerung
 
-Jede Eingabe einer Aktie (Rückflussniveau, Wachstum, 15 Risikofaktoren) hat einen automatischen Vorschlag nach Strategie 3,
+Jede Eingabe einer Aktie (Rückflussniveau, Wachstum, 12 Risikofaktoren) hat einen automatischen Vorschlag nach Strategie 3,
 4 und 6 und einen optionalen Wert von Hand (Strategie 3.8). Es gilt der Wert von Hand, wenn er gesetzt ist; die Oberfläche
 zeigt immer, welcher gilt. Neue Fundamentaldaten ändern nur den Vorschlag und erzeugen einen Hinweis, sie überschreiben nie
 einen Wert von Hand.
@@ -134,8 +134,8 @@ einen Wert von Hand.
   derselben Antwort; „Annahmen stimmen weiter“ hält fest, bis zu welchem Quartal er angesehen ist (`data_checks`, Quelle `quartal`).
   Nennt der Anbieter den Tag der Meldung nicht, gilt der 60. Tag nach dem Quartalsende.
 - **Unvollständig bewertete gehaltene Titel:** bekommen keinen Verkaufsvorschlag, sondern den Hinweis „erst bewerten“, außer
-  der Risikowert aus den gesetzten Faktoren erreicht auch nach Abzug der größtmöglichen Urteilsboni noch den Ausschluss
-  (`judgementBonus` der Strategie, bei der Rückflussrendite die Boni der Urteilsfaktoren zusammen; Strategie 7.4). Bei
+  der Risikowert aus den gesetzten Faktoren erreicht schon den Ausschluss; ein offenes Urteil kann ihn nur erhöhen
+  (Strategie 7.4). Bei
   zweifelhaften Zahlen (4.1) heißt der Hinweis „Zahlen prüfen“, bei der Dividendenrendite ohne geladene Dividenden „Dividenden
   laden“ (`Strategy.incomplete`). Solche Titel behalten ihr Gewicht und belegen es vorab (`buildPortfolioView`).
 - **Urteil außerhalb der Stufen:** Liegt ein gespeicherter Abzug außerhalb der heutigen Grenzen seines Faktors, zählt er nicht:
@@ -187,8 +187,8 @@ Guthaben aufgebraucht, sagt das Protokoll es.
    werden 8-Ks mit ausgeschriebenen Punkten und Formulare mit außergewöhnlichem Inhalt (Berichtigungen, verspätete Abschlüsse,
    13D, Übernahmeangebote, Delisting). Von bis zu acht 8-Ks mit gewichtigen Punkten (z. B. 1.02, 4.02, 5.02, 8.01) geht der
    Anfang des Textes mit. Fällt EDGAR aus, wird ohne eingestuft.
-3. **Recherche (optional):** Das gewählte Modell (ohne Wahl Claude, `claude-opus-5-5`) sammelt mit Websuche datierte Belege zu den sechs Faktoren, ohne sie
-   zu bewerten; bei Finanzwerten dazu in einem siebten Abschnitt Kapitalquote mit Anforderung, Eigenkapitalrendite und
+3. **Recherche (optional):** Das gewählte Modell (ohne Wahl Claude, `claude-opus-5-5`) sammelt mit Websuche datierte Belege in sechs
+   Abschnitten (Branche, Wettbewerb, Management, Prognosen, Abhängigkeiten, Lage), ohne sie zu bewerten; bei Finanzwerten dazu in einem siebten Abschnitt Kapitalquote mit Anforderung, Eigenkapitalrendite und
    Aufwand-Ertrag- oder Schaden-Kosten-Quote der letzten fünf Jahre. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
    Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
@@ -237,8 +237,10 @@ Regeln:
   Die Karte eines Faktors zeigt den Verlauf zusammen mit dem Vorschlag des Einstufers.
 - Für die Faktoren 2, 8 und 9 schlägt der Einstufer nur bei Finanzwerten etwas vor, nach den Stufen aus Strategie 6.4. Eine
   Einstufung von vor dem 30.12.2026 kennt sie nicht (`coversFactors`); eine Recherche ohne den siebten Abschnitt wird für einen
-  Finanzwert nicht wiederverwendet. Die Fassung der Stufen (`LEVELS_VERSION`) bleibt, weil die sechs alten Stufen unverändert
-  gelten und sonst jede gespeicherte Einstufung verfiele.
+  Finanzwert nicht wiederverwendet. Eine Einstufung von vor Strategie 1.4 (`LEVELS_VERSION` 3) gilt nicht mehr, ihre Recherche schon.
+- Werte von Hand aus der Zeit der sechs Urteile hat die Migration `drei_urteile` umgerechnet: Prognosen, Abhängigkeiten und
+  aktuelle Situation zur Summe (höchstens 60 %), ein Bonus fürs Management zu 0, Wettbewerbsvorteile entfallen. Die alten Werte
+  stehen im Verlauf.
 - Die Aktienseite rät, die Lage selbst zu prüfen, wenn der Kurs mindestens 40 % unter dem 52-Wochen-Hoch liegt, zwei der letzten
   vier Quartale mehr als 15 % unter der Gewinnschätzung lagen oder der Umsatz des letzten Quartals mindestens 15 % unter dem
   Vorjahresquartal liegt (nicht bei Finanzwerten). Das ist nur ein Hinweis, kein Abzug und nicht Teil der Strategie

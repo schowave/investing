@@ -193,7 +193,7 @@ describe("Lauf „Einstufen“", () => {
     db.saveJudgement("D.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z", levelsVersion: LEVELS_VERSION - 1 });
     // F stammt von vor der Tabelle der Bewertungen: Es gilt der jüngste Tag seiner Werte von Hand.
     db.saveJudgement("F.US", { ...judgement(null), createdAt: "2026-12-01T10:00:00Z" });
-    db.setManualInput("F.US", "risk.moat", 0.1);
+    db.setManualInput("F.US", "risk.forecast", 0.1);
     db.enqueueJob("judge", { ids: ["A.US", "B.US", "E.US"], research: true });
     // E ist im Lauf schon dran gewesen: sein Vorschlag ist jünger als der Lauf.
     db.saveJudgement("E.US", { ...judgement(null), createdAt: new Date(Date.now() + 1000).toISOString() });

@@ -185,18 +185,17 @@ function inputKey(label: string): InputKey {
   if (label === "Wachstum") return "growth";
   return `risk.${factorByNumber(Number(label.replace("Faktor ", "")))}`;
 }
+/** Nummern des Buchs; 7, 13 und 15 sind seit Version 1.4 entfallen (6.1). */
+const FACTOR_NUMBERS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14];
 const factorByNumber = (n: number) => {
-  const id = RISK_FACTOR_IDS[n - 1];
+  const id = RISK_FACTOR_IDS[FACTOR_NUMBERS.indexOf(n)];
   if (!id) throw new Error(`Unbekannter Faktor ${n}`);
   return id;
 };
 const JUDGED_BY_LABEL: Record<string, JudgedFactor> = {
   Branche: "sector",
-  Wettbewerbsvorteile: "moat",
   Management: "management",
-  "Zuverlässigkeit der Prognosen": "forecast",
-  Abhängigkeiten: "dependencies",
-  "Aktuelle Situation": "situation",
+  "Sicherheit der künftigen Gewinne": "forecast",
   // Nur bei Finanzwerten ein Urteil (6.4).
   Finanzierung: "financing",
   "Rendite auf eingesetztes Kapital": "returnOnCapital",

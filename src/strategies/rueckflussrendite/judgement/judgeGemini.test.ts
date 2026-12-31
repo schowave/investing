@@ -77,11 +77,11 @@ describe("Gemini als Einstufer", () => {
 
     expect(askGeminiJudge).toHaveBeenCalledOnce();
     expect(judgement.judgeModel).toBe("gemini-3.8-flash");
-    expect(db.judgement(stock.id)?.proposals.moat).toMatchObject({
-      value: -0.1,
+    expect(db.judgement(stock.id)?.proposals.forecast).toMatchObject({
+      value: 0.1,
       confidence: 0.9,
-      reason: "Begründung moat",
-      evidence: [{ fact: "Beleg moat", date: "2026-12-01", source: "research" }],
+      reason: "Begründung forecast",
+      evidence: [{ fact: "Beleg forecast", date: "2026-12-01", source: "research" }],
     });
 
     // Der Verbrauch geht in die Kostenschätzung; ohne Recherche nur der Aufruf des Einstufers.
@@ -90,8 +90,8 @@ describe("Gemini als Einstufer", () => {
       { judgeModel: "gemini-3.8-flash", researchModel: null, usage: { judge: { inputTokens: 1, outputTokens: 1 }, research: null } },
     ]);
 
-    assess(db, stock, [{ key: "risk.moat", value: -0.1 }], "2026-12-20");
-    const note = db.manualInputs(stock.id).find((input) => input.key === "risk.moat")!.note;
+    assess(db, stock, [{ key: "risk.forecast", value: 0.1 }], "2026-12-20");
+    const note = db.manualInputs(stock.id).find((input) => input.key === "risk.forecast")!.note;
     expect(note).toMatch(/^Gemini-Vorschlag vom \d{4}-\d{2}-\d{2} übernommen$/);
     expect(sourceOfNote(note)).toBe("gemini");
   });

@@ -37,9 +37,8 @@ describe("watchlistRows", () => {
     expect(none).toMatchObject({ above: false, clears: false });
   });
 
-  it("schließt eine unvollständige Bewertung erst aus, wenn auch die Boni der Urteile sie nicht mehr retten", () => {
-    const rows = [row({ complete: false, riskScore: 0.8 }), row({ complete: false, riskScore: 1.1 }), row({ riskScore: 0.8 })];
-    expect(watchlistRows(rows, 0.03, 0.3).map((r) => r.excluded)).toEqual([false, true, true]);
-    expect(watchlistRows(rows, 0.03).map((r) => r.excluded)).toEqual([true, true, true]);
+  it("schließt auch eine unvollständige Bewertung ab 75 % aus: Ein offenes Urteil kann den Risikowert nur erhöhen", () => {
+    const rows = [row({ complete: false, riskScore: 0.74 }), row({ complete: false, riskScore: 0.75 }), row({ riskScore: 0.8 })];
+    expect(watchlistRows(rows, 0.03).map((r) => r.excluded)).toEqual([false, true, true]);
   });
 });

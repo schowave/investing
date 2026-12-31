@@ -81,7 +81,7 @@ export function parseAssessment(raw: unknown, reportingCurrency: string, inflati
   if (file.reportingCurrency !== reportingCurrency) {
     errors.push(`Berichtswährung ${file.reportingCurrency} passt nicht zur Aktie (${reportingCurrency}).`);
   }
-  // Faktoren dürfen mit dem Schlüssel aus dem Dossier kommen (`risk.moat`) oder ohne Vorsilbe (`moat`); Modelle schreiben beides.
+  // Faktoren dürfen mit dem Schlüssel aus dem Dossier kommen (`risk.forecast`) oder ohne Vorsilbe (`forecast`); Modelle schreiben beides.
   const texts: [string, string][] = [];
   for (const [factor, e] of Object.entries(file.judgement)) {
     const key = factor.startsWith("risk.") ? factor : `risk.${factor}`;

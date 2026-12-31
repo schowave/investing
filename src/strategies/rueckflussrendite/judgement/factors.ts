@@ -5,19 +5,20 @@
 // Maßstab ist das Buch (Kap. 5.8, Abb. 32): Wer die Anforderung erfüllt, bekommt 0 %. Ein Abzug braucht einen
 // benannten Befund; fehlende Information ist keiner. Was andere Faktoren schon messen (Regulierung, Zyklik,
 // Verschuldung, Land), zählt hier nicht noch einmal. Geeicht an Titeln, die das Buch selbst einstuft
-// (Wal-Mart, BASF), und an Qualitätswerten: Deren Urteilsfaktoren ergeben zusammen etwa 0 %.
+// (Wal-Mart, BASF), und an Qualitätswerten: Deren Urteilsfaktoren ergeben zusammen etwa 0 %. Seit Version 1.4 drei Urteile statt
+// sechs; die Stufen der künftigen Gewinne treffen die Summen der drei Faktoren, die darin aufgegangen sind.
 
 import { PROVIDER_NAME, providerOf } from "../../../data/models.ts";
 import { RISK_FACTORS } from "../calc/risk.ts";
 
 /** Urteilsfaktoren jedes Titels, für die der Einstufer einen Vorschlag macht. */
-export const JUDGED_FACTORS = ["sector", "moat", "management", "forecast", "dependencies", "situation"] as const;
+export const JUDGED_FACTORS = ["sector", "management", "forecast"] as const;
 /** Bei Finanzwerten sind auch diese drei ein Urteil (Strategie 6.4); der Einstufer schlägt sie nach eigenen Stufen vor. */
 export const FINANCIAL_FACTORS = ["financing", "returnOnCapital", "ebitMargin"] as const;
 type FinancialFactor = (typeof FINANCIAL_FACTORS)[number];
 export type JudgedFactor = (typeof JUDGED_FACTORS)[number] | FinancialFactor;
 
-/** Die Faktoren, die der Einstufer für einen Titel vorschlägt: sechs für jeden, bei einem Finanzwert drei dazu. */
+/** Die Faktoren, die der Einstufer für einen Titel vorschlägt: drei für jeden, bei einem Finanzwert drei dazu. */
 export const judgedFactorsOf = (isFinancial: boolean): readonly JudgedFactor[] =>
   isFinancial ? [...JUDGED_FACTORS, ...FINANCIAL_FACTORS] : JUDGED_FACTORS;
 
@@ -55,100 +56,50 @@ export const FACTOR_QUESTIONS: Record<JudgedFactor, FactorQuestion> = {
       },
     ],
   },
-  moat: {
-    instructions:
-      "Rate the company's durable competitive advantages (brand, network effects, switching costs, cost advantages, scale, licences, local monopoly) against its competitors. Use the multi-year margins and returns as evidence. Most companies are average; choose another level only when the evidence clearly shows it. A weak recent year or a low share price is not evidence of a weak position.",
-    levels: [
-      {
-        value: -0.2,
-        criterion:
-          "Extraordinary advantage and pricing power: no real competition or dominant for many years, with consistently high returns",
-      },
-      { value: -0.1, criterion: "Durable advantage, clearly stronger than its competitors" },
-      { value: 0, criterion: "Average company, comparable to typical competitors" },
-      { value: 0.1, criterion: "Weaker than its competitors: persistently lower margins or steadily losing market share" },
-      { value: 0.2, criterion: "Clearly below average: no advantage at all, price taker in a commodity-like business, easily replaced" },
-    ],
-  },
   management: {
     instructions:
-      "Rate whether there are indications of poor or dishonest management. Absence of information is not an indication: choose 'no indications' unless the evidence names a specific event. Routine insider sales, ordinary executive pay, a departing CEO or CFO, a weak year and ordinary lawsuits or fines of a large company are not indications.",
+      "Rate only whether there is a reason to distrust the management. Absence of information is not an indication: choose 'no indications' unless the evidence names a specific event. Good management earns no bonus. Routine insider sales, ordinary executive pay, a departing CEO or CFO, a weak year, failed strategies, unproven shareholder lawsuits and ordinary fines of a large company are not indications.",
     levels: [
+      { value: 0, criterion: "No indications of dishonest management or of dealings against the owners" },
       {
-        value: -0.1,
+        value: 0.2,
         criterion:
-          "Specific evidence of exceptionally capable and committed management: long record of excellent capital allocation, founders or managers holding a large stake",
-      },
-      { value: 0, criterion: "No indications of poor or dishonest management" },
-      {
-        value: 0.15,
-        criterion:
-          "Specific indications of poor management: repeated value-destroying acquisitions or repeated strategic failures, reported profits that never reach the owners",
-      },
-      {
-        value: 0.4,
-        criterion:
-          "Serious indications: dealings that favour insiders over owners, sanctions for misconduct attributable to management, statements to investors that proved misleading",
+          "Warning: a named and established finding, such as dealings that favour insiders over owners, sanctions for misconduct attributable to management, statements to investors that proved misleading, or reported profits that never reach the owners",
       },
       {
         value: 1,
-        criterion: "Suspicion of dishonesty or corruption: fraud, manipulated or restated accounts, criminal charges against leadership",
+        criterion: "Exclusion: suspicion of dishonesty or corruption: fraud, manipulated accounts, criminal charges against leadership",
       },
     ],
   },
   forecast: {
     instructions:
-      "Rate how reliably the company's earnings level and growth over the coming years can be estimated. Judge the business, not analysts or quarterly results: is the multi-year record steady enough to read a level from it, and is there a known upcoming event that puts future earnings in doubt (patent expiry, expiring concession or licence, pending regulation or litigation that threatens the core business, a business model in transition)? Country and currency are rated elsewhere.",
+      "Rate how certain the company's earnings level over the coming years is, all things considered: how steady the multi-year record is, whether a known event or shift puts future earnings in doubt (patent expiry, expiring concession or licence, pending regulation or litigation, a business model in transition, steadily losing market share), whether the business rests on a single customer, supplier or commodity, and whether it is in a crisis as of the given date. Choose one level for the overall picture; do not add up separate findings. Judge the business, not analysts, a single quarter or the share price. Ordinary headwinds are not a finding. Debt, country and currency are rated elsewhere.",
     levels: [
-      { value: 0, criterion: "Largely reliable: steady record and no known event that puts future earnings in doubt" },
       {
-        value: 0.05,
-        criterion: "Somewhat harder to estimate: cyclical or lumpy earnings, but the level over a cycle is clear",
+        value: 0,
+        criterion: "Certain: steady record, no strong dependence and no known event that puts future earnings in doubt",
       },
-      {
-        value: 0.12,
-        criterion:
-          "Noticeable uncertainty: a known structural shift or upcoming event will move earnings, but within a limited range (e.g. a slowly shrinking core business with stable cash flows)",
-      },
-      {
-        value: 0.25,
-        criterion:
-          "High uncertainty: a business in transition with an open outcome, a short or broken record, or an event that could remove a large part of earnings",
-      },
-      {
-        value: 0.4,
-        criterion: "Large uncertainty about the company's value: the future earnings level cannot be estimated with any confidence",
-      },
-    ],
-  },
-  dependencies: {
-    instructions:
-      "Rate strong dependence on a single commodity (on the revenue or the cost side), a single supplier or a single customer. Dependence on a country, on regulation or on the economy is rated elsewhere. Choose 'no dependence' unless the evidence names the commodity, supplier, customer, licence or concession.",
-    levels: [
-      { value: 0, criterion: "No dependence: no single customer, supplier or commodity matters much" },
       {
         value: 0.1,
-        criterion: "Noticeable dependence: one customer, supplier, partner or commodity stands for a large part of revenue or costs",
+        criterion:
+          "Mostly certain: cyclical or lumpy earnings, or one large customer, supplier or commodity, but the level over a cycle is clear",
       },
       {
         value: 0.2,
         criterion:
-          "Strong dependence: the business rests on one commodity price, customer, supplier, licence or concession, and losing it would be devastating",
+          "Noticeably uncertain: a structural shift, an upcoming event or a strong dependence will move earnings, but within a limited range (e.g. a slowly shrinking core business with stable cash flows)",
       },
-    ],
-  },
-  situation: {
-    instructions:
-      "Rate whether the company is in an immediately recognisable crisis as of the given date. A weaker year, cost pressure, a soft market, a fallen share price or an ordinary lawsuit is not a crisis.",
-    levels: [
-      { value: 0, criterion: "No crisis: business as usual, including ordinary headwinds" },
       {
-        value: 0.1,
+        value: 0.35,
         criterion:
-          "Serious difficulties: results have dropped sharply, or a significant legal, regulatory or strategic threat is unresolved",
+          "Highly uncertain: transition with an open outcome, a short or broken record, sharply fallen results with unresolved causes, or an event that could remove a large part of earnings",
       },
-      { value: 0.2, criterion: "Crisis: losses, forced restructuring, covenant or refinancing problems" },
-      { value: 0.3, criterion: "Severe crisis: survival or the core business is at stake" },
+      {
+        value: 0.6,
+        criterion:
+          "Not predictable: losses and forced restructuring, covenant or refinancing problems, the core business or survival at stake, or a future earnings level that cannot be estimated at all",
+      },
     ],
   },
   financing: {
@@ -231,8 +182,9 @@ export const FACTOR_QUESTIONS: Record<JudgedFactor, FactorQuestion> = {
  * Fassung der Stufen. Bei jeder Änderung an Stufen oder Anweisungen erhöhen: Gespeicherte Vorschläge einer
  * älteren Fassung beziehen sich auf andere Stufen und gelten nicht mehr (`currentProposals`).
  * 1: erste Fassung. 2: am Buch geeicht, Prognosen als Planbarkeit statt als Treffsicherheit der Analysten.
+ * 3: drei Urteile statt sechs (Strategie 1.4).
  */
-export const LEVELS_VERSION = 2;
+export const LEVELS_VERSION = 3;
 
 /**
  * Ob eine Einstufung alle Faktoren des Titels vorschlägt: Bei einem Finanzwert fehlen einer von vor dem 30.12.2026 die drei

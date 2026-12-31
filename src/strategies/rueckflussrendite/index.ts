@@ -7,7 +7,7 @@ import { percent } from "../../app/format.ts";
 import type { Database, Stock } from "../../data/db.ts";
 import { EXCLUSION_SCORE } from "../../portfolio/target.ts";
 import type { ScoreCache, Strategy } from "../strategy.ts";
-import { JUDGEMENT_BONUS, PROFILE_FOCUSED, PROFILE_GLOBAL } from "./calc/index.ts";
+import { PROFILE_FOCUSED, PROFILE_GLOBAL } from "./calc/index.ts";
 import { rankWatchlist } from "./valuation/ranking.ts";
 import { CALC_VERSION, computeValuation, type StockValuation } from "./valuation/run.ts";
 import { dividendsByYear, doubtfulNumbers, evaluate, proposeInputs } from "./valuation/valuation.ts";
@@ -46,7 +46,7 @@ export function valuationCache(valuations: Iterable<StockValuation>, cache: Scor
  * Zielportfolio verändern kann, im selben Commit wie das Dokument und der Eintrag in `AENDERUNGEN.md`; reine Textänderungen
  * lassen sie stehen. `CALC_VERSION` (valuation/run.ts) bleibt der technische Auslöser fürs Neurechnen.
  */
-export const VERSION = "1.3";
+export const VERSION = "1.4";
 
 export const RUECKFLUSSRENDITE: Strategy = {
   id: "rueckflussrendite",
@@ -65,8 +65,6 @@ export const RUECKFLUSSRENDITE: Strategy = {
   belowMinimum: "bringt weniger als die Anleihe",
   hurdle: true,
   hurdleSection: "7.1",
-  // Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert senken.
-  judgementBonus: JUDGEMENT_BONUS,
   judged: true,
   profiles: [
     { key: "fokussiert", label: "fokussiert", values: PROFILE_FOCUSED },

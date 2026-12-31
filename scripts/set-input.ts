@@ -1,8 +1,8 @@
 // Setzt oder löscht einen manuellen Wert.
-// Aufruf: pnpm run set IMB.LSE risk.moat 5        Prozentwert (5 = 5 %); negative Werte sind ein Bonus
+// Aufruf: pnpm run set IMB.LSE risk.sector 5      Prozentwert (5 = 5 %); negative Werte sind ein Bonus
 //         pnpm run set IMB.LSE growth 2.3         Wachstum in Prozent
 //         pnpm run set IMB.LSE payoutLevel 3.09   Rückfluss je Aktie in Berichtswährung
-//         pnpm run set IMB.LSE risk.moat -        manuellen Wert löschen, es gilt wieder der Vorschlag
+//         pnpm run set IMB.LSE risk.sector -      manuellen Wert löschen, es gilt wieder der Vorschlag
 
 import { Database } from "../src/data/db.ts";
 import { assess, inflationGapOf } from "../src/strategies/rueckflussrendite/valuation/run.ts";

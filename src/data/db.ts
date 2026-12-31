@@ -400,7 +400,7 @@ export interface StoredJudgement {
   researchedAt: string | null;
   /** Quellen der Recherche und, mit `kind: "sec"`, die Mitteilungen an die SEC (`pageAge` ist dann das Datum). */
   sources: { url: string; title: string; pageAge: string | null; kind?: "sec" }[];
-  /** Je Faktor (z. B. "moat"): Abzug, Sicherheit und Wahrscheinlichkeit je Stufe; bei Gemini auch Begründung und Belege. */
+  /** Je Faktor (z. B. "forecast"): Abzug, Sicherheit und Wahrscheinlichkeit je Stufe; bei Gemini auch Begründung und Belege. */
   proposals: Record<
     string,
     {

@@ -1,50 +1,30 @@
 # language: de
 Funktionalität: Stufen der Urteilsfaktoren
   Abschnitte: 6.3
-  Für die sechs Urteilsfaktoren gibt es feste Stufen, vom besten zum schlechtesten Fall. Jev schätzt für jede Stufe eine
+  Für die drei Urteilsfaktoren gibt es feste Stufen, vom besten zum schlechtesten Fall. Jev schätzt für jede Stufe eine
   Wahrscheinlichkeit; sein Vorschlag ist der danach gewichtete Abzug, auf einen halben Prozentpunkt gerundet.
 
   Regel: Feste Stufen (6.3)
 
-    Szenario: Die Stufen der sechs Faktoren
+    Szenario: Die Stufen der drei Faktoren
       Dann hat der Urteilsfaktor "Branche" diese Stufen:
         | Stufe | Abzug      |
         | 1     | ohne Abzug |
         | 2     | 8 %        |
         | 3     | 15 %       |
         | 4     | 25 %       |
-      Und hat der Urteilsfaktor "Wettbewerbsvorteile" diese Stufen:
-        | Stufe | Abzug      |
-        | 1     | Bonus 20 % |
-        | 2     | Bonus 10 % |
-        | 3     | ohne Abzug |
-        | 4     | 10 %       |
-        | 5     | 20 %       |
       Und hat der Urteilsfaktor "Management" diese Stufen:
         | Stufe | Abzug      |
-        | 1     | Bonus 10 % |
-        | 2     | ohne Abzug |
-        | 3     | 15 %       |
-        | 4     | 40 %       |
-        | 5     | 100 %      |
-      Und hat der Urteilsfaktor "Zuverlässigkeit der Prognosen" diese Stufen:
-        | Stufe | Abzug      |
         | 1     | ohne Abzug |
-        | 2     | 5 %        |
-        | 3     | 12 %       |
-        | 4     | 25 %       |
-        | 5     | 40 %       |
-      Und hat der Urteilsfaktor "Abhängigkeiten" diese Stufen:
+        | 2     | 20 %       |
+        | 3     | 100 %      |
+      Und hat der Urteilsfaktor "Sicherheit der künftigen Gewinne" diese Stufen:
         | Stufe | Abzug      |
         | 1     | ohne Abzug |
         | 2     | 10 %       |
         | 3     | 20 %       |
-      Und hat der Urteilsfaktor "Aktuelle Situation" diese Stufen:
-        | Stufe | Abzug      |
-        | 1     | ohne Abzug |
-        | 2     | 10 %       |
-        | 3     | 20 %       |
-        | 4     | 30 %       |
+        | 4     | 35 %       |
+        | 5     | 60 %       |
 
   Regel: Werte zwischen zwei Stufen (6.3)
 
@@ -64,8 +44,19 @@ Funktionalität: Stufen der Urteilsfaktoren
         | 2     | 30 %               |
       Dann schlägt Jev einen Abzug von 2,5 % vor
 
-    Szenario: Ein sicherer Wettbewerbsvorteil
-      Angenommen Jev hält für den Faktor "Wettbewerbsvorteile" diese Stufen für wahrscheinlich:
+    Szenario: Umbruch mit offenem Ausgang
+      0,5 · 20 % + 0,5 · 35 % = 27,5 %.
+
+      Angenommen Jev hält für den Faktor "Sicherheit der künftigen Gewinne" diese Stufen für wahrscheinlich:
+        | Stufe | Wahrscheinlichkeit |
+        | 3     | 50 %               |
+        | 4     | 50 %               |
+      Dann schlägt Jev einen Abzug von 27,5 % vor
+
+  Regel: Kein Bonus aus Urteilen (6.3)
+
+    Szenario: Das beste Urteil bleibt ohne Abzug
+      Angenommen Jev hält für den Faktor "Management" diese Stufen für wahrscheinlich:
         | Stufe | Wahrscheinlichkeit |
         | 1     | 100 %              |
-      Dann schlägt Jev einen Bonus von 20 % vor
+      Dann schlägt Jev einen Abzug von 0 % vor

@@ -259,11 +259,11 @@ describe("Server Actions", () => {
 
   it("speichert Eingaben, leert manuelle Werte und meldet ungültige", async () => {
     await expect(saveInputs("UNBEKANNT", form({}))).rejects.toThrow(/^redirect:\/$/);
-    db.setManualInput("IMB.LSE", "risk.moat", 0.05, "Notiz bleibt");
-    await expect(saveInputs("IMB.LSE", form({ growth: "2,3", "risk.moat": "4" }))).rejects.toThrow(/gespeichert=1/);
+    db.setManualInput("IMB.LSE", "risk.forecast", 0.05, "Notiz bleibt");
+    await expect(saveInputs("IMB.LSE", form({ growth: "2,3", "risk.forecast": "4" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.value, i.note])).toEqual([
       ["growth", 0.023, ""],
-      ["risk.moat", 0.04, "Notiz bleibt"],
+      ["risk.forecast", 0.04, "Notiz bleibt"],
     ]);
     await expect(saveInputs("IMB.LSE", form({ growth: "viel" }))).rejects.toThrow(/fehler=/);
     await expect(saveInputs("IMB.LSE", form({}))).rejects.toThrow(/gespeichert=1/);
@@ -273,19 +273,22 @@ describe("Server Actions", () => {
   it("speichert eine Begründung je Faktor und mit „nur“ allein die genannten Eingaben", async () => {
     db.setManualInput("IMB.LSE", "growth", 0.02, "");
     await expect(
-      saveInputs("IMB.LSE", form({ nur: "risk.moat,risk.situation", "risk.moat": "-5", "risk.situation": "0", growth: "" })),
+      saveInputs("IMB.LSE", form({ nur: "risk.forecast,risk.management", "risk.forecast": "5", "risk.management": "0", growth: "" })),
     ).rejects.toThrow(/gespeichert=1/);
     expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.value])).toEqual([
       ["growth", 0.02],
-      ["risk.moat", -0.05],
-      ["risk.situation", 0],
+      ["risk.forecast", 0.05],
+      ["risk.management", 0],
     ]);
     await expect(
-      saveInputs("IMB.LSE", form({ nur: "risk.moat", "risk.moat": "0", "notiz.risk.moat": "Vorschlag −5 %, ich 0 %: Marke schwächelt" })),
+      saveInputs(
+        "IMB.LSE",
+        form({ nur: "risk.forecast", "risk.forecast": "0", "notiz.risk.forecast": "Vorschlag 5 %, ich 0 %: Marke trägt" }),
+      ),
     ).rejects.toThrow(/gespeichert=1/);
-    expect(db.manualInputs("IMB.LSE").find((i) => i.key === "risk.moat")).toMatchObject({
+    expect(db.manualInputs("IMB.LSE").find((i) => i.key === "risk.forecast")).toMatchObject({
       value: 0,
-      note: "Vorschlag −5 %, ich 0 %: Marke schwächelt",
+      note: "Vorschlag 5 %, ich 0 %: Marke trägt",
     });
   });
 
@@ -361,15 +364,15 @@ describe("Server Actions", () => {
       researchedAt: null,
       sources: [],
       proposals: {
-        moat: { value: -0.1, confidence: 0.7, probabilities: { "1": 1 } },
+        forecast: { value: 0.1, confidence: 0.7, probabilities: { "1": 1 } },
         management: { value: 0, confidence: 0.6, probabilities: {} },
       },
       levelsVersion: LEVELS_VERSION,
     });
-    await expect(saveInputs("IMB.LSE", form({ "risk.moat": "-10", "risk.management": "5" }))).rejects.toThrow(/gespeichert=1/);
+    await expect(saveInputs("IMB.LSE", form({ "risk.forecast": "10", "risk.management": "5" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.note])).toEqual([
+      ["risk.forecast", "Jev-Vorschlag vom 2026-11-18 übernommen"],
       ["risk.management", ""],
-      ["risk.moat", "Jev-Vorschlag vom 2026-11-18 übernommen"],
     ]);
   });
 
@@ -381,11 +384,11 @@ describe("Server Actions", () => {
       research: null,
       researchedAt: null,
       sources: [],
-      proposals: { moat: { value: -0.1, confidence: 0.7, probabilities: { "1": 1 } } },
+      proposals: { forecast: { value: 0.1, confidence: 0.7, probabilities: { "1": 1 } } },
       levelsVersion: LEVELS_VERSION - 1,
     });
-    await expect(saveInputs("IMB.LSE", form({ "risk.moat": "-10" }))).rejects.toThrow(/gespeichert=1/);
-    expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.note])).toEqual([["risk.moat", ""]]);
+    await expect(saveInputs("IMB.LSE", form({ "risk.forecast": "10" }))).rejects.toThrow(/gespeichert=1/);
+    expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.note])).toEqual([["risk.forecast", ""]]);
   });
 
   it("schaltet den nächtlichen Abgleich aus und wieder ein, der Standard ist an", async () => {
@@ -682,26 +685,26 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
     db.setManualInput("IMB.LSE", "growth", 0.02, "gemeinsam");
     signInAs(other);
     // Gleich dem gemeinsamen Wert und leere Felder: kein eigener Wert. Abweichend: eigener Wert mit Notiz.
-    await expect(saveInputs("IMB.LSE", form({ growth: "2", "risk.moat": "4", "notiz.risk.moat": "eigene Sicht" }))).rejects.toThrow(
+    await expect(saveInputs("IMB.LSE", form({ growth: "2", "risk.forecast": "4", "notiz.risk.forecast": "eigene Sicht" }))).rejects.toThrow(
       /gespeichert=1/,
     );
     const stefan = db.users().find((u) => u.email === other)!;
-    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => [i.key, i.value, i.note])).toEqual([["risk.moat", 0.04, "eigene Sicht"]]);
+    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => [i.key, i.value, i.note])).toEqual([["risk.forecast", 0.04, "eigene Sicht"]]);
     // Die gemeinsame Bewertung bleibt unberührt.
     expect(db.manualInputs("IMB.LSE").map((i) => [i.key, i.value])).toEqual([["growth", 0.02]]);
     // Die Seite sendet alle Felder mit; die Notiz eines eigenen Werts bleibt ohne neue stehen.
-    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.moat": "4" }))).rejects.toThrow(/gespeichert=1/);
+    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.forecast": "4" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => [i.key, i.note])).toEqual([
       ["growth", ""],
-      ["risk.moat", "eigene Sicht"],
+      ["risk.forecast", "eigene Sicht"],
     ]);
     // „Speichern, weiter zu …“ führt auch sie zum nächsten Titel.
     db.addStockIfMissing({ ...stock, id: "B.US" });
-    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.moat": "4", weiter: "B.US" }))).rejects.toThrow(
+    await expect(saveInputs("IMB.LSE", form({ growth: "3", "risk.forecast": "4", weiter: "B.US" }))).rejects.toThrow(
       "redirect:/aktie/B.US?ansicht=bewertung&gespeichert=IMB.LSE#urteil",
     );
     await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "growth", growth: "9" }))).rejects.toThrow(/gespeichert=1/);
-    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => i.key)).toEqual(["risk.moat"]);
+    expect(db.inputOverrides(stefan.id, "IMB.LSE").map((i) => i.key)).toEqual(["risk.forecast"]);
     await expect(saveInputs("IMB.LSE", form({ zuruecksetzen: "*" }))).rejects.toThrow(/gespeichert=1/);
     expect(db.inputOverrides(stefan.id, "IMB.LSE")).toEqual([]);
     await expect(saveInputs("IMB.LSE", form({ growth: "viel" }))).rejects.toThrow(/fehler=/);

@@ -95,7 +95,7 @@ describe("recomputeAll", () => {
 
   it("lässt den Prüfstand von heute aus einer älteren Rechnung stehen", () => {
     const db = prepared();
-    assess(db, stock, [{ key: "risk.moat", value: 0.05 }], "2026-11-19");
+    assess(db, stock, [{ key: "risk.forecast", value: 0.05 }], "2026-11-19");
     // Vor dem Deployment gespeichert: andere Version, anderer Rückfluss.
     const old = computeValuation(db, stock, "2026-11-19").proposals;
     db.saveValuation(stock.id, "2026-11-19", {
@@ -134,9 +134,9 @@ describe("recomputeAll", () => {
 
   it("übergeht ein Urteil außerhalb der heutigen Stufen, statt an dem Titel zu scheitern", () => {
     const db = prepared();
-    db.setManualInput(stock.id, "risk.moat", 5);
+    db.setManualInput(stock.id, "risk.forecast", 5);
     const { valuation, proposals } = computeValuation(db, stock, "2026-11-19");
-    expect(valuation.missing).toContain("risk.moat");
+    expect(valuation.missing).toContain("risk.forecast");
     expect(proposals.notes).toContainEqual(expect.stringMatching(/Das Urteil 5 liegt außerhalb der Stufen und zählt nicht\.$/));
     expect(recomputeAll(db, "2026-11-19").valuationErrors).toEqual([]);
     db.close();

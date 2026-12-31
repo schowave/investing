@@ -13,6 +13,11 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     date: "2026-12-31",
+    title: "Drei Urteile statt sechs",
+    text: "Beim Bewerten nach Rückflussrendite beurteilst du nur noch Branche, Management und wie sicher die künftigen Gewinne sind. Bisherige Bewertungen sind umgerechnet; die früheren Einzelwerte bleiben gespeichert. Wettbewerbsvorteile und gutes Management geben keinen Bonus mehr.",
+  },
+  {
+    date: "2026-12-31",
     title: "Sprachmodelle selbst wählen",
     text: "Unter „Einstellungen“ (Menü oben rechts) wählst du je Aufgabe das Modell, für Recherche und Einstufen auch Claude, und hinterlegst die Schlüssel von Anthropic und Google. Die Änderung gilt sofort.",
     admin: true,

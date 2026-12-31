@@ -1,6 +1,6 @@
 # Strategie „Rückflussrendite“
 
-**Version 1.3** vom 30.12.2026
+**Version 1.4** vom 31.12.2026
 
 Dieses Dokument beschreibt die Strategie „Rückflussrendite“ vollständig: welche Regeln gelten, mit welchen Werten, warum und
 woher sie stammen. Es ist für Regeln und Werte maßgeblich; die Anwendung, die die Strategie rechnet, folgt ihm. Jede Regel
@@ -35,7 +35,7 @@ Die Rechnung hat fünf Schritte:
 2. **Wachstum (Abschnitt 4).** Das Wachstum der Rückflüsse ist der kleinste Wert aus dem bisherigen Gewinnwachstum, dem
    Umsatzwachstum, dem Wachstum, das sich aus einbehaltenen Gewinnen finanzieren lässt, und 8,5 %. Es schmilzt über 15 Jahre
    auf höchstens 3 % ab. Wer heute Gewinn einbehält und damit nachweislich wächst, schüttet später mehr aus.
-3. **Risiko (Abschnitt 6).** Ein Raster aus 15 Faktoren, 9 aus Zahlen und 6 aus Urteil, ergibt den Risikowert. Daraus folgt
+3. **Risiko (Abschnitt 6).** Ein Raster aus 12 Faktoren, 9 aus Zahlen und 3 aus Urteil, ergibt den Risikowert. Daraus folgt
    eine jährliche Ausfallwahrscheinlichkeit von 0,5 % plus 5 % des Risikowerts, die direkt in die Rendite eingeht. Ab einem
    Risikowert von 75 % scheidet eine Aktie aus.
 4. **Innere Rendite (Abschnitt 5).** Der Zinssatz, bei dem der Barwert der erwarteten Rückflüsse dem Kurs entspricht. Renditen
@@ -46,7 +46,7 @@ Die Rechnung hat fünf Schritte:
    gehaltene um mehr als die Tauschschwelle schlägt. Zwei Profile: fokussiert (etwa 6 bis 12 Titel) und global (etwa 20 bis
    25 Titel).
 
-Urteil gehört zur Methode. Sechs Risikofaktoren lassen sich nur beurteilen, nicht ausrechnen, und jede Eingabe einer Aktie
+Urteil gehört zur Methode. Drei Risikofaktoren lassen sich nur beurteilen, nicht ausrechnen, und jede Eingabe einer Aktie
 (Rückflussniveau, Wachstum, jeder Risikofaktor) kann von Hand gesetzt werden, wenn die Herleitung aus den Zahlen das
 Unternehmen verfehlt. Jede Bewertung trägt ein Datum und wird geprüft, wenn sie alt wird, sich die Zahlen oder die
 Gewinnschätzungen der Analysten verschieben oder der Kurs stark fällt.
@@ -80,7 +80,7 @@ Unternehmens.
 | Risikowert                    | Summe der Abzüge und Boni aus dem Risikoraster, mindestens 0 (6.1)                                                                                                                                                                                 |
 | Ausfallwahrscheinlichkeit `p` | Jährliche Wahrscheinlichkeit, dass alle künftigen Rückflüsse entfallen; aus dem Risikowert abgeleitet (6.5)                                                                                                                                        |
 | Innere Rendite `r`            | Zinssatz, bei dem der Barwert der erwarteten Rückflüsse dem Kurs entspricht (5.1); in Fremdwährung mit dem Euro vergleichbar gemacht (5.3)                                                                                                         |
-| Bewertung                     | Der Satz aus Eingaben einer Aktie (Rückflussniveau, Wachstum, 15 Risikofaktoren), jeweils als Vorschlag aus den Zahlen oder als Wert von Hand, mit dem Datum der letzten Prüfung. Vollständig, wenn jede Eingabe einen Wert hat                    |
+| Bewertung                     | Der Satz aus Eingaben einer Aktie (Rückflussniveau, Wachstum, 12 Risikofaktoren), jeweils als Vorschlag aus den Zahlen oder als Wert von Hand, mit dem Datum der letzten Prüfung. Vollständig, wenn jede Eingabe einen Wert hat                    |
 | Vorschlag                     | Wert einer Eingabe, der sich nach den Regeln dieses Dokuments aus den Abschlüssen ergibt                                                                                                                                                           |
 | Wert von Hand                 | Wert einer Eingabe, den ein Mensch setzt; er geht dem Vorschlag vor (3.8)                                                                                                                                                                          |
 | Prüfung der Bewertung         | Der Vorgang, eine Bewertung erneut anzusehen und zu bestätigen oder zu ändern (7.5)                                                                                                                                                                |
@@ -285,7 +285,7 @@ ist, weil das Unternehmen investiert (11.7).
 
 ### 3.8 Eingaben von Hand
 
-**Regel.** Jede Eingabe einer Aktie, also das Rückflussniveau, das Wachstum und jeder der 15 Risikofaktoren, kann von Hand
+**Regel.** Jede Eingabe einer Aktie, also das Rückflussniveau, das Wachstum und jeder der 12 Risikofaktoren, kann von Hand
 gesetzt werden. Der Wert von Hand geht dem Vorschlag vor; neue Abschlüsse ändern nur den Vorschlag. Das Gewinnniveau folgt
 immer der Herleitung. Bei einem Rückflussniveau von Hand ist die Ausschüttungsquote dieser Wert geteilt durch das
 Gewinnniveau. Das Wachstum folgt einem Rückflussniveau von Hand nicht; wer es setzt, prüft das Wachstum selbst.
@@ -534,7 +534,7 @@ sich der Inflationsunterschied auf Dauer im Wechselkurs niederschlägt.
 
 **Regel.** Start ist das Top-Rating mit 0. Je Faktor gibt es einen Abzug zwischen 0 und dem Höchstabzug, bei einigen Faktoren
 stattdessen einen Bonus. Der Risikowert ist die Summe, mindestens 0. Neun Faktoren werden aus den Zahlen vorgeschlagen (6.2),
-sechs sind ein Urteil (6.3). Auch ein Vorschlag aus Zahlen kann von Hand übersteuert werden, innerhalb von Bonus und
+drei sind ein Urteil (6.3). Auch ein Vorschlag aus Zahlen kann von Hand übersteuert werden, innerhalb von Bonus und
 Höchstabzug; ein gespeicherter Wert außerhalb davon zählt nicht.
 
 | #   | Faktor                           | Anforderung nach dem Buch                                                                                                                                     | Höchstabzug | Bonus | Art    |
@@ -545,18 +545,16 @@ Höchstabzug; ein gespeicherter Wert außerhalb davon zählt nicht.
 | 4   | Existenzdauer                    | über 20 Jahre                                                                                                                                                 | 30 %        | –     | Zahlen |
 | 5   | Branche                          | nicht subventioniert, nicht schnelllebig, verstanden                                                                                                          | 25 %        | –     | Urteil |
 | 6   | Land                             | Sitz in Europa, Nordamerika oder Japan                                                                                                                        | 25 %        | –     | Zahlen |
-| 7   | Wettbewerbsvorteile              | mindestens durchschnittlich                                                                                                                                   | 20 %        | 20 %  | Urteil |
 | 8   | Rendite auf eingesetztes Kapital | über 10 %                                                                                                                                                     | 15 %        | 5 %   | Zahlen |
 | 9   | EBIT-Marge                       | über 10 %                                                                                                                                                     | 15 %        | 5 %   | Zahlen |
-| 10  | Management                       | keine Hinweise auf schlechtes oder korruptes Management                                                                                                       | 100 %       | 10 %  | Urteil |
-| 11  | Zuverlässigkeit der Prognosen    | weitgehend zuverlässig                                                                                                                                        | 40 %        | –     | Urteil |
+| 10  | Management                       | keine Hinweise auf schlechtes oder korruptes Management                                                                                                       | 100 %       | –     | Urteil |
+| 11  | Sicherheit der künftigen Gewinne | weitgehend zuverlässige Prognosen, keine Abhängigkeit von einem Rohstoff, Lieferanten oder Kunden, keine Krise                                                | 60 %        | –     | Urteil |
 | 12  | Free Cashflow und Ausschüttung   | erzielt freien Cashflow, schüttet verlässlich aus                                                                                                             | 25 %        | –     | Zahlen |
-| 13  | Abhängigkeiten                   | keine von einem Rohstoff, Lieferanten oder Kunden                                                                                                             | 20 %        | –     | Urteil |
 | 14  | Währung                          | Euro, US-Dollar, Franken, Pfund, Yen                                                                                                                          | 10 %        | –     | Zahlen |
-| 15  | Aktuelle Situation               | keine Krise                                                                                                                                                   | 30 %        | –     | Urteil |
 
 Urteilsfaktoren haben keinen Standardwert. Solange einer fehlt, ist die Bewertung unvollständig, und die Aktie kommt nicht ins
-Zielportfolio. Bei Finanzwerten sind auch die Faktoren 2, 8 und 9 ein Urteil (6.4).
+Zielportfolio. Bei Finanzwerten sind auch die Faktoren 2, 8 und 9 ein Urteil (6.4). Die Nummern sind die des Buchs; 7
+(Wettbewerbsvorteile), 13 (Abhängigkeiten) und 15 (aktuelle Situation) sind seit Version 1.4 entfallen (6.3).
 
 **Begründung.** Das Raster fasst zusammen, was ein Unternehmen verlässlich macht. Es bestimmt über die
 Ausfallwahrscheinlichkeit die Rendite und über das Positionslimit die Größe der Position.
@@ -698,13 +696,11 @@ Faktoren 8 und 9 belohnt einen kleinen Unterschied an der Schwelle stark.
 
 ### 6.3 Stufen der Urteilsfaktoren
 
-**Regel.** Für die sechs Urteilsfaktoren gibt es feste Stufen. Wer beurteilt, wählt die Stufe, die die Belege am besten
-trifft, oder einen Wert zwischen zwei Stufen, wenn die Belege zwischen ihnen liegen. Maßstab ist das Buch: Wer die
-Anforderung erfüllt, bekommt 0. Ein Abzug braucht einen benannten Befund; fehlende Information ist keiner. Was andere
-Faktoren schon messen, zählt nicht noch einmal: Die Branche bewertet nur Wandel und Subventionen, nicht Regulierung, Zyklik
-oder Verschuldung. Die Prognosen meinen, wie gut sich Gewinnniveau und Wachstum bestimmen lassen (Buch: bei Wal-Mart leichter
-als bei BASF; Patentabläufe), nicht die Treffsicherheit von Analysten. Ob der Beurteilende die Branche versteht (Teil von
-Faktor 5), entscheidet er selbst.
+**Regel.** Für die drei Urteilsfaktoren gibt es feste Stufen. Wer beurteilt, wählt die Stufe, die die Belege am besten
+trifft, oder einen Wert zwischen zwei Stufen, wenn die Belege zwischen ihnen liegen. Wer die Anforderung erfüllt, bekommt 0;
+einen Bonus gibt es nicht. Ein Abzug braucht einen benannten Befund; fehlende Information ist keiner. Was andere Faktoren schon
+messen, zählt nicht noch einmal: Die Branche bewertet nur Wandel und Subventionen, nicht Regulierung, Zyklik oder Verschuldung.
+Ob der Beurteilende die Branche versteht (Teil von Faktor 5), entscheidet er selbst.
 
 Faktor 5, Branche:
 
@@ -715,63 +711,38 @@ Faktor 5, Branche:
 | 3     | 15 %  | Schnelllebige Branche, in der Marktführer regelmäßig verdrängt werden (Hardware, Halbleiter, Unterhaltungselektronik, Mode), oder wesentliche Abhängigkeit von Subventionen |
 | 4     | 25 %  | Im Wesentlichen ein Produkt in einer schnelllebigen Branche, oder ein Geschäft, das es ohne Subventionen nicht gäbe                                                         |
 
-Faktor 7, Wettbewerbsvorteile:
-
-| Stufe | Abzug         | Merkmal                                                                                                                                 |
-| ----- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | −20 % (Bonus) | Außergewöhnlicher Vorteil und Preissetzungsmacht: keine echte Konkurrenz oder seit vielen Jahren dominant, mit dauerhaft hohen Renditen |
-| 2     | −10 % (Bonus) | Dauerhafter Vorteil, deutlich stärker als die Wettbewerber                                                                              |
-| 3     | 0 %           | Durchschnittliches Unternehmen, vergleichbar mit typischen Wettbewerbern                                                                |
-| 4     | 10 %          | Schwächer als die Wettbewerber: dauerhaft niedrigere Margen oder stetiger Verlust von Marktanteilen                                     |
-| 5     | 20 %          | Deutlich unterdurchschnittlich: kein Vorteil, Preisnehmer in einem rohstoffähnlichen Geschäft, leicht ersetzbar                         |
-
 Faktor 10, Management:
 
-| Stufe | Abzug         | Merkmal                                                                                                                                                                     |
-| ----- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | −10 % (Bonus) | Belegt außergewöhnlich fähiges und engagiertes Management: lange Bilanz hervorragender Kapitalverwendung, Gründer oder Manager mit großem Anteil                            |
-| 2     | 0 %           | Keine Hinweise auf schlechtes oder unredliches Management                                                                                                                   |
-| 3     | 15 %          | Konkrete Hinweise auf schlechtes Management: wiederholt wertvernichtende Übernahmen oder strategische Fehlschläge, Gewinne, die nie bei den Eigentümern ankommen            |
-| 4     | 40 %          | Ernste Hinweise: Geschäfte zugunsten von Insidern statt der Eigentümer, Sanktionen für dem Management zurechenbares Fehlverhalten, irreführende Aussagen gegenüber Anlegern |
-| 5     | 100 %         | Verdacht auf Unredlichkeit oder Korruption: Betrug, manipulierte oder berichtigte Abschlüsse, Anklagen gegen die Führung                                                    |
+| Stufe | Abzug | Merkmal                                                                                                                                                                                                                                                     |
+| ----- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | 0 %   | Kein Anlass, dem Management zu misstrauen                                                                                                                                                                                                                   |
+| 2     | 20 %  | Warnung: ein benannter, belegter Befund, etwa Geschäfte zugunsten von Insidern statt der Eigentümer, Sanktionen für dem Management zurechenbares Fehlverhalten, irreführende Aussagen gegenüber Anlegern oder Gewinne, die nie bei den Eigentümern ankommen |
+| 3     | 100 % | Ausschluss: Verdacht auf Unredlichkeit oder Korruption, also Betrug, manipulierte Abschlüsse oder Anklagen gegen die Führung                                                                                                                                |
 
-Routinemäßige Verkäufe von Insidern, übliche Vergütung, ein ausscheidender Vorstand, ein schwaches Jahr und gewöhnliche
-Rechtsstreitigkeiten eines großen Unternehmens sind keine Hinweise.
+Routinemäßige Verkäufe von Insidern, übliche Vergütung, ein ausscheidender Vorstand, ein schwaches Jahr, gescheiterte Strategien
+und gewöhnliche Rechtsstreitigkeiten eines großen Unternehmens sind keine Hinweise.
 
-Faktor 11, Zuverlässigkeit der Prognosen:
+Faktor 11, Sicherheit der künftigen Gewinne:
 
-| Stufe | Abzug | Merkmal                                                                                                                                                                                          |
-| ----- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | 0 %   | Weitgehend zuverlässig: stetige Entwicklung und kein bekanntes Ereignis, das künftige Gewinne in Frage stellt                                                                                    |
-| 2     | 5 %   | Etwas schwerer zu schätzen: zyklische oder sprunghafte Gewinne, aber das Niveau über einen Zyklus ist klar                                                                                       |
-| 3     | 12 %  | Merkliche Unsicherheit: ein bekannter Umbruch oder ein bevorstehendes Ereignis bewegt die Gewinne, aber in begrenztem Rahmen (etwa ein langsam schrumpfendes Kerngeschäft mit stabilem Cashflow) |
-| 4     | 25 %  | Hohe Unsicherheit: Geschäft im Umbruch mit offenem Ausgang, kurze oder gebrochene Historie, oder ein Ereignis, das einen großen Teil der Gewinne wegnehmen kann                                  |
-| 5     | 40 %  | Große Unsicherheit über den Wert: Das künftige Gewinnniveau lässt sich nicht verlässlich schätzen                                                                                                |
+| Stufe | Abzug | Merkmal                                                                                                                                                                                                     |
+| ----- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | 0 %   | Sicher: stetige Entwicklung, keine starke Abhängigkeit und kein bekanntes Ereignis, das künftige Gewinne in Frage stellt                                                                                    |
+| 2     | 10 %  | Weitgehend sicher: zyklische oder sprunghafte Gewinne oder ein großer Kunde, Lieferant oder Rohstoff, aber das Niveau über einen Zyklus ist klar                                                            |
+| 3     | 20 %  | Merklich unsicher: Ein Umbruch, ein bevorstehendes Ereignis oder eine starke Abhängigkeit bewegt die Gewinne, aber in begrenztem Rahmen (etwa ein langsam schrumpfendes Kerngeschäft mit stabilem Cashflow) |
+| 4     | 35 %  | Sehr unsicher: Umbau mit offenem Ausgang, kurze oder gebrochene Historie, stark gefallene Ergebnisse mit ungelöster Ursache, oder ein Ereignis, das einen großen Teil der Gewinne wegnehmen kann            |
+| 5     | 60 %  | Nicht abschätzbar: Verluste und erzwungene Restrukturierung, Probleme mit Kreditauflagen oder Refinanzierung, das Kerngeschäft auf dem Spiel, oder ein Gewinnniveau, das sich gar nicht schätzen lässt      |
 
-Faktor 13, Abhängigkeiten:
+Der Faktor ist ein Urteil über das Gesamtbild, keine Summe einzelner Befunde. Er meint, wie gut sich Gewinnniveau und Wachstum
+bestimmen lassen (Buch: bei Wal-Mart leichter als bei BASF; Patentabläufe), nicht die Treffsicherheit von Analysten. Ein
+schwächeres Jahr, Kostendruck, ein gefallener Kurs oder ein gewöhnlicher Rechtsstreit sind kein Befund; Schulden, Land und
+Währung stecken in anderen Faktoren.
 
-| Stufe | Abzug | Merkmal                                                                                                                                        |
-| ----- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | 0 %   | Keine Abhängigkeit: kein einzelner Kunde, Lieferant oder Rohstoff fällt stark ins Gewicht                                                      |
-| 2     | 10 %  | Merkliche Abhängigkeit: ein Kunde, Lieferant, Partner oder Rohstoff steht für einen großen Teil von Umsatz oder Kosten                         |
-| 3     | 20 %  | Starke Abhängigkeit: Das Geschäft hängt an einem Rohstoffpreis, Kunden, Lieferanten, einer Lizenz oder Konzession; ihr Verlust wäre verheerend |
-
-Abhängigkeit von einem Land, von Regulierung oder von der Konjunktur zählt hier nicht; sie steckt in anderen Faktoren.
-
-Faktor 15, Aktuelle Situation:
-
-| Stufe | Abzug | Merkmal                                                                                                                                  |
-| ----- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | 0 %   | Keine Krise: gewöhnlicher Geschäftsverlauf, auch mit üblichem Gegenwind                                                                  |
-| 2     | 10 %  | Ernste Schwierigkeiten: stark gefallene Ergebnisse oder eine erhebliche ungelöste rechtliche, regulatorische oder strategische Bedrohung |
-| 3     | 20 %  | Krise: Verluste, erzwungene Restrukturierung, Probleme mit Kreditauflagen oder Refinanzierung                                            |
-| 4     | 30 %  | Schwere Krise: Das Überleben oder das Kerngeschäft steht auf dem Spiel                                                                   |
-
-Ein schwächeres Jahr, Kostendruck, ein schwacher Markt, ein gefallener Kurs oder ein gewöhnlicher Rechtsstreit sind keine Krise.
-
-**Begründung.** Feste Stufen machen Urteile vergleichbar und nachprüfbar. Geeicht sind sie an Titeln, die das Buch selbst
-einstuft, und an Qualitätswerten: Die sechs Faktoren ergeben zusammen bei Wal-Mart, Coca-Cola und Nestlé etwa 0 % (Buch für
-Wal-Mart: 5 % Bonus), bei BASF 22 % (Buch: 5 %).
+**Begründung.** Feste Stufen machen Urteile vergleichbar und nachprüfbar. Bis Version 1.3 waren es sechs Urteile. Prognosen,
+Abhängigkeiten und aktuelle Situation beantworteten dieselbe Frage, nämlich wie sicher die künftigen Gewinne sind, und zählten
+einen Befund leicht mehrfach. Für einen Bonus aus Wettbewerbsvorteilen oder gutem Management fehlt jeder Beleg; wirkliche Vorteile
+zeigen sich in Gewinnreihe, Kapitalrendite und Marge, die schon zählen. Die Stufen von Faktor 11 sind an den Summen der drei alten
+Faktoren geeicht (271 bewertete Titel am 31.12.2026: im Mittel 18 %, höchstens 63 %), damit Ausschluss und Positionslimits im
+Mittel bleiben, wo sie waren. Qualitätswerte wie Wal-Mart, Coca-Cola und Nestlé sollen in den drei Urteilen zusammen bei etwa 0 % liegen, BASF bei rund 22 %.
 
 Zweiter Maßstab ist der Risikowert im Ganzen, wie ihn der Autor über seine Höchstgewichte zu erkennen gibt (Webinar; gerechnet
 mit einem Basislimit von 10 % im globalen Depot, 11.4): Coca-Cola mit etwa 10 % liegt nahe 0, Daimler mit etwa 5 % um 50 %,
@@ -783,7 +754,8 @@ Maßstab auf einer Testkopie waren es 5, jeder mit einem Befund aus dem Jahr 202
 Coca-Cola kam auf 0 %, Imperial Brands auf 28 %, Mercedes-Benz auf 56 %, allerdings erst, nachdem die von der Finanzsparte
 verzerrten Zahlenfaktoren von Hand berichtigt waren (11.7).
 
-**Herkunft.** Anforderungen und Höchstabzüge: Buch Kap. 5.8. Die Stufen sind eigene Setzung. Das Interview stützt die
+**Herkunft.** Anforderungen und Höchstabzüge: Buch Kap. 5.8. Die Stufen und die Zusammenlegung zu drei Urteilen sind eigene
+Setzung, ebenso der Höchstabzug von Faktor 11 (Buch: 40 % für die Prognosen, 20 und 30 % für die beiden anderen). Das Interview stützt die
 Auslegung: Planbarkeit trennt für den Autor Coca-Cola von SpaceX, und ein Wechsel im Vorstand ist für sich kein Befund (Adobe).
 Die Einordnung einzelner Titel im Ganzen stammt aus dem Webinar.
 
@@ -841,7 +813,7 @@ Umsatz nach Zinsaufwand.
 Ohne berichtete Kennzahl gilt bei Faktor 2 „ausreichend“, bei Faktor 9 die Stufe ohne Abzug, solange kein Befund dagegen
 spricht. Eine Eigenkapitalrendite, die nur wegen eines sehr kleinen Eigenkapitals hoch ist (nach Rückkäufen, Abschreibungen
 oder Verlusten), bekommt bei Faktor 8 keinen Bonus. Bei Beteiligungsgesellschaften, deren Ertrag vor allem aus
-Bewertungsgewinnen besteht, sagt die Marge nichts; Faktor 9 bleibt ohne Abzug. Rentabilität zählt nur in Faktor 8, Kapital nur in Faktor 2, eine Krise nur in Faktor 15.
+Bewertungsgewinnen besteht, sagt die Marge nichts; Faktor 9 bleibt ohne Abzug. Rentabilität zählt nur in Faktor 8, Kapital nur in Faktor 2, eine Krise nur in Faktor 11.
 
 Der Ersatzabzug wirkt bei beobachteten Titeln nur auf die vorläufige Reihung unvollständig bewerteter Titel; ins Zielportfolio
 kommen nur vollständige Bewertungen. Im Rückblick und im Vorwärtsprotokoll (Arm „zahlen“) gilt er dagegen auch für Ausschluss
@@ -904,7 +876,7 @@ soll deshalb nicht zu niedrig angesetzt werden (Webinar).
 
 **Regel.** Eine Aktie ist Kandidat, wenn
 
-- ihre Bewertung vollständig ist (Rückflussniveau, Wachstum und alle 15 Risikofaktoren haben einen Wert, ein Kurs liegt vor und
+- ihre Bewertung vollständig ist (Rückflussniveau, Wachstum und alle 12 Risikofaktoren haben einen Wert, ein Kurs liegt vor und
   die innere Rendite ist berechenbar),
 - ihre Zahlen nicht zweifelhaft sind, also Kurs und Abschlüsse zusammenpassen (Grenzen in 10.3),
 - ihr Risikowert unter dem Ausschluss liegt,
@@ -1014,10 +986,9 @@ im Rückblick geprüft (11.18).
   vor, und ohne den Teilverkauf verlangten ihre Käufe mehr Geld, als da ist.
 - **Stehen bleiben:** Eine unvollständige Bewertung und zweifelhafte Zahlen sind für sich kein Verkaufsgrund: Erst wird
   bewertet oder geprüft, dann entschieden. Bis dahin behält der gehaltene Titel sein Gewicht, ohne Kauf und ohne Verkauf.
-  Zweifelhafte Zahlen retten einen Titel nicht, dessen Risikowert den Ausschluss erreicht. Ausnahme bei unvollständiger Bewertung: Erreicht der Risikowert aus den schon gesetzten Faktoren auch nach Abzug der
-  größtmöglichen Boni der Urteilsfaktoren (Faktoren 7 und 10) noch den Ausschluss, kann kein Urteil den Titel retten, und er
-  wird zum Verkauf vorgeschlagen. Rangliste und Watchlist rechnen ebenso: Solange ein Urteil den Titel noch retten kann, gilt
-  er als offen und nicht als ausgeschlossen.
+  Zweifelhafte Zahlen retten einen Titel nicht, dessen Risikowert den Ausschluss erreicht. Ausnahme bei unvollständiger Bewertung: Erreicht der Risikowert aus den schon gesetzten Faktoren den Ausschluss,
+  kann kein Urteil den Titel retten, weil Urteile keinen Bonus geben (6.3), und er wird zum Verkauf vorgeschlagen. Rangliste und
+  Watchlist rechnen ebenso. Bei Finanzwerten zählt dabei nur, was gesetzt ist, nicht der Ersatzabzug (6.4).
 - Alle Änderungen sind Vorschläge; ausgeführt wird nichts automatisch.
 
 **Begründung.** Umschichtungen kosten Gebühren, Spreads und gegebenenfalls Steuern; kleine Renditeunterschiede liegen
@@ -1175,7 +1146,7 @@ Die Zahlen sind ein Maßstab zum Vergleichen zweier Fassungen der Strategie, kei
   2016 bis 2020 (+68 % gegen +29 %, Index +33 %): gekaufte Titel mit hohen, schuldenfinanzierten Rückkäufen bei schrumpfendem
   Geschäft (Bed Bath & Beyond −46 % und −52 %, QVC −28 %, Tupperware −34 %). Die Zahlen von 8.2 enthalten diese Titel noch
   nicht; der Bias ist rund 4 Punkte im Jahr (Einzelheiten in `docs/Selbstlernende-Strategie.md`, Stufe 6).
-- **Nur Zahlenfaktoren:** Die sechs Urteilsfaktoren und alle Werte von Hand fehlen (8.1). Ob Urteile die Auswahl verbessern oder
+- **Nur Zahlenfaktoren:** Die Urteilsfaktoren und alle Werte von Hand fehlen (8.1). Ob Urteile die Auswahl verbessern oder
   verschlechtern, misst der Rückblick nicht.
 - **Heutige Abschlüsse:** Die Abschlüsse liegen in heutiger Fassung vor, nicht in der damals veröffentlichten.
 - **Heutige Inflationsprognose:** Für alle Stichtage gelten die Inflationsprognosen von heute. Hürde und Bargeldzins folgen dem Zinsverlauf der EZB; fehlt ein Wert, gelten die festen Zinsen (der Bericht zählt diese Monate).
@@ -1234,7 +1205,7 @@ Wo die Quellen keine Zahl nennen, steht eine eigene Setzung. Alle eigenen Setzun
 
 Vom Vorbild übernommen sind der Grundgedanke, Aktien über ihre innere Rendite zu ordnen, die Rechnung mit einer jährlichen
 Ausfallwahrscheinlichkeit, die Rückflüsse aus Dividenden und Rückkäufen, die Herleitung von Gewinn- und Dividendenniveau und
-Wachstum aus der vollen Reihe, das Risikoraster mit seinen 15 Faktoren, Höchstabzügen und Boni, die Risikoklassen mit dem
+Wachstum aus der vollen Reihe, das Risikoraster mit seinen Höchstabzügen und Boni (12 der 15 Faktoren, 6.3), die Risikoklassen mit dem
 Ausschluss, das Positionslimit nach Risiko, die Streuung über Branchen und Regionen, das zurückhaltende Umschichten, die Auswahl
 nach Rang ohne Renditeziel und ohne Bargeldquote, die zwei Profile und die datierte, regelmäßig geprüfte Bewertung.
 
@@ -1510,8 +1481,16 @@ zählen; heute erhalten verlässlich ausschüttende Immobilienwerte wegen ihres 
 
 ### 11.17 Nutzen der Urteilsfaktoren
 
-**Vermutung.** Die sechs Urteilsfaktoren verbessern Rendite je Risiko gegenüber einer Auswahl nur aus Zahlen. **Stand.** Nur
-mit dem Vorwärtsprotokoll prüfbar (8.4), frühestens nach etwa zwei bis drei Jahren.
+**Vermutung.** Die Urteilsfaktoren verbessern Rendite je Risiko gegenüber einer Auswahl nur aus Zahlen. **Stand.** Offen, und
+schwerer zu klären als gedacht. Eine Simulation am 31.12.2026 (Oktober 2016 bis Dezember 2026, nach Kosten, mit eingestellten
+Titeln, Mittel aus drei Startmonaten) zeigt: Bei zufälligen Urteilen liegt der Median bei 14,9 % im Jahr (fokussiert) und 13,0 %
+(global), ohne Urteile bei 15,3 und 14,1 %. Schon ein schwacher echter Zusammenhang mit der späteren Rendite (Korrelation 0,1)
+ergäbe 17,5 und 15,5 %. Ein einzelnes Portfolio streut bei zufälligen Urteilen aber zwischen 11,5 und 18,6 % im Jahr
+(fokussiert, 5. bis 95. Perzentil): Das Vorwärtsprotokoll (8.4) allein beweist auch nach zwei bis drei Jahren nichts.
+Aussagekräftiger wäre, über alle bewerteten Titel zu messen, ob höhere Abzüge später niedrigere Renditen bedeuten. Auch der
+Risikowert aus Zahlen sagte die Rendite der nächsten zwölf Monate nicht voraus (Rangkorrelation rund 0); er begrenzt Positionen
+und schließt aus, er wählt nicht besser aus. Ein kleineres Raster aus vier Zahlenfaktoren ist geprüft und verworfen
+(Änderungsprotokoll vom 31.12.2026).
 
 ### 11.18 Tauschschwelle des globalen Profils
 

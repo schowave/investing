@@ -125,11 +125,9 @@ export interface Strategy {
   /** Profile der Strategie; das erste gilt, wenn ein Portfolio keines von ihnen nennt. */
   profiles: readonly StrategyProfile[];
   /**
-   * So weit kann ein Urteil den Risikowert eines unvollständig bewerteten Titels höchstens senken; fehlt bei Strategien ohne
-   * Urteil. Das Portfolio entscheidet damit, ob ein gehaltener Titel noch ein Urteil braucht oder schon ausgeschlossen ist.
+   * Die Strategie verlangt je Titel ein Urteil (Rückflussrendite 6.3); Watchlist und Portfolio zeigen dann offene Bewertungen und
+   * den Lauf, der sie bewertet. Ein offenes Urteil kann den Risikowert nur erhöhen, nie senken.
    */
-  judgementBonus?: number;
-  /** Die Strategie verlangt je Titel ein Urteil; Watchlist und Portfolio zeigen dann offene Bewertungen und den Lauf dazu. */
   judged: boolean;
   /**
    * Kennzahl eines Titels heute; `cache` teilt teure Zwischenergebnisse zwischen Aufrufen (`ScoreCache`). Mit `user` rechnet sie

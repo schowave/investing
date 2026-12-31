@@ -665,13 +665,16 @@ describe("Strategie-Dokument und Rechenmodul", () => {
     for (const key of Object.values(keys)) if (key !== null) expect(parameters.has(key)).toBe(true);
   });
 
+  // Nummern des Buchs; 7, 13 und 15 sind seit Version 1.4 entfallen.
+  const BOOK_NUMBERS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14];
+
   it("das Risikoraster (6.1) nennt alle Faktoren mit Höchstabzug, Bonus und Art wie im Code", () => {
     const [raster] = tablesIn("6.1", "Höchstabzug");
     const column = (name: string) => raster!.header.indexOf(name);
     expect(raster!.rows).toHaveLength(RISK_FACTOR_IDS.length);
     raster!.rows.forEach((row, i) => {
       const factor = RISK_FACTORS[RISK_FACTOR_IDS[i]!];
-      expect(row[column("#")]).toBe(String(i + 1));
+      expect(row[column("#")]).toBe(String(BOOK_NUMBERS[i]));
       expect(row[column("Faktor")]).toBe(factor.label);
       expect(parseValue(row[column("Höchstabzug")]!)).toEqual({ value: expect.closeTo(factor.maxDeduction, 10), unit: "%" });
       const bonus = parseValue(row[column("Bonus")]!);

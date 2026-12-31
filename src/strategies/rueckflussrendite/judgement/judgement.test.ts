@@ -43,7 +43,7 @@ describe("FACTOR_QUESTIONS", () => {
 });
 
 describe("currentProposals", () => {
-  const proposals = { moat: { value: -0.1 } };
+  const proposals = { forecast: { value: 0.1 } };
 
   it("gibt nur Vorschläge nach den heutigen Stufen weiter", () => {
     expect(currentProposals({ levelsVersion: LEVELS_VERSION, proposals })).toBe(proposals);
@@ -54,20 +54,21 @@ describe("currentProposals", () => {
 
 describe("proposalFromScore", () => {
   it("gewichtet die Stufen mit ihren Wahrscheinlichkeiten und rundet auf 0,5 Prozentpunkte", () => {
-    // Wettbewerbsvorteile: Stufen -20, -10, 0, 10, 20 %.
-    expect(proposalFromScore("moat", { "0": 0, "1": 0.06, "2": 0.35, "3": 0.58, "4": 0.01 }, 0.6).value).toBeCloseTo(0.055);
-    expect(proposalFromScore("moat", { "0": 1 }, 0.9).value).toBeCloseTo(-0.2);
+    // Künftige Gewinne: Stufen 0, 10, 20, 35, 60 %; 0,6 + 7 + 20,3 + 0,6 = 28,5 %.
+    expect(proposalFromScore("forecast", { "0": 0, "1": 0.06, "2": 0.35, "3": 0.58, "4": 0.01 }, 0.6).value).toBeCloseTo(0.285);
+    // Finanzwerte: Bonus von 5 % in der besten Stufe.
+    expect(proposalFromScore("returnOnCapital", { "0": 1 }, 0.9).value).toBeCloseTo(-0.05);
   });
 
   it("normiert Wahrscheinlichkeiten, die sich wegen Rundung nicht genau zu 1 summieren", () => {
-    expect(proposalFromScore("situation", { "0": 0.5, "3": 0.5 }, 0.5).value).toBeCloseTo(0.15);
-    expect(proposalFromScore("situation", { "0": 0.48, "3": 0.48 }, 0.5).value).toBeCloseTo(0.15);
+    expect(proposalFromScore("forecast", { "0": 0.5, "4": 0.5 }, 0.5).value).toBeCloseTo(0.3);
+    expect(proposalFromScore("forecast", { "0": 0.48, "4": 0.48 }, 0.5).value).toBeCloseTo(0.3);
   });
 
   it("lehnt ab, was keine Verteilung über die Stufen des Faktors ist", () => {
     // Still normiert würde aus 1 % für die schlechteste Stufe der volle Abzug.
-    expect(() => proposalFromScore("management", { "4": 0.01 }, 0.9)).toThrow(/statt 100 %/);
-    expect(() => proposalFromScore("situation", { "0": 1, "1": 1, "2": 1, "3": 1 }, 0.9)).toThrow(/statt 100 %/);
+    expect(() => proposalFromScore("management", { "2": 0.01 }, 0.9)).toThrow(/statt 100 %/);
+    expect(() => proposalFromScore("forecast", { "0": 1, "1": 1, "2": 1, "3": 1 }, 0.9)).toThrow(/statt 100 %/);
     // Schlüssel ab 1 statt ab 0 verschöben jede Stufe um eine.
     expect(() => proposalFromScore("sector", { "1": 0.9, "99": 0.1 }, 0.9)).toThrow(/Stufen, die es nicht gibt/);
   });
@@ -159,7 +160,7 @@ describe("judgeStock", () => {
     vi.restoreAllMocks();
   });
 
-  it("fragt Jev nach allen sechs Faktoren und speichert die Vorschläge", async () => {
+  it("fragt Jev nach allen Urteilsfaktoren und speichert die Vorschläge", async () => {
     const fetchMock = vi.fn(async (_url: string, init: { body: string }) => {
       const { questions } = JSON.parse(init.body) as { questions: Record<string, { criteria: string[] }> };
       const answers = Object.fromEntries(
@@ -185,8 +186,8 @@ describe("judgeStock", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(Object.keys(judgement.proposals).sort()).toEqual([...JUDGED_FACTORS].sort());
-    expect(judgement.proposals.moat!.value).toBeCloseTo(-0.2);
-    expect(judgement.proposals.management!.value).toBeCloseTo(-0.1);
+    expect(judgement.proposals.forecast!.value).toBe(0);
+    expect(judgement.proposals.management!.value).toBe(0);
     expect(db.judgement(stock.id)?.judgeModel).toBe("jev-test");
     expect(db.judgement(stock.id)?.levelsVersion).toBe(LEVELS_VERSION);
     expect(db.judgement(stock.id)?.research).toBeNull();

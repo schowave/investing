@@ -73,10 +73,10 @@ Funktionalität: Finanzwerte
 
     Szenario: Der Einstufer schlägt die drei Faktoren nur bei einem Finanzwert vor
       Angenommen ein ruhiges Unternehmen mit 10 Geschäftsjahren
-      Dann fragt die Einstufung nach 6 Faktoren
+      Dann fragt die Einstufung nach 3 Faktoren
       Und fragt die Einstufung nicht nach dem Faktor "Finanzierung"
       Angenommen das Unternehmen ist ein Finanzwert
-      Dann fragt die Einstufung nach 9 Faktoren
+      Dann fragt die Einstufung nach 6 Faktoren
       Und fragt die Einstufung nach dem Faktor "Finanzierung"
       Und fragt die Einstufung nach dem Faktor "Rendite auf eingesetztes Kapital"
       Und fragt die Einstufung nach dem Faktor "EBIT-Marge"

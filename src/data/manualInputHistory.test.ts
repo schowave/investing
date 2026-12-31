@@ -41,7 +41,7 @@ describe("Verlauf der Werte von Hand", () => {
     const before = new Database(path);
     before.addStockIfMissing(stock);
     at("2026-11-25T10:00:00Z");
-    before.setManualInput(stock.id, "risk.moat", 0, "Opus-Einschätzung");
+    before.setManualInput(stock.id, "risk.forecast", 0, "Opus-Einschätzung");
     before.close();
     // So sah es vor der Tabelle aus: der Wert ohne Zeile im Verlauf.
     const raw = new DatabaseSync(path);
@@ -49,9 +49,9 @@ describe("Verlauf der Werte von Hand", () => {
     raw.close();
     const db = new Database(path);
     at("2026-12-20T10:00:00Z");
-    db.setManualInput(stock.id, "risk.moat", -0.035, "");
+    db.setManualInput(stock.id, "risk.forecast", 0.035, "");
     expect(db.manualInputHistory(stock.id).map((row) => [row.value, row.setAt.slice(0, 10)])).toEqual([
-      [-0.035, "2026-12-20"],
+      [0.035, "2026-12-20"],
       [0, "2026-11-25"],
     ]);
   });

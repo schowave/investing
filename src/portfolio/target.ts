@@ -54,7 +54,7 @@ export interface Stock {
   /** Innere Rendite im Basisfall; `null`, wenn nicht berechenbar. */
   innerReturn: number | null;
   riskScore: number;
-  /** Alle Eingaben und alle 15 Risikofaktoren sind gesetzt. */
+  /** Alle Eingaben und alle Risikofaktoren sind gesetzt. */
   complete: boolean;
   sector: string;
   region: string;

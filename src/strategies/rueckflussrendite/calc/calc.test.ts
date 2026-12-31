@@ -221,15 +221,12 @@ const ALL_MET: RiskRatings = {
   age: 0,
   sector: 0,
   country: 0,
-  moat: 0,
   returnOnCapital: 0,
   ebitMargin: 0,
   management: 0,
   forecast: 0,
   cashFlow: 0,
-  dependencies: 0,
   currency: 0,
-  situation: 0,
 };
 
 describe("Risiko", () => {

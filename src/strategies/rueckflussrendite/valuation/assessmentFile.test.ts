@@ -26,7 +26,7 @@ function withStock(): Database {
 const file = (extra: Record<string, unknown> = {}) => ({
   stockId: stock.id,
   reportingCurrency: stock.reportingCurrency,
-  judgement: { moat: { value: -0.05, reason: "Marke" }, situation: { value: 0.1, reason: "Gewinnwarnung" } },
+  judgement: { forecast: { value: 0.05, reason: "Marke" }, management: { value: 0.1, reason: "Gewinnwarnung" } },
   payoutLevel: { value: 1.5, proposal: 2, reason: "Rückkäufe gestoppt" },
   growth: null,
   ...extra,
@@ -37,23 +37,23 @@ describe("Bewertung als Datei", () => {
     const parsed = parseAssessment(file({ growth: { value: 0.03 } }), stock.reportingCurrency, 0);
     expect(parsed.errors).toEqual([]);
     expect(parsed.fields).toEqual([
-      { key: "risk.moat", value: -0.05 },
-      { key: "risk.situation", value: 0.1 },
+      { key: "risk.forecast", value: 0.05 },
+      { key: "risk.management", value: 0.1 },
       { key: "payoutLevel", value: 1.5 },
       { key: "growth", value: 0.03 },
     ]);
   });
 
   it("nimmt Faktoren auch mit dem Schlüssel aus dem Dossier an und weist doppelte ab", () => {
-    const judgement = { "risk.moat": { value: -0.05 }, situation: { value: 0.1 } };
+    const judgement = { "risk.forecast": { value: 0.05 }, management: { value: 0.1 } };
     expect(parseAssessment(file({ judgement }), stock.reportingCurrency, 0).fields.slice(0, 2)).toEqual([
-      { key: "risk.moat", value: -0.05 },
-      { key: "risk.situation", value: 0.1 },
+      { key: "risk.forecast", value: 0.05 },
+      { key: "risk.management", value: 0.1 },
     ]);
-    const twice = { moat: { value: 0 }, "risk.moat": { value: 0.05 } };
-    expect(parseAssessment(file({ judgement: twice }), stock.reportingCurrency, 0).errors).toEqual(["risk.moat: doppelt angegeben"]);
-    expect(parseAssessment(file({ judgement: { "risk.risk.moat": { value: 0 } } }), stock.reportingCurrency, 0).errors).toEqual([
-      "risk.risk.moat: unbekannte Eingabe",
+    const twice = { forecast: { value: 0 }, "risk.forecast": { value: 0.05 } };
+    expect(parseAssessment(file({ judgement: twice }), stock.reportingCurrency, 0).errors).toEqual(["risk.forecast: doppelt angegeben"]);
+    expect(parseAssessment(file({ judgement: { "risk.risk.forecast": { value: 0 } } }), stock.reportingCurrency, 0).errors).toEqual([
+      "risk.risk.forecast: unbekannte Eingabe",
     ]);
   });
 
@@ -94,23 +94,23 @@ describe("Bewertung als Datei", () => {
     const db = withStock();
     const note = "Haiku-Einschätzung vom 2026-11-23";
     db.setManualInput(stock.id, "risk.sector", 0.1, "eigene Recherche");
-    db.setManualInput(stock.id, "risk.dependencies", 0.05, "Jev-Vorschlag vom 2026-11-20 übernommen");
+    db.setManualInput(stock.id, "risk.management", 0.05, "Jev-Vorschlag vom 2026-11-20 übernommen");
     const raw = file({
-      judgement: { sector: { value: 0 }, dependencies: { value: 0 }, moat: { value: 0.05 } },
+      judgement: { sector: { value: 0 }, management: { value: 0 }, forecast: { value: 0.05 } },
       growth: { value: 0.02 },
     });
     expect(prefilterStock(db, stock, raw, "2026-11-23", note)).toMatchObject({ verdict: "opus" });
     const values = () => Object.fromEntries(db.manualInputs(stock.id).map((i) => [i.key, [i.value, i.note]]));
     expect(values()).toMatchObject({
       "risk.sector": [0.1, "eigene Recherche"],
-      "risk.dependencies": [0.05, "Jev-Vorschlag vom 2026-11-20 übernommen"],
-      "risk.moat": [0.05, note],
+      "risk.management": [0.05, "Jev-Vorschlag vom 2026-11-20 übernommen"],
+      "risk.forecast": [0.05, note],
       growth: [0.02, note],
     });
     // Ein Mensch ändert einen Haiku-Wert; ein zweiter Lauf lässt ihn stehen und löscht den Haiku-Wert, den die Datei nicht mehr hat.
-    assess(db, stock, [{ key: "risk.moat", value: 0.1 }], "2026-11-23");
-    prefilterStock(db, stock, file({ judgement: { moat: { value: 0 } } }), "2026-11-24", note);
-    expect(values()["risk.moat"]).toEqual([0.1, ""]);
+    assess(db, stock, [{ key: "risk.forecast", value: 0.1 }], "2026-11-23");
+    prefilterStock(db, stock, file({ judgement: { forecast: { value: 0 } } }), "2026-11-24", note);
+    expect(values()["risk.forecast"]).toEqual([0.1, ""]);
     expect(values().growth).toBeUndefined();
     // Eine fehlerhafte Datei setzt nichts; ein Titel mit Opus-Bewertung wird übersprungen.
     expect(prefilterStock(db, stock, { stockId: "X" }, "2026-11-24", note)).toMatchObject({
@@ -118,7 +118,7 @@ describe("Bewertung als Datei", () => {
       reason: expect.stringMatching(/^Datei fehlerhaft/),
       riskFloor: null,
     });
-    db.setManualInput(stock.id, "risk.situation", 0, "Opus-Einschätzung vom 2026-11-24");
+    db.setManualInput(stock.id, "risk.management", 0, "Opus-Einschätzung vom 2026-11-24");
     expect(prefilterStock(db, stock, raw, "2026-11-24", note)).toEqual({ verdict: "übersprungen", reason: "schon mit Opus bewertet" });
     db.close();
   });
@@ -126,20 +126,20 @@ describe("Bewertung als Datei", () => {
   it("setzt Haiku-Werte mit Notiz, und Opus ersetzt sie samt denen, die es offen lässt", () => {
     const db = withStock();
     const haiku = [
-      { key: "risk.moat" as const, value: 0.05 },
+      { key: "risk.forecast" as const, value: 0.05 },
       { key: "growth" as const, value: 0.02 },
     ];
     assess(db, stock, prefilterUpdates(db, stock.id, haiku, "Haiku-Einschätzung vom 2026-11-23"), "2026-11-23");
     expect(hasOpusAssessment(db, stock.id)).toBe(false);
-    const opus = [{ key: "risk.moat" as const, value: -0.05 }];
+    const opus = [{ key: "risk.forecast" as const, value: 0.05 }];
     const updates = assessmentUpdates(db, stock.id, opus, "Opus-Einschätzung vom 2026-11-24");
     expect(updates).toEqual([
-      { key: "risk.moat", value: -0.05, note: "Opus-Einschätzung vom 2026-11-24" },
+      { key: "risk.forecast", value: 0.05, note: "Opus-Einschätzung vom 2026-11-24" },
       { key: "growth", value: null },
     ]);
     assess(db, stock, updates, "2026-11-24");
     expect(db.manualInputs(stock.id).map((i) => [i.key, i.value, i.note])).toEqual([
-      ["risk.moat", -0.05, "Opus-Einschätzung vom 2026-11-24"],
+      ["risk.forecast", 0.05, "Opus-Einschätzung vom 2026-11-24"],
     ]);
     expect(hasOpusAssessment(db, stock.id)).toBe(true);
     db.close();

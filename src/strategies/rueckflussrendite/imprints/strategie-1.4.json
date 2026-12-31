@@ -1,0 +1,1032 @@
+{
+  "version": "1.4",
+  "parameters": {
+    "FULL_YEARS": 10,
+    "MIN_YEARS": 5,
+    "EXCLUSION_SCORE": 0.75,
+    "REVIEW_MONTHS": 12,
+    "MIN_MARKET_CAP_EUR": 300000000,
+    "DEFAULT_GROWTH_PARAMS": {
+      "maxGrowth": 0.085,
+      "minGrowth": -0.05,
+      "inflationAllowance": 0.02,
+      "maxGrowthFromRevenue": 0.03,
+      "inflationGap": 0
+    },
+    "DEFAULT_RETURN_PARAMS": {
+      "fadeYears": 15,
+      "maxTerminalGrowth": 0.03,
+      "inflationAllowance": 0.02,
+      "returnOnRetained": 0.1,
+      "inflationGap": 0
+    },
+    "DEFAULT_DEBT_PARAMS": {
+      "maxDebtToEbitda": 3,
+      "repaymentYears": 10
+    },
+    "DEFAULT_SCENARIO_SPREAD": {
+      "payoutFactor": 0.1,
+      "growthPoints": 0.01
+    },
+    "DEFAULT_PROBABILITY_PARAMS": {
+      "base": 0.005,
+      "perScore": 0.05
+    },
+    "FINANCIAL_STAND_INS": {
+      "financing": 0.1,
+      "returnOnCapital": 0.05,
+      "ebitMargin": 0.025
+    },
+    "RISK_FACTORS": {
+      "earnings": {
+        "label": "Gewinn- und Umsatzentwicklung",
+        "maxDeduction": 0.5,
+        "bonus": 0.1,
+        "manual": false
+      },
+      "financing": {
+        "label": "Finanzierung",
+        "maxDeduction": 0.5,
+        "bonus": 0,
+        "manual": false
+      },
+      "size": {
+        "label": "Größe",
+        "maxDeduction": 0.4,
+        "bonus": 0,
+        "manual": false
+      },
+      "age": {
+        "label": "Existenzdauer",
+        "maxDeduction": 0.3,
+        "bonus": 0,
+        "manual": false
+      },
+      "sector": {
+        "label": "Branche",
+        "maxDeduction": 0.25,
+        "bonus": 0,
+        "manual": true
+      },
+      "country": {
+        "label": "Land",
+        "maxDeduction": 0.25,
+        "bonus": 0,
+        "manual": false
+      },
+      "returnOnCapital": {
+        "label": "Rendite auf eingesetztes Kapital",
+        "maxDeduction": 0.15,
+        "bonus": 0.05,
+        "manual": false
+      },
+      "ebitMargin": {
+        "label": "EBIT-Marge",
+        "maxDeduction": 0.15,
+        "bonus": 0.05,
+        "manual": false
+      },
+      "management": {
+        "label": "Management",
+        "maxDeduction": 1,
+        "bonus": 0,
+        "manual": true
+      },
+      "forecast": {
+        "label": "Sicherheit der künftigen Gewinne",
+        "maxDeduction": 0.6,
+        "bonus": 0,
+        "manual": true
+      },
+      "cashFlow": {
+        "label": "Free Cashflow und Ausschüttung",
+        "maxDeduction": 0.25,
+        "bonus": 0,
+        "manual": false
+      },
+      "currency": {
+        "label": "Währung",
+        "maxDeduction": 0.1,
+        "bonus": 0,
+        "manual": false
+      }
+    },
+    "JUDGED_LEVELS": {
+      "sector": [0, 0.08, 0.15, 0.25],
+      "management": [0, 0.2, 1],
+      "forecast": [0, 0.1, 0.2, 0.35, 0.6]
+    },
+    "PROFILE_FOCUSED": {
+      "baseLimit": 0.15,
+      "minPosition": 0.03,
+      "maxPerSectorAndRegion": null,
+      "maxSectorShare": null,
+      "maxRegionShare": null,
+      "maxPositions": null,
+      "swapThreshold": 0.03,
+      "minReturn": 0.03
+    },
+    "PROFILE_GLOBAL": {
+      "baseLimit": 0.065,
+      "minPosition": 0.02,
+      "maxPerSectorAndRegion": 2,
+      "maxSectorShare": 0.2,
+      "maxRegionShare": 0.4,
+      "maxPositions": null,
+      "swapThreshold": 0.02,
+      "minReturn": 0.03
+    },
+    "BACKTEST_OPTIONS": {
+      "profile": "fokussiert",
+      "every": 1,
+      "randomRuns": 200,
+      "windowMonths": 36,
+      "cost": 0.0025,
+      "cashRate": 0.034,
+      "minCapEur": 300000000,
+      "delistLoss": 0.5
+    }
+  },
+  "examples": [
+    {
+      "id": "RUHIG",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 4,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0200000161111,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0,
+        "risk.management": 0,
+        "risk.forecast": 0
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.05,
+      "riskClass": "hervorragend",
+      "defaultProbability": 0.0075,
+      "returns": {
+        "cautious": 0.0679608854833,
+        "base": 0.0853296354833,
+        "optimistic": 0.108934355331
+      },
+      "localReturn": 0.0853296354833,
+      "payoutRatio": null
+    },
+    {
+      "id": "RUHIG.TEUER",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 4,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0200000161111,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.08,
+        "risk.management": 0.2,
+        "risk.forecast": 0.1
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.43,
+      "riskClass": "durchschnittlich",
+      "defaultProbability": 0.0265,
+      "returns": {
+        "cautious": 0.0110100442247,
+        "base": 0.0239900442247,
+        "optimistic": 0.0406559023196
+      },
+      "localReturn": 0.0239900442247,
+      "payoutRatio": null
+    },
+    {
+      "id": "WACHSTUM",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3.357947691,
+        "growth": 0.0200000275627,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 8.31923627235,
+        "dividendLevel": 2.357947691,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 11.1958877095,
+        "historicalGrowth": 0.12,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.12,
+        "earningsGrowthTotal": 0.12,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0200000275627,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 11.1958877095,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3.357947691,
+        "growth": 0.0200000275627,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.08,
+        "risk.management": 0.2,
+        "risk.forecast": 0.1
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.43,
+      "riskClass": "durchschnittlich",
+      "defaultProbability": 0.0265,
+      "returns": {
+        "cautious": 0.0322694579901,
+        "base": 0.0474527530365,
+        "optimistic": 0.0702655843515
+      },
+      "localReturn": 0.0474527530365,
+      "payoutRatio": {
+        "now": 0.403636533579,
+        "terminal": 0.403636809206,
+        "uncappedPayout": null
+      }
+    },
+    {
+      "id": "SCHRUMPF",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": -0.05,
+        "risk.earnings": 0,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": -0.05,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 3.18497804894,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 4,
+        "historicalGrowth": -0.0630116968196,
+        "revenueGrowth": -0.03,
+        "earningsGrowthPerShare": -0.0630116968196,
+        "earningsGrowthTotal": -0.0630116968196,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0200000010277,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": [
+        "Gewinn schrumpft: Gemessen sind −6,3 %, der Vorschlag ist die Untergrenze von −5 %; der Rückfluss schrumpft damit dauerhaft."
+      ],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": -0.05,
+        "risk.earnings": 0,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": -0.05,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.15,
+        "risk.management": 1,
+        "risk.forecast": 0.2
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 1.45,
+      "riskClass": "Spekulation",
+      "defaultProbability": 0.0775,
+      "returns": {
+        "cautious": -0.049825,
+        "base": -0.031375,
+        "optimistic": -0.012925
+      },
+      "localReturn": -0.031375,
+      "payoutRatio": null
+    },
+    {
+      "id": "DECKEL",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 2.5,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 3,
+        "sustainablePayout": 2.5,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.020000005,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 2.5,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0,
+        "payoutEarningsLevel": 2.95
+      },
+      "notes": ["Ausschüttungsniveau 5,00 auf den Rückflussdeckel 2,50 begrenzt."],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 2.5,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.08,
+        "risk.management": 0.2,
+        "risk.forecast": 0.1
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.43,
+      "riskClass": "durchschnittlich",
+      "defaultProbability": 0.0265,
+      "returns": {
+        "cautious": 0.0443871870818,
+        "base": 0.0610757585104,
+        "optimistic": 0.0797205794025
+      },
+      "localReturn": 0.0610757585104,
+      "payoutRatio": null
+    },
+    {
+      "id": "SCHULDEN",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0.12,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 3.52288759634,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0.477112403661,
+        "retentionCap": 0.0200000161111,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": ["Hohe Schulden: 0,48 je Aktie und Jahr sind für die Tilgung angesetzt und zählen nicht als Rückfluss."],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0.12,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.08,
+        "risk.management": 0.2,
+        "risk.forecast": 0.1
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.55,
+      "riskClass": "riskant",
+      "defaultProbability": 0.0325,
+      "returns": {
+        "cautious": 0.0802438575114,
+        "base": 0.101528857511,
+        "optimistic": 0.130220537536
+      },
+      "localReturn": 0.101528857511,
+      "payoutRatio": null
+    },
+    {
+      "id": "ZYKLIKER",
+      "proposals": {
+        "risk.currency": 0.1,
+        "risk.country": 0.125,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0261200081278,
+        "risk.earnings": 0,
+        "risk.size": 0.00551902468776,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.05
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 4.46300657441,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 4.8,
+        "historicalGrowth": 0.0313103064775,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0313103064775,
+        "earningsGrowthTotal": 0.0313103064775,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0261200081278,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4.8,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0.1,
+        "risk.country": 0.125,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0261200081278,
+        "risk.earnings": 0,
+        "risk.size": 0.00551902468776,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.05,
+        "risk.sector": 0.15,
+        "risk.management": 1,
+        "risk.forecast": 0.2
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 1.78051902469,
+      "riskClass": "Spekulation",
+      "defaultProbability": 0.0940259512344,
+      "returns": {
+        "cautious": -0.0502299078907,
+        "base": -0.0373105756137,
+        "optimistic": -0.021328770828
+      },
+      "localReturn": -0.0315344390674,
+      "payoutRatio": {
+        "now": 0.672192601553,
+        "terminal": 0.672192682346,
+        "uncappedPayout": null
+      }
+    },
+    {
+      "id": "BANK",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {
+        "risk.financing": 0.1,
+        "risk.returnOnCapital": 0.05,
+        "risk.ebitMargin": 0.025
+      },
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 5.9,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": null,
+        "retentionCap": 0.0240800161111,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "earnings"
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 3,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0,
+        "risk.management": 0,
+        "risk.forecast": 0,
+        "risk.financing": 0.05,
+        "risk.returnOnCapital": 0.05,
+        "risk.ebitMargin": 0.05
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.05,
+      "riskClass": "hervorragend",
+      "defaultProbability": 0.0075,
+      "returns": {
+        "cautious": 0.0562524257802,
+        "base": 0.0727677312251,
+        "optimistic": 0.0927017251802
+      },
+      "localReturn": 0.07705880215,
+      "payoutRatio": null
+    },
+    {
+      "id": "JUNG",
+      "proposals": {
+        "risk.currency": 0.1,
+        "risk.country": 0.125,
+        "risk.age": 0.105882352941,
+        "payoutLevel": 3,
+        "growth": 0.0169400161111,
+        "risk.earnings": 0,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 2,
+        "netBuybacksPerShare": 1,
+        "sustainablePayout": 4,
+        "historicalGrowth": 0.0180252699925,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0180252699925,
+        "earningsGrowthTotal": 0.0180252699925,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0169400161111,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": ["Nur 7 statt 10 Geschäftsjahre: Niveau und Wachstum stehen auf einer kürzeren Reihe und sind unsicherer."],
+      "inputs": {
+        "risk.currency": 0.1,
+        "risk.country": 0.125,
+        "risk.age": 0.105882352941,
+        "payoutLevel": 3,
+        "growth": 0.0169400161111,
+        "risk.earnings": 0,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0,
+        "risk.sector": 0.25,
+        "risk.management": 1,
+        "risk.forecast": 0.35
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 2.08088235294,
+      "riskClass": "Spekulation",
+      "defaultProbability": 0.109044117647,
+      "returns": {
+        "cautious": -0.0366392986267,
+        "base": -0.0206746995108,
+        "optimistic": 0.00176100436098
+      },
+      "localReturn": -0.0236126754123,
+      "payoutRatio": {
+        "now": 0.508474576271,
+        "terminal": 0.508474737867,
+        "uncappedPayout": null
+      }
+    },
+    {
+      "id": "KUERZUNG",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 1.17032758817,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.05
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 0.970327588169,
+        "netBuybacksPerShare": 0.2,
+        "sustainablePayout": 3.7,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.020000026276,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0.3
+      },
+      "notes": [],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 1.17032758817,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.05,
+        "risk.sector": 0.08,
+        "risk.management": 0.2,
+        "risk.forecast": 0.1
+      },
+      "missing": [],
+      "complete": true,
+      "riskScore": 0.48,
+      "riskClass": "durchschnittlich",
+      "defaultProbability": 0.029,
+      "returns": {
+        "cautious": 0.0158104764025,
+        "base": 0.0295790052886,
+        "optimistic": 0.0547441504497
+      },
+      "localReturn": 0.0295790052886,
+      "payoutRatio": null
+    },
+    {
+      "id": "OHNE.AUSSCHUETTUNG",
+      "proposals": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 0,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.125
+      },
+      "standIns": {},
+      "details": {
+        "fiscalYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        "earningsLevel": 5.9,
+        "dividendLevel": 0,
+        "netBuybacksPerShare": 0,
+        "sustainablePayout": 4,
+        "historicalGrowth": 0.0185311188749,
+        "revenueGrowth": 0.03,
+        "earningsGrowthPerShare": 0.0185311188749,
+        "earningsGrowthTotal": 0.0185311188749,
+        "debtRepaymentPerShare": 0,
+        "retentionCap": 0.0200000327778,
+        "dividendsFromHistory": false,
+        "unadjustedSplit": null,
+        "shareJump": null,
+        "dividendMismatch": null,
+        "sustainableFrom": "freeCashFlow",
+        "cashFlowWindow": {
+          "years": 5,
+          "fiveYearAverage": 4,
+          "longMedian": null,
+          "usedLong": false
+        },
+        "compensationPerShare": 0
+      },
+      "notes": ["Rückflussniveau ist 0, eine innere Rendite lässt sich daraus nicht rechnen."],
+      "inputs": {
+        "risk.currency": 0,
+        "risk.country": 0,
+        "risk.age": 0,
+        "payoutLevel": 0,
+        "growth": 0.0185311188749,
+        "risk.earnings": -0.1,
+        "risk.size": 0,
+        "risk.financing": 0,
+        "risk.returnOnCapital": 0.15,
+        "risk.ebitMargin": 0,
+        "risk.cashFlow": 0.125,
+        "risk.sector": 0,
+        "risk.management": 0,
+        "risk.forecast": 0
+      },
+      "missing": [],
+      "complete": false,
+      "riskScore": 0.175,
+      "riskClass": "hervorragend",
+      "defaultProbability": 0.01375,
+      "returns": {
+        "cautious": null,
+        "base": null,
+        "optimistic": null
+      },
+      "localReturn": null,
+      "payoutRatio": null
+    }
+  ],
+  "portfolios": {
+    "fokussiert ohne Anleiherendite": {
+      "positions": [
+        {
+          "id": "SCHULDEN",
+          "weight": 0.0675
+        },
+        {
+          "id": "RUHIG",
+          "weight": 0.1425
+        },
+        {
+          "id": "BANK",
+          "weight": 0.1425
+        },
+        {
+          "id": "DECKEL",
+          "weight": 0.0855
+        },
+        {
+          "id": "WACHSTUM",
+          "weight": 0.0855
+        }
+      ],
+      "cash": 0.4765
+    },
+    "fokussiert bei 5 % Anleiherendite": {
+      "positions": [
+        {
+          "id": "SCHULDEN",
+          "weight": 0.0675
+        },
+        {
+          "id": "RUHIG",
+          "weight": 0.1425
+        },
+        {
+          "id": "BANK",
+          "weight": 0.1425
+        },
+        {
+          "id": "DECKEL",
+          "weight": 0.0855
+        }
+      ],
+      "cash": 0.562
+    },
+    "global ohne Anleiherendite": {
+      "positions": [
+        {
+          "id": "SCHULDEN",
+          "weight": 0.05
+        },
+        {
+          "id": "RUHIG",
+          "weight": 0.06175
+        },
+        {
+          "id": "BANK",
+          "weight": 0.06175
+        },
+        {
+          "id": "DECKEL",
+          "weight": 0.03705
+        }
+      ],
+      "cash": 0.78945
+    },
+    "global bei 5 % Anleiherendite": {
+      "positions": [
+        {
+          "id": "SCHULDEN",
+          "weight": 0.05
+        },
+        {
+          "id": "RUHIG",
+          "weight": 0.06175
+        },
+        {
+          "id": "BANK",
+          "weight": 0.06175
+        },
+        {
+          "id": "DECKEL",
+          "weight": 0.03705
+        }
+      ],
+      "cash": 0.78945
+    }
+  }
+}

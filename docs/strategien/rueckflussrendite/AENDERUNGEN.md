@@ -12,6 +12,60 @@ und Tests im selben Schritt, und die Version steigt.
 Die Einträge vor Version 1.0 sind rückwirkend aus der Entwicklungsgeschichte zusammengestellt. Sie nennen nur Kennzahlen, die
 damals festgehalten wurden; Abschnittsnummern beziehen sich auf Version 1.0.
 
+## 31.12.2026 · Version 1.4 · angenommen · Drei Urteile statt sechs
+
+- **Anlass:** Der Nutzer fragte, ob Einstufungen und Risikoabschläge überhaupt etwas bringen und ob Faktoren wegfallen können. Eine
+  Simulation (Strategie 11.17) fand keinen Beleg für einen Nutzen der Urteile. Drei der sechs fragten dasselbe, nämlich wie sicher
+  die künftigen Gewinne sind, und zählten einen Befund leicht mehrfach.
+- **Regel:** Strategie 6.1 (Raster), 6.3 (Stufen), 6.4 (Verweis auf die Krise), 7.4 (Ausnahme bei unvollständiger Bewertung), 11.17.
+- **Vorher:** 15 Faktoren, 6 davon Urteil; Bonus bis 20 % für Wettbewerbsvorteile und 10 % für das Management. **Nachher:** 12 Faktoren,
+  3 davon Urteil. Branche unverändert. Prognosen, Abhängigkeiten und aktuelle Situation gehen in „Sicherheit der künftigen Gewinne“
+  auf (0, 10, 20, 35, 60 %). Management kennt nur noch 0, 20 % (Warnung) und 100 % (Ausschluss). Wettbewerbsvorteile entfallen.
+  Kein Urteil gibt mehr einen Bonus; ein Titel ab 75 % aus gesetzten Faktoren ist deshalb auch ohne vollständige Bewertung
+  ausgeschlossen. Ausfallwahrscheinlichkeit, Ausschluss bei 75 % und Basislimits bleiben.
+- **Umrechnung:** Bestehende Werte bekommen die Summe der drei alten Faktoren, höchstens 60 %; ein Bonus fürs Management wird 0. Die
+  alten Werte stehen im Verlauf. Gespeicherte Vorschläge des Einstufers verfallen, seine Recherchen bleiben gültig.
+- **Eichung der Risikowerte (271 bewertete Titel, Kopie der Datenbank):** Risikowert im Mittel 60,8 → 61,1 %, im Median 58,0 → 58,0 %;
+  je Titel zwischen −15 und +20 Punkten, bei 28 um mehr als 10. Ab 75 % lagen 86, jetzt 82: Neu ausgeschlossen sind BBAS3.SA,
+  MAERSK-A.CO und PGAS.JK, wieder darunter 6483.KLSE, CAPMAN.HE, MEDC.JK, NAVIERA.SN, PCR.WAR, PFLT.US und VIN.WAR.
+- **Zielportfolio aus diesen Titeln, ohne Bestand:** Fokussiert stimmen 83 % des Gewichts überein (9 → 10 Titel; 3i fällt heraus, Murapol
+  und Dekpol kommen hinzu), global 89 % (24 → 26; Equatorial Pará heraus, Dekuple, Indofood und Stalexport hinzu). Kleiner
+  werden vor allem Titel, die bisher von einem Bonus lebten (Kaspi 24 → 44 % Risikowert, 3i 6 → 26 %).
+- **Probe der Stufen:** Gemini (`gemini-3.8-flash`) stufte acht Titel mit gespeicherter Recherche neu ein, ohne zu speichern. Faktor 11 lag im
+  Mittel bei 21 %, die drei alten Faktoren in Geminis früherer Einstufung zusammen bei 24 %. Am weitesten auseinander: Kumba 11
+  statt 26 %, weil Rohstoff und Zyklus nun einmal zählen statt zweimal. Der Maßstab „Qualitätswerte etwa 0 %, BASF 22 %“ ist mit
+  den neuen Stufen nicht nachgemessen; für diese Titel liegt keine Recherche vor.
+- **Kennzahlen:** schneller Rückblick vom 31.12.2026, 2016-10 bis 2026-12, ohne Zufallsgegenprobe und Index, gegen Version 1.3:
+  unverändert, weil der Rückblick ohne Urteile rechnet. Fokussiert +16,0 % im Jahr, Median der Fenster +60 %, besser in 0 % der
+  Fenster (Median der Differenz 0,0), Güte 0,72, im schwachen Viertel 0,65, Umschlag 65 %, größter Rückgang −30 %. Global +12,8 %
+  im Jahr, Median der Fenster +39 %, besser in 0 % der Fenster, Güte 0,65, im schwachen Viertel 0,26, Umschlag 50 %, größter
+  Rückgang −31 %. Der Abdruck 1.4 weicht auch bei den Beispielaktien ab: Sie bekommen ihre Urteile nach der
+  Nummer der Stufe, und die steht jetzt für andere Abzüge.
+- **Grenzen:** Ob drei Urteile besser wählen als sechs, ist nicht gemessen und mit dem Rückblick nicht messbar. Die Änderung spart
+  Aufwand und vermeidet Doppelzählung, sie verspricht keine höhere Rendite.
+- **Entscheidung:** angenommen, auf Wunsch des Nutzers.
+
+## 31.12.2026 · Version 1.3 (unverändert) · verworfen · Vier Zahlenfaktoren statt neun
+
+- **Anlass:** Der Autor nennt in Interviews nur noch eine Handvoll Kriterien. Vermutung: Vier der neun Zahlenfaktoren (Gewinnentwicklung,
+  Finanzierung, Größe, Land) genügen, hochgerechnet mit 1,483 auf denselben mittleren Risikowert.
+- **Regel:** Strategie 6.1, 6.2.
+- **Prüfung:** Simulation Oktober 2016 bis Dezember 2026, nach Kosten, mit eingestellten Titeln, Mittel aus drei Startmonaten. Die Kriterien
+  standen vor dem Lauf fest; bestehen musste die Änderung in beiden Profilen.
+
+| Kennzahl            | fokussiert, neun | fokussiert, vier | global, neun | global, vier |
+| ------------------- | ---------------- | ---------------- | ------------ | ------------ |
+| Rendite im Jahr     | 15,3 %           | 14,6 %           | 14,1 %       | 15,0 %       |
+| Güte                | 0,669            | 0,697            | 0,706        | 0,780        |
+| Güte, Fenstermedian | 0,706            | 0,699            | 0,696        | 0,722        |
+| größter Rückgang    | −28,6 %          | −23,0 %          | −32,2 %      | −31,4 %      |
+| Umschlag            | 65,4 %           | 62,6 %           | 50,9 %       | 49,9 %       |
+| Startmonate besser  | –                | 1 von 3          | –            | 3 von 3      |
+
+- **Ergebnis:** Global bestanden, fokussiert nicht. Mit der Existenzdauer als fünftem Faktor wären alle Kriterien erfüllt; das war aber nur
+  ein Nebenlauf, und im Nachhinein die passende Auswahl zu nehmen, wäre keine Prüfung.
+- **Entscheidung:** verworfen; die neun Zahlenfaktoren bleiben.
+
 ## 31.12.2026 · Version 1.3 (unverändert) · angenommen · Gemini vergleicht mit dem Geschäftsbericht
 
 - **Anlass:** Wer nicht bei der SEC meldet, musste von Hand mit dem Geschäftsbericht verglichen werden. Der Nutzer möchte das nicht.

@@ -9,7 +9,7 @@ import { runJob } from "./registry.ts";
 
 const TODAY = "2026-12-20";
 
-/** Einstufung mit demselben Abzug für alle sechs Urteilsfaktoren. */
+/** Einstufung mit demselben Abzug für alle Urteilsfaktoren. */
 const judgement = (value: number, createdAt = `${TODAY}T10:00:00Z`, isFinancial = false): StoredJudgement => ({
   createdAt,
   judgeModel: "gemini-3.8-flash",
@@ -162,8 +162,8 @@ describe("Kandidaten vorbereiten: Finanzwerte (Strategie 6.4)", () => {
 describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
   it("stuft ein, speichert die Bewertung und nimmt auf die Watchlist, was danach Kandidat ist", async () => {
     const { db, id, user, portfolio } = setup();
-    // GUT2 bekommt je Faktor 15 % Abzug und ist damit ausgeschlossen.
-    const tools = deps(db, { "GUT2.DE": 0.15 });
+    // GUT2 bekommt je Faktor 25 % Abzug und ist damit ausgeschlossen.
+    const tools = deps(db, { "GUT2.DE": 0.25 });
     const { ctx, lines } = context(db);
     const result = await prepareCandidates(ctx, { portfolioId: id, count: 5, research: true }, tools);
     expect(result).toEqual({
@@ -176,13 +176,13 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
     expect(tools.refreshed).toEqual([]);
     expect([...db.watchlistIds(portfolio().strategy, user)].sort()).toEqual(["GUT1.DE", "GUT3.DE"]);
     expect(db.manualInputs("GUT1.DE").map((input) => `${input.key} ${input.value} ${input.note}`)).toContain(
-      `risk.moat 0.02 Gemini-Vorschlag vom ${TODAY} übernommen`,
+      `risk.forecast 0.02 Gemini-Vorschlag vom ${TODAY} übernommen`,
     );
     expect(db.manualInputs("GUT1.DE")).toHaveLength(JUDGED_FACTORS.length);
     // Auch der abgelehnte Titel behält seine Bewertung: Sie erklärt, warum er fehlt, und kostet kein zweites Mal.
     expect(db.manualInputs("GUT2.DE")).toHaveLength(JUDGED_FACTORS.length);
     expect(lines).toContain("3 neue Titel aus dem Datenvorrat über 3,0 % innere Rendite");
-    expect(lines.find((line) => line.startsWith("neu    GUT1.DE"))).toMatch(/auf der Watchlist: innere Rendite 7,9 %, Risikowert 17,0 %/);
+    expect(lines.find((line) => line.startsWith("neu    GUT1.DE"))).toMatch(/auf der Watchlist: innere Rendite 8,2 %, Risikowert 11,0 %/);
     expect(lines.find((line) => line.includes("GUT2.DE") && line.startsWith("aus"))).toMatch(/nach dem Urteil kein Kandidat: Risikowert/);
 
     // Der nächste Lauf fragt den abgelehnten Titel nicht gleich wieder.
@@ -294,10 +294,10 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
   it("lässt Werte von Hand stehen und meldet einen Einstufer, der scheitert", async () => {
     const { db, id, user, portfolio } = setup();
     db.setWatched(portfolio().strategy, "GUT3.DE", true, user);
-    db.setManualInput("GUT3.DE", "risk.moat", 0.1, "eigene Einschätzung");
+    db.setManualInput("GUT3.DE", "risk.forecast", 0.1, "eigene Einschätzung");
     const tools = deps(db);
     await prepareCandidates(context(db).ctx, { portfolioId: id, count: 0, research: true }, tools);
-    expect(db.manualInputs("GUT3.DE").find((input) => input.key === "risk.moat")).toMatchObject({
+    expect(db.manualInputs("GUT3.DE").find((input) => input.key === "risk.forecast")).toMatchObject({
       value: 0.1,
       note: "eigene Einschätzung",
     });

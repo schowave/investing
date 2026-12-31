@@ -96,11 +96,11 @@ function averageReturn(entries: readonly { weight: number; innerReturn: number |
   return weight > 0 ? sum / weight : null;
 }
 
-/** Was die Ansicht von der Strategie braucht: wie die Gründe die Kennzahl nennen und wie weit ein Urteil den Risikowert senkt. */
-type Wording = Pick<Strategy, "metricLabel" | "belowMinimum" | "judgementBonus" | "incomplete">;
+/** Was die Ansicht von der Strategie braucht: wie die Gründe die Kennzahl nennen. */
+type Wording = Pick<Strategy, "metricLabel" | "belowMinimum" | "incomplete">;
 
 function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): string {
-  if (item.riskScore - (item.complete ? 0 : (wording.judgementBonus ?? 0)) >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
+  if (item.riskScore >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
   if (!item.complete) return wording.incomplete?.reason ?? "Bewertung unvollständig";
   if (item.doubtful && item.innerReturn !== null) return "Zahlen zweifelhaft";
   if (item.innerReturn === null) return `${wording.metricLabel} nicht berechenbar`;
@@ -113,8 +113,8 @@ function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): str
  * sind kein Grund zu verkaufen. Nicht, wenn schon der Risikowert ihn ausschließt oder die Strategie einem zweifelhaften
  * Titel gar keine Kennzahl gibt.
  */
-function waitingFor(item: PortfolioItem, wording: Wording): "bewerten" | "prüfen" | null {
-  if (!(item.shares > 0) || item.riskScore - (item.complete ? 0 : (wording.judgementBonus ?? 0)) >= EXCLUSION_SCORE) return null;
+function waitingFor(item: PortfolioItem): "bewerten" | "prüfen" | null {
+  if (!(item.shares > 0) || item.riskScore >= EXCLUSION_SCORE) return null;
   if (!item.complete) return "bewerten";
   return item.doubtful && item.innerReturn !== null ? "prüfen" : null;
 }
@@ -170,7 +170,7 @@ export function buildPortfolioView(
   // Ebenso Titel ohne bestätigte Daten.
   const buyable = (item: PortfolioItem) => (item.tradable !== false && item.confirmed !== false) || item.shares > 0;
   // Was stehen bleibt, belegt seinen Anteil vorab wie die sonstigen Anlagen; sonst verlangte das Ziel mehr Käufe, als Geld da ist.
-  const waitingWeight = items.reduce((sum, item) => sum + (waitingFor(item, wording) ? weight(item) : 0), 0);
+  const waitingWeight = items.reduce((sum, item) => sum + (waitingFor(item) ? weight(item) : 0), 0);
   const target = targetPortfolio(
     stocks.filter((_, index) => buyable(items[index]!)),
     profile,
@@ -183,7 +183,7 @@ export function buildPortfolioView(
   const rows = items
     .filter((item) => item.shares > 0 || targetWeight.has(item.id))
     .map((item): PortfolioRow => {
-      const waiting = waitingFor(item, wording);
+      const waiting = waitingFor(item);
       // Ohne Kurs ist das Gewicht unbekannt: kein Kauf über das volle Ziel, kein Verkauf ohne Betrag.
       const unpriced = item.shares > 0 && item.priceEur === null;
       const suggested = waiting || unpriced || noTopUp(item) ? undefined : proposal.get(item.id);
@@ -229,7 +229,7 @@ export function buildPortfolioView(
     // Was das Wikifolio ohnehin nicht handelt, muss niemand prüfen.
     unconfirmed: [
       ...blocked((item) => item.tradable !== false && item.confirmed === false),
-      ...items.filter((item) => noTopUp(item) && !waitingFor(item, wording)).map((item) => item.id),
+      ...items.filter((item) => noTopUp(item) && !waitingFor(item)).map((item) => item.id),
     ],
   };
 }

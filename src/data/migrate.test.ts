@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -75,6 +75,57 @@ describe("Migrationen", () => {
         ?.type.toLowerCase(),
     ).toBe("blob");
     client.close();
+  });
+
+  it("rechnen sechs Urteile in drei um und behalten die alten Werte im Verlauf (Strategie 1.4)", () => {
+    // Stand davor: alle Migrationen bis auf diese.
+    const before = scratch();
+    for (const folder of migrationFolders.filter((name) => name < "20261231101239")) {
+      cpSync(join(process.cwd(), "db", "migrations", folder), join(before, folder), { recursive: true });
+    }
+    process.env.INVESTING_MIGRATIONS = before;
+    const path = join(scratch(), "urteile.sqlite");
+    const old = new Database(path);
+    const user = old.signIn("eigene@example.org", true).id;
+    const base = { sector: "Tabak", region: "Europa", country: "GB", reportingCurrency: "GBP", priceCurrency: "GBP", priceDivisor: 1 };
+    for (const id of ["VOLL", "HOCH", "LUECKE"])
+      old.addStockIfMissing({ ...base, id, name: id, foundedYear: 1901, isFinancial: false, watched: true });
+    old.close();
+    const client = new DatabaseSync(path);
+    const shared = client.prepare(
+      "INSERT INTO manual_inputs (stock_id, key, value, note, updated_at) VALUES (?, ?, ?, 'alt', '2026-12-01')",
+    );
+    const own = client.prepare(
+      "INSERT INTO input_overrides (user_id, stock_id, key, value, note, updated_at) VALUES (?, ?, ?, ?, 'eigen', '2026-12-02')",
+    );
+    const all = (id: string, values: Record<string, number>) => {
+      for (const [key, value] of Object.entries(values)) shared.run(id, `risk.${key}`, value);
+    };
+    all("VOLL", { sector: 0.08, moat: -0.1, management: -0.05, forecast: 0.05, dependencies: 0.1, situation: 0 });
+    all("HOCH", { management: 0.15, forecast: 0.4, dependencies: 0.2, situation: 0.3 });
+    all("LUECKE", { forecast: 0.05, dependencies: 0.1 });
+    own.run(user, "VOLL", "risk.situation", 0.2);
+    own.run(user, "VOLL", "risk.moat", 0.1);
+    client.close();
+
+    delete process.env.INVESTING_MIGRATIONS;
+    const db = new Database(path);
+    const values = (id: string) => Object.fromEntries(db.manualInputs(id).map((input) => [input.key, input.value]));
+    expect(values("VOLL")).toEqual({ "risk.sector": 0.08, "risk.management": 0, "risk.forecast": expect.closeTo(0.15) });
+    expect(values("HOCH")).toEqual({ "risk.management": 0.15, "risk.forecast": 0.6 });
+    // Fehlt eines der drei Urteile, bleibt der neue Faktor offen.
+    expect(values("LUECKE")).toEqual({});
+    // Wer eines übersteuert hat, behält seine Sicht: eigene Lage, sonst die gemeinsamen Werte.
+    expect(db.inputOverrides(user, "VOLL").map((input) => [input.key, input.value])).toEqual([["risk.forecast", expect.closeTo(0.35)]]);
+    const history = db.manualInputHistory("VOLL").map((row) => [row.key, row.value]);
+    expect(history).toEqual(
+      expect.arrayContaining([
+        ["risk.moat", -0.1],
+        ["risk.forecast", 0.05],
+        ["risk.forecast", expect.closeTo(0.15)],
+      ]),
+    );
+    db.close();
   });
 
   it("melden eine fehlerhafte Migration und lassen die Datenbank unverändert", () => {

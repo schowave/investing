@@ -13,11 +13,10 @@ export interface WatchlistRow extends StrategyRankingRow {
   excluded: boolean;
 }
 
-/** @param judgementBonus So weit kann ein Urteil den Risikowert einer unvollständigen Bewertung noch senken (`Strategy.judgementBonus`). */
-export function watchlistRows(rows: readonly StrategyRankingRow[], minimum: number, judgementBonus = 0): WatchlistRow[] {
+export function watchlistRows(rows: readonly StrategyRankingRow[], minimum: number): WatchlistRow[] {
   return rows.map((row) => {
     const reaches = row.score.metric !== null && row.score.metric >= minimum;
-    const excluded = row.score.riskScore - (row.score.complete ? 0 : judgementBonus) >= EXCLUSION_SCORE;
+    const excluded = row.score.riskScore >= EXCLUSION_SCORE;
     return { ...row, above: reaches && !row.score.doubtful, clears: reaches && !excluded, excluded };
   });
 }

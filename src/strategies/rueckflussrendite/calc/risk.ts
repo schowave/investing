@@ -9,31 +9,22 @@ export const RISK_FACTORS = {
   age: { label: "Existenzdauer", maxDeduction: 0.3, bonus: 0, manual: false },
   sector: { label: "Branche", maxDeduction: 0.25, bonus: 0, manual: true },
   country: { label: "Land", maxDeduction: 0.25, bonus: 0, manual: false },
-  moat: { label: "Wettbewerbsvorteile", maxDeduction: 0.2, bonus: 0.2, manual: true },
   returnOnCapital: { label: "Rendite auf eingesetztes Kapital", maxDeduction: 0.15, bonus: 0.05, manual: false },
   ebitMargin: { label: "EBIT-Marge", maxDeduction: 0.15, bonus: 0.05, manual: false },
-  management: { label: "Management", maxDeduction: 1, bonus: 0.1, manual: true },
-  forecast: { label: "Zuverlässigkeit der Prognosen", maxDeduction: 0.4, bonus: 0, manual: true },
+  management: { label: "Management", maxDeduction: 1, bonus: 0, manual: true },
+  forecast: { label: "Sicherheit der künftigen Gewinne", maxDeduction: 0.6, bonus: 0, manual: true },
   cashFlow: { label: "Free Cashflow und Ausschüttung", maxDeduction: 0.25, bonus: 0, manual: false },
-  dependencies: { label: "Abhängigkeiten", maxDeduction: 0.2, bonus: 0, manual: true },
   currency: { label: "Währung", maxDeduction: 0.1, bonus: 0, manual: false },
-  situation: { label: "Aktuelle Situation", maxDeduction: 0.3, bonus: 0, manual: true },
 } as const;
 
 export type RiskFactorId = keyof typeof RISK_FACTORS;
 export const RISK_FACTOR_IDS = Object.keys(RISK_FACTORS) as RiskFactorId[];
 
-/** Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert höchstens senken (Strategie 7.4). */
-export const JUDGEMENT_BONUS = RISK_FACTOR_IDS.filter((id) => RISK_FACTORS[id].manual).reduce((sum, id) => sum + RISK_FACTORS[id].bonus, 0);
-
 /**
- * Ob der Risikowert einen Titel ausschließt (Strategie 6.5, 7.4). Bei unvollständiger Bewertung erst, wenn auch die größtmöglichen
- * Boni der Urteile ihn nicht mehr unter den Ausschluss brächten: Sonst gälte ein Titel als erledigt, den ein Urteil noch retten
- * kann, und niemand würde zum Urteil aufgefordert.
+ * Ob der Risikowert einen Titel ausschließt (Strategie 6.5, 7.4), auch bei unvollständiger Bewertung: Ein offenes Urteil kann den
+ * Risikowert nur erhöhen, weil die Urteile seit Version 1.4 keinen Bonus mehr kennen.
  */
-export function ruledOut(v: { riskFloor: number; complete: boolean }): boolean {
-  return v.riskFloor - (v.complete ? 0 : JUDGEMENT_BONUS) >= EXCLUSION_SCORE;
-}
+export const ruledOut = (v: { riskFloor: number }): boolean => v.riskFloor >= EXCLUSION_SCORE;
 
 /** Faktoren, die bei Banken und Versicherern keinen Vorschlag bekommen. */
 export const MANUAL_FOR_FINANCIALS: readonly RiskFactorId[] = ["financing", "returnOnCapital", "ebitMargin"];
@@ -56,7 +47,7 @@ export type RiskRatings = Partial<Record<RiskFactorId, number>>;
 export interface RiskAssessment {
   /** Risikowert, mindestens 0. */
   score: number;
-  /** Alle 15 Faktoren sind gesetzt. */
+  /** Alle Faktoren sind gesetzt. */
   complete: boolean;
   missing: RiskFactorId[];
 }
