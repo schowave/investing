@@ -69,7 +69,7 @@ export default async function Ranking(props: {
   const removed = removedOf(params.entfernt, (id) => db.stock(id) !== null && !watched.has(id));
   const lastSync = db.latestSyncRun();
   const problem = lastSync && !lastSync.ok ? syncProblem(lastSync.report as SyncReport) : "";
-  const showOpen = strategy.judgementBonus > 0 || open.length > 0;
+  const showOpen = strategy.judged || open.length > 0;
   // Beim Ansehen nur lesen: ohne Auswahlspalte (ADR 0003).
   const columns = (viewing ? 3 : 4) + (ext.columns?.count ?? 0);
 

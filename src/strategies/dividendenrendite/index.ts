@@ -193,7 +193,7 @@ export const DIVIDENDENRENDITE: Strategy = {
   belowMinimum: "zahlt keine Dividende",
   incomplete: { todo: "Dividenden laden", reason: "Dividenden nie geladen" },
   hurdle: false,
-  judgementBonus: 0,
+  judged: false,
   profiles: [{ key: "top10", label: "Top 10", values: PROFILE_TOP10 }],
   // Mit Zwischenspeicher je Titel und Tag: Der Tagesstand eines Musterportfolios rechnet die Watchlist vor seiner Transaktion
   // und darin noch einmal; das zweite Mal soll die Schreibsperre nicht auf Kurse und Dividenden warten.

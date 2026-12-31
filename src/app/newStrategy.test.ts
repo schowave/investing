@@ -31,7 +31,7 @@ const BEISPIEL: Strategy = {
   candidateRule: () => "Kandidat ab 3 %",
   belowMinimum: "zu wenig",
   hurdle: false,
-  judgementBonus: 0,
+  judged: false,
   profiles: [
     {
       key: "standard",

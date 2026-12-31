@@ -45,8 +45,7 @@ export function Desk(props: {
   const synced = syncsFromWikifolio(portfolio, keys.wikifolio);
   const context = orderContext(db, portfolio, loaded, { here: PORTFOLIOS, readOnly: viewing, synced, entries, today });
   const run = synced ? wikifolioRun(db, portfolio.id) : null;
-  const candidates =
-    operator && portfolio.selection === "watchlist" && loaded.strategy.judgementBonus > 0 ? candidatesRun(db, portfolio.id) : null;
+  const candidates = operator && portfolio.selection === "watchlist" && loaded.strategy.judged ? candidatesRun(db, portfolio.id) : null;
   const page = `/portfolio/${portfolio.id}`;
   const proposed = proposalText(sheet.now);
   const empty = loaded.view.totalEur === 0;

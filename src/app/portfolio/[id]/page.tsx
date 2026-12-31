@@ -178,7 +178,7 @@ export default async function PortfolioPage(props: {
   const wikifolio = fromWikifolio ? wikifolioRun(db, portfolio.id) : null;
   // „Kandidaten vorbereiten“ (Spezifikation 6.7): nur der Verwalter, nur bei einer Strategie mit Urteilen, nie in der Vorschau.
   const preparing =
-    admin && !viewing && !isModel && preview === null && own.strategy.judgementBonus > 0 && portfolio.selection === "watchlist"
+    admin && !viewing && !isModel && preview === null && own.strategy.judged && portfolio.selection === "watchlist"
       ? candidatesRun(db, portfolio.id)
       : null;
   const isComdirect = portfolio.source === "comdirect";

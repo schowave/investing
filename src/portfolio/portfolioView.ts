@@ -100,7 +100,7 @@ function averageReturn(entries: readonly { weight: number; innerReturn: number |
 type Wording = Pick<Strategy, "metricLabel" | "belowMinimum" | "judgementBonus" | "incomplete">;
 
 function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): string {
-  if (item.riskScore - (item.complete ? 0 : wording.judgementBonus) >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
+  if (item.riskScore - (item.complete ? 0 : (wording.judgementBonus ?? 0)) >= EXCLUSION_SCORE) return "Risikowert ab 75 %";
   if (!item.complete) return wording.incomplete?.reason ?? "Bewertung unvollständig";
   if (item.doubtful && item.innerReturn !== null) return "Zahlen zweifelhaft";
   if (item.innerReturn === null) return `${wording.metricLabel} nicht berechenbar`;
@@ -114,7 +114,7 @@ function reasonFor(item: PortfolioItem, profile: Profile, wording: Wording): str
  * Titel gar keine Kennzahl gibt.
  */
 function waitingFor(item: PortfolioItem, wording: Wording): "bewerten" | "prüfen" | null {
-  if (!(item.shares > 0) || item.riskScore - (item.complete ? 0 : wording.judgementBonus) >= EXCLUSION_SCORE) return null;
+  if (!(item.shares > 0) || item.riskScore - (item.complete ? 0 : (wording.judgementBonus ?? 0)) >= EXCLUSION_SCORE) return null;
   if (!item.complete) return "bewerten";
   return item.doubtful && item.innerReturn !== null ? "prüfen" : null;
 }

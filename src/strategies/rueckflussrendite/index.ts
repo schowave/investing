@@ -67,6 +67,7 @@ export const RUECKFLUSSRENDITE: Strategy = {
   hurdleSection: "7.1",
   // Boni der Urteilsfaktoren zusammen: So weit kann ein Urteil den Risikowert senken.
   judgementBonus: JUDGEMENT_BONUS,
+  judged: true,
   profiles: [
     { key: "fokussiert", label: "fokussiert", values: PROFILE_FOCUSED },
     { key: "global", label: "global", values: PROFILE_GLOBAL },
