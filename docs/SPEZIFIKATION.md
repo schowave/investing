@@ -181,12 +181,14 @@ Guthaben aufgebraucht, sagt das Protokoll es.
    Aufwand-Ertrag- oder Schaden-Kosten-Quote der letzten fünf Jahre. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
    Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
-   Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-3.8-flash`, anderes Modell per
-   `GEMINI_MODEL`, verfügbare listet `pnpm run research --gemini-modelle`); die Aktienseite nennt das gewählte Modell.
+   Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-helium`, anderes Modell per
+   `GEMINI_MODEL`, verfügbare listet `pnpm run research --gemini-modelle`); die Aktienseite nennt das gewählte Modell. Helium
+   nannte am 31.12.2026 bei drei Titeln mehr belegte Einzelheiten als 3.8 Flash, für 4,7 statt 3,5 Cent (Preise ab 1.1.2027) und
+   mit 14 statt 8 Suchen; 3.8 Flash mit `LOW` übersah eine laufende Klage. Eine Wirkung auf die Vorschläge war nicht zu messen.
    Der Bericht ist deutsch, gesucht wird auch auf Englisch; Recherchen von vor dem 31.12.2026 sind englisch und bleiben es, bis
    jemand neu recherchiert. Die Abschnitte erkennt die Anwendung an der Nummer (`researchHeading.ts`), nicht am Namen.
    Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
-4. **Einstufung:** Einstufer ist Gemini (Modell wie bei der Recherche, `GEMINI_MODEL`), wenn `GEMINI_API_KEY` gesetzt ist,
+4. **Einstufung:** Einstufer ist Gemini (Standard `gemini-3.8-flash`, sonst `GEMINI_MODEL`), wenn `GEMINI_API_KEY` gesetzt ist,
    sonst Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`); `JUDGE_LLM=gemini` oder `jev` legt ihn fest
    (`chosenJudge` in `judge.ts`). Gemini sucht dabei nicht selbst, ist geeicht (Qualitätswerte zusammen etwa 0 %, BASF etwa
    22 %, Bonus nur mit besonderem Beleg) und gibt je Faktor eine Begründung auf Deutsch und bis zu vier datierte Belege aus den
@@ -333,7 +335,7 @@ Regeln:
 - **CSV:** Jede Kennzahl kann per CSV eingetragen und korrigiert werden (`pnpm run import:fundamentals`; bereinigte Gewinne,
   Titel ohne Anbieterdaten).
 - **Abschlüsse aus dem Geschäftsbericht:** Für Titel, die ein Verwalter gezielt bewerten will (meist solche ohne Abschlüsse
-  bei EODHD), liest Gemini (dasselbe Modell wie Recherche und Einstufung, `GEMINI_MODEL`, Standard `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
+  bei EODHD), liest Gemini (dasselbe Modell wie die Einstufung, `GEMINI_MODEL`, Standard `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
   `/aktie/<id>/abschluesse`, `src/data/annualReport.ts`). Nur der Verwalter und nur auf Anstoß, weil jeder Aufruf je nach
   Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Gemini braucht dafür oft mehrere Minuten, länger als die
   100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der Antwort an den Browser im Server

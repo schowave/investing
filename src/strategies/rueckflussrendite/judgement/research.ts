@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { geminiModel } from "../../../data/gemini.ts";
+import { geminiResearchModel } from "../../../data/gemini.ts";
 import { researchWithGemini } from "./researchGemini.ts";
 import { sectionStart } from "./researchHeading.ts";
 
@@ -168,11 +168,11 @@ export const researchAvailable = () =>
     ? Boolean(process.env.GEMINI_API_KEY)
     : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) || signedInWithAnt();
 
-/** Modell der Recherche, z. B. „gemini-3.8-flash“; für die Kostenschätzung. */
-export const researchModelName = () => (geminiChosen() ? geminiModel() : RESEARCH_MODEL);
+/** Modell der Recherche, z. B. „gemini-helium“; für die Kostenschätzung. */
+export const researchModelName = () => (geminiChosen() ? geminiResearchModel() : RESEARCH_MODEL);
 
-/** Wer recherchiert, für die Oberfläche: z. B. "Gemini (gemini-3.8-flash)". */
-export const researchModelLabel = () => (geminiChosen() ? `Gemini (${geminiModel()})` : `Claude (${RESEARCH_MODEL})`);
+/** Wer recherchiert, für die Oberfläche: z. B. "Gemini (gemini-helium)". */
+export const researchModelLabel = () => (geminiChosen() ? `Gemini (${geminiResearchModel()})` : `Claude (${RESEARCH_MODEL})`);
 
 /** Name des Schlüssels, den die Recherche mit dem gewählten Modell braucht. */
 export const researchKeyName = () => (geminiChosen() ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY (oder ant auth login)");

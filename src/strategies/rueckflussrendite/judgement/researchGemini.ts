@@ -3,12 +3,12 @@
 // Gleiche Aufgabe und gleiches Ergebnis wie in research.ts; das Modell sucht selbst, so oft es will.
 
 import { ThinkingLevel } from "@google/genai";
-import { askGemini, geminiModel, geminiUsage } from "../../../data/gemini.ts";
+import { askGemini, geminiResearchModel, geminiUsage } from "../../../data/gemini.ts";
 import type { Research } from "./research.ts";
 
 /** Recherchiert ein Unternehmen mit Gemini. Benötigt GEMINI_API_KEY. */
 export async function researchWithGemini(system: string, prompt: string): Promise<Research> {
-  const model = geminiModel();
+  const model = geminiResearchModel();
   const response = await askGemini("recherche", {
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],

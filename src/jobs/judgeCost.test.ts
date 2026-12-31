@@ -26,6 +26,7 @@ describe("Kostenschätzung vor dem Einstufen", () => {
   it("nimmt den Preis, der am Tag gilt, und kennt den nächsten Wechsel", () => {
     expect(priceOf("gemini-3.8-flash", "2026-12-20")).toMatchObject({ input: 0.75, output: 3.75 });
     expect(priceOf("gemini-3.8-flash", "2027-01-01")).toMatchObject({ input: 1.5, output: 7.5 });
+    expect(priceOf("gemini-helium", "2026-12-31", true)).toMatchObject({ input: 1.5, output: 7.5, search: 0 });
     expect(priceOf("jev-latest", "2026-12-20")).toBeNull();
     expect(nextPriceChange("gemini-3.8-flash", "2026-12-20")).toBe("2027-01-01");
     expect(nextPriceChange("gemini-3.8-flash", "2027-01-01")).toBeNull();

@@ -8,7 +8,7 @@ import { FUNDAMENTAL_FIELDS, type FundamentalField, type FundamentalsYear, type 
 import { CSV_HEADER } from "./fundamentalsCsv.ts";
 import { askGemini, type GeminiClient, geminiUsage } from "./gemini.ts";
 
-/** Gemini-Modell für den Vorschlag: dasselbe wie für Recherche und Einstufung (`GEMINI_MODEL`, sonst der Standard). */
+/** Gemini-Modell für den Vorschlag: dasselbe wie für die Einstufung (`GEMINI_MODEL`, sonst der Standard). */
 export const reportModel = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
  * Höchstgröße eines Berichts. Das PDF geht inline (Base64, ein Drittel größer) in der Anfrage an Gemini mit; 20 MB reichen für

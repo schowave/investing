@@ -4,14 +4,19 @@
 import { type GenerateContentParameters, type GenerateContentResponse, GoogleGenAI } from "@google/genai";
 import type { ModelCall } from "./schema.ts";
 
-/**
- * Standardmodell; `GEMINI_MODEL` wählt zum Vergleich ein anderes. 3.8 Flash fand bei IMXI am 20.12.2026 mehr
- * belastbare Befunde (Abhängigkeit von einem Auszahlungspartner) als 3.6 Flash und Flash-Lite.
- */
+/** Modell fürs Einstufen, Nachprüfen der Daten und Lesen von Berichten. */
 const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
+/**
+ * Modell der Recherche: Helium nannte am 31.12.2026 bei drei Titeln mehr belegte Einzelheiten als 3.8 Flash (Anteil des größten
+ * Auszahlungspartners, Liefervertrag mit dem größten Abnehmer). Fürs Einstufen und Nachprüfen kostet es mehr, ohne besser zu sein.
+ */
+const GEMINI_RESEARCH_MODEL = "gemini-helium";
 
-/** Gewähltes Gemini-Modell. */
+/** Gewähltes Gemini-Modell; `GEMINI_MODEL` wählt zum Vergleich ein anderes, dann für alles. */
 export const geminiModel = () => process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
+
+/** Gemini-Modell der Recherche im Netz. */
+export const geminiResearchModel = () => process.env.GEMINI_MODEL || GEMINI_RESEARCH_MODEL;
 
 /** Der Teil des Clients, den die Aufrufe brauchen; Tests geben einen eigenen. */
 export interface GeminiClient {

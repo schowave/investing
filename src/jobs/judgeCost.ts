@@ -20,6 +20,7 @@ const PRICES: readonly Price[] = [
   // Einführungspreis bis 31.12.2026, danach doppelt; Suchen mit Google 14 $ je 1.000 über der Freimenge (`FREE_SEARCHES`).
   { prefix: "gemini-3.8-flash", from: "2026-01-01", input: 0.75, output: 3.75, search: 0.014 },
   { prefix: "gemini-3.8-flash", from: "2027-01-01", input: 1.5, output: 7.5, search: 0.014 },
+  { prefix: "gemini-helium", from: "2026-01-01", input: 1.5, output: 7.5, search: 0.014 },
   { prefix: "gemini-3.5-flash-lite", from: "2026-01-01", input: 0.3, output: 2.5, search: 0.014 },
   { prefix: "claude-opus-5-5", from: "2026-01-01", input: 4, output: 20, search: 0.01 },
 ];
@@ -27,7 +28,7 @@ const PRICES: readonly Price[] = [
 const isGemini = (model: string) => model.startsWith("gemini-");
 /** Suchen, die Google im Monat nicht berechnet, für alle Modelle ab Gemini 3 zusammen. */
 export const FREE_SEARCHES = 5000;
-/** So viele müssen übrig sein, damit eine Schätzung sie als frei zählt: Ein Lauf braucht bis zu 50-mal rund zehn. */
+/** So viele müssen übrig sein, damit eine Schätzung sie als frei zählt: Ein Lauf braucht bis zu 50-mal rund 14. */
 const SEARCH_MARGIN = 1000;
 
 /**

@@ -8,9 +8,10 @@ import { Database } from "../src/data/db.ts";
 import { gatherContext, researchSubject } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchCompany, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
 
-/** Listenpreise in US-Dollar: je Million Tokens Eingabe und Ausgabe, je Suche (Stand November 2026). */
+/** Listenpreise in US-Dollar: je Million Tokens Eingabe und Ausgabe, je Suche (Stand Dezember 2026). */
 const PRICES: { prefix: string; input: number; output: number; search: number; note?: string }[] = [
   { prefix: "claude-opus-5-5", input: 4, output: 20, search: 0.01 },
+  { prefix: "gemini-helium", input: 1.5, output: 7.5, search: 0.014, note: "die ersten 5.000 Suchen im Monat frei" },
   { prefix: "gemini-3.5-flash-lite", input: 0.3, output: 2.5, search: 0.014, note: "die ersten 5.000 Suchen im Monat frei" },
 ];
 

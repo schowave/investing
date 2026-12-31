@@ -7,7 +7,7 @@
 //         Optionen: --laeufe 2 (Gemini mehrmals, für die Stabilität), --jev (Jev mit derselben Evidence neu fragen),
 //                   --recherche (frische Recherche mit Gemini statt der gespeicherten; zwischengespeichert je Tag neben
 //                   INVESTING_DB, ein zweiter Lauf am selben Tag sucht nicht noch einmal),
-//                   GEMINI_MODEL=… (Standard wie bei der Recherche)
+//                   GEMINI_MODEL=… (gilt dann auch für --recherche)
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

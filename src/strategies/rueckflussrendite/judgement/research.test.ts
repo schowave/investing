@@ -78,7 +78,7 @@ describe("researchCompany", () => {
     expect(researchModelLabel()).toBe("Claude (claude-opus-5-5)");
     vi.stubEnv("RESEARCH_LLM", "gemini");
     vi.stubEnv("GEMINI_MODEL", "");
-    expect(researchModelLabel()).toBe("Gemini (gemini-3.8-flash)");
+    expect(researchModelLabel()).toBe("Gemini (gemini-helium)");
   });
 
   it("ist nur mit Zugangsdaten für Claude verfügbar", () => {
