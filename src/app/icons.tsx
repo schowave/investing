@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 
-export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich" | "konto" | "nutzer" | "neu";
+export type IconName = "rangliste" | "portfolio" | "vorrat" | "strategie" | "abgleich" | "konto" | "nutzer" | "einstellungen" | "neu";
 
 const PATHS: Record<IconName, ReactNode> = {
   // Watchlist: drei Balken, nach Rang kürzer, vorne die Plätze.
@@ -65,6 +65,16 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="9" cy="8.5" r="3.25" />
       <path d="M3.5 19c.6-3 2.7-4.75 5.5-4.75s4.9 1.75 5.5 4.75" />
       <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.25 14.6c1.7.6 2.8 2.1 3.25 4.4" />
+    </>
+  ),
+  // Einstellungen: Schieberegler.
+  einstellungen: (
+    <>
+      <path d="M4 7.5h8.5M17.5 7.5H20M4 16.5h2.5M11.5 16.5H20" />
+      <circle className="icon-fill" cx="15" cy="7.5" r="2.5" />
+      <circle cx="15" cy="7.5" r="2.5" />
+      <circle className="icon-fill" cx="9" cy="16.5" r="2.5" />
+      <circle cx="9" cy="16.5" r="2.5" />
     </>
   ),
   // Was ist neu: Funkeln.

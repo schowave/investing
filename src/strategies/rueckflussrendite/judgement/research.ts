@@ -1,15 +1,12 @@
-// Recherche im Netz mit Claude: sammelt datierte Belege zu den Urteilsfaktoren, vergibt aber keine Werte.
-// Die Einstufung übernimmt Jev; die Recherche liefert ihm, was nicht in den Zahlen von EODHD steht.
+// Recherche im Netz mit Claude oder Gemini (`src/data/models.ts`): sammelt datierte Belege zu den Urteilsfaktoren, vergibt aber
+// keine Werte. Sie liefert dem Einstufer, was nicht in den Zahlen von EODHD steht.
 
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
-import { geminiResearchModel } from "../../../data/gemini.ts";
+import type Anthropic from "@anthropic-ai/sdk";
+import { askClaude, claudeUsage, providerReady } from "../../../data/claude.ts";
+import { chosenModel, keyName, PROVIDER_NAME, providerOf } from "../../../data/models.ts";
 import { researchWithGemini } from "./researchGemini.ts";
 import { sectionStart } from "./researchHeading.ts";
 
-const RESEARCH_MODEL = "claude-opus-5-5";
 /** Höchstzahl der Suchen je Titel; jede Suche kostet extra. */
 const MAX_SEARCHES = 8;
 /** So oft wird eine vom Server unterbrochene Recherche fortgesetzt. */
@@ -94,40 +91,29 @@ export function researchPrompt(subject: ResearchSubject): string {
   return lines.join("\n");
 }
 
-/** Testweise: `RESEARCH_LLM=gemini` recherchiert mit Gemini statt mit Claude. */
-const geminiChosen = () => process.env.RESEARCH_LLM === "gemini";
-
-/**
- * Recherchiert ein Unternehmen. Benötigt ANTHROPIC_API_KEY oder eine Anmeldung per `ant auth login`,
- * mit RESEARCH_LLM=gemini stattdessen GEMINI_API_KEY.
- */
+/** Recherchiert ein Unternehmen mit dem gewählten Modell. */
 export async function researchCompany(subject: ResearchSubject): Promise<Research> {
   const prompt = researchPrompt(subject);
-  if (geminiChosen()) return researchWithGemini(SYSTEM, prompt);
-  const client = new Anthropic();
+  const model = chosenModel("recherche");
+  if (providerOf(model) === "gemini") return researchWithGemini(model, SYSTEM, prompt);
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   const texts: string[] = [];
   const sources = new Map<string, Source>();
   const usage: ResearchUsage = { inputTokens: 0, outputTokens: 0, searches: 0 };
 
   for (let round = 0; ; round++) {
-    const response = await client.beta.messages
-      .stream({
-        model: RESEARCH_MODEL,
-        max_tokens: 32000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort: "medium" },
-        system: SYSTEM,
-        tools: [{ type: "web_search_20260318", name: "web_search", max_uses: MAX_SEARCHES }],
-        messages,
-      })
-      .finalMessage();
-
-    const u = response.usage;
-    usage.inputTokens += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-    usage.outputTokens += u.output_tokens ?? 0;
-    usage.searches += u.server_tool_use?.web_search_requests ?? 0;
+    const response = await askClaude("recherche", {
+      model,
+      max_tokens: 32000,
+      output_config: { effort: "medium" },
+      system: SYSTEM,
+      tools: [{ type: "web_search_20260318", name: "web_search", max_uses: MAX_SEARCHES }],
+      messages,
+    });
+    const used = claudeUsage(response);
+    usage.inputTokens += used.inputTokens;
+    usage.outputTokens += used.outputTokens;
+    usage.searches += used.searches;
     if (response.stop_reason === "refusal") {
       const explanation = response.stop_details?.type === "refusal" ? response.stop_details.explanation : null;
       throw new Error(`Die Recherche wurde abgelehnt${explanation ? `: ${explanation}` : "."}`);
@@ -148,31 +134,14 @@ export async function researchCompany(subject: ResearchSubject): Promise<Researc
   }
 }
 
-/**
- * Anmeldung per `ant auth login`: ein Profil mit Zugangsdaten unter `$ANTHROPIC_CONFIG_DIR/credentials/` (sonst
- * `~/.config/anthropic`, unter Windows `%APPDATA%\Anthropic`). Das SDK findet es selbst, ohne Umgebungsvariable.
- */
-function signedInWithAnt(): boolean {
-  const configDir =
-    process.env.ANTHROPIC_CONFIG_DIR ||
-    (process.platform === "win32" && process.env.APPDATA
-      ? join(process.env.APPDATA, "Anthropic")
-      : join(homedir(), ".config", "anthropic"));
-  const credentials = join(configDir, "credentials");
-  return existsSync(credentials) && readdirSync(credentials).some((file) => file.endsWith(".json"));
-}
-
-/** Recherche ist möglich, wenn ein Schlüssel für das gewählte Modell gesetzt ist oder (bei Claude) `ant auth login` lief. */
-export const researchAvailable = () =>
-  geminiChosen()
-    ? Boolean(process.env.GEMINI_API_KEY)
-    : Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) || signedInWithAnt();
+/** Recherche ist möglich, wenn das gewählte Modell seinen Schlüssel hat. */
+export const researchAvailable = () => providerReady(providerOf(researchModelName()));
 
 /** Modell der Recherche, z. B. „gemini-helium“; für die Kostenschätzung. */
-export const researchModelName = () => (geminiChosen() ? geminiResearchModel() : RESEARCH_MODEL);
+export const researchModelName = () => chosenModel("recherche");
 
 /** Wer recherchiert, für die Oberfläche: z. B. "Gemini (gemini-helium)". */
-export const researchModelLabel = () => (geminiChosen() ? `Gemini (${geminiResearchModel()})` : `Claude (${RESEARCH_MODEL})`);
+export const researchModelLabel = () => `${PROVIDER_NAME[providerOf(researchModelName())]} (${researchModelName()})`;
 
-/** Name des Schlüssels, den die Recherche mit dem gewählten Modell braucht. */
-export const researchKeyName = () => (geminiChosen() ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY (oder ant auth login)");
+/** Der Schlüssel, den die Recherche mit dem gewählten Modell braucht, für den Hinweis, wenn er fehlt. */
+export const researchKeyName = () => keyName(providerOf(researchModelName()));

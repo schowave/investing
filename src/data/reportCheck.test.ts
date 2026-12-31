@@ -302,7 +302,7 @@ describe("lookUpReport", () => {
     await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/keine lesbaren Zahlen \(STOP\)/);
     await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/keine lesbaren Zahlen\.$/);
     vi.stubEnv("GEMINI_API_KEY", "");
-    expect(reportCheckBlocker()).toMatch(/GEMINI_API_KEY fehlt/);
-    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/GEMINI_API_KEY fehlt/);
+    expect(reportCheckBlocker()).toMatch(/Schlüssel für Gemini fehlt/);
+    await expect(lookUpReport(title, 2025, true)).rejects.toThrow(/Schlüssel für Gemini fehlt/);
   });
 });

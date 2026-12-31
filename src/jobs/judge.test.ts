@@ -95,8 +95,8 @@ describe("Lauf „Einstufen“", () => {
 
   it("startet nicht ohne Schlüssel und nennt ihn", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
-    expect(judgeBlocker(false)).toBe("GEMINI_API_KEY fehlt; ohne ihn kann Gemini nicht einstufen.");
-    await expect(judgeStocks(context(database()).ctx, { ids: ["A.US"], research: false })).rejects.toThrow("GEMINI_API_KEY fehlt");
+    expect(judgeBlocker(false)).toBe("Der Schlüssel für Gemini fehlt; ohne ihn kann Gemini nicht einstufen.");
+    await expect(judgeStocks(context(database()).ctx, { ids: ["A.US"], research: false })).rejects.toThrow("Schlüssel für Gemini fehlt");
     vi.stubEnv("GEMINI_API_KEY", "test");
     vi.stubEnv("RESEARCH_LLM", "claude");
     vi.stubEnv("ANTHROPIC_API_KEY", "");

@@ -1,12 +1,14 @@
 // Holt Vorschläge für die Urteilsfaktoren: erst die Lage am Markt und die Mitteilungen an die SEC (bei US-Werten), dann die
-// Recherche im Netz (falls möglich), die beides kennt, dann die Einstufung. Einstufer ist Gemini, wenn GEMINI_API_KEY gesetzt ist
-// (mit Begründung und Belegen je Faktor), sonst Jev; `JUDGE_LLM=jev` oder `gemini` legt ihn fest (Spezifikation 3).
+// Recherche im Netz (falls möglich), die beides kennt, dann die Einstufung. Einstufer ist das Modell, das
+// der Verwalter gewählt hat (`src/data/models.ts`), Gemini oder Claude mit Begründung und Belegen je Faktor, oder Jev.
 
+import { providerReady } from "../../../data/claude.ts";
 import type { Database, Stock, StoredJudgement } from "../../../data/db.ts";
 import type { EodhdSnapshot } from "../../../data/eodhdSnapshot.ts";
 import { storedSnapshot } from "../../../data/eodhdSnapshot.ts";
-import { geminiModel } from "../../../data/gemini.ts";
+import { chosenModel, keyName, PROVIDER_NAME, providerOf } from "../../../data/models.ts";
 import type { JudgementUsage } from "../../../data/schema.ts";
+import { askClaudeJudge } from "./claudeJudge.ts";
 import type { Filing } from "./edgar.ts";
 import { cikOf, fetchFilings } from "./edgar.ts";
 import { buildEvidence, type Evidence } from "./evidence.ts";
@@ -78,28 +80,18 @@ export function researchSubject(stock: Stock, context: Context, asOf: string): R
   };
 }
 
-type Judge = "gemini" | "jev";
-
-/** Wer einstuft: `JUDGE_LLM`, sonst Gemini, wenn sein Schlüssel gesetzt ist, sonst Jev. */
-export function chosenJudge(): Judge {
-  const chosen = process.env.JUDGE_LLM?.toLowerCase();
-  if (chosen === "gemini" || chosen === "jev") return chosen;
-  return process.env.GEMINI_API_KEY ? "gemini" : "jev";
-}
+/** Modell des gewählten Einstufers, z. B. „gemini-3.8-flash“; auch für die Kostenschätzung. */
+export const judgeModelName = () => chosenModel("einstufen");
+const chosenJudge = () => providerOf(judgeModelName());
 
 /** Name des heute gewählten Einstufers für die Oberfläche. */
-export const chosenJudgeName = () => (chosenJudge() === "gemini" ? "Gemini" : "Jev");
+export const chosenJudgeName = () => PROVIDER_NAME[chosenJudge()];
 
 /** Ob der gewählte Einstufer seinen Schlüssel hat. */
-export function judgeAvailable(): boolean {
-  return chosenJudge() === "gemini" ? Boolean(process.env.GEMINI_API_KEY) : Boolean(process.env.TYPESAFE_API_KEY);
-}
-
-/** Modell des gewählten Einstufers, z. B. „gemini-3.8-flash“; für die Kostenschätzung. */
-export const judgeModelName = () => (chosenJudge() === "gemini" ? geminiModel() : "jev-latest");
+export const judgeAvailable = () => providerReady(chosenJudge());
 
 /** Schlüssel des gewählten Einstufers, für den Hinweis, wenn er fehlt. */
-export const judgeKeyName = () => (chosenJudge() === "gemini" ? "GEMINI_API_KEY" : "TYPESAFE_API_KEY");
+export const judgeKeyName = () => keyName(chosenJudge());
 
 /** Fragt den gewählten Einstufer und macht aus seinen Antworten die Vorschläge je Faktor. */
 async function askJudge(
@@ -112,8 +104,10 @@ async function askJudge(
   usage: JudgementUsage["judge"];
 }> {
   const proposals: Record<string, FactorProposal> = {};
-  if (chosenJudge() === "gemini") {
-    const result = await askGeminiJudge(evidence, questions);
+  const chosen = judgeModelName();
+  const judge = providerOf(chosen);
+  if (judge !== "jev") {
+    const result = await (judge === "claude" ? askClaudeJudge : askGeminiJudge)(evidence, questions, chosen);
     for (const factor of factors) {
       const { probabilities, confidence, reason, evidence: citations } = result.answers[factor]!;
       proposals[factor] = { ...proposalFromScore(factor, probabilities, confidence), reason, evidence: citations };
@@ -158,7 +152,7 @@ function recentResearch(
 }
 
 /**
- * Stuft die Urteilsfaktoren einer Aktie ein (Gemini oder Jev, `chosenJudge`) und speichert die Vorschläge.
+ * Stuft die Urteilsfaktoren einer Aktie ein (gewähltes Modell, `askJudge`) und speichert die Vorschläge.
  * Eine Recherche, die höchstens `RESEARCH_MAX_AGE_DAYS` alt ist, wird wiederverwendet; das spart Suchen und Tokens.
  * @param options.research `false`: nur mit den gespeicherten Daten, ohne Suche im Netz.
  * @param options.freshResearch `true`: auch eine junge Recherche nicht wiederverwenden.

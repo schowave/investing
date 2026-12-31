@@ -197,14 +197,14 @@ export default async function StockPage(props: {
     return stockPath(stock.id, von, params);
   };
   const judgement = db.judgement(stock.id);
-  // Woher jeder Wert von Hand stammt (Opus, Haiku, Gemini, Jev, Mensch), an der Notiz erkannt; nur Eingaben, die die Rechnung kennt.
+  // Woher jeder Wert von Hand stammt (Opus, Haiku, Einstufer, Mensch), an der Notiz erkannt; nur Eingaben, die die Rechnung kennt.
   const manualSources = new Map(
     db
       .manualInputs(stock.id)
       .filter((input) => (INPUT_KEYS as readonly string[]).includes(input.key))
       .map((input) => [input.key, { source: sourceOfNote(input.note), note: input.note, date: input.updatedAt.slice(0, 10) }]),
   );
-  const sourceSummary = (["opus", "haiku", "gemini", "jev", "hand"] as const)
+  const sourceSummary = (["opus", "haiku", "gemini", "claude", "jev", "hand"] as const)
     .map((source) => {
       const entries = [...manualSources.values()].filter((entry) => entry.source === source);
       const dates = entries.map((entry) => entry.date).sort();
@@ -341,7 +341,7 @@ export default async function StockPage(props: {
     const required =
       base === null && ((key === "payoutLevel" && (isOpen || (v.inputs.payoutLevel ?? 0) <= 0)) || (key === "growth" && isOpen));
     // Vorschläge des Einstufers gibt es nur für Urteilsfaktoren; sie füllen das leere Feld vor, gelten aber erst nach dem Speichern.
-    // Die Begründung (nur von Gemini) bleibt sichtbar, auch wenn der Wert schon gesetzt ist.
+    // Die Begründung (Jev gibt keine) bleibt sichtbar, auch wenn der Wert schon gesetzt ist.
     const reason = jevFor(key)?.reason;
     // Der Vorschlag bleibt in seiner Spalte sichtbar, auch wenn ein Wert gesetzt ist (Szenario C6); vorausgefüllt wird nur ein offenes Feld.
     const jev = jevFor(key);
@@ -573,7 +573,7 @@ export default async function StockPage(props: {
             ? judgement.research
               ? `Eingestuft von ${judgement.judgeModel} nach einer Recherche im Netz vom ${isoDate(researchDate)} (${judgement.researchModel}, ${webSources.length} Quellen)${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}.`
               : `Eingestuft von ${judgement.judgeModel} aus den gespeicherten Daten${secFilings.length > 0 ? ` und ${secFilings.length} Mitteilungen an die SEC` : ""}, ohne Recherche.`
-            : `${judge} stuft die sechs Urteilsfaktoren ein${judge === "Gemini" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
+            : `${judge} stuft die sechs Urteilsfaktoren ein${judge !== "Jev" ? " und begründet sie" : ""}.${canResearch ? ` Vorher recherchiert ${researchModelLabel()} im Netz.` : ""}`}
           {outdated && " Die Stufen sind neu gefasst; diese Vorschläge gelten nicht mehr. Neu einstufen."}
           {!canJudge && ` Zum Einstufen fehlt ${judgeKeyName()}.`}
           {!canResearch && ` Für die Recherche fehlt ${researchKeyName()}.`}

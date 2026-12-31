@@ -227,25 +227,27 @@ export interface WikifolioState {
 export type PortfolioSelection = "watchlist" | "bestand";
 
 /** Herkunft der Werte von Hand eines Titels im Datenvorrat (`assessmentSources`). */
-export type AssessmentSource = "opus" | "hand" | "haiku" | "gemini" | "jev" | "vorschlag";
+export type AssessmentSource = "opus" | "hand" | "haiku" | "gemini" | "claude" | "jev" | "vorschlag";
 
 /**
- * Anfang der Notizen, die Modelle und Einstufer (Gemini, Jev) an Werte von Hand schreiben; daran erkennt die Anwendung ihre Herkunft. Opus wird nur am
+ * Anfang der Notizen, die Modelle und Einstufer (Gemini, Claude, Jev) an Werte von Hand schreiben; daran erkennt die Anwendung ihre Herkunft. Opus wird nur am
  * Wort erkannt, weil ältere Notizen auch „Opus: …“ lauten.
  */
 export const MODEL_NOTE = {
   opus: "Opus-Einschätzung",
   haiku: "Haiku-Einschätzung",
   gemini: "Gemini-Vorschlag",
+  claude: "Claude-Vorschlag",
   jev: "Jev-Vorschlag",
 } as const;
 const OPUS_MARK = "Opus";
 
-/** Wer einen Wert von Hand gesetzt hat, an seiner Notiz erkannt: Opus, Haiku (Vorfilter), ein übernommener Vorschlag von Gemini oder Jev, oder ein Mensch. */
+/** Wer einen Wert von Hand gesetzt hat, an seiner Notiz erkannt: Opus, Haiku (Vorfilter), ein übernommener Vorschlag des Einstufers, oder ein Mensch. */
 export function sourceOfNote(note: string): Exclude<AssessmentSource, "vorschlag"> {
   if (note.startsWith(OPUS_MARK)) return "opus";
   if (note.startsWith(MODEL_NOTE.haiku)) return "haiku";
   if (note.startsWith(MODEL_NOTE.gemini)) return "gemini";
+  if (note.startsWith(MODEL_NOTE.claude)) return "claude";
   if (note.startsWith(MODEL_NOTE.jev)) return "jev";
   return "hand";
 }
@@ -1299,7 +1301,7 @@ export class Database {
 
   /**
    * Wer die Werte von Hand eines Titels gesetzt hat, für die Liste des Datenvorrats: „opus“ (Notiz „Opus-Einschätzung“), „hand“
-   * (eigene Notiz), „haiku“ (Notiz „Haiku-Einschätzung“, vom Vorfilter), „gemini“ und „jev“ (übernommene Vorschläge des Einstufers),
+   * (eigene Notiz), „haiku“ (Notiz „Haiku-Einschätzung“, vom Vorfilter), „gemini“, „claude“ und „jev“ (übernommene Vorschläge des Einstufers),
    * „vorschlag“ (eingestuft, nichts übernommen). Titel ohne beides fehlen.
    */
   assessmentSources(stockIds: readonly string[], levelsVersion: number): Map<string, { source: AssessmentSource; date: string | null }> {
@@ -1311,7 +1313,7 @@ export class Database {
       .from(t.manualInputs)
       .where(inArray(t.manualInputs.stockId, ids))
       .all();
-    const rank = { opus: 4, hand: 3, haiku: 2, gemini: 1, jev: 1, vorschlag: 0 } as const;
+    const rank = { opus: 4, hand: 3, haiku: 2, gemini: 1, claude: 1, jev: 1, vorschlag: 0 } as const;
     for (const row of rows) {
       const source = sourceOfNote(row.note);
       const date = row.updatedAt.slice(0, 10);

@@ -3,7 +3,7 @@
 // Läuft als eigener Prozess (scripts/worker.ts), damit lange Läufe die Oberfläche nicht ausbremsen.
 
 import type { Database } from "../data/db.ts";
-import { recordGeminiCalls } from "../data/gemini.ts";
+import { connectModels } from "../data/models.ts";
 import { alarmAfterSync, sendDigests } from "../notify/nightly.ts";
 import type { SyncReport } from "../sync/dailySync.ts";
 import { enqueueRecomputeIfOutdated } from "../sync/recompute.ts";
@@ -84,7 +84,7 @@ async function afterSync(db: Database, report: unknown, deps: WorkerDeps): Promi
 
 /** Wartet auf Läufe, bis `signal` abbricht. */
 export async function runWorker(db: Database, deps: WorkerDeps, signal: AbortSignal, pollMs = 2000): Promise<void> {
-  recordGeminiCalls(db);
+  connectModels(db);
   for (const line of resumeOrphans(db, deps.now())) console.log(line);
   // Neue Version der Rechnung (Deployment): gespeicherte Stände neu rechnen, bevor jemand den Datenvorrat ansieht.
   if (enqueueRecomputeIfOutdated(db)) console.log("Neue Version der Rechnung: Neurechnen eingestellt");

@@ -334,13 +334,13 @@ describe("Kandidaten vorbereiten: Lauf (Spezifikation 6.7)", () => {
     await expect(run(id)).rejects.toThrow("folgt nur seinem Bestand");
     db.setSelection(id, "watchlist");
     vi.stubEnv("GEMINI_API_KEY", "");
-    await expect(run(id)).rejects.toThrow("GEMINI_API_KEY fehlt");
+    await expect(run(id)).rejects.toThrow("Schlüssel für Gemini fehlt");
   });
 
   it("läuft als Lauf der Warteschlange und prüft die Zahl der Titel", async () => {
     const { db, id } = setup();
     await expect(runJob(context(db).ctx, "candidates", { portfolioId: id, count: 11 })).rejects.toThrow("Höchstens 10 neue Titel");
     vi.stubEnv("GEMINI_API_KEY", "");
-    await expect(runJob(context(db).ctx, "candidates", { portfolioId: id, count: 1 })).rejects.toThrow("GEMINI_API_KEY fehlt");
+    await expect(runJob(context(db).ctx, "candidates", { portfolioId: id, count: 1 })).rejects.toThrow("Schlüssel für Gemini fehlt");
   });
 });

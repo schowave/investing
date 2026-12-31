@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PROPOSAL_KIND, parseStoredProposal, parseStoredRun, RUN_KIND, reportModel, runStatus } from "../../../../data/annualReport.ts";
+import { PROPOSAL_KIND, parseStoredProposal, parseStoredRun, RUN_KIND, runStatus } from "../../../../data/annualReport.ts";
 import { compareYears, costEstimate } from "../../../../data/annualReportView.ts";
 import { CSV_HEADER } from "../../../../data/fundamentalsCsv.ts";
+import { chosenModel, modelLabel } from "../../../../data/models.ts";
 import { germanNumber } from "../../../../numbers.ts";
 import { amount, isoDate } from "../../../format.ts";
 import { discardProposal, proposeFundamentals, saveProposedFundamentals } from "../../../fundamentalsActions.ts";
@@ -89,9 +90,9 @@ export default async function AnnualReport(props: {
             <h2>Bericht angeben</h2>
             <Help label="Wie funktioniert der Vorschlag?">
               <p>
-                Gemini ({reportModel()}) liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du geprüft hast. Ein
-                Aufruf kostet je nach Länge meist wenige Cent und dauert bis zu ein paar Minuten. Du kannst die Seite verlassen; der
-                Vorschlag erscheint von selbst.
+                {modelLabel(chosenModel("bericht"))} liest den Bericht und schlägt die Jahreszeilen vor; gespeichert wird erst, was du
+                geprüft hast. Ein Aufruf kostet je nach Länge meist wenige Cent und dauert bis zu ein paar Minuten. Du kannst die Seite
+                verlassen; der Vorschlag erscheint von selbst.
               </p>
             </Help>
           </div>

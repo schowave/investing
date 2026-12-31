@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Database } from "./db.ts";
-import { askGemini, type GeminiClient, recordGeminiCalls } from "./gemini.ts";
+import { askGemini, type GeminiClient } from "./gemini.ts";
+import { connectModels } from "./models.ts";
 
 const params = { model: "gemini-3.8-flash", contents: "Frage" };
 const answer = () => ({
@@ -25,7 +26,7 @@ describe("askGemini", () => {
 
   it("schreibt jeden Aufruf mit Zweck, Verbrauch und Suchen mit", async () => {
     const db = new Database(":memory:");
-    recordGeminiCalls(db);
+    connectModels(db);
     await askGemini("recherche", params, client(answer()));
     const month = new Date().toISOString().slice(0, 7);
     expect(db.modelCalls(month)).toMatchObject([
@@ -37,7 +38,7 @@ describe("askGemini", () => {
     db.close();
     expect(await askGemini("daten", params, client(answer()))).toBeDefined();
     expect(warn).toHaveBeenCalled();
-    recordGeminiCalls({ saveModelCall: () => {} });
+    connectModels(new Database(":memory:"));
   });
 
   it("nennt leeres Guthaben beim Namen und reicht andere Fehler durch", async () => {

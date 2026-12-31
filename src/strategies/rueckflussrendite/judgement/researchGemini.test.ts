@@ -71,6 +71,6 @@ describe("researchCompany mit Gemini", () => {
     expect(researchAvailable()).toBe(false);
     vi.stubEnv("GEMINI_API_KEY", "k");
     expect(researchAvailable()).toBe(true);
-    expect(researchKeyName()).toBe("GEMINI_API_KEY");
+    expect(researchKeyName()).toBe("Der Schlüssel für Gemini");
   });
 });

@@ -3393,7 +3393,18 @@ fieldset.plain {
   border-color: var(--warning);
 }
 
-/* Seite „Konto“: Zugangsdaten je Broker, Beschriftung und Feld im Raster. */
+/* Seiten „Konto“ und „Einstellungen“: Zugangsdaten und Modelle, Beschriftung und Feld im Raster, die Erklärung unter dem Feld. */
+.credentials fieldset.plain {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.credentials label.row + .hint {
+  margin: 4px 0 0 calc(9rem + 12px);
+}
 .credentials label.row {
   display: grid;
   grid-template-columns: 9rem minmax(0, 22rem);
@@ -3407,6 +3418,9 @@ fieldset.plain {
   .credentials label.row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+  .credentials label.row + .hint {
+    margin-left: 0;
   }
 }
 

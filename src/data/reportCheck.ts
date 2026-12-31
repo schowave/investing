@@ -7,7 +7,8 @@ import { z } from "zod";
 import { germanNumber, isoToGerman } from "../numbers.ts";
 import { type DataStatus, dataStatus, sameValues } from "./dataStatus.ts";
 import type { Database, DataCheck, FundamentalsYear, Stock } from "./db.ts";
-import { askGemini, GeminiCreditError, geminiModel, geminiUsage } from "./gemini.ts";
+import { askGemini, GeminiCreditError, geminiUsage } from "./gemini.ts";
+import { chosenModel, hasKey, keyName } from "./models.ts";
 import { closest, fits } from "./plausibility.ts";
 
 const DAY = 86_400_000;
@@ -90,7 +91,7 @@ export interface ReportLookup {
 
 /** Warum niemand nachsehen kann (fehlender Schlüssel), sonst `null`. */
 export const reportCheckBlocker = (): string | null =>
-  process.env.GEMINI_API_KEY ? null : "GEMINI_API_KEY fehlt; ohne ihn kann Gemini keinen Geschäftsbericht suchen.";
+  hasKey("gemini") ? null : `${keyName("gemini")} fehlt; ohne ihn lässt sich kein Geschäftsbericht suchen.`;
 
 /**
  * Lässt Gemini die Zahlen des letzten Geschäftsjahrs heraussuchen. Die Anfrage nennt unsere Werte nicht.
@@ -103,7 +104,7 @@ export async function lookUpReport(
 ): Promise<ReportLookup> {
   const blocker = reportCheckBlocker();
   if (blocker) throw new Error(blocker);
-  const model = geminiModel();
+  const model = chosenModel("daten");
   const question = [
     `Company: ${stock.name}`,
     `Ticker: ${stock.id}, ISIN ${stock.isin ?? "unknown"}`,

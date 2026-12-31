@@ -7,9 +7,8 @@ import { z } from "zod";
 import { FUNDAMENTAL_FIELDS, type FundamentalField, type FundamentalsYear, type Stock, toColumn } from "./db.ts";
 import { CSV_HEADER } from "./fundamentalsCsv.ts";
 import { askGemini, type GeminiClient, geminiUsage } from "./gemini.ts";
+import { chosenModel, hasKey, keyName } from "./models.ts";
 
-/** Gemini-Modell für den Vorschlag: dasselbe wie für die Einstufung (`GEMINI_MODEL`, sonst der Standard). */
-export const reportModel = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
  * Höchstgröße eines Berichts. Das PDF geht inline (Base64, ein Drittel größer) in der Anfrage an Gemini mit; 20 MB reichen für
  * jeden üblichen Geschäftsbericht.
@@ -260,7 +259,7 @@ const BLOCKED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTEN
 
 /**
  * Lässt Gemini die Abschlüsse aus dem Bericht vorschlagen. Speichert nichts; das Ergebnis geht als CSV zur Prüfung.
- * Benötigt GEMINI_API_KEY (wie der Einstufer).
+ * Benötigt den Schlüssel für Gemini.
  */
 export async function proposeFromReport(
   stock: Pick<Stock, "id" | "name" | "reportingCurrency">,
@@ -268,14 +267,14 @@ export async function proposeFromReport(
   input: ReportInput,
   deps: { client?: GeminiClient; fetcher?: typeof fetch; now?: () => Date } = {},
 ): Promise<ReportProposal> {
-  if (!deps.client && !process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
+  if (!deps.client && !hasKey("gemini")) throw new Error(`${keyName("gemini")} fehlt (Seite „Einstellungen“).`);
   const document: Document = input.kind === "pdf" ? { kind: "pdf", data: input.data } : await fetchReport(input.url, deps.fetcher ?? fetch);
   const source = input.kind === "pdf" ? input.name : input.url;
   const part: Part =
     document.kind === "pdf"
       ? { inlineData: { mimeType: "application/pdf", data: Buffer.from(document.data).toString("base64") } }
       : { text: `# Report: ${source}\n\n${document.text}` };
-  const model = reportModel();
+  const model = chosenModel("bericht");
   const response = await askGemini(
     "bericht",
     {

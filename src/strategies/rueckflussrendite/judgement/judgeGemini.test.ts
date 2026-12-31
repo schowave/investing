@@ -3,11 +3,11 @@ import type { NewStock } from "../../../data/db.ts";
 import { Database, sourceOfNote } from "../../../data/db.ts";
 import { assess } from "../valuation/run.ts";
 import { JUDGED_FACTORS, judgeName } from "./factors.ts";
-import type { GeminiJudgeResult } from "./geminiJudge.ts";
+import type { ReasonedJudgeResult } from "./geminiJudge.ts";
 
-const askGeminiJudge = vi.fn<() => Promise<GeminiJudgeResult>>();
+const askGeminiJudge = vi.fn<() => Promise<ReasonedJudgeResult>>();
 vi.mock("./geminiJudge.ts", () => ({ askGeminiJudge: (...args: unknown[]) => askGeminiJudge(...(args as [])) }));
-const { chosenJudge, chosenJudgeName, judgeAvailable, judgeKeyName, judgeStock } = await import("./judge.ts");
+const { chosenJudgeName, judgeAvailable, judgeKeyName, judgeStock } = await import("./judge.ts");
 
 const stock: NewStock = {
   id: "GEM.US",
@@ -24,7 +24,7 @@ const stock: NewStock = {
 };
 
 /** Antwort mit der ersten Stufe je Faktor, mit Begründung und einem Beleg. */
-function answer(): GeminiJudgeResult {
+function answer(): ReasonedJudgeResult {
   const answers = Object.fromEntries(
     JUDGED_FACTORS.map((factor) => [
       factor,
@@ -48,23 +48,22 @@ describe("Gemini als Einstufer", () => {
   it("ist gewählt, wenn GEMINI_API_KEY gesetzt ist; JUDGE_LLM legt den Einstufer fest", () => {
     vi.stubEnv("JUDGE_LLM", "");
     vi.stubEnv("GEMINI_API_KEY", "test");
-    expect(chosenJudge()).toBe("gemini");
     expect(chosenJudgeName()).toBe("Gemini");
     expect(judgeAvailable()).toBe(true);
-    expect(judgeKeyName()).toBe("GEMINI_API_KEY");
+    expect(judgeKeyName()).toBe("Der Schlüssel für Gemini");
     vi.stubEnv("JUDGE_LLM", "Jev");
     vi.stubEnv("TYPESAFE_API_KEY", "");
-    expect(chosenJudge()).toBe("jev");
     expect(chosenJudgeName()).toBe("Jev");
     expect(judgeAvailable()).toBe(false);
-    expect(judgeKeyName()).toBe("TYPESAFE_API_KEY");
+    expect(judgeKeyName()).toBe("Der Schlüssel für Jev");
     vi.stubEnv("JUDGE_LLM", "");
     vi.stubEnv("GEMINI_API_KEY", "");
-    expect(chosenJudge()).toBe("jev");
+    expect(chosenJudgeName()).toBe("Jev");
   });
 
   it("erkennt den Einstufer am gespeicherten Modell", () => {
     expect(judgeName("gemini-3.8-flash")).toBe("Gemini");
+    expect(judgeName("claude-sonnet-5-6")).toBe("Claude");
     expect(judgeName("jev-latest")).toBe("Jev");
   });
 

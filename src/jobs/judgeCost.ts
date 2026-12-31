@@ -1,6 +1,7 @@
 // Kostenschätzung vor dem Lauf „Einstufen“ (Szenarien V6, R6): gemessener Verbrauch der letzten Einstufungen (Spalte
-// `judgements.usage`) mal Listenpreis, und was Gemini diesen Monat gekostet hat (`model_calls`). Die Preise stehen hier mit
-// Gültigkeit, nach https://aistudio.google.com/docs/pricing (Stand 31.12.2026); bei Abweichung hier zu ändern.
+// `judgements.usage`) mal Listenpreis, und was die Modelle diesen Monat gekostet haben (`model_calls`). Die Preise stehen hier
+// mit Gültigkeit, nach https://aistudio.google.com/docs/pricing und https://platform.claude.com/docs/en/about-claude/pricing (Stand
+// 31.12.2026); bei Abweichung hier zu ändern.
 
 import type { Database } from "../data/db.ts";
 import type { JudgementUsage, ModelCall } from "../data/schema.ts";
@@ -14,6 +15,8 @@ interface Price {
   input: number;
   output: number;
   search: number;
+  /** Teurer, sobald die Eingabe über dieser Zahl an Tokens liegt. */
+  long?: { above: number; input: number; output: number };
 }
 
 const PRICES: readonly Price[] = [
@@ -22,7 +25,17 @@ const PRICES: readonly Price[] = [
   { prefix: "gemini-3.8-flash", from: "2027-01-01", input: 1.5, output: 7.5, search: 0.014 },
   { prefix: "gemini-helium", from: "2026-01-01", input: 1.5, output: 7.5, search: 0.014 },
   { prefix: "gemini-3.5-flash-lite", from: "2026-01-01", input: 0.3, output: 2.5, search: 0.014 },
+  { prefix: "claude-opus-5-6", from: "2026-01-01", input: 4, output: 20, search: 0.01 },
   { prefix: "claude-opus-5-5", from: "2026-01-01", input: 4, output: 20, search: 0.01 },
+  { prefix: "claude-sonnet-5-6", from: "2026-01-01", input: 2, output: 10, search: 0.01 },
+  {
+    prefix: "claude-haiku-5-5",
+    from: "2026-01-01",
+    input: 0.1,
+    output: 0.5,
+    search: 0.01,
+    long: { above: 100_000, input: 0.5, output: 2.5 },
+  },
 ];
 
 const isGemini = (model: string) => model.startsWith("gemini-");
@@ -41,26 +54,28 @@ export function priceOf(model: string, today: string, searchesFree = false): Pri
   return price && searchesFree && isGemini(model) ? { ...price, search: 0 } : price;
 }
 
-const usd = (tokens: { inputTokens: number; outputTokens: number; searches?: number }, price: Price) =>
-  (tokens.inputTokens * price.input + tokens.outputTokens * price.output) / 1e6 + (tokens.searches ?? 0) * price.search;
+function usd(tokens: { inputTokens: number; outputTokens: number; searches?: number }, price: Price): number {
+  const rate = price.long && tokens.inputTokens > price.long.above ? price.long : price;
+  return (tokens.inputTokens * rate.input + tokens.outputTokens * rate.output) / 1e6 + (tokens.searches ?? 0) * price.search;
+}
 
 export interface MonthCost {
   usd: number;
-  /** Kosten der Tokens je Zweck, höchste zuerst; bezahlte Suchen stehen nur in der Summe. */
+  /** Kosten je Zweck, höchste zuerst; bezahlte Suchen von Google stehen nur in der Summe. */
   purposes: { purpose: ModelCall["purpose"]; usd: number }[];
-  /** Gemeldete Suchen; „Daten nachprüfen“ meldet seine nicht. */
+  /** Gemeldete Suchen mit Google; „Daten nachprüfen“ meldet seine nicht. */
   searches: number;
   /** Tag des ersten Aufrufs im Monat, `null` ohne einen. */
   since: string | null;
 }
 
-/** Was Gemini in dem Monat von `today` nach Listenpreis gekostet hat, die freien Suchen abgezogen. */
+/** Was die Modelle in dem Monat von `today` nach Listenpreis gekostet haben, die freien Suchen bei Google abgezogen. */
 export function monthCost(db: Database, today: string): MonthCost {
   const calls = db.modelCalls(today.slice(0, 7));
   const perPurpose = new Map<ModelCall["purpose"], number>();
   let searches = 0;
   for (const call of calls) {
-    searches += call.searches;
+    if (!call.model.startsWith("claude")) searches += call.searches;
     const price = priceOf(call.model, call.at.slice(0, 10), true);
     if (price) perPurpose.set(call.purpose, (perPurpose.get(call.purpose) ?? 0) + usd(call, price));
   }

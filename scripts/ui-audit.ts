@@ -49,6 +49,7 @@ function routes(): string[] {
     "/abgleich",
     "/konto",
     "/nutzer",
+    "/einstellungen",
     "/neu",
     "/strategie",
     "/strategie/szenarien",

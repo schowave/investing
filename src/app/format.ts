@@ -26,6 +26,7 @@ export const SOURCE_LABEL = {
   opus: "Opus",
   haiku: "Haiku",
   gemini: "Gemini",
+  claude: "Claude",
   jev: "Jev",
   hand: "von Hand",
   vorschlag: "Vorschlag",

@@ -146,7 +146,7 @@ export default async function Sync(props: {
   const requested = query.lauf ? db.job(Number(query.lauf)) : null;
   const self = "/abgleich";
   const auto = db.autoSync();
-  const gemini = monthCost(db, date);
+  const models = monthCost(db, date);
 
   // --- Datenstand und was jeder Schritt kostet ---
   const yahooFailing = failingYahooStocks(db);
@@ -291,12 +291,12 @@ export default async function Sync(props: {
           </span>
         </div>
         <div className="figure">
-          <dt>Gemini im {new Date(`${date}T12:00:00Z`).toLocaleDateString("de-DE", { month: "long" })}</dt>
-          <dd>{costLabel(gemini.usd)}</dd>
+          <dt>Sprachmodelle im {new Date(`${date}T12:00:00Z`).toLocaleDateString("de-DE", { month: "long" })}</dt>
+          <dd>{costLabel(models.usd)}</dd>
           <span className="sub">
-            {gemini.since === null
+            {models.since === null
               ? "noch kein Aufruf"
-              : `seit ${isoDate(gemini.since)}: ${gemini.purposes.map((p) => `${PURPOSES[p.purpose]} ${costLabel(p.usd)}`).join(", ")}; ${n(gemini.searches)} von ${n(FREE_SEARCHES)} freien Suchen`}
+              : `seit ${isoDate(models.since)}: ${models.purposes.map((p) => `${PURPOSES[p.purpose]} ${costLabel(p.usd)}`).join(", ")}; ${n(models.searches)} von ${n(FREE_SEARCHES)} freien Suchen mit Google`}
           </span>
         </div>
       </dl>

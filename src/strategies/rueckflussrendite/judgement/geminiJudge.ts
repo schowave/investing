@@ -1,15 +1,17 @@
-// Einstufung der Urteilsfaktoren mit Gemini, der Standard-Einstufer (judge.ts); gemessen gegen Jev mit
+// Einstufung der Urteilsfaktoren mit Gemini, der Standard-Einstufer (judge.ts); Anweisung, Frage und Auswertung teilt sie mit
+// Claude (claudeJudge.ts). Gemessen gegen Jev mit
 // scripts/einstufer-vergleich.ts. Gleiche Fragen, gleiche Evidence, gleiche Antwortform (Wahrscheinlichkeit je Stufe, Sicherheit); dazu je Faktor eine
 // Begründung und die Belege aus der Evidence, auf die sie sich stützt. Gesucht wird nicht: Was nicht in der Evidence
 // steht, gibt es für die Einstufung nicht.
 
 import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { askGemini, geminiModel, geminiUsage } from "../../../data/gemini.ts";
+import { askGemini, geminiUsage } from "../../../data/gemini.ts";
+import { chosenModel, hasKey, keyName } from "../../../data/models.ts";
 import type { Evidence } from "./evidence.ts";
 import type { ScoreQuestion } from "./jev.ts";
 
-const SYSTEM = `You rate listed companies for a long-term value investor on fixed levels, one question per factor.
+export const JUDGE_SYSTEM = `You rate listed companies for a long-term value investor on fixed levels, one question per factor.
 
 For each factor you get instructions and a list of levels, numbered from 0. Give a probability for every level (they should sum to 1), your confidence in the rating from 0 to 1, a short reason and the facts it rests on.
 
@@ -40,7 +42,7 @@ export interface ReasonedAnswer {
   evidence: Citation[];
 }
 
-export interface GeminiJudgeResult {
+export interface ReasonedJudgeResult {
   model: string;
   answers: Record<string, ReasonedAnswer>;
   usage: { inputTokens: number; outputTokens: number };
@@ -89,21 +91,46 @@ export function judgePrompt(evidence: Evidence, questions: Record<string, ScoreQ
   return `# Questions\n\n${blocks.join("\n\n")}\n\n# State\n\n${JSON.stringify(evidence)}`;
 }
 
+/** Liest die Antwort als JSON und prüft sie gegen die Fragen; wirft, wenn etwas fehlt. */
+export function reasonedAnswers(
+  judge: string,
+  text: string,
+  questions: Record<string, ScoreQuestion>,
+  finishReason?: string | null,
+): Record<string, ReasonedAnswer> {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`${judge} lieferte kein JSON${finishReason ? ` (${finishReason})` : ""}.`);
+  }
+  const answers: Record<string, ReasonedAnswer> = {};
+  for (const [name, question] of Object.entries(questions)) {
+    const parsed = Answer.safeParse((data as Record<string, unknown> | null)?.[name]);
+    if (!parsed.success || parsed.data.probabilities.length !== question.criteria.length) {
+      throw new Error(`${judge} hat die Frage ${name} nicht vollständig beantwortet.`);
+    }
+    const { probabilities, ...rest } = parsed.data;
+    answers[name] = { ...rest, probabilities: Object.fromEntries(probabilities.map((p, index) => [String(index), p])) };
+  }
+  return answers;
+}
+
 /**
  * Stellt Gemini die Bewertungsfragen. Wahrscheinlichkeiten, die sich nicht zu 1 summieren, normiert erst
- * `proposalFromScore`, wie bei Jev. Benötigt GEMINI_API_KEY.
+ * `proposalFromScore`, wie bei Jev. Benötigt den Schlüssel für Gemini.
  */
 export async function askGeminiJudge(
   evidence: Evidence,
   questions: Record<string, ScoreQuestion>,
-  model = geminiModel(),
-): Promise<GeminiJudgeResult> {
-  if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY fehlt (in .env.local eintragen).");
+  model = chosenModel("einstufen"),
+): Promise<ReasonedJudgeResult> {
+  if (!hasKey("gemini")) throw new Error(`${keyName("gemini")} fehlt (Seite „Einstellungen“).`);
   const response = await askGemini("einstufen", {
     model,
     contents: [{ role: "user", parts: [{ text: judgePrompt(evidence, questions) }] }],
     config: {
-      systemInstruction: SYSTEM,
+      systemInstruction: JUDGE_SYSTEM,
       // Gemessen am 31.12.2026: kaum mehr Abweichung als zwischen zwei Läufen mit MEDIUM, ein Drittel billiger (Spezifikation 3).
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",
@@ -112,21 +139,7 @@ export async function askGeminiJudge(
   });
   const finishReason = response.candidates?.[0]?.finishReason;
   if (finishReason === "MAX_TOKENS") throw new Error("Die Einstufung wurde abgeschnitten (MAX_TOKENS).");
-  let data: unknown;
-  try {
-    data = JSON.parse(response.text ?? "");
-  } catch {
-    throw new Error(`Gemini lieferte kein JSON${finishReason ? ` (${finishReason})` : ""}.`);
-  }
-  const answers: Record<string, ReasonedAnswer> = {};
-  for (const [name, question] of Object.entries(questions)) {
-    const parsed = Answer.safeParse((data as Record<string, unknown> | null)?.[name]);
-    if (!parsed.success || parsed.data.probabilities.length !== question.criteria.length) {
-      throw new Error(`Gemini hat die Frage ${name} nicht vollständig beantwortet.`);
-    }
-    const { probabilities, ...rest } = parsed.data;
-    answers[name] = { ...rest, probabilities: Object.fromEntries(probabilities.map((p, index) => [String(index), p])) };
-  }
+  const answers = reasonedAnswers("Gemini", response.text ?? "", questions, finishReason);
   return {
     model: response.modelVersion ?? model,
     answers,

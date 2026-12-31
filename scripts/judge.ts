@@ -1,4 +1,4 @@
-// Holt Vorschläge des Einstufers (Gemini, sonst Jev; Spezifikation 3) für die Urteilsfaktoren.
+// Holt Vorschläge des Einstufers (Spezifikation 3) für die Urteilsfaktoren.
 // Aufruf: ppnpm run judge IMXI.US IMB.LSE          diese Titel
 //         ppnpm run judge --offen                  alle Titel der Watchlist ohne Vorschläge nach den heutigen Stufen
 //         ppnpm run judge IMXI.US --ohne-recherche  nur aus den gespeicherten Daten, ohne Suche im Netz
@@ -6,6 +6,7 @@
 // Die Vorschläge gelten erst, wenn du sie auf der Aktienseite speicherst.
 
 import { Database } from "../src/data/db.ts";
+import { connectModels } from "../src/data/models.ts";
 import { LEVELS_VERSION } from "../src/strategies/rueckflussrendite/judgement/factors.ts";
 import { chosenJudgeName, judgeAvailable, judgeKeyName, judgeStock } from "../src/strategies/rueckflussrendite/judgement/judge.ts";
 import { researchAvailable, researchKeyName } from "../src/strategies/rueckflussrendite/judgement/research.ts";
@@ -14,6 +15,7 @@ const args = process.argv.slice(2);
 const research = !args.includes("--ohne-recherche");
 const freshResearch = args.includes("--neu-recherchieren");
 const db = new Database(process.env.INVESTING_DB ?? "data/investing.sqlite");
+connectModels(db);
 const today = new Date().toISOString().slice(0, 10);
 
 const ids = args.includes("--offen")
@@ -32,7 +34,7 @@ if (!judgeAvailable()) {
 }
 if (research && !researchAvailable()) {
   // Ohne Recherche sieht der Einstufer keine Nachrichten; das soll eine bewusste Wahl sein, kein stiller Rückfall.
-  console.error(`${researchKeyName()} fehlt. Schlüssel setzen (im LXC: mise run deploy:env) oder --ohne-recherche angeben.`);
+  console.error(`${researchKeyName()} fehlt. Auf der Seite „Einstellungen“ hinterlegen oder --ohne-recherche angeben.`);
   process.exit(1);
 }
 

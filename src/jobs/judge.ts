@@ -1,4 +1,4 @@
-// Lauf „Einstufen“: der Einstufer (Gemini, sonst Jev; Spezifikation 3) schlägt für mehrere Titel die Urteilsfaktoren vor,
+// Lauf „Einstufen“: der gewählte Einstufer (Spezifikation 3) schlägt für mehrere Titel die Urteilsfaktoren vor,
 // auf Wunsch mit Recherche im Netz (eine höchstens 30 Tage alte wird wiederverwendet). Gespeichert werden nur Vorschläge;
 // sie gelten erst, wenn du sie auf der Aktienseite übernimmst (Szenarien V6 im Datenvorrat, R6 in der Rangliste).
 

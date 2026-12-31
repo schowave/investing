@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Credentials, CredentialsError, credentialsKey } from "./credentials.ts";
+import { Credentials, CredentialsError } from "./credentials.ts";
 import { Database, FIRST_USER_ID } from "./db.ts";
+import { credentialsKey } from "./seal.ts";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
 const OTHER_KEY = Buffer.alloc(32, 9).toString("base64");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Database } from "../data/db.ts";
+import { MODELS } from "../data/models.ts";
 import {
   costLabel,
   FREE_SEARCHES,
@@ -93,5 +94,21 @@ describe("Kostenschätzung vor dem Einstufen", () => {
     db.saveModelCall({ ...call, at: "2027-01-05T10:00:00Z", purpose: "recherche", inputTokens: 0, searches: FREE_SEARCHES });
     expect(monthCost(db, "2027-01-15").usd).toBeCloseTo(2.25 + 30 * 0.014, 9);
     expect(searchesFree(db, "2027-01-15")).toBe(false);
+  });
+
+  it("rechnet Claude mit bezahlten Suchen und Haiku bei langer Eingabe zum höheren Preis", () => {
+    const db = new Database(":memory:");
+    const call = { at: "2027-01-02T10:00:00Z", purpose: "recherche" as const, outputTokens: 0, searches: 10 };
+    db.saveModelCall({ ...call, model: "claude-opus-5-6", inputTokens: 1_000_000 });
+    db.saveModelCall({ ...call, model: "claude-haiku-5-5", inputTokens: 100_000, searches: 0 });
+    db.saveModelCall({ ...call, model: "claude-haiku-5-5", inputTokens: 200_000, searches: 0 });
+    const cost = monthCost(db, "2027-01-15");
+    // 4 $ und zehn Suchen zu 1 Cent; 0,1 Mio. × 0,10 $; 0,2 Mio. × 0,50 $. Die freien Suchen gibt es nur bei Google.
+    expect(cost.usd).toBeCloseTo(4 + 0.1 + 0.01 + 0.1, 9);
+    expect(cost.searches).toBe(0);
+  });
+
+  it("kennt den Preis jedes wählbaren Modells außer Jev", () => {
+    expect(MODELS.filter((m) => priceOf(m.id, "2027-01-01") === null).map((m) => m.id)).toEqual(["jev-latest"]);
   });
 });

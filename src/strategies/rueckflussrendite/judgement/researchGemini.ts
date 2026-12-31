@@ -1,14 +1,12 @@
-// Recherche im Netz mit Gemini und Google-Suche, testweise als Alternative zu Claude (RESEARCH_LLM=gemini, Modell per
-// GEMINI_MODEL).
+// Recherche im Netz mit Gemini und Google-Suche, wenn für die Recherche ein Gemini-Modell gewählt ist (`src/data/models.ts`).
 // Gleiche Aufgabe und gleiches Ergebnis wie in research.ts; das Modell sucht selbst, so oft es will.
 
 import { ThinkingLevel } from "@google/genai";
-import { askGemini, geminiResearchModel, geminiUsage } from "../../../data/gemini.ts";
+import { askGemini, geminiUsage } from "../../../data/gemini.ts";
 import type { Research } from "./research.ts";
 
-/** Recherchiert ein Unternehmen mit Gemini. Benötigt GEMINI_API_KEY. */
-export async function researchWithGemini(system: string, prompt: string): Promise<Research> {
-  const model = geminiResearchModel();
+/** Recherchiert ein Unternehmen mit Gemini. */
+export async function researchWithGemini(model: string, system: string, prompt: string): Promise<Research> {
   const response = await askGemini("recherche", {
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],

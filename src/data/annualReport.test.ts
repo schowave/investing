@@ -163,7 +163,7 @@ describe("Vorschlag holen", () => {
   it("verlangt ohne eigenen Client einen Schlüssel", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     await expect(proposeFromReport(subject, [], { kind: "pdf", name: "a.pdf", data: new Uint8Array([1]) })).rejects.toThrow(
-      "GEMINI_API_KEY",
+      "Schlüssel für Gemini fehlt",
     );
     vi.unstubAllEnvs();
   });

@@ -1,7 +1,7 @@
 "use client";
 
-// Menü hinter dem Personensymbol oben rechts: wer angemeldet ist, Läufe des Monats, Strategiewahl, Abgleich, Konto, Nutzer
-// (Verwalter) und „Was ist neu“. Am Rechner stehen Strategiewahl und Abgleich in der Menüleiste und fehlen hier.
+// Menü hinter dem Personensymbol oben rechts: wer angemeldet ist, Läufe des Monats, Strategiewahl, Abgleich, Konto, Nutzer und
+// Einstellungen (Verwalter) und „Was ist neu“. Am Rechner stehen Strategiewahl und Abgleich in der Menüleiste und fehlen hier.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -86,6 +86,15 @@ export function UserMenu({ name, email, admin, runs, news: unread, version, abgl
               <span>
                 Nutzer
                 <small>Alle Konten, Kontingente, Ansehen</small>
+              </span>
+            </Link>
+          )}
+          {admin && (
+            <Link href="/einstellungen">
+              <Icon name="einstellungen" />
+              <span>
+                Einstellungen
+                <small>Sprachmodelle und ihre Schlüssel</small>
               </span>
             </Link>
           )}

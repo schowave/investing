@@ -12,6 +12,12 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    date: "2026-12-31",
+    title: "Sprachmodelle selbst wählen",
+    text: "Unter „Einstellungen“ (Menü oben rechts) wählst du je Aufgabe das Modell, für Recherche und Einstufen auch Claude, und hinterlegst die Schlüssel von Anthropic und Google. Die Änderung gilt sofort.",
+    admin: true,
+  },
+  {
     date: "2026-12-30",
     title: "Menü am Rechner, alles Wichtige auf einen Blick",
     text: "Am Rechner gibt es oben ein richtiges Menü mit deinen Portfolios, ihren offenen Vorschlägen und der Wahl der Strategie. „Portfolios“ zeigt die Vorschläge aller Portfolios mit ihren Knöpfen. Ein Portfolio hat jetzt Reiter, und beim Bewerten einer Aktie stehen die Zahlen gleich daneben, am Telefon hinter „Zahlen“.",

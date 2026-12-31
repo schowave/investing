@@ -1,14 +1,11 @@
-// Zugangsdaten je Nutzer für comdirect und wikifolio (ADR 0003, Spezifikation 6.1): verschlüsselt mit AES-256-GCM unter
-// `CREDENTIALS_KEY` (32 Byte, Base64). Nutzer und Broker sind als zusätzliche Daten gebunden: Ein Datensatz lässt sich nicht
+// Zugangsdaten je Nutzer für comdirect und wikifolio (ADR 0003, Spezifikation 6.1), verschlüsselt (seal.ts). Nutzer und Broker sind als zusätzliche Daten gebunden: Ein Datensatz lässt sich nicht
 // einem anderen Nutzer unterschieben. Klartext verlässt dieses Modul nur zum Abruf; PIN und TAN werden nie gespeichert.
 
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { type ComdirectConfig, comdirectConfig } from "../comdirect/api.ts";
 import { type Database, FIRST_USER_ID } from "./db.ts";
+import { credentialsKey, type Env, seal, unseal } from "./seal.ts";
 import { type WikifolioCredentials, wikifolioCredentials } from "./wikifolio.ts";
-
-type Env = Record<string, string | undefined>;
 
 export const BROKERS = ["comdirect", "wikifolio"] as const;
 export type Broker = (typeof BROKERS)[number];
@@ -45,38 +42,7 @@ const FROM_ENV: { [B in Broker]: (env: Env) => Values[B] | null } = {
 };
 const adoptedKey = (broker: Broker) => `zugangsdaten-uebernommen:${broker}`;
 
-const VERSION = "v1";
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
-
-/** Schlüssel aus `CREDENTIALS_KEY`; `null`, wenn er fehlt oder nicht 32 Byte hat (dann lässt sich nichts speichern). */
-export function credentialsKey(env: Env = process.env): Buffer | null {
-  const raw = env.CREDENTIALS_KEY?.trim();
-  if (!raw) return null;
-  const key = Buffer.from(raw, "base64");
-  return key.length === 32 ? key : null;
-}
-
-const aad = (userId: number, broker: Broker) => Buffer.from(`${userId}:${broker}`);
-
-function seal(key: Buffer, userId: number, broker: Broker, plain: string): string {
-  const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  cipher.setAAD(aad(userId, broker));
-  const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  return `${VERSION}.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64")}`;
-}
-
-/** Entschlüsselt; wirft bei falschem Schlüssel, fremdem Nutzer oder verändertem Inhalt. */
-function unseal(key: Buffer, userId: number, broker: Broker, sealed: string): string {
-  const [version, data] = sealed.split(".");
-  if (version !== VERSION || !data) throw new Error("unbekanntes Format");
-  const bytes = Buffer.from(data, "base64");
-  const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, IV_BYTES));
-  decipher.setAAD(aad(userId, broker));
-  decipher.setAuthTag(bytes.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-  return Buffer.concat([decipher.update(bytes.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");
-}
+const owner = (userId: number, broker: Broker) => `${userId}:${broker}`;
 
 export class CredentialsError extends Error {
   override name = "CredentialsError";
@@ -128,7 +94,7 @@ export class Credentials {
     if (!this.#key) throw new CredentialsError("Zugangsdaten lassen sich nicht speichern: CREDENTIALS_KEY fehlt im Server.");
     const parsed = SCHEMAS[broker].safeParse(input);
     if (!parsed.success) throw new CredentialsError(parsed.error.issues[0]?.message ?? "Ungültige Angaben.");
-    this.#db.storeSealedCredentials(userId, broker, seal(this.#key, userId, broker, JSON.stringify(parsed.data)), now.toISOString());
+    this.#db.storeSealedCredentials(userId, broker, seal(this.#key, owner(userId, broker), JSON.stringify(parsed.data)), now.toISOString());
     this.#db.setSetting(adoptedKey(broker), "ja");
   }
 
@@ -144,7 +110,7 @@ export class Credentials {
     if (!row) return fromEnv;
     if (!this.#key) return null;
     try {
-      return SCHEMAS[broker].parse(JSON.parse(unseal(this.#key, userId, broker, row.sealed))) as Values[B];
+      return SCHEMAS[broker].parse(JSON.parse(unseal(this.#key, owner(userId, broker), row.sealed))) as Values[B];
     } catch {
       // Kein Inhalt in die Meldung: Er könnte ein Geheimnis sein.
       console.error(`Zugangsdaten ${broker} von Nutzer ${userId} lassen sich nicht entschlüsseln (anderer CREDENTIALS_KEY?).`);
@@ -162,7 +128,12 @@ export class Credentials {
     if (!values) return null;
     if (!this.#key) return values;
     if (!this.#db.sealedCredentials(userId, broker))
-      this.#db.storeSealedCredentials(userId, broker, seal(this.#key, userId, broker, JSON.stringify(values)), new Date().toISOString());
+      this.#db.storeSealedCredentials(
+        userId,
+        broker,
+        seal(this.#key, owner(userId, broker), JSON.stringify(values)),
+        new Date().toISOString(),
+      );
     this.#db.setSetting(adoptedKey(broker), "ja");
     return null;
   }

@@ -317,7 +317,9 @@ describe("Server Actions", () => {
     expect(db.activeJobs().map((j) => j.args)).toEqual([{ ids: ["IMB.LSE"], research: true, fresh: true }]);
     expect(judgeStock).not.toHaveBeenCalled();
     vi.stubEnv("GEMINI_API_KEY", "");
-    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow(/ansicht=bewertung&fehler=GEMINI_API_KEY/);
+    await expect(requestJudgement("IMB.LSE", form({ research: "off" }))).rejects.toThrow(
+      /ansicht=bewertung&fehler=Der\+Schl%C3%BCssel\+f%C3%BCr\+Gemini/,
+    );
   });
 
   it("behält den Ursprung der Aktienseite durch Speichern, Fehler, Jev und Aktualisieren", async () => {
@@ -424,7 +426,7 @@ describe("Server Actions", () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     await expect(prepareCandidatesFor(id, form({ anzahl: "3", nachts: "" }))).rejects.toThrow(`redirect:${page}?gespeichert=1`);
     expect(db.portfolio(id)!.autoCandidates).toBe(3);
-    await expect(prepareCandidatesFor(id, form({ anzahl: "2" }))).rejects.toThrow(/fehler=GEMINI_API_KEY/);
+    await expect(prepareCandidatesFor(id, form({ anzahl: "2" }))).rejects.toThrow(/fehler=Der%20Schl%C3%BCssel%20f%C3%BCr%20Gemini/);
     expect(db.activeJobs()).toEqual([]);
 
     vi.stubEnv("GEMINI_API_KEY", "test");
@@ -610,7 +612,7 @@ describe("Rückmeldungen zu Szenarien", () => {
     const chosen = form({ zurueck: "/vorrat?q=imb", recherche: "on" });
     chosen.append("ids", "IMB.LSE");
     chosen.append("ids", "IMB.LSE");
-    await expect(startJudging(chosen)).rejects.toThrow("redirect:/vorrat?q=imb&fehler=GEMINI_API_KEY%20fehlt");
+    await expect(startJudging(chosen)).rejects.toThrow("redirect:/vorrat?q=imb&fehler=Der%20Schl%C3%BCssel%20f%C3%BCr%20Gemini%20fehlt");
     expect(db.jobs(10)).toHaveLength(0);
 
     vi.stubEnv("GEMINI_API_KEY", "test");
@@ -754,8 +756,12 @@ describe("Mehrere Nutzer (ADR 0003)", () => {
 describe("Datenstand (Spezifikation 4.3)", () => {
   it("stellt „Von Gemini prüfen lassen“ ein, nur für bekannte Titel, den Verwalter und mit Schlüssel", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
-    await expect(startDataCheck(["IMB.LSE"], "/portfolio/1")).rejects.toThrow("redirect:/portfolio/1?fehler=GEMINI_API_KEY");
-    await expect(startDataCheck(["IMB.LSE"], "https://example.org")).rejects.toThrow("redirect:/?fehler=GEMINI_API_KEY");
+    await expect(startDataCheck(["IMB.LSE"], "/portfolio/1")).rejects.toThrow(
+      "redirect:/portfolio/1?fehler=Der%20Schl%C3%BCssel%20f%C3%BCr%20Gemini",
+    );
+    await expect(startDataCheck(["IMB.LSE"], "https://example.org")).rejects.toThrow(
+      "redirect:/?fehler=Der%20Schl%C3%BCssel%20f%C3%BCr%20Gemini",
+    );
     vi.stubEnv("GEMINI_API_KEY", "test");
     await startDataCheck(["IMB.LSE", "IMB.LSE", "FEHLT"], "/aktie/IMB.LSE");
     expect(

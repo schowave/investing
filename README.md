@@ -116,8 +116,8 @@ mise run sync                  # erste Kurse und Bewertungen
 mise run dev                   # http://localhost:3000
 ```
 
-Für Vorschläge zu den Urteilsfaktoren kommen optional `TYPESAFE_API_KEY` (Jev) und `ANTHROPIC_API_KEY`
-(Recherche mit Claude) in `.env.local`; ohne sie bleibt die Einstufung von Hand. Ohne Token läuft alles außer dem Kursabruf. Kurse lassen sich je Aktie auch von Hand eintragen.
+Für Vorschläge zu den Urteilsfaktoren trägst du auf der Seite „Einstellungen“ den Schlüssel von Anthropic oder
+Google ein (oder `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, für Jev `TYPESAFE_API_KEY` in `.env.local`) und wählst je Aufgabe das Modell; ohne Schlüssel bleibt die Einstufung von Hand. Ohne Token läuft alles außer dem Kursabruf. Kurse lassen sich je Aktie auch von Hand eintragen.
 Ohne `INVESTING_DEV_USER` zeigt die Oberfläche lokal nur „Kein Zugang“: Sie kennt Nutzer (ADR 0003) und nimmt ohne
 Cloudflare Access diesen festen.
 
@@ -154,7 +154,8 @@ LXC 108 auf dem Proxmox: investing-update.timer (alle 5 Min) ◀─────�
   Die nächtliche Proxmox-Sicherung enthält den LXC.
 - **Zugangsdaten** (`EODHD_API_TOKEN`, `TYPESAFE_API_KEY`, `ANTHROPIC_API_KEY`, `CREDENTIALS_KEY`) stehen in
   `/opt/investing/.env`; `mise run deploy:env` kopiert sie aus `.env.local` und startet App und Worker neu. Die Zugangsdaten zu
-  comdirect und wikifolio trägt jeder Nutzer auf der Seite „Konto“ ein; sie liegen verschlüsselt unter `CREDENTIALS_KEY`
+  comdirect und wikifolio trägt jeder Nutzer auf der Seite „Konto“ ein, die Schlüssel von Anthropic und Google der Verwalter unter
+  „Einstellungen“ (sie gehen denen aus der `.env` vor); sie liegen verschlüsselt unter `CREDENTIALS_KEY`
   (`openssl rand -base64 32`) in der Datenbank. Geht der Schlüssel verloren, tragen alle sie neu ein. Mit `NTFY_TOPIC`
   (optional `NTFY_URL`, `NTFY_TOKEN`) meldet die Anwendung Anfragen nach mehr Läufen aufs Telefon (Spezifikation 6.2).
 - **Von außen** über den Cloudflare Tunnel (LXC 102) mit Cloudflare Access, eigene Anwendung `investing` mit Policy

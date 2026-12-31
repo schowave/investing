@@ -161,10 +161,21 @@ Bewertung (`judgeStates`). Die
 Stufen und der Maßstab stehen in Strategie 6.3; im Code stehen sie auf Englisch in `src/strategies/rueckflussrendite/judgement/factors.ts`, weil die
 Unterlagen englisch sind.
 
-**Kosten von Gemini** (`src/data/gemini.ts`): Jeder Aufruf steht mit Zweck, Verbrauch und gemeldeten Suchen in `model_calls`, auch
+**Modelle und Schlüssel** (`src/data/models.ts`): Auf der Seite „Einstellungen“ wählt der Verwalter je Aufgabe das Modell. Für
+Recherche und Einstufen stehen Gemini und Claude (Opus 5.6, Sonnet 5.6, Haiku 5.5, Opus 5.5) zur Wahl, fürs Einstufen auch Jev;
+„Daten nachprüfen“ und „Berichte lesen“ sind nur für Gemini gebaut. Die Wahl steht in `settings` (`modell:<aufgabe>`) und wird
+bei jedem Aufruf gelesen, gilt also sofort auch im Worker. Ohne Wahl gilt die Umgebung (`RESEARCH_LLM`, `JUDGE_LLM`,
+`GEMINI_MODEL`), sonst die Vorgabe aus den Schritten 3 und 4. Dort hinterlegt er auch die Schlüssel von Anthropic und Google:
+verschlüsselt wie die Zugangsdaten der Nutzer (6.1, in `user_credentials` unter der Kennung 0, die kein Nutzer hat), nie
+angezeigt; sie gehen `ANTHROPIC_API_KEY` und `GEMINI_API_KEY` vor. Vor dem Speichern fragt die Anwendung beim Anbieter die Liste
+der Modelle ab (kostenlos) und lehnt einen Schlüssel ab, den er nicht annimmt. Ein Modell ohne Schlüssel lässt sich nicht wählen;
+wird ein Schlüssel entfernt, fallen seine Aufgaben auf die Vorgabe zurück. `pnpm run research` und der Einstufer-Vergleich
+richten sich nur nach der Umgebung.
+
+**Kosten der Modelle** (`src/data/gemini.ts`, `src/data/claude.ts`): Jeder Aufruf steht mit Zweck, Verbrauch und gemeldeten Suchen in `model_calls`, auch
 wenn die Antwort unbrauchbar war; ein Abbruch meldet keinen Verbrauch und fehlt. `/abgleich` zeigt daraus die Summe des Monats
-je Zweck nach Listenpreis (`monthCost`), Suchen erst über der Freimenge; maßgeblich bleibt die Abrechnung bei Google. Alles läuft
-im normalen Tarif: „Flex“ zum halben Preis lehnte am 31.12.2026 vier von fünf Einstufungen und jede Suche ab. Ist das
+je Zweck nach Listenpreis (`monthCost`), Suchen mit Google erst über der Freimenge, mit Claude jede; maßgeblich bleibt die
+Abrechnung beim Anbieter. Gemini läuft im normalen Tarif: „Flex“ zum halben Preis lehnte am 31.12.2026 vier von fünf Einstufungen und jede Suche ab. Ist das
 Guthaben aufgebraucht, sagt das Protokoll es.
 
 1. **Lage am Markt:** Abstand des letzten Kurses zum 52-Wochen-Hoch (nur mit einem Kurs, der höchstens sieben Tage vor dem
@@ -176,21 +187,22 @@ Guthaben aufgebraucht, sagt das Protokoll es.
    werden 8-Ks mit ausgeschriebenen Punkten und Formulare mit außergewöhnlichem Inhalt (Berichtigungen, verspätete Abschlüsse,
    13D, Übernahmeangebote, Delisting). Von bis zu acht 8-Ks mit gewichtigen Punkten (z. B. 1.02, 4.02, 5.02, 8.01) geht der
    Anfang des Textes mit. Fällt EDGAR aus, wird ohne eingestuft.
-3. **Recherche (optional):** Claude (`claude-opus-5-5` mit Websuche) sammelt datierte Belege zu den sechs Faktoren, ohne sie
+3. **Recherche (optional):** Das gewählte Modell (ohne Wahl Claude, `claude-opus-5-5`) sammelt mit Websuche datierte Belege zu den sechs Faktoren, ohne sie
    zu bewerten; bei Finanzwerten dazu in einem siebten Abschnitt Kapitalquote mit Anforderung, Eigenkapitalrendite und
    Aufwand-Ertrag- oder Schaden-Kosten-Quote der letzten fünf Jahre. Damit sie den richtigen Titel findet und gezielt sucht, bekommt sie Name, Ticker, ISIN, Land, Sektor und
    Branche, die Beschreibung, die Warnsignale aus Schritt 1 (Kurs mindestens 40 % unter dem Hoch, Quartalsumsatz mindestens
    15 % unter dem Vorjahr) und die Mitteilungen aus Schritt 2 als schon bekannt. `pnpm run research` schickt dieselbe Anfrage.
-   Mit `RESEARCH_LLM=gemini` recherchiert Gemini mit Google-Suche (Standard `gemini-helium`, anderes Modell per
+   Mit `RESEARCH_LLM=gemini` ist Gemini die Vorgabe, mit Google-Suche (`gemini-helium`, anderes Modell per
    `GEMINI_MODEL`, verfügbare listet `pnpm run research --gemini-modelle`); die Aktienseite nennt das gewählte Modell. Helium
    nannte am 31.12.2026 bei drei Titeln mehr belegte Einzelheiten als 3.8 Flash, für 4,7 statt 3,5 Cent (Preise ab 1.1.2027) und
    mit 14 statt 8 Suchen; 3.8 Flash mit `LOW` übersah eine laufende Klage. Eine Wirkung auf die Vorschläge war nicht zu messen.
    Der Bericht ist deutsch, gesucht wird auch auf Englisch; Recherchen von vor dem 31.12.2026 sind englisch und bleiben es, bis
    jemand neu recherchiert. Die Abschnitte erkennt die Anwendung an der Nummer (`researchHeading.ts`), nicht am Namen.
-   Ohne `ANTHROPIC_API_KEY` bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
-4. **Einstufung:** Einstufer ist Gemini (Standard `gemini-3.8-flash`, sonst `GEMINI_MODEL`), wenn `GEMINI_API_KEY` gesetzt ist,
-   sonst Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`); `JUDGE_LLM=gemini` oder `jev` legt ihn fest
-   (`chosenJudge` in `judge.ts`). Gemini sucht dabei nicht selbst, ist geeicht (Qualitätswerte zusammen etwa 0 %, BASF etwa
+   Ohne Schlüssel für das gewählte Modell bricht `pnpm run judge` ab; ohne Recherche einstufen ist eine bewusste Wahl (`--ohne-recherche`).
+4. **Einstufung:** Einstufer ist das gewählte Modell, ohne Wahl Gemini (`gemini-3.8-flash`, sonst `GEMINI_MODEL`), wenn es einen
+   Schlüssel hat, sonst Jev von TypeSafe AI (`jev-latest`, Schlüssel `TYPESAFE_API_KEY`); `JUDGE_LLM=gemini` oder `jev` legt die
+   Vorgabe fest. Claude (`claudeJudge.ts`) bekommt dieselbe Anweisung und Evidence und denkt ebenso sparsam (`low`); gegen
+   gespeicherte Urteile gemessen ist es noch nicht. Gemini sucht dabei nicht selbst, ist geeicht (Qualitätswerte zusammen etwa 0 %, BASF etwa
    22 %, Bonus nur mit besonderem Beleg) und gibt je Faktor eine Begründung auf Deutsch und bis zu vier datierte Belege aus den
    Unterlagen; beides wird mit dem Vorschlag gespeichert und auf der Aktienseite unter dem Faktor gezeigt. Gemessen gegen
    gespeicherte Urteile mit `pnpm run einstufer-vergleich` (20.12.2026: Gemini 2,6 Punkte im Mittel daneben, Jev 2,8; beim
@@ -335,9 +347,9 @@ Regeln:
 - **CSV:** Jede Kennzahl kann per CSV eingetragen und korrigiert werden (`pnpm run import:fundamentals`; bereinigte Gewinne,
   Titel ohne Anbieterdaten).
 - **Abschlüsse aus dem Geschäftsbericht:** Für Titel, die ein Verwalter gezielt bewerten will (meist solche ohne Abschlüsse
-  bei EODHD), liest Gemini (dasselbe Modell wie die Einstufung, `GEMINI_MODEL`, Standard `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
+  bei EODHD), liest Gemini (Modell aus den Einstellungen, Vorgabe `gemini-3.8-flash`) einen Geschäftsbericht und schlägt die Jahreszeilen vor (Seite
   `/aktie/<id>/abschluesse`, `src/data/annualReport.ts`). Nur der Verwalter und nur auf Anstoß, weil jeder Aufruf je nach
-  Länge meist wenige Cent kostet; ohne `GEMINI_API_KEY` geht es nicht. Gemini braucht dafür oft mehrere Minuten, länger als die
+  Länge meist wenige Cent kostet; ohne Schlüssel für Gemini geht es nicht. Gemini braucht dafür oft mehrere Minuten, länger als die
   100 Sekunden, nach denen Cloudflare eine Anfrage abbricht: Der Vorschlag läuft nach der Antwort an den Browser im Server
   weiter (`after`, Stand in `raw_documents`, Art `bericht-lauf`), die Seite zeigt „läuft“ und holt den Vorschlag selbst, sobald er da ist (6, Läufe im Hintergrund); nach
   acht Minuten ohne Antwort gilt er als gescheitert. Der Bericht ist eine Adresse (ein PDF geht so, wie es ist, an Gemini, eine Seite
@@ -476,7 +488,7 @@ Woher die Werte kommen:
   Geschäftsjahr dort, bleibt der Titel unbestätigt. Verglichen wird neu, wenn sich die Zahlen ändern, sonst nach sieben Tagen,
   solange nichts bestätigt ist. Fällt die SEC aus, bleibt der letzte Stand; der Abgleich gilt trotzdem als vollständig.
 - **Gemini:** Was die SEC nicht bestätigt, vergleicht der Lauf „Daten nachprüfen“ mit dem Geschäftsbericht (`src/data/reportCheck.ts`,
-  `src/jobs/dataCheck.ts`, braucht `GEMINI_API_KEY`). Gemini sucht den Bericht im Netz und nennt Aktienzahl, Gewinn und Dividende
+  `src/jobs/dataCheck.ts`, braucht den Schlüssel für Gemini). Gemini sucht den Bericht im Netz und nennt Aktienzahl, Gewinn und Dividende
   daraus; unsere Zahlen stehen nicht in der Anfrage. Den Vergleich macht die Anwendung: Aktienzahl (verwässert, unverwässert oder am
   Stichtag) und Gewinn (je Aktie oder Konzerngewinn) auf 10 %, Dividende (beschlossen, gezahlt oder als Summe) auf 15 %, aus anderer
   Währung umgerechnet auf 25 %, bei Hinterlegungsscheinen je Schein. Bestätigt ist ein Titel nur, wenn alle drei passen und der
@@ -592,6 +604,8 @@ zu prüfen.
   Action, die schreibt, lehnt ab), mit einem Hinweis oben und einem Knopf zum Beenden; jedes Ansehen wird mit Zeit
   protokolliert. „Löschen“ legt vorher eine Sicherung an (`data/backups` neben der Datenbank) und entfernt den Nutzer mit
   seinen Portfolios, Watchlists, Depots und Zugangsdaten; sich selbst und den ersten Nutzer löscht der Verwalter nicht.
+- **Seite „Einstellungen“** (`/einstellungen`, nur Verwalter): Modell je Aufgabe mit Listenpreis und die Schlüssel von
+  Anthropic und Google (3, Modelle und Schlüssel); angezeigt wird nur, woher ein Schlüssel kommt und seit wann.
 - **Seite „Konto“** (`/konto`, jeder Nutzer): Adresse, Name (änderbar), Rolle, die eigenen Zugangsdaten zu comdirect und
   wikifolio (6.1; eintragen, ersetzen, entfernen, angezeigt werden sie nie, beim Ansehen nur der Stand) und wann ein
   Verwalter das Konto angesehen hat.
@@ -704,7 +718,7 @@ einmal freizuschalten; Aufrufe, Felder und Grenzen der Bank in `docs/comdirect-a
   hört nach drei auf, bis der Nutzer bestätigt, sich inzwischen im Online-Banking mit TAN angemeldet zu haben. Scheitert nach
   der Freigabe das Laden von Depot oder Bestand, lässt es sich ohne neue TAN wiederholen.
 - **Zugangsdaten:** Client-ID, Client-Secret und Zugangsnummer hinterlegt jeder Nutzer auf seiner Seite „Konto“; abgerufen
-  wird mit denen des Nutzers, dem das Portfolio gehört. Gespeichert werden sie verschlüsselt (`src/data/credentials.ts`,
+  wird mit denen des Nutzers, dem das Portfolio gehört. Gespeichert werden sie verschlüsselt (`src/data/credentials.ts`, `seal.ts`,
   AES-256-GCM unter `CREDENTIALS_KEY`, 32 Byte Base64, etwa aus `openssl rand -base64 32`; nur in `.env.local` bzw.
   `/opt/investing/.env`). Ohne `CREDENTIALS_KEY` lässt sich nichts speichern; was vorher als `COMDIRECT_CLIENT_ID`,
   `COMDIRECT_CLIENT_SECRET`, `COMDIRECT_USERNAME` und `WIKIFOLIO_*` in der Umgebung stand, übernimmt der erste Nutzer einmal

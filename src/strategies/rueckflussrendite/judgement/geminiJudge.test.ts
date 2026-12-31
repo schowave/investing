@@ -70,7 +70,7 @@ describe("askGeminiJudge", () => {
 
   it("braucht einen Schlüssel", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
-    await expect(askGeminiJudge(evidence, questions)).rejects.toThrow(/GEMINI_API_KEY/);
+    await expect(askGeminiJudge(evidence, questions)).rejects.toThrow(/Schlüssel für Gemini fehlt/);
   });
 
   it("hängt die Evidence als JSON an", () => {
